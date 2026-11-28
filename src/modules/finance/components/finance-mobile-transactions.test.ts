@@ -36,7 +36,7 @@ function renderTransactions(activeFilter = false, unnamedExpense = false, expens
       categoryName: "Oferta",
       departmentName: "Tesouraria",
       classificationName: "Membros",
-      description: null,
+      description: "Oferta do culto",
       documentNumber: null,
       attendanceId: null,
       cashboxId: "box-1",
@@ -121,8 +121,13 @@ describe("mobile finance transactions", () => {
     expect(html).toContain("Cancelado");
     const cards = [...html.matchAll(/<button[^>]*class="finance-mobile-transaction-card"[\s\S]*?<\/button>/g)].map(([card]) => card);
     expect(cards).toHaveLength(2);
-    expect(cards[0]).toContain('<time dateTime="2026-10-14">14/10/2026</time>');
-    expect(cards[1]).toContain('<time dateTime="2026-10-13">13/10/2026</time>');
+    expect(cards[0]).toContain('<time dateTime="2026-10-14">14 Out</time>');
+    expect(cards[1]).toContain('<time dateTime="2026-10-13">13 Out</time>');
+    expect(cards[0]).toContain("Oferta do culto");
+    expect(cards[0]).not.toContain("Pessoa Exemplo");
+    expect(cards[1]).toContain("Fornecedor Exemplo");
+    expect(cards[0]).toContain("Entrada");
+    expect(cards[1]).toContain("Saída");
     expect(cards[0]).not.toContain("Membros");
     expect(cards[1]).toContain("<s>");
     expect(cards[0]).not.toContain("<s>");
@@ -131,9 +136,7 @@ describe("mobile finance transactions", () => {
     for (const card of cards) {
       expect(card).not.toContain("Tesouraria");
       expect(card).not.toContain("Caixa central");
-      expect(card).toContain('data-method="CASH"');
-      expect(card).toContain("Dinheiro");
-      expect(card.indexOf("Dinheiro")).toBeGreaterThan(card.indexOf("finance-mobile-transaction-side"));
+      expect(card).not.toContain("Dinheiro");
     }
   });
 
@@ -146,12 +149,14 @@ describe("mobile finance transactions", () => {
     },
   );
 
-  it("shows immediate nature chips and the active advanced filter count", () => {
+  it("keeps the collapsed filter toggle before the movement options and shows its active count", () => {
     const html = renderTransactions(true);
     expect(html).toContain('aria-label="Filtrar movimento"');
     expect(html).toContain('aria-pressed="true">Todos');
     expect(html).toContain("Mais Filtros");
-    expect(html).toContain("1 filtro ativo");
+    const toggle = html.indexOf('aria-label="Filtros, 1 filtro ativo"');
+    expect(toggle).toBeGreaterThan(-1);
+    expect(toggle).toBeLessThan(html.indexOf('aria-label="Filtrar movimento"'));
     expect(html).not.toContain("Nome da congregação");
   });
 });

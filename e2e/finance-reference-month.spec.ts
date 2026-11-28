@@ -36,18 +36,23 @@ for (const direction of ["entrada", "saída"] as const) {
     await page.getByRole("button", { name: new RegExp(`Detalhes.*${name}`) }).click();
     await expect(form).toContainText("05/11/2026");
     await expect(form).toContainText("10/2026");
-    const identity = form.locator(".finance-detail-identity");
-    for (const width of [1280, 390]) {
-      await page.setViewportSize({ width, height: 844 });
-      await identity.scrollIntoViewIfNeeded();
-      const boxes = await Promise.all([identity.locator("p").boundingBox(), identity.locator("span").boundingBox(), identity.locator("small").boundingBox()]);
-      expect(boxes[1]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height + 5);
-      expect(boxes[2]!.y).toBeGreaterThanOrEqual(boxes[1]!.y + boxes[1]!.height + 5);
-      expect(await identity.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
-    }
+    const label = form.getByText(direction === "entrada" ? "Recebido de" : "Pago a", { exact: true });
+    const identity = label.locator("..");
+    await expect(identity.locator("dd")).toContainText(name);
+    const desktopLabel = (await label.boundingBox())!;
+    expect((await identity.locator("dd").boundingBox())!.y).toBeGreaterThanOrEqual(desktopLabel.y + desktopLabel.height);
+    expect(await identity.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(identity.locator("dd")).toContainText(name);
+    await expect(identity.locator("small")).toHaveText("Empresa, instituição ou outros");
+    const valueBox = (await identity.locator("dd").boundingBox())!;
+    const labelBox = (await label.boundingBox())!;
+    expect(valueBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height);
+    expect(await identity.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.screenshot({ path: `tmp/reference-${direction}-mobile.png` });
     await page.setViewportSize({ width: 1280, height: 900 });
-    await form.getByRole("button", { name: "Corrigir", exact: true }).click();
+    await form.getByRole("button", { name: "Opções do lançamento" }).click();
+    await form.getByRole("button", { name: "Corrigir lançamento", exact: true }).click();
     await expect(reference(form)).toHaveValue("10/2026");
     await form.getByLabel("Data", { exact: true }).fill("2026-11-06");
     await expect(reference(form)).toHaveValue("10/2026");

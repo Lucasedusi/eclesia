@@ -1,4 +1,4 @@
-import { FinanceSkeleton } from "@/modules/finance/components/finance-skeleton";
+import { FinanceRouteLoading } from "@/modules/finance/components/finance-shell";
 export default function Loading() {
-  return <FinanceSkeleton />;
+  return <FinanceRouteLoading />;
 }

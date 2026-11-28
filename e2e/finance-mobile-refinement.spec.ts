@@ -38,7 +38,21 @@ for (const width of [320, 393, 430]) {
     const ib = (await input.boundingBox())!, sb = (await search.boundingBox())!, fb = (await filters.boundingBox())!;
     expect(sb.x).toBeGreaterThan(ib.x);
     expect(sb.x + sb.width).toBeLessThanOrEqual(ib.x + ib.width);
-    expect(fb.y).toBeGreaterThanOrEqual(ib.y + ib.height);
+    expect(fb.x).toBeGreaterThan(ib.x + ib.width);
+    expect(fb.y).toBeCloseTo(ib.y, 0);
+    expect(fb.height).toBe(ib.height);
+    const movement = page.getByRole("group", { name: "Filtrar movimento" });
+    expect((await movement.boundingBox())!.y - (ib.y + ib.height)).toBeCloseTo(12, 0);
+    await expect(movement).toHaveCSS("margin-bottom", "8px");
+    await expect(search).toBeDisabled();
+    await input.fill("   ");
+    await expect(search).toBeDisabled();
+    await input.press("Enter");
+    await expect(page).not.toHaveURL(/search=/);
+    await input.fill("");
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("combobox", { name: "Situação" })).toBeHidden();
+    await expect(page.getByRole("combobox", { name: "Congregação", exact: true })).toHaveCSS("font-size", "14px");
     await expect(filters).toHaveAccessibleName("Filtros");
     await expect(filters).toHaveText("");
     await expect(filters.locator("svg")).toBeVisible();
@@ -47,9 +61,8 @@ for (const width of [320, 393, 430]) {
     await page.getByRole("combobox", { name: "Situação" }).selectOption("CONFIRMED");
     await expect(filters).toHaveAccessibleName(/1 filtro ativo/);
     await expect(filters).toHaveAttribute("aria-expanded", "true");
-    const group = page.getByRole("group", { name: "Filtrar movimento" });
-    const buttons = group.getByRole("button");
-    await expect(buttons).toHaveText(["Todos", "Entradas", "Saídas", "1"]);
+    const buttons = movement.getByRole("button");
+    await expect(buttons).toHaveText(["Todos", "Entradas", "Saídas"]);
     const bounds = await buttons.evaluateAll(elements => elements.map(el => {
       const { x, y, right, height } = el.getBoundingClientRect();
       return { x, y, right, height, fits: el.scrollWidth <= el.clientWidth };
@@ -61,9 +74,9 @@ for (const width of [320, 393, 430]) {
       if (index) expect(button.x).toBeGreaterThan(bounds[index - 1].right);
     }
     expect(bounds[0].x).toBeCloseTo(ib.x, 0);
-    expect(bounds[3].right).toBeCloseTo(ib.x + ib.width, 0);
+    expect(bounds[2].right).toBeCloseTo(fb.x + fb.width, 0);
     const badge = (await filters.locator(".finance-active-filter-count").boundingBox())!;
-    expect(badge.x + badge.width).toBeLessThanOrEqual(bounds[3].right);
+    expect(badge.x + badge.width).toBeLessThanOrEqual(fb.x + fb.width);
     await filters.click();
     await input.fill('Nenhum lançamento deste teste');
     await search.click();
@@ -93,9 +106,10 @@ for (const wholeAttendance of [false, true]) {
     await expect(cards.getByRole('button')).toHaveCount(2);
     await cards.getByRole('button').first().click();
     let dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('button', { name: 'Corrigir', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Corrigir lançamento', exact: true })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Cancelar atendimento', exact: true })).toBeHidden();
-    const cancel = dialog.getByRole('button', { name: 'Cancelar', exact: true });
+    await dialog.getByRole('button', { name: 'Opções do lançamento' }).click();
+    const cancel = dialog.getByRole('button', { name: 'Cancelar lançamento', exact: true });
     const cb = (await cancel.boundingBox())!;
     expect(cb.x).toBeGreaterThanOrEqual(0);
     expect(cb.x + cb.width).toBeLessThanOrEqual(320);
@@ -161,3 +175,18 @@ for (const width of [320, 1440]) {
     await fitsViewport(page);
   });
 }
+
+test.describe("consulta de detalhes sem permissão para alterações", () => {
+  test.use({ storageState: "tmp/finance-observer-session.json" });
+  test("exibe os dados sem opções de cancelamento ou correção", async ({ page }) => {
+    const name = `Consulta mobile ${Date.now()}`;
+    await seedLegacyGroup(name, "2026-10-01");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/financeiro/lancamentos?unidade=${fixture().unitId}&mes=2026-10&search=${encodeURIComponent(name)}`);
+    await page.locator("button.finance-mobile-transaction-card").first().click();
+    const dialog = page.getByRole("dialog", { name: "Detalhes do lançamento" });
+    await expect(dialog.getByText("Histórico de alterações")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Corrigir lançamento" })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Opções do lançamento" })).toHaveCount(0);
+  });
+});

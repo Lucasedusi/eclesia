@@ -29,5 +29,5 @@ async function Content({ searchParams }: { searchParams: FinanceSearchParams }) 
   return <FinanceDesktopAccess title="Contas a pagar" message="Contas a pagar está disponível apenas no computador." mobileDevice={data === null}>{data && <FinancePayables {...data} />}</FinanceDesktopAccess>;
 }
 export default function Page(props: { searchParams: FinanceSearchParams }) {
-  return <Suspense fallback={<FinanceSkeleton />}><Content {...props} /></Suspense>;
+  return <Suspense fallback={<FinanceSkeleton screen="Contas a pagar" />}><Content {...props} /></Suspense>;
 }

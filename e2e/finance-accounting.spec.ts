@@ -375,7 +375,7 @@ test("contador consulta o painel e gera PDF apenas para a congregação autoriza
   }
 });
 
-test("filtro de conta e prévia contábil em tela estreita", async ({ page }) => {
+test("restringe a tela estreita e permite consultar a prévia no computador", async ({ page }) => {
   test.skip(
     !process.env.E2E_FINANCE_FIXTURE || !process.env.E2E_STORAGE_STATE,
     "Requer dados locais.",
@@ -384,6 +384,9 @@ test("filtro de conta e prévia contábil em tela estreita", async ({ page }) =>
   const f = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto(`/financeiro/contabilidade?unidade=${f.unitId}&mes=2026-10`);
+  await expect(page.getByText("Acesse pelo computador para consultar a Contabilidade.")).toBeVisible();
+  await expect(page.getByLabel("Caixa ou conta", { exact: true })).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
   const prompt = page.getByText(
     "Selecione o caixa ou conta e o período para consultar os lançamentos.",
   );
@@ -412,7 +415,7 @@ test("filtro de conta e prévia contábil em tela estreita", async ({ page }) =>
     page.getByText("Saldo do período", { exact: true }),
   ).toBeVisible();
   const bounds = await field.boundingBox();
-  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(1280);
   await expect(
     page.getByRole("columnheader", { name: "Plano de contas" }),
   ).toBeVisible();

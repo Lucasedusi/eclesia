@@ -3,6 +3,8 @@ import { Rubik } from "next/font/google";
 import { APP_CONFIG } from "@/constants/app";
 import { AppProviders } from "@/providers/app-providers";
 import { WebVitals } from "@/components/observability/web-vitals";
+import { Suspense } from "react";
+import { FinanceBrowserTheme } from "@/modules/finance/components/finance-browser-theme";
 import "./globals.css";
 
 const appFont = Rubik({
@@ -24,6 +26,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body className={appFont.variable} suppressHydrationWarning>
+        <Suspense fallback={null}><FinanceBrowserTheme /></Suspense>
         <WebVitals />
         <AppProviders>{children}</AppProviders>
       </body>

@@ -41,7 +41,7 @@ test("mobile resets only advanced filters, keeps nature/search and gives active 
   await expect(page).toHaveURL(/direction=INCOME/);
 });
 
-test("mobile card shows localized loading, recovers after failure and opens details on retry", async ({ page }) => {
+test("mobile opens the summary immediately and retries details inside the same dialog", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto(location());
   const card = page.locator('.finance-mobile-transaction-card').first();
@@ -53,19 +53,22 @@ test("mobile card shows localized loading, recovers after failure and opens deta
     await gate;
     await route.abort('connectionfailed');
   });
-  await card.click();
-  await expect(card).toHaveAttribute('aria-busy', 'true');
-  await expect(card).toBeDisabled();
-  await expect(card.getByRole('status')).toBeVisible();
-  await expect(card.locator('.finance-mobile-transaction-main')).toHaveCSS('filter', 'blur(1px)');
-  release();
-  await expect(page.getByRole('alert')).toBeVisible();
-  await expect(card).toBeEnabled();
-  await expect(card.getByRole('status')).toHaveCount(0);
+  const category = await card.locator('.finance-mobile-transaction-main strong').innerText();
+  const dialog = page.getByRole('dialog', { name: 'Detalhes do lançamento' });
+  try {
+    await card.click();
+    await expect(dialog.getByText(category, { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('status', { name: 'Carregando detalhes' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Corrigir lançamento' })).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(dialog.getByRole('alert')).toBeVisible();
   await page.unroute('**/financeiro/lancamentos?**');
-  await card.click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Movimentação' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Classificação' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Corrigir lançamento' })).toBeVisible();
   await expect(dialog.locator('.finance-detail-revision')).toBeHidden();
   const history = dialog.locator('details').filter({ hasText: 'Histórico de alterações' });
   await expect(history).not.toHaveAttribute('open', '');
@@ -107,7 +110,7 @@ for (const width of [320, 1440]) {
     await page.goto(location());
     if (width < 761) await page.locator('.finance-mobile-transaction-card').first().click();
     else await page.locator('.finance-desktop-transactions').getByRole('button').first().click();
-    await expect(header).toHaveCSS('background-color', 'rgb(240, 247, 233)');
+    await expect(header).toHaveCSS('background-color', width < 761 ? 'rgb(255, 255, 255)' : 'rgb(240, 247, 233)');
     const history = page.getByRole('dialog').locator('details').filter({ hasText: 'Histórico de alterações' });
     await expect(history).not.toHaveAttribute('open', '');
     await history.locator('summary').click();
@@ -122,13 +125,13 @@ test("mobile period applies inclusive cross-month dates and preserves them throu
   await expect(page.getByRole('button', { name: 'Entrada', exact: true })).toBeVisible();
   const unitField = (await page.getByRole('combobox', { name: 'Congregação', exact: true }).boundingBox())!;
   const periodField = (await page.getByRole('button', { name: /^Período:/ }).boundingBox())!;
-  expect(Math.abs(unitField.y - periodField.y)).toBeLessThanOrEqual(2);
+  expect(periodField.y).toBeGreaterThanOrEqual(unitField.y + unitField.height);
   expect(periodField.width).toBeGreaterThanOrEqual(150);
   await page.getByRole('button', { name: /^Período:/ }).click();
   let dialog = page.getByRole('dialog', { name: 'Período dos lançamentos' });
   await dialog.getByRole('button', { name: 'Personalizado', exact: true }).click();
-  await dialog.getByLabel('Data inicial').fill('2026-09-29');
-  await dialog.getByLabel('Data final').fill('2026-10-05');
+  await dialog.getByLabel('Data inicial', { exact: true }).fill('29/09/2026');
+  await dialog.getByLabel('Data final', { exact: true }).fill('05/10/2026');
   await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
   await expect(page).toHaveURL(/dateFrom=2026-09-29/);
   await expect(page).toHaveURL(/dateTo=2026-10-05/);
@@ -139,7 +142,7 @@ test("mobile period applies inclusive cross-month dates and preserves them throu
   await expect(page).toHaveURL(/dateFrom=2026-09-29/);
   await page.getByRole('button', { name: /^Período:/ }).click();
   dialog = page.getByRole('dialog', { name: 'Período dos lançamentos' });
-  await dialog.getByLabel('Data inicial').fill('2026-10-06');
+  await dialog.getByLabel('Data inicial', { exact: true }).fill('06/10/2026');
   await expect(dialog.getByRole('button', { name: 'Aplicar', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Últimos 3 dias', exact: true }).click();
   await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
@@ -155,7 +158,7 @@ test("mobile period applies inclusive cross-month dates and preserves them throu
   await page.getByRole('button', { name: /^Período:/ }).click();
   dialog = page.getByRole('dialog', { name: 'Período dos lançamentos' });
   await dialog.getByRole('button', { name: 'Mês', exact: true }).click();
-  await dialog.getByLabel('Mês da movimentação').fill('2026-10');
+  await dialog.getByLabel('Mês da movimentação', { exact: true }).fill('10/2026');
   await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
   await expect(page).not.toHaveURL(/dateFrom=|dateTo=/);
 });

@@ -36,7 +36,7 @@ async function Content({
 }
 export default function Page(props: { searchParams: FinanceSearchParams }) {
   return (
-    <Suspense fallback={<FinanceSkeleton />}>
+    <Suspense fallback={<FinanceSkeleton screen="Visão geral" />}>
       <Content {...props} />
     </Suspense>
   );

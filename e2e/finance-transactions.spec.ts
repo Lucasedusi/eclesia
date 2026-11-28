@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { seedLegacyGroup } from "./finance-legacy-group";
 import { readFileSync } from "node:fs";
 test("continuous entry preserves defaults, then supports correction and cancellation", async ({
   page,
@@ -41,7 +42,8 @@ test("continuous entry preserves defaults, then supports correction and cancella
       exact: true,
     })
     .click();
-  await page.getByRole("button", { name: "Corrigir", exact: true }).click();
+  await page.getByRole("button", { name: "Opções do lançamento" }).click();
+  await page.getByRole("button", { name: "Corrigir lançamento", exact: true }).click();
   await page
     .getByRole("dialog")
     .getByLabel("Valor (R$)", { exact: true })
@@ -58,6 +60,7 @@ test("continuous entry preserves defaults, then supports correction and cancella
       exact: true,
     })
     .click();
+  await page.getByRole("button", { name: "Opções do lançamento" }).click();
   await page
     .getByRole("button", { name: "Cancelar lançamento", exact: true })
     .click();
@@ -74,4 +77,61 @@ test("continuous entry preserves defaults, then supports correction and cancella
   for (const action of ["Lançado", "Alterado", "Cancelado"]) {
     await expect(history.getByText(new RegExp(action + " por .+"))).toBeVisible();
   }
+});
+
+test("desktop abre o painel da linha enquanto os detalhes carregam", async ({ page }) => {
+  test.skip(!process.env.E2E_FINANCE_FIXTURE, "Local fixture required");
+  const { headquartersId } = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/financeiro/lancamentos?unidade=${headquartersId}&mes=2026-10`);
+  const row = page.getByRole("row").filter({ hasText: "Oferta de missões" }).first();
+  const amount = (await row.locator("td.money .positive").innerText()).replace(/^[+−-]\s*/, "");
+  const dialog = page.getByRole("dialog", { name: "Detalhes do lançamento" });
+  const hold = Promise.withResolvers<void>();
+  await page.route("**/financeiro/lancamentos?**", async route => {
+    if (route.request().method() === "POST") await hold.promise;
+    await route.continue();
+  });
+  try {
+    await row.getByText("Oferta de missões", { exact: true }).click();
+    await expect(dialog.getByRole("heading", { name: "Oferta de missões" })).toBeVisible();
+    await expect(dialog.getByText(amount, { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("status", { name: "Carregando detalhes" })).toBeAttached();
+    await expect.poll(async () => {
+      const box = (await dialog.boundingBox())!;
+      return box.x > 0 && Math.round(box.x + box.width) === 1440;
+    }).toBe(true);
+  } finally {
+    hold.resolve();
+  }
+  await expect(dialog.getByRole("status")).toHaveCount(0);
+  const movement = dialog.getByRole("heading", { name: "Movimentação" });
+  const classification = dialog.getByRole("heading", { name: "Classificação", exact: true });
+  expect((await movement.boundingBox())!.y).toBeCloseTo((await classification.boundingBox())!.y, 0);
+  const correct = dialog.getByRole("button", { name: "Corrigir lançamento" });
+  await expect(correct).toBeHidden();
+  await expect(dialog.locator(".finance-detail-actions")).toHaveCount(0);
+  const cancel = dialog.getByRole("button", { name: "Cancelar lançamento" });
+  await expect(cancel).toBeHidden();
+  await dialog.getByRole("button", { name: "Opções do lançamento" }).click();
+  await expect(correct).toBeVisible();
+  await expect(cancel).toBeVisible();
+  await cancel.focus();
+  await page.keyboard.press("Escape");
+  await expect(cancel).toBeHidden();
+  await expect(dialog).toBeVisible();
+});
+
+test("desktop abre a confirmação de cancelamento do atendimento pelo menu", async ({ page }) => {
+  test.skip(!process.env.E2E_FINANCE_FIXTURE, "Local fixture required");
+  const { unitId } = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
+  const name = `Atendimento de teste ${Date.now()}`;
+  await seedLegacyGroup(name, "2026-10-01");
+  await page.goto(`/financeiro/lancamentos?unidade=${unitId}&mes=2026-10&search=${encodeURIComponent(name)}`);
+  await page.getByRole("button", { name: `Detalhes Oferta de culto ${name}` }).click();
+  const dialog = page.getByRole("dialog", { name: "Detalhes do lançamento" });
+  await dialog.getByRole("button", { name: "Opções do lançamento" }).click();
+  await expect(dialog.getByRole("button", { name: "Cancelar lançamento" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancelar atendimento" }).click();
+  await expect(page.getByRole("dialog", { name: "Cancelar todo o atendimento" })).toBeVisible();
 });

@@ -7,8 +7,10 @@ import {
   useRef,
   useState,
   useEffect,
+  useLayoutEffect,
   useCallback,
   useTransition,
+  useOptimistic,
   useSyncExternalStore,
 } from "react";
 import {
@@ -33,6 +35,7 @@ import { Modal } from "@/components/ui/modal";
 import type { FinanceUnit } from "../types/finance.types";
 import { financeLocation } from "../utils/finance-navigation";
 import { FinanceThemeProvider } from "./finance-theme-provider";
+import { FinanceSkeleton } from "./finance-skeleton";
 import { FinanceContextBar } from "./finance-context-bar";
 import { FinanceTransactionPeriod } from "./finance-transaction-period";
 import { FinanceMobileNavigation } from "./finance-mobile-navigation";
@@ -60,6 +63,8 @@ type Guard = {
   discard: () => void | boolean;
 };
 type Navigation = {
+  screen?: string;
+  capabilities?: FinanceUnit["capabilities"];
   headquartersId?: string;
   navigate: (url: string, feedback?: "results") => void;
   filtering: boolean;
@@ -68,6 +73,10 @@ type Navigation = {
   register: (guard: Guard) => () => void;
 };
 const NavigationContext = createContext<Navigation | null>(null);
+export function FinanceRouteLoading({ screen }: { screen?: string }) {
+  const navigation = useContext(NavigationContext);
+  return <FinanceSkeleton screen={screen ?? navigation?.screen} capabilities={navigation?.capabilities} />;
+}
 export function useFinanceNavigation() {
   const value = useContext(NavigationContext);
   if (!value) throw new Error("Finance workspace missing");
@@ -123,13 +132,27 @@ export function FinanceShell({
   const [navigating, startTransition] = useTransition();
   const [filtering, startFilterTransition] = useTransition();
   const isPending = navigating || filtering;
+  const [menuTarget, selectPath] = useOptimistic<string | null>(null);
+  const activePath = menuTarget ?? path;
+  const scrollTarget = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (scrollTarget.current !== activePath) return;
+    scrollTarget.current = null;
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [activePath]);
   const refresh = useCallback(
     () => startTransition(() => router.refresh()),
     [router],
   );
   const push = useCallback(
-    (url: string) => startTransition(() => router.push(url, { scroll: false })),
-    [router],
+    (url: string) => startTransition(() => {
+      const destination = new URL(url, window.location.origin).pathname;
+      const menuPath = destination !== path && destination.startsWith("/financeiro") ? destination : null;
+      scrollTarget.current = menuPath;
+      selectPath(menuPath);
+      router.push(url, { scroll: false });
+    }),
+    [path, router, selectPath],
   );
   const unit =
     context.units.find((u) => u.id === search.get("unidade")) ??
@@ -166,7 +189,7 @@ export function FinanceShell({
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, []);
-  const cathedralPage = path === "/financeiro/contas-a-pagar" || path === "/financeiro/fluxo-de-caixa";
+  const cathedralPage = activePath === "/financeiro/contas-a-pagar" || activePath === "/financeiro/fluxo-de-caixa";
   const links = [
     {
       label: "Visão geral",
@@ -199,7 +222,7 @@ export function FinanceShell({
       icon: Files,
       show: true,
     },
-    { label: "Contabilidade", path: "/financeiro/contabilidade", icon: BookOpenCheck, show: context.canUseAccounting },
+    { label: "Contabilidade", path: "/financeiro/contabilidade", icon: BookOpenCheck, show: !context.mobileDevice && context.canUseAccounting, desktopOnly: true },
     {
       label: "Configurações",
       path: "/financeiro/configuracoes",
@@ -208,10 +231,11 @@ export function FinanceShell({
       desktopOnly: true,
     },
   ];
+  const screen = links.find((link) => link.show && link.path === activePath)?.label;
   return (
     <FinanceThemeProvider>
       <NavigationContext.Provider
-        value={{ navigate, register, refresh, isPending, filtering, headquartersId: context.units.find(u => u.isHeadquarters)?.id }}
+        value={{ screen, capabilities: unit.capabilities, navigate, register, refresh, isPending, filtering, headquartersId: context.units.find(u => u.isHeadquarters)?.id }}
       >
         <Workspace
           className="finance"
@@ -243,7 +267,7 @@ export function FinanceShell({
                     href={financeLocation(l.path, unit.id, month)}
                     title={l.label}
                     aria-label={l.label}
-                    aria-current={path === l.path ? "page" : undefined}
+                    aria-current={activePath === l.path ? "page" : undefined}
                     onNavigate={(e) => {
                       e.preventDefault();
                       navigate(financeLocation(l.path, unit.id, month));
@@ -296,12 +320,12 @@ export function FinanceShell({
               units={context.units}
               selectedUnitId={unit.id}
               month={month}
-              transactionPeriod={path === "/financeiro/lancamentos" ? <FinanceTransactionPeriod
+              transactionPeriod={activePath === "/financeiro/lancamentos" ? <FinanceTransactionPeriod
                 month={month}
                 dateFrom={search.get("dateFrom") ?? undefined}
                 dateTo={search.get("dateTo") ?? undefined}
                 onApply={(selectedMonth, range) => {
-                  const query = new URLSearchParams(search);
+                  const query = activePath === path ? new URLSearchParams(search) : new URLSearchParams();
                   query.set("unidade", unit.id);
                   query.set("mes", selectedMonth);
                   for (const key of ["page", "transferPage", "novo", "dateFrom", "dateTo"]) query.delete(key);
@@ -309,10 +333,10 @@ export function FinanceShell({
                     query.set("dateFrom", range.dateFrom);
                     query.set("dateTo", range.dateTo);
                   }
-                  navigate(`${path}?${query}`);
+                  navigate(`${activePath}?${query}`);
                 }}
               /> : undefined}
-              onChange={(u, m) => navigate(financeLocation(path, u, m))}
+              onChange={(u, m) => navigate(financeLocation(activePath, u, m))}
             />}
             <div className="row">
               {sessionControl}
@@ -332,7 +356,7 @@ export function FinanceShell({
               </div>
             </div>
           </header>
-          {navigating && (
+          {navigating && !menuTarget && (
             <div className="finance-progress no-print" role="status">
               <span className="finance-spinner" aria-hidden="true" />
               <span className="finance-desktop-only">Atualizando financeiro…</span>
@@ -341,12 +365,12 @@ export function FinanceShell({
           )}
           <FinancePwaController hasUnsavedChanges={hasUnsavedChanges} />
           <main className="finance-main" key={unit.id} aria-busy={isPending}>
-            {children}
+            {activePath !== path && screen ? <FinanceRouteLoading screen={screen} /> : children}
           </main>
           <FinanceMobileNavigation
             financeOnly={context.financeOnly}
             items={links.filter((link) => link.show && !link.desktopOnly)}
-            pathname={path}
+            pathname={activePath}
             unitId={unit.id}
             month={month}
             navigate={navigate}

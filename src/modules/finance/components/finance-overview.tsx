@@ -11,6 +11,7 @@ import type {
 } from "../types/finance-query.types";
 import { formatMoney } from "../utils/finance-money";
 import { financeLocation } from "../utils/finance-navigation";
+import { FinanceMobileTransactionCards } from "./finance-mobile-transaction-cards";
 import { FinanceSummaryCards } from "./finance-summary-cards";
 import { FinanceCharts } from "./finance-charts";
 import { FinanceEmpty } from "./finance-empty";
@@ -49,29 +50,7 @@ function RecentTransactions({
       {items.length === 0 ? (
         <FinanceEmpty>Ainda não há lançamentos neste mês.</FinanceEmpty>
       ) : mobile ? (
-        <div className="finance-overview-recent-list">
-          {items.map((item) => (
-            <div className="finance-overview-recent-item" key={item.id}>
-              <div>
-                <strong>{item.categoryName}</strong>
-                <span className="muted">
-                  {item.personName ||
-                    item.beneficiaryName ||
-                    item.description ||
-                    "Contribuição coletiva"}
-                </span>
-                <span className="muted">
-                  {item.date.split("-").reverse().join("/")}
-                  {item.departmentName ? ` · ${item.departmentName}` : ""}
-                  {item.status === "CANCELLED" ? " · Cancelado" : ""}
-                </span>
-              </div>
-              <strong className={item.direction === "INCOME" ? "positive" : "negative"}>
-                {item.direction === "INCOME" ? "+" : "−"} {formatMoney(item.amountCents)}
-              </strong>
-            </div>
-          ))}
-        </div>
+        <FinanceMobileTransactionCards items={items} />
       ) : (
         <div className="table-scroll">
           <table>

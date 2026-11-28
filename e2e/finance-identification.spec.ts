@@ -60,7 +60,8 @@ test("manual income and expense share identity and retain congregation through c
     })
     .first()
     .click();
-  await page.getByRole("button", { name: "Corrigir", exact: true }).click();
+  await page.getByRole("button", { name: "Opções do lançamento" }).click();
+  await page.getByRole("button", { name: "Corrigir lançamento", exact: true }).click();
   await expect(
     dialog.getByRole("combobox", { name: /Identificação/ }),
   ).toHaveValue("CONGREGATION");
@@ -103,7 +104,8 @@ test("manual income and expense share identity and retain congregation through c
   await page
     .getByRole("button", { name: new RegExp(`Detalhes.*${vendor}`) })
     .click();
-  await page.getByRole("button", { name: "Corrigir", exact: true }).click();
+  await page.getByRole("button", { name: "Opções do lançamento" }).click();
+  await page.getByRole("button", { name: "Corrigir lançamento", exact: true }).click();
   await expect(dialog.getByLabel("Nome ou identificação")).toHaveValue(vendor);
   await expect(dialog.getByRole("combobox", { name: /Pago a/ })).toHaveValue(
     "ORGANIZATION",

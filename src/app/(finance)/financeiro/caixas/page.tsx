@@ -1,4 +1,4 @@
-import { FinanceSkeleton } from "@/modules/finance/components/finance-skeleton";
+import { FinanceRouteLoading } from "@/modules/finance/components/finance-shell";
 import { Suspense } from "react";
 import {
   resolveFinancePage,
@@ -24,7 +24,7 @@ async function Content({
 }
 export default function Page(props: { searchParams: FinanceSearchParams }) {
   return (
-    <Suspense fallback={<FinanceSkeleton />}>
+    <Suspense fallback={<FinanceRouteLoading screen="Caixas e contas" />}>
       <Content {...props} />
     </Suspense>
   );

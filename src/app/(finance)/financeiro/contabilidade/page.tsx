@@ -5,6 +5,8 @@ import { requireAccessContext } from "@/modules/auth/services/access-context.ser
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { financeLocation } from "@/modules/finance/utils/finance-navigation";
 import { FinanceSkeleton } from "@/modules/finance/components/finance-skeleton";
+import { FinanceDesktopAccess } from "@/modules/finance/components/finance-desktop-access";
+import { isFinanceMobileRequest } from "@/modules/finance/utils/finance-mobile-request";
 import { FinanceAccounting } from "@/modules/finance/components/finance-accounting";
 import {
   financePageMonth,
@@ -55,10 +57,23 @@ async function AccountingPage({
     />
   );
 }
+async function DesktopAccounting(props: { searchParams: FinanceSearchParams }) {
+  const mobileDevice = await isFinanceMobileRequest();
+  if (mobileDevice) await requireAccessContext(PERMISSIONS.financeAccounting);
+  return (
+    <FinanceDesktopAccess
+      title="Contabilidade"
+      message="Acesse pelo computador para consultar a Contabilidade."
+      mobileDevice={mobileDevice}
+    >
+      {!mobileDevice && <AccountingPage {...props} />}
+    </FinanceDesktopAccess>
+  );
+}
 export default function Page(props: { searchParams: FinanceSearchParams }) {
   return (
-    <Suspense fallback={<FinanceSkeleton />}>
-      <AccountingPage {...props} />
+    <Suspense fallback={<FinanceSkeleton screen="Contabilidade" />}>
+      <DesktopAccounting {...props} />
     </Suspense>
   );
 }

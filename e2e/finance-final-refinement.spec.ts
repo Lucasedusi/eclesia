@@ -102,8 +102,8 @@ test("desktop review panels are highlighted and unsaved rules prompt before chan
   await expect(dialog.getByRole("button", { name: "Salvar e continuar", exact: true })).toBeVisible();
 });
 
-test("mobile saves the draft before navigating and shows a compact update status", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 844 });
+test("saving the draft precedes selection and loading of the destination", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
   await dirtyRules(page);
   const name = `Regra de teste ${Date.now()}`;
   await page.getByLabel("Descrição do item", {exact:true}).first().fill(name);
@@ -113,19 +113,16 @@ test("mobile saves the draft before navigating and shows a compact update status
     await held;
     await route.continue();
   });
-  await page.getByRole("navigation", { name: "Navegação financeira mobile" })
-    .getByRole("link", { name: "Lançamentos", exact: true }).click();
+  const target = page.getByRole("navigation", { name: "Navegação financeira", exact: true })
+    .getByRole("link", { name: "Lançamentos", exact: true });
+  await target.click();
   const dialog = page.getByRole("dialog", { name: "Há alterações não salvas" });
   try {
-    await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(target).not.toHaveAttribute("aria-current", "page");
+    await dialog.getByRole("button", { name: "Salvar e continuar", exact: true }).click();
     await expect(dialog).toBeHidden();
-    const progress = page.locator(".finance-progress");
-    await expect(progress).toBeVisible();
-    await expect(progress).toHaveText("Atualizando", { useInnerText: true });
-    const bounds = (await progress.boundingBox())!;
-    expect(bounds.x).toBeGreaterThanOrEqual(0);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
-    await expect(progress).toHaveCSS("white-space", "nowrap");
+    await expect(target).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("status", { name: "Carregando Lançamentos" })).toBeVisible();
   } finally {
     release();
   }

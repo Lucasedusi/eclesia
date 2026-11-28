@@ -27,7 +27,8 @@ export const ReceiptActions = styled.div`
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 18px;
-  & > button { font-size: 12px; min-height: 36px; gap: 6px; }
+  & > .finance-secondary-link { min-height: 44px; line-height: 1.25; letter-spacing: normal; }
+  & > .finance-secondary-link svg { width: 17px; height: 17px; stroke-width: 2; flex-shrink: 0; }
   & + & { padding-top: 12px; border-top: 1px solid ${({ theme }) => theme.colors.border.soft}; }
 `;
 

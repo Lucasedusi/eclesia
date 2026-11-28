@@ -1,6 +1,7 @@
 import { seedLegacyGroup } from "./finance-legacy-group";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { PDFDocument } from "pdf-lib";
 
 test.beforeEach(() => {
@@ -9,7 +10,7 @@ test.beforeEach(() => {
 
 async function createEntry(page: Page) {
   const f = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
-  const name = `Pessoa Comprovante Digital ${Date.now()}`;
+  const name = `Pessoa Comprovante Digital ${randomUUID()}`;
   await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-11`);
   await page.getByRole("button", { name: "Nova entrada", exact: true }).click();
   const form = page.getByRole("dialog");
@@ -38,6 +39,11 @@ for (const mobile of [false, true]) {
     if (mobile) await page.setViewportSize({ width: 390, height: 844 });
     await details(page, name, mobile);
     await expect(page.getByRole("link", { name: "Imprimir comprovante", exact: true })).toBeVisible();
+    const print = page.getByRole("link", { name: "Imprimir comprovante", exact: true });
+    const digital = page.getByRole("button", { name: "Comprovante digital", exact: true });
+    for (const property of ["height", "padding", "border", "border-radius", "color", "background-color", "gap", "font-size", "font-weight", "line-height", "letter-spacing"]) {
+      await expect(digital).toHaveCSS(property, await print.evaluate((el, key) => getComputedStyle(el).getPropertyValue(key), property));
+    }
     await page.getByRole("button", { name: "Comprovante digital", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Comprovante digital", exact: true });
     await expect(dialog).toBeVisible();
@@ -92,7 +98,8 @@ test("correction and cancellation invalidate previously shared links", async ({ 
   await page.getByRole("button", { name: "Comprovante digital", exact: true }).click();
   const oldUrl = (await page.getByRole("link", { name: "Visualizar comprovante" }).getAttribute("href"))!;
   await page.getByRole("button", { name: "Voltar aos detalhes" }).click();
-  await page.getByRole("button", { name: "Corrigir", exact: true }).click();
+  await page.getByRole("button", { name: "Opções do lançamento" }).click();
+  await page.getByRole("button", { name: "Corrigir lançamento", exact: true }).click();
   await page.getByRole("dialog").getByLabel("Valor (R$)", { exact: true }).fill("125,00");
   await page.getByLabel("Justificativa da correção").fill("Conferência fictícia de teste");
   await page.getByRole("button", { name: "Salvar correção" }).click();
@@ -106,6 +113,7 @@ test("correction and cancellation invalidate previously shared links", async ({ 
   const newUrl = (await page.getByRole("link", { name: "Visualizar comprovante" }).getAttribute("href"))!;
   expect((await anon.get(newUrl)).status()).toBe(200);
   await page.getByRole("button", { name: "Voltar aos detalhes" }).click();
+  await page.getByRole("button", { name: "Opções do lançamento" }).click();
   await page.getByRole("button", { name: "Cancelar lançamento", exact: true }).click();
   await page.getByLabel("Justificativa", { exact: true }).fill("Cancelamento fictício de teste");
   await page.getByRole("button", { name: "Confirmar cancelamento" }).click();

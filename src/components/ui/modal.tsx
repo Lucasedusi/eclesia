@@ -36,6 +36,7 @@ type ModalProps = {
   size?: ModalSize;
   className?: string;
   busy?: boolean;
+  headerActions?: ReactNode;
   headerShadowOnScroll?: boolean;
 };
 
@@ -50,6 +51,7 @@ export function Modal({
   size = "md",
   className,
   busy = false,
+  headerActions,
   headerShadowOnScroll = false,
 }: ModalProps) {
   const [bodyScrolled, setBodyScrolled] = useState(false);
@@ -167,6 +169,7 @@ export function Modal({
           <S.CloseButton type="button" onClick={onClose} aria-label="Fechar modal" disabled={busy}>
             <X />
           </S.CloseButton>
+          {headerActions}
         </S.Header>
 
         {children && <S.Body onScroll={headerShadowOnScroll ? (event) => setBodyScrolled(event.currentTarget.scrollTop > 4) : undefined}>{children}</S.Body>}

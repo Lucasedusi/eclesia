@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { canManagePayables } from "@/modules/finance/utils/finance-payables";
 import { Suspense } from "react";
 import { isFinanceMobileRequest } from "@/modules/finance/utils/finance-mobile-request";
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import {
   requireFinanceContext,
   listFinanceUnits,
@@ -11,7 +11,7 @@ import {
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { FinanceShell } from "@/modules/finance/components/finance-shell";
 import { todayLocal } from "@/modules/finance/utils/finance-period";
-import Loading from "./loading";
+import { FinanceEntrySkeleton } from "@/modules/finance/components/finance-entry-skeleton";
 export const metadata: Metadata = {
   title: "Financeiro | Eclesias",
   manifest: "/financeiro.webmanifest",
@@ -25,7 +25,6 @@ export const metadata: Metadata = {
     title: "Financeiro",
   },
 };
-export const viewport: Viewport = { themeColor: "#0B3D32" };
 async function AuthenticatedFinance({
   children,
 }: {
@@ -74,7 +73,7 @@ async function AuthenticatedFinance({
 }
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<FinanceEntrySkeleton />}>
       <AuthenticatedFinance>{children}</AuthenticatedFinance>
     </Suspense>
   );

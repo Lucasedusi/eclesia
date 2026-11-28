@@ -7,7 +7,7 @@ import { FinanceDateField } from "./finance-date-field";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { financeFiltersSchema } from "../validations/finance-query.schemas";
-import { formatFinanceDateRange, formatFinanceMonth, recentFinanceRange, todayLocal } from "../utils/finance-period";
+import { formatFinanceDateRange, recentFinanceRange, todayLocal } from "../utils/finance-period";
 
 type PeriodMode = "MONTH" | "3" | "7" | "CUSTOM";
 
@@ -21,7 +21,7 @@ export function FinanceTransactionPeriod({ month, dateFrom, dateTo, onApply }: {
   const [mode, setMode] = useState<PeriodMode>("MONTH");
   const [selectedMonth, setSelectedMonth] = useState(month);
   const [range, setRange] = useState<FinanceDateRange>({ dateFrom: "", dateTo: "" });
-  const label = dateFrom && dateTo ? formatFinanceDateRange(dateFrom, dateTo) : formatFinanceMonth(month, true);
+  const label = dateFrom && dateTo ? formatFinanceDateRange(dateFrom, dateTo) : month.split("-").reverse().join("/");
   const valid = financeFiltersSchema.safeParse({ month: selectedMonth, ...(mode === "MONTH" ? {} : range) }).success;
 
   function selectMode(next: PeriodMode) {
@@ -33,13 +33,13 @@ export function FinanceTransactionPeriod({ month, dateFrom, dateTo, onApply }: {
     <>
       <div className="finance-transaction-period">
         <span className="finance-period-label">Período</span>
-        <button type="button" className="finance-period-trigger" aria-label={`Período: ${label}`} onClick={() => {
+        <button type="button" className="finance-period-trigger" data-range={dateFrom && dateTo ? true : undefined} aria-label={`Período: ${label}`} onClick={() => {
           setSelectedMonth(month);
           setRange({ dateFrom: dateFrom ?? todayLocal(), dateTo: dateTo ?? todayLocal() });
           setMode(dateFrom && dateTo ? "CUSTOM" : "MONTH");
           setOpen(true);
         }}>
-          <span>{label}</span><CalendarDays size={16} aria-hidden="true" />
+          <span>{label}</span><CalendarDays size={18} aria-hidden="true" />
         </button>
       </div>
       {open && (

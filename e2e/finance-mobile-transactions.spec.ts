@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { seedLegacyGroup } from "./finance-legacy-group";
+
+// Loading-state tests hold navigation requests with page.route.
+test.use({ serviceWorkers: "block" });
 
 test.beforeEach(() => {
   test.skip(
@@ -9,6 +13,7 @@ test.beforeEach(() => {
 });
 
 function fixture(): {
+  unitId: string;
   headquartersId: string;
   boxes: Record<string, { cash: string; bank: string }>;
 } {
@@ -31,16 +36,21 @@ test("mobile transaction cards share filters, totals and details with the deskto
   await expect(cards.getByText("Oferta de culto").first()).toBeVisible();
   await expect(page.getByText("Entradas filtradas")).toBeHidden();
   for (const card of await cards.getByRole("button").all()) {
-    await expect(card.locator("time")).toHaveText(/\d{2}\/\d{2}\/\d{4}/);
-    await expect(card.locator(".finance-payment-badge")).toBeVisible();
-    await expect(card.locator(".finance-payment-badge svg")).toBeVisible();
+    await expect(card).toHaveCSS("padding", "20px");
+    await expect(card.locator(".finance-transaction-direction")).toHaveCSS("border-radius", "8px");
+    await expect(card.locator("time")).toHaveText(/^\d{1,2} [A-Z][a-z]{2}$/);
+    await expect(card.locator(".finance-payment-badge")).toHaveCount(0);
+    const icon = (await card.locator(".finance-transaction-direction svg").boundingBox())!;
+    const category = (await card.locator(".finance-mobile-transaction-main > strong").boundingBox())!;
+    const description = (await card.locator(".finance-mobile-transaction-main > span").boundingBox())!;
     const amount = (await card.locator(".finance-mobile-transaction-side > strong").boundingBox())!;
-    const badge = (await card.locator(".finance-payment-badge").boundingBox())!;
     const date = (await card.locator("time").boundingBox())!;
-    expect(amount.x).toBeGreaterThan(date.x);
-    expect(amount.y).toBeCloseTo(date.y, 0);
-    expect(badge.y).toBeGreaterThan(amount.y + amount.height);
-    expect(badge.x + badge.width).toBeCloseTo(amount.x + amount.width, 0);
+    expect(icon.x + icon.width).toBeLessThan(category.x);
+    expect(category.x + category.width).toBeLessThan(amount.x);
+    expect(category.y).toBeCloseTo(amount.y, 0);
+    expect(description.y).toBeCloseTo(date.y, 0);
+    expect(date.y).toBeGreaterThan(amount.y + amount.height);
+    expect(date.x + date.width).toBeCloseTo(amount.x + amount.width, 0);
   }
 
   await cards.getByRole("button", { name: /Oferta de culto/ }).first().click();
@@ -81,7 +91,8 @@ test("mobile transfers stay separate from entry and expense totals", async ({
     `/financeiro/lancamentos?unidade=${f.headquartersId}&mes=2026-10`,
   );
   await expect(page.getByRole("button", { name: "Transferir", exact: true })).toBeVisible();
-  const totals = page.locator(".finance-filter-totals:visible");
+  const totals = page.locator(".finance-filter-totals");
+  await expect(totals).toBeHidden();
   const before = await totals.textContent();
   await page.getByRole("button", { name: "Transferir", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -131,4 +142,76 @@ test("mobile search preserves the list height and text entered while results loa
   await expect(results).toContainText("Nenhum lançamento encontrado");
   await expect(search).toBeFocused();
   await expect(search).toHaveValue("próxima consulta");
+});
+
+test("mobile pagination keeps loading feedback in view at the end of the list", async ({ page }) => {
+  const name = `Paginação mobile ${Date.now()}`;
+  for (let group = 0; group < 11; group++) await seedLegacyGroup(name, "2026-10-12");
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto(`/financeiro/lancamentos?unidade=${fixture().unitId}&mes=2026-10&search=${encodeURIComponent(name)}`);
+  const results = page.locator(".finance-list-results");
+  const pager = page.locator(".finance-pagination");
+  const status = pager.getByRole("status");
+  await expect(results.getByRole("listitem")).toHaveCount(20);
+
+  for (const target of [2, 1]) {
+    const button = pager.getByRole("button", { name: target === 2 ? "Próxima página" : "Página anterior" });
+    await button.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const height = (await results.boundingBox())!.height;
+    await expect(status).toBeInViewport();
+    const hold = Promise.withResolvers<void>();
+    await page.route(url => url.searchParams.get("page") === String(target), async route => {
+      await hold.promise;
+      await route.continue();
+    }, { times: 1 });
+    await button.click();
+    try {
+      await expect(status).toHaveText(`Carregando página ${target}…`);
+      await expect(status).toBeInViewport();
+      await expect(button).toBeDisabled();
+      const lastRow = results.locator(".finance-skeleton-block").last();
+      await expect(lastRow).toBeInViewport();
+      const bottom = (await lastRow.boundingBox())!;
+      const list = (await results.boundingBox())!;
+      expect(list.height).toBe(height);
+      expect(bottom.y + bottom.height).toBeCloseTo(list.y + list.height, 0);
+    } finally {
+      hold.resolve();
+    }
+    await expect(status).toContainText(`Página ${target} de 2`);
+    await expect(results.getByRole("listitem")).toHaveCount(target === 2 ? 2 : 20);
+  }
+});
+
+test("movement tabs immediately select the latest choice while results load", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto(`/financeiro/lancamentos?unidade=${fixture().headquartersId}&mes=2026-10`);
+  const tabs = page.getByRole("group", { name: "Filtrar movimento" });
+  const income = tabs.getByRole("button", { name: "Entradas" });
+  const expense = tabs.getByRole("button", { name: "Saídas" });
+  const results = page.locator(".finance-list-results");
+  await expect(results.getByRole("listitem").first()).toBeVisible();
+  const first = Promise.withResolvers<void>();
+  const last = Promise.withResolvers<void>();
+  await page.route(url => url.searchParams.has("direction"), async route => {
+    const direction = new URL(route.request().url()).searchParams.get("direction");
+    await (direction === "INCOME" ? first.promise : last.promise);
+    await route.continue();
+  });
+  try {
+    await income.click();
+    await expect(income).toHaveAttribute("aria-pressed", "true");
+    await expect(results.getByRole("status", { name: "Buscando lançamentos" })).toBeVisible();
+    await expense.click();
+    await expect(expense).toHaveAttribute("aria-pressed", "true");
+    await expect(income).toHaveAttribute("aria-pressed", "false");
+    last.resolve();
+    await expect(page).toHaveURL(/direction=EXPENSE/);
+  } finally {
+    last.resolve();
+    first.resolve();
+  }
+  await expect(results).toHaveAttribute("aria-busy", "false");
+  await expect(expense).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/direction=EXPENSE/);
 });

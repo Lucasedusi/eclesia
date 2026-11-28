@@ -125,76 +125,23 @@ export function FinanceTransactionsWorkspace({
             )}
           </div>
         }
-        detailActions={(t, close) =>
-          t.status !== "CANCELLED" ? (
-            <div className="finance-detail-actions">
-              {capabilities.update && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    close();
-                    setEntry({ direction: t.direction, transaction: t });
-                  }}
-                >
-                  <Pencil size={15} />
-                  Corrigir
-                </Button>
-              )}
-              {capabilities.cancel && (
-                <>
-                  <Button
-                    variant="danger"
-                    className="finance-desktop-only"
-                    onClick={() => {
-                      close();
-                      setCancel({
-                        id: t.id,
-                        revision: t.revision,
-                        kind: "CANCEL_TRANSACTION",
-                      });
-                    }}
-                  >
-                    Cancelar lançamento
-                  </Button>
-                  <Button
-                    variant="danger"
-                    className="finance-mobile-only"
-                    onClick={() => {
-                      close();
-                      setCancel({
-                        id: t.id,
-                        revision: t.revision,
-                        kind: "CANCEL_TRANSACTION",
-                        attendance: t.attendanceId && t.attendanceRevision != null
-                          ? { id: t.attendanceId, revision: t.attendanceRevision }
-                          : undefined,
-                      });
-                    }}
-                  >
-                    <X size={17} aria-hidden="true" />
-                    Cancelar
-                  </Button>
-                  {t.attendanceId && (
-                    <Button
-                      variant="outline"
-                      className="finance-desktop-only"
-                      onClick={() => {
-                        close();
-                        setCancel({
-                          id: t.attendanceId!,
-                          revision: t.attendanceRevision!,
-                          kind: "CANCEL_ATTENDANCE",
-                        });
-                      }}
-                    >
-                      Cancelar atendimento
-                    </Button>
-                  )}
-                </>
-              )}
-            </div>
-          ) : undefined
-        }
+        detailActions={(t) => {
+          if (t.status === "CANCELLED") return {};
+          const attendance = t.attendanceId && t.attendanceRevision != null
+            ? { id: t.attendanceId, revision: t.attendanceRevision }
+            : undefined;
+          return {
+            correct: capabilities.update ? () => {
+              setEntry({ direction: t.direction, transaction: t });
+            } : undefined,
+            cancel: capabilities.cancel ? (chooseScope) => {
+              setCancel({ id: t.id, revision: t.revision, kind: "CANCEL_TRANSACTION", attendance: chooseScope ? attendance : undefined });
+            } : undefined,
+            cancelAttendance: capabilities.cancel && attendance ? () => {
+              setCancel({ ...attendance, kind: "CANCEL_ATTENDANCE" });
+            } : undefined,
+          };
+        }}
       />
       {transfers.items.length > 0 && (
         <details className="card finance-transfers">
