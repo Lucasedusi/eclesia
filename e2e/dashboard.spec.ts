@@ -33,7 +33,14 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   expect(cards.map(card => card.y)).toEqual(cards.map(() => cards[0].y));
   expect(left.y).toBe(right.y);
   expect(left.x).toBeCloseTo(cards[0].x, 0);
-  expect(cards[0].width).toBeCloseTo(cards[1].width * 2, -1);
+  expect(left.width / (left.width + right.width)).toBeCloseTo(0.6, 3);
+  expect(cards[1].width).toBeCloseTo(cards[2].width, 0);
+  for (const card of await main.getByRole("article").all()) {
+    await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(card).toHaveCSS("background-image", "none");
+  }
+  await expect(roles).toHaveCSS("background-color", "rgb(245, 241, 251)");
+  await expect(genders.getByRole("definition").first()).not.toHaveCSS("color", "rgb(255, 255, 255)");
   expect(left.width).toBeCloseTo(cards[0].width, 0);
   expect(right.x).toBeCloseTo(cards[1].x, 0);
   expect(right.x + right.width).toBeCloseTo(cards[2].x + cards[2].width, 0);

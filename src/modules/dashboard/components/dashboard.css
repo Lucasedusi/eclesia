@@ -189,8 +189,12 @@
 }
 
 @media (min-width: 1024px) {
-  .church-dashboard .app-skeleton-dashboard-stats, .church-dashboard .app-skeleton-dashboard-grid {
-    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); column-gap: 18px;
+  .church-dashboard .app-skeleton-dashboard-stats, .church-dashboard .app-skeleton-dashboard-grid,
+  .church-dashboard-grid[data-organization="true"] {
+    --dashboard-column-gap: clamp(12px, 1.7cqi, 24px);
+    column-gap: var(--dashboard-column-gap);
+    /* The two small KPIs share the right 40%, including the gap between them. */
+    grid-template-columns: calc(60% - var(--dashboard-column-gap) * .6) repeat(2, minmax(0, 1fr));
   }
   .church-dashboard .app-skeleton-stat { height: 138px; }
   .church-dashboard .app-skeleton-chart:last-child { grid-column: span 2; }
@@ -200,7 +204,6 @@
   .church-dashboard .church-dashboard-heading { margin-bottom: 18px; }
   .church-dashboard-heading h1 { font-size: clamp(24px, 2cqi, 32px); letter-spacing: -.04em; }
   .church-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
-  .church-dashboard-grid[data-organization="true"] { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); }
   .church-dashboard-panel, .church-dashboard-metric {
     background: var(--card);
     border: 1px solid var(--border-soft);
@@ -211,21 +214,19 @@
   .church-dashboard-metric-value { font-size: clamp(30px, 3cqi, 42px); font-weight: 600; }
   .church-dashboard-metric .church-dashboard-icon { width: 44px; border-radius: 13px; }
   .church-dashboard-metric .church-dashboard-icon svg { width: 25px; }
-  .church-dashboard-members {
-    color: white; border-color: transparent;
-    background: radial-gradient(ellipse at 100% 110%, #5169b0 0%, transparent 58%), linear-gradient(108deg, #182e55, #354c92);
-  }
-  .church-dashboard-members h2 { color: #e0e9fb; }
-  .church-dashboard-members .church-dashboard-metric-value { margin-top: 4px; font-size: clamp(40px, 4.2cqi, 56px); letter-spacing: -.05em; }
+  .church-dashboard-members { color: var(--text-body); }
+  .church-dashboard-members h2 { color: var(--text-muted); }
+  .church-dashboard-members .church-dashboard-icon { background: var(--eclesia-primary-soft); color: var(--eclesia-primary); }
+  .church-dashboard-members .church-dashboard-metric-value { margin-top: 4px; color: var(--eclesia-primary-hover); font-size: clamp(40px, 4.2cqi, 56px); letter-spacing: -.05em; }
   .church-dashboard-member-composition { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; }
   .church-dashboard-member-composition > div { display: flex; align-items: baseline; gap: 6px; font-size: 13px; }
-  .church-dashboard-member-composition dt { color: #dbe5fc; }
+  .church-dashboard-member-composition dt { color: var(--text-muted); }
   .church-dashboard-member-composition dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
   @container church-dashboard (max-width: 740px) {
-    .church-dashboard-unit { gap: 5px; padding-inline: 10px; }
-    .church-dashboard-metric h2 { font-size: 13px; overflow-wrap: anywhere; }
-    .church-dashboard-metric .church-dashboard-icon { width: 28px; height: 28px; border-radius: 8px; }
-    .church-dashboard-metric .church-dashboard-icon svg { width: 18px; height: 18px; }
+    .church-dashboard-unit { gap: 2px; padding-inline: 6px; }
+    .church-dashboard-metric h2 { font-size: 12px; overflow-wrap: anywhere; }
+    .church-dashboard-metric .church-dashboard-icon { width: 18px; height: 18px; border-radius: 5px; }
+    .church-dashboard-metric .church-dashboard-icon svg { width: 15px; height: 15px; }
   }
 
   .church-dashboard-panel { padding: clamp(18px, 1.65cqi, 26px); }
@@ -270,6 +271,7 @@
   }
   [data-series="organization"] .church-dashboard-column-track strong { grid-area: 1 / 2; min-width: 3ch; text-align: end; }
   [data-series="organization"] [data-leading] .church-dashboard-column-track i { background: #4966ab; }
+  .church-dashboard-rank-panel[data-series="roles"] { background: #f5f1fb; border-color: #e7dff1; }
   [data-series="roles"] .church-dashboard-section-header h2 svg { color: #8062a9; }
   [data-series="roles"] .church-dashboard-plot { flex: 1; min-height: 0; display: flex; padding-top: 20px; }
   [data-series="roles"] .church-dashboard-columns {
