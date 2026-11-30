@@ -35,12 +35,18 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   expect(left.x).toBeCloseTo(cards[0].x, 0);
   expect(left.width / (left.width + right.width)).toBeCloseTo(0.6, 3);
   expect(cards[1].width).toBeCloseTo(cards[2].width, 0);
-  for (const card of await main.getByRole("article").all()) {
+  await expect(genders).toHaveCSS("background-image", /linear-gradient\(108deg, rgb\(24, 46, 85\), rgb\(53, 76, 146\)\)/);
+  await expect(genders.getByRole("definition").first()).toHaveCSS("color", "rgb(255, 255, 255)");
+  for (const card of await main.getByRole("article", { name: /^(Regionais|Congregações)$/ }).all()) {
     await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(card).toHaveCSS("background-image", "none");
   }
-  await expect(roles).toHaveCSS("background-color", "rgb(245, 241, 251)");
-  await expect(genders.getByRole("definition").first()).not.toHaveCSS("color", "rgb(255, 255, 255)");
+  for (const panel of await main.locator(".church-dashboard-metric:visible, .church-dashboard-panel:visible").all()) {
+    await expect(panel).toHaveCSS("border-width", "0px");
+  }
+  const roleIcon = roles.getByRole("heading").locator("svg");
+  await expect(roleIcon).toHaveCSS("color", "rgb(65, 91, 165)");
+  await expect(roles.locator(".church-dashboard-column-track i").first()).toHaveCSS("background-image", /rgb\(65, 91, 165\)/);
   expect(left.width).toBeCloseTo(cards[0].width, 0);
   expect(right.x).toBeCloseTo(cards[1].x, 0);
   expect(right.x + right.width).toBeCloseTo(cards[2].x + cards[2].width, 0);
