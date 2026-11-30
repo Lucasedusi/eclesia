@@ -90,6 +90,7 @@ if (command === 'setup') {
   });
   query += `insert into public.member_sensitive_identity(member_id,church_id,cpf,rg,issuing_agency) values ('${ids.members[0]}','${ids.churches[0]}','00000000191','RG-TESTE','SSP'); insert into public.member_pastoral_notes(member_id,church_id,notes) values ('${ids.members[0]}','${ids.churches[0]}','SEGREDO_PASTORAL_NUNCA_EXPORTAR'); insert into public.member_roles(church_id,member_id,role_id,status,start_date,title_variant) values ('${ids.churches[0]}','${ids.members[0]}','${ids.role}','ACTIVE','2020-01-01','AUTO');`;
   if (dashboard) {
+    query += `update public.members set gender=null where church_id='${ids.churches[0]}' and id='${ids.members[28]}';`;
     for (const [index, memberId] of ids.members.slice(26, 32).entries()) {
       const roleId = randomUUID();
       query += `insert into public.roles(id,church_id,name) values ('${roleId}','${ids.churches[0]}','Cargo de Teste ${index + 1}');

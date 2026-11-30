@@ -69,6 +69,9 @@
 .church-dashboard-genders .male { --group-color: var(--eclesia-primary); }
 .church-dashboard-genders .female { --group-color: var(--dashboard-violet); }
 .church-dashboard-genders .unknown { --group-color: var(--text-soft); }
+@media (min-width: 1024px) {
+  .church-dashboard-genders .unknown { display: none; }
+}
 @container gender-card (max-width: 200px) {
   .church-dashboard-breakdown { --gender-icon-size: 26px; column-gap: 10px; }
 }

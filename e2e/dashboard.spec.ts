@@ -16,7 +16,8 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   await expect(main.getByRole("article")).toHaveCount(4);
   const genders = main.getByRole("article", { name: "Membros por sexo" });
   await expect(genders.getByRole("term")).toHaveText(["Masculino", "Feminino"]);
-  await expect(genders.getByRole("definition")).toHaveText(["0", "29"]);
+  await expect(genders.getByRole("definition")).toHaveText(["0", "28"]);
+  await expect(genders.locator(".church-dashboard-distribution .unknown")).toBeHidden();
   const ranking = main.getByRole("region", { name: "Membros por congregação" });
   const roles = main.getByRole("region", { name: "Membros por cargo" });
   const bounds = async (name: string, role: "article" | "region") => {
@@ -59,6 +60,10 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
 test("aniversariantes abrem em Dia e o período atualiza no celular", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/");
+  const genders = page.getByRole("article", { name: "Membros por sexo" });
+  await expect(genders.getByRole("term")).toHaveText(["Masculino", "Feminino", "Não informado"]);
+  await expect(genders.getByRole("definition")).toHaveText(["0", "28", "1"]);
+  await expect(genders.locator(".church-dashboard-distribution .unknown")).toBeVisible();
   const select = page.getByRole("combobox", { name: "Período dos aniversariantes" });
   const rows = page.getByRole("table", { name: "Aniversariantes do período" }).getByRole("row");
   const group = page.getByRole("group", { name: "Exibir ranking por" });
