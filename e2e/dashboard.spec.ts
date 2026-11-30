@@ -13,8 +13,9 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   await expect(main.getByRole("article", { name: "Total de membros" })).toContainText("29");
   await expect(main.getByRole("article", { name: "Regionais" })).toContainText("2");
   await expect(main.getByRole("article", { name: "Congregações" })).toContainText("13");
-  await expect(main.getByRole("article")).toHaveCount(4);
-  const genders = main.getByRole("article", { name: "Membros por sexo" });
+  await expect(main.getByRole("article")).toHaveCount(3);
+  await expect(main.getByRole("heading", { name: "Visão geral" })).toBeVisible();
+  const genders = main.getByRole("article", { name: "Total de membros" });
   await expect(genders.getByRole("term")).toHaveText(["Masculino", "Feminino"]);
   await expect(genders.getByRole("definition")).toHaveText(["0", "28"]);
   await expect(genders.locator(".church-dashboard-distribution .unknown")).toBeHidden();
@@ -27,14 +28,16 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   };
   const left = await bounds("Membros por congregação", "region");
   const right = await bounds("Membros por cargo", "region");
-  const cards = await Promise.all(["Total de membros", "Membros por sexo", "Regionais", "Congregações"]
+  const cards = await Promise.all(["Total de membros", "Regionais", "Congregações"]
     .map(name => bounds(name, "article")));
   expect(cards.map(card => card.y)).toEqual(cards.map(() => cards[0].y));
   expect(left.y).toBe(right.y);
   expect(left.x).toBeCloseTo(cards[0].x, 0);
-  expect(left.x + left.width).toBeCloseTo(cards[1].x + cards[1].width, 0);
-  expect(right.x).toBeCloseTo(cards[2].x, 0);
-  expect(right.x + right.width).toBeCloseTo(cards[3].x + cards[3].width, 0);
+  expect(cards[0].width).toBeCloseTo(cards[1].width * 2, -1);
+  expect(left.width).toBeCloseTo(right.width * 1.5, -1);
+  expect(right.x + right.width).toBeCloseTo(cards[2].x + cards[2].width, 0);
+  const bar = (await ranking.locator(".church-dashboard-column-track i").first().boundingBox())!;
+  expect(bar.width).toBeGreaterThan(left.width * 0.4);
   await expect(ranking.getByRole("listitem")).toHaveCount(3);
   await expect(ranking.getByRole("listitem").first()).toContainText("Congregação de Teste 1");
   await expect(ranking.getByRole("listitem").first().getByText("23", { exact: true })).toBeVisible();
@@ -55,6 +58,10 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   await expect(dialog).toContainText("Diácono");
   await dialog.getByRole("button", { name: "Fechar modal" }).click();
   await expect(regions).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(main.getByRole("article")).toHaveCount(3);
+  await expect(main.getByRole("article", { name: "Congregações" }).getByRole("heading")).toBeVisible();
+  expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test("aniversariantes abrem em Dia e o período atualiza no celular", async ({ page }) => {
@@ -107,9 +114,9 @@ for (const role of ["congregation", "localTreasurer", "localViewer"]) {
     try {
       await page.goto("/?scope=CHURCH&congregationId=outra");
       const main = page.getByRole("main");
-      await expect(main.getByRole("article")).toHaveCount(2);
+      await expect(main.getByRole("article")).toHaveCount(1);
       await expect(main.getByRole("article", { name: "Total de membros" })).toContainText("23");
-      await expect(main.getByRole("article", { name: "Membros por sexo" }).getByRole("definition")).toHaveText(["0", "23"]);
+      await expect(main.getByRole("article", { name: "Total de membros" }).getByRole("definition")).toHaveText(["0", "23"]);
       await expect(main.getByRole("heading", { name: "Membros por cargo" })).toBeVisible();
       const columns = main.getByRole("region", { name: "Gráfico de colunas" }).getByRole("listitem");
       await expect(columns).toHaveCount(1);

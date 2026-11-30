@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowRight, ChartColumnDecreasing, ContactRound } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { rankingPreview, type RankingRow } from "../dashboard";
@@ -31,19 +31,19 @@ function RankingPanel({ view, rows, controls, footer, mobileActive }: {
   const title = titles[view];
   const Icon = byRole ? ContactRound : ChartColumnDecreasing;
   const hasMore = full.length > top.length;
-  return <section className="church-dashboard-panel church-dashboard-rank-panel" data-mobile-active={mobileActive} aria-label={title}>
+  return <section className="church-dashboard-panel church-dashboard-rank-panel" data-series={byRole ? "roles" : "organization"} data-mobile-active={mobileActive} aria-label={title}>
     <div className="church-dashboard-section-header">
       <h2><Icon aria-hidden size={19} />{title}</h2>
       {controls}
     </div>
     {top.length === 0 ? <p className="church-dashboard-empty">
       {byRole ? "Nenhum membro com cargo ativo." : "Nenhum membro vinculado neste ranking."}
-    </p> : <div className="church-dashboard-plot" tabIndex={0} role="region" aria-label="Gráfico de colunas">
-      <ol className="church-dashboard-columns" aria-label={title} style={{ minWidth: `calc(${top.length} * var(--dashboard-column-min))` }}>
-        {top.map(row => <li key={row.id} title={`${row.name} · ${format(row.count)}`}>
+    </p> : <div className="church-dashboard-plot" tabIndex={0} role="region" aria-label={byRole ? "Gráfico de colunas" : "Ranking por número de membros"}>
+      <ol className="church-dashboard-columns" aria-label={title} style={{ "--column-count": top.length } as CSSProperties}>
+        {top.map(row => <li key={row.id} data-leading={row.count === top[0].count || undefined} style={{ "--share": `${100 * row.count / top[0].count}%` } as CSSProperties} title={`${row.name} · ${format(row.count)}`}>
           <div className="church-dashboard-column-track">
             <strong>{format(row.count)}</strong>
-            <i aria-hidden style={{ height: `${100 * row.count / top[0].count}%` }} />
+            <i aria-hidden />
           </div>
           <span>{row.name}</span>
         </li>)}

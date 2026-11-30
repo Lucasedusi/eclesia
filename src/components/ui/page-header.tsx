@@ -4,7 +4,7 @@ import { ReactNode } from "react";
 import * as S from "./page-header.styles";
 
 type PageHeaderProps = {
-  title: string;
+  title: ReactNode;
   subtitle?: string;
   badge?: string;
   action?: ReactNode;

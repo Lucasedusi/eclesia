@@ -30,7 +30,7 @@ export async function DashboardBirthdays({ context, searchParams }: {
   const period = dashboardPeriod(query.period);
   const page = pageNumber.parse(query.page);
   const filters = birthdayFiltersSchema.parse({ period });
-  const { ranges, label } = birthdayCalendar(filters);
+  const { ranges, label, today } = birthdayCalendar(filters);
   const start = (page - 1) * BIRTHDAY_PAGE_SIZE;
   const result = await createClient()
     .then(client => readBirthdayBatch(client, context, filters, ranges, start, start + BIRTHDAY_PAGE_SIZE - 1, "dashboard"))
@@ -58,8 +58,10 @@ export async function DashboardBirthdays({ context, searchParams }: {
                 aria-label={`${mmdd.slice(2)} de ${month.toLowerCase()}`}>
                 <b>{mmdd.slice(2)}</b><span>{month.slice(0, 3)}</span>
               </time></td>
-              <td>{row.full_name.toLocaleUpperCase("pt-BR")}</td>{showCongregation && <td>{row.congregations?.name ?? "—"}</td>}
-              {showContact && <td>{contact && row.whatsapp
+              <td>{row.full_name.toLocaleUpperCase("pt-BR")}
+                {period === "month" && Number(mmdd) === today && <span className="church-dashboard-today">Hoje</span>}
+              </td>{showCongregation && <td>{row.congregations?.name ?? "—"}</td>}
+              {showContact && <td className="church-dashboard-contact">{contact && row.whatsapp
                 ? <a className="church-dashboard-whatsapp" href={contact} target="_blank" rel="noopener noreferrer"
                     aria-label={`Abrir WhatsApp de ${row.full_name}`}>
                     <MessageCircle aria-hidden size={18} /><span>{formatBrazilPhone(row.whatsapp)}</span>

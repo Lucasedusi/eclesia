@@ -37,8 +37,8 @@ export function birthdayCalendar(filters: BirthdayFilters, now = new Date()) {
   const ranges: BirthdayRange[] = [];
   let label = "Ano inteiro";
 
+  const today = currentMonth * 100 + part("day");
   if (filters.period === "today") {
-    const today = currentMonth * 100 + part("day");
     ranges.push([today, today]);
     label = new Intl.DateTimeFormat("pt-BR", { timeZone, dateStyle: "long" }).format(now);
   } else if (filters.period === "month") {
@@ -59,7 +59,7 @@ export function birthdayCalendar(filters: BirthdayFilters, now = new Date()) {
     const display = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
     label = `${display.format(sunday)} a ${display.format(date)}`;
   }
-  return { month, ranges, label };
+  return { month, ranges, label, today };
 }
 
 export function birthdayHref(filters: BirthdayFilters, page = 1) {

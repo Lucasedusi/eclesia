@@ -1,11 +1,12 @@
+import type { ReactNode } from "react";
 import { Church, CircleHelp, Network, UsersRound, type LucideIcon } from "lucide-react";
 import type { DashboardSummary } from "../services/dashboard.service";
 
-function Metric({ label, count, icon: Icon, color, featured = false }: {
-  label: string; count: number; icon: LucideIcon; color?: string; featured?: boolean;
+function Metric({ label, count, icon: Icon, color, children }: {
+  label: string; count: number; icon: LucideIcon; color?: string; children?: ReactNode;
 }) {
-  return <article className={`church-dashboard-metric church-dashboard-unit${featured ? " church-dashboard-members" : ""}`} aria-label={label}>
-    <div><h2>{label}</h2><strong className="church-dashboard-metric-value">{count.toLocaleString("pt-BR")}</strong></div>
+  return <article className={`church-dashboard-metric church-dashboard-unit${children ? " church-dashboard-members" : ""}`} aria-label={label}>
+    <div><h2>{label}</h2><strong className="church-dashboard-metric-value">{count.toLocaleString("pt-BR")}</strong>{children}</div>
     <span className={`church-dashboard-icon ${color ?? ""}`}><Icon size={34} strokeWidth={1.65} aria-hidden /></span>
   </article>;
 }
@@ -27,7 +28,12 @@ export function DashboardCards({ summary }: { summary: DashboardSummary }) {
     ...(unknown > 0 ? [{ label: "Não informado", color: "unknown", count: unknown, icon: <CircleHelp aria-hidden /> }] : []),
   ];
   return <>
-    <Metric label="Total de membros" count={summary.total} icon={UsersRound} featured />
+    <Metric label="Total de membros" count={summary.total} icon={UsersRound}>
+      <dl className="church-dashboard-member-composition" aria-label="Membros por sexo">
+        <div><dt>Masculino</dt><dd>{summary.male.toLocaleString("pt-BR")}</dd></div>
+        <div><dt>Feminino</dt><dd>{summary.female.toLocaleString("pt-BR")}</dd></div>
+      </dl>
+    </Metric>
     <article className="church-dashboard-metric church-dashboard-genders" aria-label="Membros por sexo">
       <dl className="church-dashboard-breakdown">{groups.map(({ label, count, color, icon }) => <div key={color} className={color}>
         <dt>{icon}{label}</dt>
