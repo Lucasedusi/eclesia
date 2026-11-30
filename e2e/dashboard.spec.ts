@@ -34,8 +34,21 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   expect(left.y).toBe(right.y);
   expect(left.x).toBeCloseTo(cards[0].x, 0);
   expect(cards[0].width).toBeCloseTo(cards[1].width * 2, -1);
-  expect(left.width).toBeCloseTo(right.width * 1.5, -1);
+  expect(left.width).toBeCloseTo(cards[0].width, 0);
+  expect(right.x).toBeCloseTo(cards[1].x, 0);
   expect(right.x + right.width).toBeCloseTo(cards[2].x + cards[2].width, 0);
+  const leadingEdges = await main.getByRole("article").evaluateAll(items => items.map(item => ({
+    title: item.querySelector("h2")!.getBoundingClientRect().top,
+    icon: item.querySelector(".church-dashboard-icon")!.getBoundingClientRect().top,
+  })));
+  for (const edge of leadingEdges) {
+    expect(edge.title).toBeCloseTo(leadingEdges[0].title, 0);
+    expect(edge.icon).toBeCloseTo(edge.title, 0);
+  }
+  const labelBottom = await roles.locator(".church-dashboard-columns li > span")
+    .evaluateAll(labels => Math.max(...labels.map(label => label.getBoundingClientRect().bottom)));
+  const more = (await roles.getByRole("button", { name: "Ver todos (7)" }).boundingBox())!;
+  expect(more.y - labelBottom).toBeLessThan(16);
   const bar = (await ranking.locator(".church-dashboard-column-track i").first().boundingBox())!;
   expect(bar.width).toBeGreaterThan(left.width * 0.4);
   await expect(ranking.getByRole("listitem")).toHaveCount(3);
@@ -52,6 +65,7 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   await ranking.getByRole("button", { name: "Regionais" }).click();
   const regions = main.getByRole("region", { name: "Membros por regional" });
   await expect(regions.getByRole("listitem")).toHaveCount(2);
+  expect(await regions.boundingBox()).toEqual(left);
   await expect(regions.getByRole("listitem").first()).toContainText("26Regional de Teste A");
   await roles.getByRole("button", { name: "Ver todos (7)" }).click();
   await expect(dialog.getByRole("listitem")).toHaveCount(7);
@@ -60,7 +74,13 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   await expect(regions).toBeVisible();
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(main.getByRole("article")).toHaveCount(3);
-  await expect(main.getByRole("article", { name: "Congregações" }).getByRole("heading")).toBeVisible();
+  const compact = await regions.boundingBox();
+  await regions.getByRole("button", { name: "Congregações" }).click();
+  expect(await ranking.boundingBox()).toEqual(compact);
+  const congregationTitle = main.getByRole("article", { name: "Congregações" }).getByRole("heading");
+  await expect(congregationTitle).toBeVisible();
+  expect(await congregationTitle.evaluate(el =>
+    el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) + 1)).toBe(true);
   expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
