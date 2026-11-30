@@ -1,3 +1,4 @@
+import { DashboardBirthdaysSkeleton } from "@/components/ui/administrative-skeleton";
 import { Suspense } from "react";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
@@ -17,7 +18,7 @@ async function BirthdayContent({ searchParams }: { searchParams: DashboardParams
 }
 
 export default function DashboardPage({ searchParams }: { searchParams: DashboardParams }) {
-  return <Suspense fallback={<div className="church-dashboard-panel" role="status">Carregando aniversariantes…</div>}>
+  return <Suspense fallback={<DashboardBirthdaysSkeleton />}>
     <BirthdayContent searchParams={searchParams} />
   </Suspense>;
 }

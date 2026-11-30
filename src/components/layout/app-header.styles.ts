@@ -106,6 +106,15 @@ export const BellTrigger = styled.summary`
     color: ${({ theme }) => theme.colors.brand.primary};
     background: #f2f4f7;
   }
+
+  @media (min-width: 1024px) {
+    background: var(--surface-soft);
+    &:hover, details[open] > & { color: var(--eclesia-primary); background: var(--eclesia-primary-soft); }
+  }
+`;
+
+export const MobileSettingsShortcut = styled(BellTrigger)`
+  @media (min-width: 1024px) { display: none; }
 `;
 
 export const NotificationDot = styled.span`

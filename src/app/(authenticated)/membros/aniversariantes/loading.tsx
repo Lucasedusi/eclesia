@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { AdministrativeSkeleton } from "@/components/ui/administrative-skeleton";
 
 export default function BirthdaysLoading() {
-  return <PageSkeleton variant="table" label="Carregando aniversariantes" />;
+  return <AdministrativeSkeleton screen="memberBirthdays" />;
 }

@@ -109,9 +109,9 @@ export function AppHeader({ onOpenSidebar, authContext }: AppHeaderProps) {
 
         <S.HeaderActions ref={actions}>
           {hasPermission(authContext.permissions, PERMISSIONS.settingsView) && (
-            <S.BellTrigger as={Link} href="/configuracoes" aria-label="Abrir configurações" title="Configurações">
+            <S.MobileSettingsShortcut as={Link} href="/configuracoes" aria-label="Abrir configurações" title="Configurações">
               <Settings size={20} strokeWidth={1.8} aria-hidden />
-            </S.BellTrigger>
+            </S.MobileSettingsShortcut>
           )}
           {canViewBirthdays(authContext) && <BirthdayNotification key={authContext.access.id} accessId={authContext.access.id} />}
 

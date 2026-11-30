@@ -1,6 +1,6 @@
 "use client";
 
-import { ResultsSkeleton } from "@/components/ui/results-skeleton";
+import { MemberBirthdayResultsSkeleton } from "@/components/ui/administrative-skeleton";
 import { type ReactNode, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -125,6 +125,6 @@ export function BirthdayControls({ filters, month, label, total, columns, canExp
         <RotateCcw aria-hidden />
       </S.ResetFiltersButton>
     </B.Filters>
-    {updating ? <ResultsSkeleton label="Carregando aniversariantes" columns={columns} /> : children}
+    {updating ? <MemberBirthdayResultsSkeleton columns={columns} /> : children}
   </>;
 }

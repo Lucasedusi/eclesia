@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { PageHeader } from "@/components/ui/page-header";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { DashboardIndicatorsSkeleton } from "@/components/ui/administrative-skeleton";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { DashboardCards } from "@/modules/dashboard/components/dashboard-cards";
@@ -39,7 +39,7 @@ async function DashboardIndicators() {
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return <div className="church-dashboard">
-    <Suspense fallback={<PageSkeleton variant="dashboard" label="Carregando indicadores" />}>
+    <Suspense fallback={<DashboardIndicatorsSkeleton />}>
       <DashboardIndicators />
     </Suspense>
     {children}

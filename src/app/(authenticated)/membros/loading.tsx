@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { AdministrativeSkeleton } from "@/components/ui/administrative-skeleton";
 
 export default function MembersLoading() {
-  return <PageSkeleton variant="table" label="Carregando membros" />;
+  return <AdministrativeSkeleton screen="members" />;
 }

@@ -1,3 +1,4 @@
+import { AdministrativeStatsSkeleton } from "@/components/ui/administrative-skeleton";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
@@ -19,10 +20,6 @@ async function MemberStatsContent({ promise }: { promise: ReturnType<typeof getM
   return <MemberStatsCards stats={await promise} />;
 }
 
-function MemberStatsLoading() {
-  return <div className="app-skeleton-stats" aria-busy="true" aria-label="Carregando resumo dos membros">{Array.from({ length: 4 }, (_, index) => <span key={index} className="app-skeleton-block app-skeleton-stat" />)}</div>;
-}
-
 export default async function MembersPage({ searchParams }: { searchParams: Search }) {
   const context = await requireAccessContext(PERMISSIONS.membersViewBasic);
   const query = await searchParams;
@@ -42,7 +39,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
     <PageHeader title="Membros" subtitle="Gerencie os cadastros de membros e crianças." badge="Administração" />
     <MemberListTabs active="list" />
     <div className="grid gap-[18px]">
-      <Suspense fallback={<MemberStatsLoading />}><MemberStatsContent promise={statsPromise} /></Suspense>
+      <Suspense fallback={<AdministrativeStatsSkeleton screen="members" />}><MemberStatsContent promise={statsPromise} /></Suspense>
       <MemberManagement key={context.access.id} initial={list} params={params} filters={filters} capabilities={capabilities} />
     </div>
   </>;

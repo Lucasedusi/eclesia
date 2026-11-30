@@ -10,6 +10,13 @@ test.skip(!process.env.E2E_STORAGE_STATE || !fixture?.otherBirthdayMonth || !fix
 test("administrador vê membros e crianças, alterna o ranking e expande todas as congregações", async ({ page }) => {
   await page.goto("/");
   const main = page.getByRole("main");
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("link", { name: "Abrir configurações" })).toBeHidden();
+  const bell = header.getByLabel(/^Notificações/);
+  await expect(bell).toHaveCSS("background-color", "rgb(242, 244, 247)");
+  await bell.click();
+  await expect(header.getByRole("heading", { name: "Aniversariantes" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(main.getByRole("article", { name: "Total de membros" })).toContainText("29");
   await expect(main.getByRole("article", { name: "Regionais" })).toContainText("2");
   await expect(main.getByRole("article", { name: "Congregações" })).toContainText("13");
@@ -30,6 +37,25 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   const right = await bounds("Membros por cargo", "region");
   const cards = await Promise.all(["Total de membros", "Regionais", "Congregações"]
     .map(name => bounds(name, "article")));
+  expect(cards.map(card => card.height)).toEqual([175, 175, 175]);
+  const composition = (await genders.locator(".church-dashboard-member-composition").boundingBox())!;
+  expect(cards[0].y + cards[0].height - composition.y - composition.height).toBeCloseTo(18, 0);
+  for (const name of ["Regionais", "Congregações"]) {
+    const card = main.getByRole("article", { name });
+    const decoration = card.locator(".church-dashboard-mini-bars");
+    await expect(decoration).toBeVisible();
+    await expect(decoration).toHaveAttribute("aria-hidden", "true");
+    const bars = decoration.locator("i");
+    await expect(bars).toHaveCount(7);
+    const chart = (await decoration.boundingBox())!;
+    const heading = (await card.getByRole("heading").boundingBox())!;
+    const icon = (await card.locator(".church-dashboard-icon").boundingBox())!;
+    const first = (await bars.first().boundingBox())!;
+    const last = (await bars.last().boundingBox())!;
+    expect(first.x).toBeCloseTo(heading.x, 0);
+    expect(last.x + last.width).toBeCloseTo(icon.x + icon.width, 0);
+    expect(chart.y + chart.height).toBeCloseTo(composition.y + composition.height, 0);
+  }
   expect(cards.map(card => card.y)).toEqual(cards.map(() => cards[0].y));
   expect(left.y).toBe(right.y);
   expect(left.x).toBeCloseTo(cards[0].x, 0);

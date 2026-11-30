@@ -67,7 +67,7 @@ test.describe("navegação autenticada instantânea", () => {
     expect(response.ok()).toBe(true);
     const { count } = await response.json();
     await page.goto("/");
-    const bell = page.getByLabel(/^Notificações/);
+    const bell = page.getByRole("banner").getByLabel(/^Notificações/);
     await bell.click();
     const panel = page.locator("header details[open]").filter({ visible: true });
     await expect(panel.getByRole("heading", { name: "Aniversariantes" })).toBeVisible();
@@ -100,6 +100,7 @@ test.describe("navegação autenticada instantânea", () => {
 
   test("Membros → Novo membro", async ({ page }) => {
     await page.goto("/membros");
+    await expect(page.getByRole("heading", { name: "Relação de membros" })).toBeVisible();
     await expectInstantLinkNavigation({
       page,
       link: page.locator('a[href="/membros/novo"]').filter({ visible: true }).first(),
@@ -147,6 +148,7 @@ test.describe("navegação autenticada instantânea", () => {
 
   test("Regionais → Congregações", async ({ page }) => {
     await page.goto("/estrutura-eclesiastica/regionais");
+    await expect(page.getByRole("navigation", { name: "Seções da estrutura eclesiástica" })).toBeVisible();
     await expectInstantLinkNavigation({
       page,
       link: page.locator('a[href="/estrutura-eclesiastica/congregacoes"]').filter({ visible: true }).first(),
@@ -159,6 +161,7 @@ test.describe("navegação autenticada instantânea", () => {
 
   test("Congregações → Cargos", async ({ page }) => {
     await page.goto("/estrutura-eclesiastica/congregacoes");
+    await expect(page.getByRole("navigation", { name: "Seções da estrutura eclesiástica" })).toBeVisible();
     await expectInstantLinkNavigation({
       page,
       link: page.locator('a[href="/estrutura-eclesiastica/cargos"]').filter({ visible: true }).first(),

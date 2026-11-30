@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { AdministrativeSkeleton } from "@/components/ui/administrative-skeleton";
 
 export default function SettingsLoading() {
-  return <PageSkeleton variant="form" label="Carregando configurações" />;
+  return <AdministrativeSkeleton screen="settings" />;
 }

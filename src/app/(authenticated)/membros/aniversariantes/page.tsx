@@ -11,7 +11,7 @@ import { Panel } from "@/modules/members/components/members.styles";
 import { birthdayCongregations, listBirthdays } from "@/modules/members/services/member-birthdays.service";
 import { getMemberCapabilities } from "@/modules/members/services/member.service";
 import { birthdayCalendar, birthdayHref, birthdayPageSchema } from "@/modules/members/validations/member-birthdays";
-import BirthdaysLoading from "./loading";
+import { MemberBirthdayPanelSkeleton } from "@/components/ui/administrative-skeleton";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -40,6 +40,6 @@ export default function MemberBirthdaysPage(props: Props) {
   return <>
     <PageHeader title="Membros" subtitle="Consulte os aniversários de membros e crianças ativos." badge="Administração" />
     <MemberListTabs active="birthdays" />
-    <Suspense fallback={<BirthdaysLoading />}><BirthdaysContent {...props} /></Suspense>
+    <Suspense fallback={<MemberBirthdayPanelSkeleton />}><BirthdaysContent {...props} /></Suspense>
   </>;
 }

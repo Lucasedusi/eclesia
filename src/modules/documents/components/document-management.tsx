@@ -1,5 +1,6 @@
 "use client";
 
+import { AdministrativeStatsSkeleton } from "@/components/ui/administrative-skeleton";
 import { ResultsSkeleton } from "@/components/ui/results-skeleton";
 
 import { DateField } from "@/components/form/pickers/date-field";
@@ -226,10 +227,6 @@ function DocumentStatsCards({
 
 function StreamedDocumentStats({ promise, ...props }: Omit<DocumentStatsCardsProps, "stats"> & { promise: Promise<DocumentStats> }) {
   return <DocumentStatsCards stats={use(promise)} {...props} />;
-}
-
-function DocumentStatsLoading() {
-  return <div className="app-skeleton-stats" aria-busy="true" aria-label="Carregando resumo dos documentos">{Array.from({ length: 5 }, (_, index) => <span key={index} className="app-skeleton-block app-skeleton-stat" />)}</div>;
 }
 
 export function DocumentManagement({ initial, initialStats }: Props) {
@@ -744,7 +741,7 @@ export function DocumentManagement({ initial, initialStats }: Props) {
         }
       />
 
-      <Suspense fallback={<DocumentStatsLoading />}>
+      <Suspense fallback={<AdministrativeStatsSkeleton screen="documents" />}>
         {useCurrentStats ? (
           <DocumentStatsCards
             stats={data.stats}

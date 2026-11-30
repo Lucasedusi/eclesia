@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 type PageSkeletonProps = {
   variant?: "dashboard" | "table" | "form" | "details";
   label?: string;
@@ -63,11 +65,11 @@ export function PageSkeleton({
   );
 }
 
-export function AuthenticatedShellSkeleton() {
+export function AuthenticatedShellSkeleton({ children }: { children: ReactNode }) {
   return (
     <div className="app-shell-skeleton" aria-busy="true" aria-label="Preparando área segura">
       <aside aria-hidden="true"><Block className="app-shell-skeleton-logo" />{Array.from({ length: 7 }, (_, index) => <Block key={index} className="app-shell-skeleton-link" />)}</aside>
-      <div><header><Block className="app-shell-skeleton-greeting" /><Block className="app-shell-skeleton-avatar" /></header><main><PageSkeleton /></main></div>
+      <div><header><Block className="app-shell-skeleton-greeting" /><Block className="app-shell-skeleton-avatar" /></header><main>{children}</main></div>
     </div>
   );
 }
