@@ -31,7 +31,8 @@
   .chips button { max-width: 100%; gap: 6px; min-height: 32px; padding: 4px 10px; background: #eef2fc; border-radius: 8px; color: #354d89; font-size: 12px; overflow-wrap: anywhere; }
   .chips svg { flex: none; }
 
-  .cards.cards { padding: 0; gap: 10px; margin-top: 16px; }
+  .cards.cards, .panel > :global(.app-results-skeleton) { margin-top: 16px; }
+  .cards.cards { padding: 0; gap: 10px; }
   .card { position: relative; border: 1px solid #e1e7ef; border-radius: 12px; background: white; }
   .openCard { display: grid; width: 100%; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; text-align: left; padding: 14px 12px; }
   .openCard::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }

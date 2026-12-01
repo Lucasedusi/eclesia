@@ -671,8 +671,17 @@ test("busca mobile mantém a dica e o indicador de carregamento dentro do campo"
     const status = page.getByRole("status").filter({ hasText: "Buscando..." });
     await expect(status.locator("svg")).toBeVisible();
     await expect(status.locator("span")).toHaveCSS("clip-path", "inset(50%)");
+    const skeleton = page.getByRole("status", { name: "Carregando membros" });
+    await expect(skeleton).toBeVisible();
+    const loadingRows = (await skeleton.boundingBox())!;
+    const searchBox = (await search.boundingBox())!;
+    expect(loadingRows.y - (searchBox.y + searchBox.height)).toBeCloseTo(16, 0);
     await expect(search).toBeFocused();
   } finally { resume(); }
-  await expect(page.getByRole("button", { name: "Ver ficha de Ana de Teste" })).toBeVisible();
+  const memberCard = page.getByRole("article").filter({ has: page.getByRole("button", { name: "Ver ficha de Ana de Teste" }) });
+  await expect(memberCard).toBeVisible();
+  const loadedRow = (await memberCard.boundingBox())!;
+  const searchBox = (await search.boundingBox())!;
+  expect(loadedRow.y - (searchBox.y + searchBox.height)).toBeCloseTo(16, 0);
   await expect(search).toBeFocused();
 });

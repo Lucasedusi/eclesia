@@ -200,7 +200,7 @@
   .stats[data-stats="members"] { grid-template-columns: repeat(3, 1fr); gap: 0; align-items: center; height: 90px; background: #e8edf8; border-radius: 14px; }
   .stats[data-stats="members"] .stat { background: none; border: 0; }
   .stats[data-stats="members"] .stat span { margin-inline: auto; }
-  .page[data-screen="members"] .panel { display: flex; flex-direction: column; gap: 10px; padding: 0; border: 0; }
+  .page[data-screen="members"] .panel { display: flex; flex-direction: column; gap: 16px; padding: 0; border: 0; }
   .page[data-screen="members"] .filters { order: -1; display: grid; grid-template-columns: 1fr 46px; }
   .page[data-screen="members"] .filters .control:nth-child(n+3),
   .page[data-screen="members"] .panel .actions { display: none; }
