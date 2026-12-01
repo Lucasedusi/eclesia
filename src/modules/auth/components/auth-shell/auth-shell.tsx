@@ -1,4 +1,7 @@
 import { Building2, CheckCircle2, Church, Users, Wallet } from "lucide-react";
+import "@fontsource/poppins/latin-400.css";
+import "@fontsource/poppins/latin-600.css";
+import "@fontsource/poppins/latin-700.css";
 import { APP_CONFIG } from "@/constants/app";
 import * as S from "./auth-shell.styles";
 
@@ -71,25 +74,32 @@ export function RegistrationHeader() {
 
 export const loginHeading = { title: "Acesse sua conta", description: "Entre com seu e-mail e senha." };
 
-export function AuthFormCard({ title, description, children, loading = false }: {
+export function AuthFormCard({ title, description, children, loading = false, login = false }: {
   title: string;
   description?: string;
   children: React.ReactNode;
   loading?: boolean;
+  login?: boolean;
 }) {
+  const Panel = login ? S.LoginPanel : S.FormPanel;
   return (
-    <S.FormPanel>
+    <Panel>
       <S.FormContent>
         <S.LoginStack aria-busy={loading || undefined} aria-label={loading ? "Preparando formulário de acesso" : undefined}>
           <S.LoginBrandSlot><AuthBrand alwaysVisible /></S.LoginBrandSlot>
           <S.LoginCard>
-            <AuthSignature />
+            {!login && <AuthSignature />}
             <S.Title>{title}</S.Title>
-            {description && <S.Description>{description}</S.Description>}
+            {description && <S.Description>{login ? (
+              <>
+                <S.DesktopDescription>{description}</S.DesktopDescription>
+                <S.MobileDescription>Que bom ter você de volta!</S.MobileDescription>
+              </>
+            ) : description}</S.Description>}
             {children}
           </S.LoginCard>
         </S.LoginStack>
       </S.FormContent>
-    </S.FormPanel>
+    </Panel>
   );
 }

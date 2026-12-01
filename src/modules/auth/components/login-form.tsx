@@ -29,7 +29,7 @@ export function LoginForm({
   );
 
   return (
-    <AuthFormCard {...loginHeading}>
+    <AuthFormCard login {...loginHeading}>
 
       <S.Form action={formAction} noValidate>
         <input type="hidden" name="next" value={next ?? ""} />
@@ -59,7 +59,7 @@ export function LoginForm({
             id={emailId}
             name="email"
             type="email"
-            placeholder="voce@igreja.com.br"
+            placeholder="E-mail"
             autoComplete="email"
             $invalid={Boolean(state.fieldErrors?.email)}
             aria-invalid={Boolean(state.fieldErrors?.email)}
@@ -72,6 +72,7 @@ export function LoginForm({
         <PasswordField
           name="password"
           label="Senha"
+          placeholder="Senha"
           error={state.fieldErrors?.password?.[0]}
           labelAction={<S.FieldLink as={Link} href="/recuperar-senha">Esqueci minha senha</S.FieldLink>}
         />
@@ -84,7 +85,7 @@ export function LoginForm({
 
       {canCreateInitialAccount ? (
         <S.SwitchText>
-          Primeiro acesso ao {APP_CONFIG.name}? <Link href="/cadastro">Criar primeira conta</Link>
+          <S.DesktopDescription>Primeiro acesso ao {APP_CONFIG.name}? </S.DesktopDescription><Link href="/cadastro">Criar primeira conta</Link>
         </S.SwitchText>
       ) : null}
     </AuthFormCard>

@@ -28,7 +28,13 @@ for (const width of [1440, 390]) {
       } else {
         await expect(panel).toBeHidden();
         await expect(title).toHaveCSS("text-align", "center");
-        await expect(shell.getByText("EKLESIAS", { exact: true }).filter({ visible: true })).toBeVisible();
+        if (path.startsWith("/login")) {
+          await expect(title).toHaveCSS("font-family", /Poppins/);
+          await expect(title).toHaveCSS("font-size", "30px");
+          await expect(shell.getByText("Que bom ter você de volta!")).toBeVisible();
+        } else {
+          await expect(shell.getByText("EKLESIAS", { exact: true }).filter({ visible: true })).toBeVisible();
+        }
         expect(cardBounds.x).toBeGreaterThan(0);
         expect(cardBounds.width).toBeLessThan(width);
         if (path.startsWith("/login")) {
@@ -59,7 +65,7 @@ test("um link para uma área restrita leva ao login com o destino original", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/membros?status=ACTIVE");
   await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
-  await expect(page.locator('form input[name="next"]')).toHaveValue("/membros?status=ACTIVE");
+  await expect(page.locator('form:visible input[name="next"]')).toHaveValue("/membros?status=ACTIVE");
 });
 
 test("link expirado permite solicitar outro e corrigir o e-mail em uma tela baixa", async ({ page }) => {

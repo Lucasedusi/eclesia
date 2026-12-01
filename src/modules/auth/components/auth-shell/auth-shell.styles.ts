@@ -470,6 +470,104 @@ export const SwitchText = styled.p`
   }
 `;
 
+export const DesktopDescription = styled.span`
+  @media (max-width: 640px) { display: none; }
+`;
+
+export const MobileDescription = styled.span`
+  display: none;
+  @media (max-width: 640px) { display: inline; }
+`;
+
+export const LoginPanel = styled(FormPanel)`
+  @media (max-width: 640px) {
+    --eclesia-font-size-adjustment: 0px;
+    font-family: "Poppins", sans-serif;
+    background:
+      radial-gradient(circle at calc(100% + 12px) -28px, #f8f9fd 0 30svh, transparent calc(30svh + 1px)),
+      radial-gradient(circle at 66% 9%, transparent 0 24svh, #f6f7fa calc(24svh + 1px), transparent calc(24svh + 3px)),
+      linear-gradient(27deg, transparent 58%, #f6f7fa 58.5%, transparent 59%) left bottom / 135px 190px no-repeat,
+      linear-gradient(116deg, transparent 49%, #f6f7fa 49.5%, transparent 50%) left bottom / 135px 190px no-repeat,
+      #fff;
+
+    ${FormContent} {
+      padding: max(clamp(36px, 10.5svh, 97px), env(safe-area-inset-top))
+        max(clamp(20px, 7.5vw, 32px), env(safe-area-inset-right))
+        max(32px, env(safe-area-inset-bottom))
+        max(clamp(20px, 7.5vw, 32px), env(safe-area-inset-left));
+    }
+
+    ${Title} {
+      margin: 0;
+      font-size: calc(30px + var(--eclesia-font-size-adjustment, 0px));
+      letter-spacing: normal;
+      line-height: 1.5;
+    }
+
+    ${Description} {
+      max-width: 228px;
+      margin: clamp(12px, 2.8svh, 26px) auto clamp(30px, 8svh, 74px);
+      color: #101010;
+      font-size: calc(20px + var(--eclesia-font-size-adjustment, 0px));
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    ${Form}, ${LoginSkeletonForm} { gap: clamp(18px, 3.2svh, 30px); }
+    ${Field}, ${PasswordGroup} { position: relative; }
+    ${Label} {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    ${Input} {
+      min-height: 62px;
+      padding-inline-start: 18px;
+      border-color: #d8dbe4;
+      border-radius: 10px !important;
+      background: #f1f4fc;
+      font-family: inherit;
+      font-weight: 400;
+      &::placeholder { color: #565a65; }
+      &:focus { background: #f1f4fc; }
+    }
+
+    ${Form}:not(:focus-within) ${Input}[type="email"]:placeholder-shown,
+    ${Input}:focus {
+      border: 2px solid var(--eclesia-primary);
+      padding-inline-start: 17px;
+    }
+
+    ${PasswordGroup} { row-gap: 12px; }
+    ${FieldLink} { font-size: 14px; font-weight: 600; }
+    ${Submit} {
+      min-height: 60px;
+      margin: 0;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: 600;
+      box-shadow: 0 7px 15px -5px rgb(65 91 165 / 32%);
+    }
+
+    ${SwitchText} a {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      color: #343434;
+      font-size: 14px;
+      font-weight: 400;
+    }
+
+    ${LoginSkeletonForm} ${PasswordGroup} > ${LoginSkeletonLine} { display: none; }
+    ${LoginSkeletonForm} ${InputWrap} > span { height: 62px; }
+    ${LoginSkeletonForm} > ${LoginSkeletonLine} { height: 60px; margin: 0; }
+  }
+`;
+
 export const VisualPanel = styled.aside`
   position: relative;
   display: block;

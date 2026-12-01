@@ -15,7 +15,7 @@ function FieldSkeleton({ recoveryLink = false }: { recoveryLink?: boolean }) {
 
 export function LoginFormSkeleton() {
   return (
-    <AuthFormCard {...loginHeading} loading>
+    <AuthFormCard login {...loginHeading} loading>
       <S.LoginSkeletonForm aria-hidden="true">
         <FieldSkeleton />
         <FieldSkeleton recoveryLink />
