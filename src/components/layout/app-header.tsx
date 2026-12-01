@@ -125,7 +125,7 @@ export function AppHeader({ authContext }: AppHeaderProps) {
               </S.DropdownIdentity>
               <S.DropdownItem href="/perfil"><UserRound size={16} /> Meu perfil <LinkPendingIndicator /></S.DropdownItem>
               {hasPermission(authContext.permissions, PERMISSIONS.settingsView) && (
-                <S.DropdownItem href="/configuracoes">
+                <S.DropdownItem data-desktop-only href="/configuracoes">
                   <Settings size={16} aria-hidden="true" /> Configurações <LinkPendingIndicator />
                 </S.DropdownItem>
               )}

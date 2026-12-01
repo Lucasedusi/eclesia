@@ -181,9 +181,9 @@ for (const width of [320, 390, 820]) {
     await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(13);
     await page.keyboard.press("Escape");
     const nav = page.getByRole("navigation", { name: "Navegação inferior" });
-    await expect(nav.getByRole("link")).toHaveText(["Início", "Membros", "Financeiro", "Perfil"]);
-    await expect(nav.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
-    const home = nav.getByRole("link", { name: "Início" });
+    await expect(nav.getByRole("link")).toHaveText(["Visão Geral", "Membros", "Financeiro", "Perfil"]);
+    await expect(nav.getByRole("link", { name: "Visão Geral" })).toHaveAttribute("aria-current", "page");
+    const home = nav.getByRole("link", { name: "Visão Geral" });
     const members = nav.getByRole("link", { name: "Membros" });
     expect(await home.locator("span").evaluate(el => getComputedStyle(el).color))
       .toEqual(await members.locator("span").evaluate(el => getComputedStyle(el).color));
@@ -199,10 +199,11 @@ test("navega entre membros, perfil e financeiro pelo rodapé do celular", async 
   const nav = page.getByRole("navigation", { name: "Navegação inferior" });
   await nav.getByRole("link", { name: "Membros" }).click();
   await expect(nav.getByRole("link", { name: "Membros" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("banner")).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.getByRole("banner")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await nav.getByRole("link", { name: "Perfil" }).click();
   await expect(nav.getByRole("link", { name: "Perfil" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("navigation", { name: "Áreas administrativas" }).getByRole("link", { name: "Organização" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Meu perfil" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Áreas administrativas" })).toHaveCount(0);
   await nav.getByRole("link", { name: "Financeiro" }).click();
   await expect(page.getByRole("navigation", { name: "Navegação financeira mobile" })).toBeVisible();
   await expect(nav).toHaveCount(0);

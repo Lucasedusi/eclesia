@@ -31,7 +31,7 @@ export function MemberSearchField({ label, placeholder, value, pending, maxLengt
       <S.Control type="text" aria-label={label} placeholder={placeholder} value={value} maxLength={maxLength}
         $withInlineStatus={short || searching} $withClear={Boolean(value)} onChange={onChange} onKeyDown={onKeyDown} />
       {short && <S.SearchInlineStatus role="status">Mínimo de 3 caracteres</S.SearchInlineStatus>}
-      {searching && <S.SearchInlineStatus role="status"><Loader2 aria-hidden="true" /> Buscando...</S.SearchInlineStatus>}
+      {searching && <S.SearchInlineStatus role="status"><Loader2 aria-hidden="true" /><span>Buscando...</span></S.SearchInlineStatus>}
       {value && <S.ClearSearchButton type="button" onClick={onClear} title="Limpar pesquisa" aria-label="Limpar pesquisa"><X /></S.ClearSearchButton>}
     </S.Search>
   </S.SearchField>;

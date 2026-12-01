@@ -1,4 +1,4 @@
-.bar, .areas { display: none; }
+.bar { display: none; }
 @media (max-width: 1023px) {
   .bar {
     position: fixed;
@@ -23,10 +23,5 @@
     line-height: 16px;
   }
   .bar a[aria-current] svg { color: var(--eclesia-primary); stroke-width: 2.35; }
-  .bar a:focus-visible, .areas a:focus-visible { outline: 2px solid var(--eclesia-primary); outline-offset: -2px; }
-  .areas { display: grid; padding: 16px; margin-bottom: 16px; border-radius: 12px; background: var(--card); }
-  .areas h2 { margin-bottom: 6px; color: var(--text-title); font-size: 16px; font-weight: 600; }
-  .areas a { display: grid; grid-template-columns: 22px 1fr 16px; align-items: center; gap: 10px; min-height: 44px; color: var(--text-body); }
-  .areas a + a { border-top: 1px solid var(--border-soft); }
-  .areas svg { justify-self: center; color: var(--text-muted); }
+  .bar a:focus-visible { outline: 2px solid var(--eclesia-primary); outline-offset: -2px; }
 }

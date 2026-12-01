@@ -1,7 +1,5 @@
 import { AdministrativeStatsSkeleton } from "@/components/ui/administrative-skeleton";
 import { Suspense } from "react";
-import Link from "next/link";
-import { Plus } from "lucide-react";
 import styles from "@/modules/members/components/member-mobile.module.css";
 import { PageHeader } from "@/components/ui/page-header";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
@@ -41,10 +39,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
   return <>
     <div className={styles.desktopOnly}><PageHeader title="Membros" subtitle="Gerencie os cadastros de membros e crianças." badge="Administração" />
     <MemberListTabs active="list" /></div>
-    <header className={styles.mobileHeading}><h1>Membros</h1>
-      {capabilities.create && <Link href="/membros/novo"><Plus size={17} aria-hidden />Novo membro</Link>}
-    </header>
-    <div className="grid gap-[18px]">
+    <div className={styles.listLayout}>
       <Suspense fallback={<AdministrativeStatsSkeleton screen="members" />}><MemberStatsContent promise={statsPromise} /></Suspense>
       <MemberManagement key={context.access.id} initial={list} params={params} filters={filters} capabilities={capabilities} />
     </div>

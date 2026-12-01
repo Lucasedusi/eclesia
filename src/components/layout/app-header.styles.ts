@@ -273,6 +273,7 @@ export const NotificationPanel = styled(UserDropdown)`
     font-weight: 600;
     text-align: center;
   }
+  @media (max-width: 1023px) { .notice-footer { display: none; } }
   .notice-footer:hover { background: var(--eclesia-primary-soft); }
 `;
 
@@ -289,6 +290,7 @@ export const DropdownIdentity = styled.div`
 `;
 
 export const DropdownItem = styled.a`
+  @media (max-width: 1023px) { &[data-desktop-only] { display: none; } }
   display: flex;
   min-height: 42px;
   align-items: center;

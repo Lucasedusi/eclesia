@@ -611,30 +611,68 @@ test("lista mobile abre a ficha e aplica ou descarta filtros no painel inferior"
   test.skip(!fixture || !process.env.E2E_STORAGE_STATE, "Requer membros fictícios locais.");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/membros");
-  await expect(page.getByRole("link", { name: "Novo membro" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Novo membro" })).toHaveCount(0);
   const summary = page.getByRole("region", { name: "Resumo dos membros" });
   await expect(summary.locator("article:visible")).toHaveCount(3);
   const card = page.getByRole("button", { name: /^Ver ficha de / });
   await expect(card.nth(1)).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath("membros-mobile.png"), animations: "disabled" });
+  await expect(card.first().locator("strong")).toHaveCSS("font-size", "12px");
   await card.first().click();
   await expect(page.getByRole("dialog", { name: "Ficha do membro" })).toBeVisible();
   await page.getByRole("button", { name: "Fechar modal" }).click();
   const open = page.getByRole("button", { name: "Abrir filtros de membros" });
+  await expect(open).toHaveAttribute("data-active", "false");
   await open.click();
   const sheet = page.getByRole("dialog", { name: "Filtros de membros" });
   const region = sheet.getByRole("combobox", { name: "Regional", exact: true });
-  await region.selectOption(fixture.regions[0]);
+  await region.click();
+  await page.getByRole("listbox", { name: "Regional" }).getByRole("option", { name: "Regional de Teste A" }).click();
   await page.keyboard.press("Escape");
   await expect(open).toBeFocused();
   await expect(page).not.toHaveURL(/region=/);
   await open.click();
   await expect(region).toHaveValue("");
-  await region.selectOption(fixture.regions[0]);
+  await region.click();
+  await page.getByRole("listbox", { name: "Regional" }).getByRole("option", { name: "Regional de Teste A" }).click();
   await sheet.getByRole("button", { name: "Aplicar filtros" }).click();
   await expect(page).toHaveURL(/region=/);
+  await expect(open).toHaveAttribute("data-active", "true");
   await page.getByRole("button", { name: /Remover filtro Regional de Teste A/ }).click();
   await expect(page).not.toHaveURL(/region=/);
-  await page.getByRole("button", { name: "Mais opções da lista" }).click();
-  await expect(page.getByRole("link", { name: "Aniversariantes" })).toBeVisible();
+  await expect(open).toHaveAttribute("data-active", "false");
+  await expect(page.getByRole("button", { name: "Remover filtro Ativo" })).toHaveCount(0);
+});
+
+test("busca mobile mantém a dica e o indicador de carregamento dentro do campo", async ({ page }) => {
+  test.skip(!fixture || !process.env.E2E_STORAGE_STATE, "Requer membros fictícios locais.");
+  await page.setViewportSize({ width: 320, height: 380 });
+  await page.goto("/membros");
+  const search = page.getByRole("textbox", { name: "Pesquisar membros" });
+  await search.fill("An");
+  const hint = page.getByText("Mínimo de 3 caracteres");
+  await expect(hint).toBeVisible();
+  const field = (await search.boundingBox())!;
+  const message = (await hint.boundingBox())!;
+  expect(message.x).toBeGreaterThan(field.x);
+  expect(message.y).toBeGreaterThanOrEqual(field.y);
+  expect(message.x + message.width).toBeLessThanOrEqual(field.x + field.width);
+  expect(message.y + message.height).toBeLessThanOrEqual(field.y + field.height);
+
+  let resume!: () => void;
+  const hold = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/membros*", async route => {
+    if (route.request().method() === "POST") await hold;
+    await route.continue();
+  });
+  try {
+    await search.fill("Ana de Teste");
+    await search.press("Enter");
+    const status = page.getByRole("status").filter({ hasText: "Buscando..." });
+    await expect(status.locator("svg")).toBeVisible();
+    await expect(status.locator("span")).toHaveCSS("clip-path", "inset(50%)");
+    await expect(search).toBeFocused();
+  } finally { resume(); }
+  await expect(page.getByRole("button", { name: "Ver ficha de Ana de Teste" })).toBeVisible();
+  await expect(search).toBeFocused();
 });

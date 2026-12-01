@@ -237,8 +237,8 @@ export const GlobalStyles = createGlobalStyle`
     [data-members-list] .app-results-skeleton > div {
       grid-template-columns: 40px minmax(0, 1fr) 52px;
       grid-template-rows: 18px 16px;
-      align-content: start;
-      min-height: 100px;
+      align-content: center;
+      min-height: 70px;
       gap: 5px 10px;
       padding: 15px 12px;
       border: 1px solid #e1e7ef;

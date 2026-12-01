@@ -7,7 +7,6 @@ import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { theme } from "@/styles/theme";
 import { AppSidebar } from "./app-sidebar";
 import { MobileNavigation } from "./mobile-navigation";
-import { MobileProfileAreas } from "./mobile-profile-areas";
 import { AppHeader } from "./app-header";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
@@ -68,12 +67,8 @@ it("exibe apenas a navegação autorizada quando o menu do sistema fica vazio", 
   expect(html).not.toContain('aria-label="Menu do sistema"');
 });
 
-it("oferece os destinos móveis permitidos e restringe Documentos ao administrador do campo", () => {
+it("oferece apenas os destinos móveis permitidos", () => {
   const authContext = { ...context, permissions: [PERMISSIONS.membersViewBasic, PERMISSIONS.documentsView] };
   const bar = renderToStaticMarkup(createElement(MobileNavigation, { authContext }));
   expect(Array.from(bar.matchAll(/href="([^"]+)"/g), match => match[1])).toEqual(["/membros", "/perfil"]);
-  expect(renderToStaticMarkup(createElement(MobileProfileAreas, { authContext }))).toContain('href="/documentos"');
-  expect(renderToStaticMarkup(createElement(MobileProfileAreas, { authContext: {
-    ...authContext, access: { ...context.access, scope: "CONGREGATION" },
-  } }))).toBe("");
 });

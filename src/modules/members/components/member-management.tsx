@@ -20,8 +20,7 @@ import dynamic from "next/dynamic";
 import {
   Archive,
   ArchiveRestore,
-  Cake,
-  BriefcaseBusiness,
+  X,
   ArrowLeft,
   ArrowRight,
   Building2,
@@ -68,7 +67,7 @@ import {
 import { MemberIdentity, MemberSearchField } from "./member-list-fields";
 import { MemberDetailsModal, prepareMemberDetails } from "./member-details-dialog";
 import styles from "./member-mobile.module.css";
-import { MemberFilterChips, MemberFilterSheet } from "./member-mobile-filters";
+import { getMemberFilterChips, MemberFilterSheet } from "./member-mobile-filters";
 import * as S from "./members.styles";
 
 const MemberReportModal = dynamic(
@@ -178,7 +177,6 @@ export function MemberManagement({
   const [pending, setPending] = useState(false);
   const [selection, setSelection] = useState<ReturnType<typeof prepareMemberDetails> | null>(null);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const [optionsOpen, setOptionsOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [menuMember, setMenuMember] = useState<MemberListItem | null>(null);
   const [lifecycle, setLifecycle] = useState<MemberLifecycleInput | null>(null);
@@ -383,6 +381,7 @@ export function MemberManagement({
       }[lifecycle.action]
     : "";
 
+  const filterChips = getMemberFilterChips(params, filters);
   const editingSearch = searchInput.trim().length >= 3 && searchInput.trim() !== params.search;
   const hasActiveFilters = Boolean(
     searchInput.trim() ||
@@ -461,7 +460,7 @@ export function MemberManagement({
           <S.Toolbar className={styles.toolbar}>
             <MemberSearchField label="Pesquisar membros" placeholder={capabilities.viewSensitiveIdentity ? "Nome, código ou CPF" : "Nome ou código"}
               value={searchInput} maxLength={80} pending={pending} onChange={search} onKeyDown={submitSearch} onClear={clearSearch} />
-            <button type="button" className={styles.filterTrigger} aria-haspopup="dialog" aria-label="Abrir filtros de membros" onClick={() => setFilterSheetOpen(true)}>
+            <button type="button" className={styles.filterTrigger} data-active={filterChips.length > 0} aria-expanded={filterSheetOpen} aria-haspopup="dialog" aria-label="Abrir filtros de membros" onClick={() => setFilterSheetOpen(true)}>
               <SlidersHorizontal aria-hidden size={20} />
             </button>
             <div className={styles.desktopControls}>
@@ -542,12 +541,12 @@ export function MemberManagement({
             )}
             </div>
           </S.Toolbar>
-          <div className={styles.mobileOnly}>
-            <MemberFilterChips params={params} filters={filters} onApply={changes => load({ ...params, ...changes, search: searchInput, page: 1 })} />
-            <div className={styles.listHeading}><h2>Lista de membros</h2>
-              <button type="button" aria-label="Mais opções da lista" onClick={() => setOptionsOpen(true)}><MoreHorizontal size={21} /></button>
-            </div>
-          </div>
+          {filterChips.length > 0 && <div className={styles.chips} aria-label="Filtros aplicados">
+            {filterChips.map(chip => <button key={chip.key} type="button" onClick={() => load({ ...params, ...chip.remove, search: searchInput, page: 1 })}>
+              <span className="sr-only">Remover filtro </span>{chip.label}<X aria-hidden size={14} />
+            </button>)}
+          </div>}
+          <h2 className="sr-only">Lista de membros</h2>
 
           {editingSearch ? (
             <ResultsSkeleton label="Carregando membros" columns={6} />
@@ -592,13 +591,6 @@ export function MemberManagement({
 
       {filterSheetOpen && <MemberFilterSheet params={params} filters={filters} onClose={() => setFilterSheetOpen(false)}
         onApply={changes => load({ ...params, ...changes, search: searchInput, page: 1 })} />}
-      {optionsOpen && <Modal title="Opções da lista" className={styles.sheet} onClose={() => setOptionsOpen(false)}>
-        <div className={styles.links}>
-          <Link href="/membros/aniversariantes" onClick={() => setOptionsOpen(false)}><Cake />Aniversariantes</Link>
-          {capabilities.import && <Link href="/membros/importar" onClick={() => setOptionsOpen(false)}><FileSpreadsheet />Cadastro em lote</Link>}
-          {capabilities.exportSheet && <button onClick={() => { setOptionsOpen(false); setReportOpen(true); }}><FileChartColumn />Relatório</button>}
-        </div>
-      </Modal>}
       {reportOpen && <MemberReportModal params={params} capabilities={capabilities} onClose={() => setReportOpen(false)} />}
 
       {selection && (
@@ -623,10 +615,6 @@ export function MemberManagement({
           onClose={() => setMenuMember(null)}
         >
           <S.Menu>
-            <S.MenuButton className={styles.mobileAction} onClick={() => { setSelection(prepareMemberDetails(menuMember.id)); setMenuMember(null); }}>
-              <Eye /> Ver ficha
-            </S.MenuButton>
-            {capabilities.update && !menuMember.archived && <Link className={styles.editLink} href={`/membros/${menuMember.id}/editar`} onClick={() => setMenuMember(null)}><Pencil size={18} /> Editar cadastro</Link>}
             {menuMember.archived ? (
               capabilities.restore && (
                 <S.MenuButton
@@ -964,10 +952,6 @@ function MemberRows({ rows, capabilities, onDetails, onMenu }: {
                 {member.archived ? "Arquivado" : memberStatusLabels[member.memberStatus]}
               </S.Status>
             </button>
-            <div className={styles.cardFooter}>
-              {member.role && <span><BriefcaseBusiness size={15} aria-hidden />{member.role}</span>}
-              <button type="button" aria-label={`Ações de ${member.fullName}`} onClick={() => onMenu(member)}><MoreHorizontal size={19} /></button>
-            </div>
           </article>
         ))}
       </S.MobileList>
