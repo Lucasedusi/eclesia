@@ -63,7 +63,6 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         new URL(response.url()).pathname === "/financeiro" &&
         response.request().headers()["next-router-prefetch"] === "3");
       await page.goto("/");
-      if (viewport.width < 761) await page.getByRole("button", { name: "Abrir menu" }).click();
       const link = page.getByRole("link", { name: "Financeiro", exact: true });
       await link.hover();
       await shellResponse;

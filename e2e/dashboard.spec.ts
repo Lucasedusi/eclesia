@@ -123,22 +123,73 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
-test("aniversariantes abrem em Dia e o período atualiza no celular", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 });
+for (const width of [320, 390, 820]) {
+  test(`Visão Geral móvel organiza indicadores, ranking e navegação a ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    const main = page.getByRole("main");
+    const header = page.getByRole("banner");
+    await expect(header.getByLabel("Menu do perfil")).toBeVisible();
+    const profile = header.getByLabel("Menu do perfil");
+    await expect(profile.locator("small:visible")).toHaveText("Administrador da Igreja");
+    const firstName = profile.locator("strong:visible");
+    await expect(firstName).toHaveText(/^\S+$/);
+    await expect(header.getByLabel(/^Notificações/)).toBeVisible();
+    await expect(main.getByRole("heading", { level: 1 })).toHaveCount(0);
+    await expect(main.getByRole("combobox", { name: "Período dos aniversariantes" })).toHaveCount(0);
+    await expect(main.getByRole("article")).toHaveCount(3);
+    const total = main.getByRole("article", { name: "Total de membros" });
+    await expect(total.getByRole("term")).toHaveText(["Masculino", "Feminino", "Não informado"]);
+    await expect(total.getByRole("definition")).toHaveText(["0", "28", "1"]);
+    const [hero, regions, congregations] = await Promise.all((await main.getByRole("article").all()).map(card => card.boundingBox()));
+    expect(regions!.y).toBeGreaterThanOrEqual(hero!.y + hero!.height);
+    expect(regions!.y).toBe(congregations!.y);
+    expect(regions!.width).toBeCloseTo(congregations!.width, 0);
+    expect(hero!.x + hero!.width).toBeCloseTo(congregations!.x + congregations!.width, 0);
+    const tabs = main.getByRole("group", { name: "Exibir ranking por" });
+    for (const tab of ["Regionais", "Cargos", "Congregações"]) {
+      const button = tabs.getByRole("button", { name: tab });
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      const plot = main.locator(".church-dashboard-plot:visible");
+      expect(await plot.getByRole("listitem").count()).toBeLessThanOrEqual(5);
+      expect(await plot.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    }
+    await main.getByRole("button", { name: "Ver todas (13)" }).click();
+    await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(13);
+    await page.keyboard.press("Escape");
+    const nav = page.getByRole("navigation", { name: "Navegação inferior" });
+    await expect(nav.getByRole("link")).toHaveText(["Início", "Membros", "Financeiro", "Perfil"]);
+    await expect(nav.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
+    const home = nav.getByRole("link", { name: "Início" });
+    const members = nav.getByRole("link", { name: "Membros" });
+    expect(await home.locator("span").evaluate(el => getComputedStyle(el).color))
+      .toEqual(await members.locator("span").evaluate(el => getComputedStyle(el).color));
+    expect(await home.locator("svg").evaluate(el => getComputedStyle(el).color))
+      .not.toEqual(await members.locator("svg").evaluate(el => getComputedStyle(el).color));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+test("navega entre membros, perfil e financeiro pelo rodapé do celular", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const genders = page.getByRole("article", { name: "Membros por sexo" });
-  await expect(genders.getByRole("term")).toHaveText(["Masculino", "Feminino", "Não informado"]);
-  await expect(genders.getByRole("definition")).toHaveText(["0", "28", "1"]);
-  await expect(genders.locator(".church-dashboard-distribution .unknown")).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Navegação inferior" });
+  await nav.getByRole("link", { name: "Membros" }).click();
+  await expect(nav.getByRole("link", { name: "Membros" })).toHaveAttribute("aria-current", "page");
+  await nav.getByRole("link", { name: "Perfil" }).click();
+  await expect(nav.getByRole("link", { name: "Perfil" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Áreas administrativas" }).getByRole("link", { name: "Organização" })).toBeVisible();
+  await nav.getByRole("link", { name: "Financeiro" }).click();
+  await expect(page.getByRole("navigation", { name: "Navegação financeira mobile" })).toBeVisible();
+  await expect(nav).toHaveCount(0);
+});
+
+test("aniversariantes abrem em Dia e o período atualiza no desktop", async ({ page }) => {
+  await page.goto("/");
   const select = page.getByRole("combobox", { name: "Período dos aniversariantes" });
   const rows = page.getByRole("table", { name: "Aniversariantes do período" }).getByRole("row");
-  const group = page.getByRole("group", { name: "Exibir ranking por" });
-  await group.getByRole("button", { name: "Cargos" }).click();
-  await expect(page.getByRole("heading", { name: "Membros por cargo" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Membros por congregação" })).toHaveCount(0);
-  await group.getByRole("button", { name: "Regionais" }).click();
-  await expect(page.getByRole("heading", { name: "Membros por regional" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Membros por cargo" })).toHaveCount(0);
+  await page.getByRole("group", { name: "Exibir ranking por" }).getByRole("button", { name: "Regionais" }).click();
   await expect(select).toHaveValue("today");
   await expect(select).toHaveCSS("border-top-style", "solid");
   await expect(select).toHaveCSS("border-top-width", "1px");
@@ -148,7 +199,7 @@ test("aniversariantes abrem em Dia e o período atualiza no celular", async ({ p
   await expect(birthdayHeader).toHaveText("");
   const contact = rows.filter({ hasText: "ANA DE TESTE" }).getByRole("link", { name: "Abrir WhatsApp de Ana de Teste" });
   await expect(contact).toHaveAttribute("href", "https://wa.me/5511999998888");
-  await expect(contact.locator("span")).toBeHidden();
+  await expect(contact.locator("span")).toBeVisible();
   await expect(rows.filter({ hasText: "MEMBRO DE TESTE 02" }).getByRole("link")).toHaveCount(0);
   await select.selectOption("week");
   await expect(rows).toHaveCount(4);

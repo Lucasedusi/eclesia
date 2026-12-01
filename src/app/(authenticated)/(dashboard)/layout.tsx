@@ -9,8 +9,6 @@ import { getDashboardSummary, type DashboardSummary } from "@/modules/dashboard/
 
 import "@/modules/dashboard/components/dashboard.css";
 
-const dashboardTitle = <><span className="church-dashboard-mobile-title">Dashboard</span><span className="church-dashboard-desktop-title">Visão geral</span></>;
-
 async function DashboardIndicators() {
   const context = await requireAccessContext(PERMISSIONS.dashboardView);
   let summary: DashboardSummary | null;
@@ -18,17 +16,17 @@ async function DashboardIndicators() {
     summary = await getDashboardSummary(context);
   } catch {
     return <>
-      <PageHeader title={dashboardTitle} subtitle={context.church.name} />
+      <PageHeader className="church-dashboard-heading" title="Visão geral" subtitle={context.church.name} />
       <p role="alert">Não foi possível carregar os indicadores do Dashboard. Atualize a página para tentar novamente.</p>
     </>;
   }
   if (!summary) return <>
-    <PageHeader title={dashboardTitle} subtitle={context.church.name} />
+    <PageHeader className="church-dashboard-heading" title="Visão geral" subtitle={context.church.name} />
     <p className="church-dashboard-empty">Seu perfil não possui indicadores disponíveis neste painel.</p>
   </>;
   const field = context.access.scope === "CHURCH";
   return <>
-    <PageHeader className="church-dashboard-heading" title={dashboardTitle} subtitle={field ? context.church.name : summary.congregationName ?? "Minha congregação"} />
+    <PageHeader className="church-dashboard-heading" title="Visão geral" subtitle={field ? context.church.name : summary.congregationName ?? "Minha congregação"} />
     <div className="church-dashboard-grid" data-organization={summary.congregations !== null && summary.regions !== null}>
       <DashboardCards summary={summary} />
       <DashboardRanking congregations={summary.congregations} regions={summary.regions}
@@ -42,6 +40,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     <Suspense fallback={<DashboardIndicatorsSkeleton />}>
       <DashboardIndicators />
     </Suspense>
-    {children}
+    <div className="church-dashboard-birthdays">{children}</div>
   </div>;
 }

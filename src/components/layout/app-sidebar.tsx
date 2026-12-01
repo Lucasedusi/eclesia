@@ -1,9 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import type { LucideIcon } from "lucide-react";
 import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
-import { mainNavigation, secondaryNavigation } from "@/constants/navigation";
+import { canAccessNavigationItem, mainNavigation, secondaryNavigation, type NavigationItem } from "@/constants/navigation";
 import { APP_CONFIG } from "@/constants/app";
 import { LinkPendingIndicator } from "@/components/navigation/navigation-feedback";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
@@ -11,19 +10,9 @@ import { useFormStatus } from "react-dom";
 import { logoutAction } from "@/modules/auth/actions/auth.actions";
 import * as S from "./app-sidebar.styles";
 
-type NavigationItem = {
-  label: string;
-  href: string;
-  icon: LucideIcon;
-  requiredPermission?: string;
-  churchAdminOnly?: boolean;
-};
-
 type AppSidebarProps = {
   collapsed?: boolean;
   onToggleCollapse?: () => void;
-  onNavigate?: () => void;
-  mobile?: boolean;
   authContext: AuthContext;
 };
 
@@ -66,21 +55,9 @@ function SidebarLogout() {
 export function AppSidebar({
   collapsed = false,
   onToggleCollapse,
-  onNavigate,
-  mobile = false,
   authContext,
 }: AppSidebarProps) {
   const pathname = usePathname();
-  const isCollapsed = collapsed && !mobile;
-
-  function canShow(item: NavigationItem) {
-    const hasRequiredPermission =
-      !item.requiredPermission || authContext.permissions.includes(item.requiredPermission);
-    const hasRequiredAdminScope =
-      !item.churchAdminOnly ||
-      (authContext.access.role === "ADMIN" && authContext.access.scope === "CHURCH");
-    return hasRequiredPermission && hasRequiredAdminScope;
-  }
 
   function isActive(href: string) {
     if (href === "/") {
@@ -98,41 +75,40 @@ export function AppSidebar({
       <S.NavItem
         key={item.href}
         href={item.href}
-        onClick={onNavigate}
-        title={isCollapsed ? item.label : undefined}
+        title={collapsed ? item.label : undefined}
         $active={active}
-        $collapsed={isCollapsed}
+        $collapsed={collapsed}
       >
         <S.IconSlot>
           <Icon size={20} strokeWidth={1.55} />
         </S.IconSlot>
 
-        {!isCollapsed && <S.NavLabel>{item.label}</S.NavLabel>}
-        {!isCollapsed && <LinkPendingIndicator />}
-        {isCollapsed && <S.Tooltip>{item.label}</S.Tooltip>}
+        {!collapsed && <S.NavLabel>{item.label}</S.NavLabel>}
+        {!collapsed && <LinkPendingIndicator />}
+        {collapsed && <S.Tooltip>{item.label}</S.Tooltip>}
       </S.NavItem>
     );
   }
 
-  const mainItems = mainNavigation.filter(canShow);
-  const secondaryItems = secondaryNavigation.filter(canShow);
+  const mainItems = mainNavigation.filter(item => canAccessNavigationItem(authContext, item));
+  const secondaryItems = secondaryNavigation.filter(item => canAccessNavigationItem(authContext, item));
 
   return (
-    <S.SidebarRoot $collapsed={isCollapsed}>
-      <S.SidebarHeader $collapsed={isCollapsed}>
+    <S.SidebarRoot $collapsed={collapsed}>
+      <S.SidebarHeader $collapsed={collapsed}>
         <S.Brand>
-          <EclesiaLogo collapsed={isCollapsed} />
+          <EclesiaLogo collapsed={collapsed} />
 
-          {!isCollapsed && <S.BrandName>{APP_CONFIG.name}</S.BrandName>}
+          {!collapsed && <S.BrandName>{APP_CONFIG.name}</S.BrandName>}
         </S.Brand>
 
-        {!mobile && onToggleCollapse && (
+        {onToggleCollapse && (
           <S.CollapseButton
             type="button"
             onClick={onToggleCollapse}
-            aria-label={isCollapsed ? "Expandir sidebar" : "Recolher sidebar"}
+            aria-label={collapsed ? "Expandir sidebar" : "Recolher sidebar"}
           >
-            {isCollapsed ? (
+            {collapsed ? (
               <ChevronRight size={20} strokeWidth={2} />
             ) : (
               <ChevronLeft size={18} strokeWidth={2} />
@@ -143,7 +119,7 @@ export function AppSidebar({
 
       <S.SidebarScrollArea>
         {mainItems.length > 0 && (
-          <S.NavList $collapsed={isCollapsed} aria-label="Menu principal">
+          <S.NavList $collapsed={collapsed} aria-label="Menu principal">
             {mainItems.map(renderNavItem)}
           </S.NavList>
         )}
@@ -151,15 +127,15 @@ export function AppSidebar({
         {mainItems.length > 0 && secondaryItems.length > 0 && <S.NavDivider />}
 
         {secondaryItems.length > 0 && (
-          <S.NavList $collapsed={isCollapsed} $secondary aria-label="Menu do sistema">
+          <S.NavList $collapsed={collapsed} $secondary aria-label="Menu do sistema">
             {secondaryItems.map(renderNavItem)}
           </S.NavList>
         )}
       </S.SidebarScrollArea>
 
-      <S.SidebarFooter $collapsed={isCollapsed} title={authContext.church.name}>
+      <S.SidebarFooter $collapsed={collapsed} title={authContext.church.name}>
         <form action={logoutAction}><SidebarLogout /></form>
-        <span className={isCollapsed ? "sr-only" : undefined}>{authContext.church.name}</span>
+        <span className={collapsed ? "sr-only" : undefined}>{authContext.church.name}</span>
       </S.SidebarFooter>
     </S.SidebarRoot>
   );

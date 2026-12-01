@@ -45,7 +45,7 @@
 .kpi, .ranking, .roles, .birthdays { border-radius: 16px; border: 0; }
 .kpi { display: grid; grid-template-columns: 1fr auto; align-items: start; padding: 18px; height: 175px; }
 .kpi .icon { width: 34px; height: 34px; }
-.kpi[data-card="gender"] { display: none; }
+.kpi[data-card="members"] .footerMark { display: flex; gap: 16px; }
 .kpi[data-card="members"] { background: var(--eclesia-primary-soft); }
 .footerMark { grid-column: 1 / -1; align-self: end; }
 .kpi:is([data-card="regions"], [data-card="congregations"]) .footerMark { display: flex; align-items: end; justify-content: space-between; height: 44px; }
@@ -73,15 +73,19 @@
 }
 @media (max-width: 1023px) {
   .dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .kpi { height: 116px; padding: 14px; }
-  .kpi[data-card="gender"] { display: grid; }
-  .kpi:not([data-card="gender"]) .footerMark { display: none; }
-  .mobileRankingTabs { display: block; grid-column: 1 / -1; }
-  .ranking { grid-column: 1 / -1; height: 255px; }
+  .dashboardHeading, .birthdays { display: none; }
+  .kpi { height: 132px; padding: 16px; }
+  .kpi[data-card="members"] { grid-column: 1 / -1; height: 164px; padding: 20px; }
+  .kpi:not([data-card="members"]) .footerMark { height: 22px; }
+  .kpi:not([data-card="members"]) .icon { grid-area: 2 / 2; }
+  .kpi:not([data-card="members"]) .number { grid-area: 2 / 1; }
+  .mobileRankingTabs { display: block; grid-column: 1 / -1; margin-top: 12px; }
+  .mobileRankingTabs .tabs { width: 100%; }
+  .mobileRankingTabs .control { flex: 1; height: 44px; }
+  .ranking { grid-column: 1 / -1; height: auto; }
   .ranking .actions { display: none; }
-  .rankingBars { height: 150px; display: flex; justify-content: space-around; align-items: end; }
-  .rankingBars > div { width: 11%; height: 100%; display: flex; flex-direction: column-reverse; align-items: center; gap: 7px; }
-  .rankingBars > div > span:last-child { width: 75%; height: var(--bar-size); }
+  .rankingBars > div { grid-template-columns: 1fr; gap: 5px; }
+  .rankingBars > div > span:last-child { height: 6px; }
   .roles { display: none; }
 }
 @media (max-width: 900px) { .stats[data-stats="events"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

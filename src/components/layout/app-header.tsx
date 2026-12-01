@@ -5,26 +5,22 @@ import {
   ChevronDown,
   LoaderCircle,
   LogOut,
-  Menu,
   Settings,
   UserRound,
 } from "lucide-react";
-import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { canViewBirthdays } from "@/modules/members/utils/birthday-access";
 import { BirthdayNotification } from "./birthday-notification";
 import { useFormStatus } from "react-dom";
 import { logoutAction, switchChurchAction } from "@/modules/auth/actions/auth.actions";
 import { hasPermission, PERMISSIONS } from "@/modules/auth/constants/permissions";
-import { getInitials } from "@/utils/person-name";
+import { formatPersonName, getInitials } from "@/utils/person-name";
 import { LinkPendingIndicator } from "@/components/navigation/navigation-feedback";
 import { ROLE_LABELS, type AuthContext } from "@/modules/auth/types/auth.types";
 import * as S from "./app-header.styles";
 
 type AppHeaderProps = {
-  title?: string;
-  subtitle?: string;
-  onOpenSidebar?: () => void;
   authContext: AuthContext;
 };
 
@@ -61,9 +57,10 @@ function LogoutButton() {
   );
 }
 
-export function AppHeader({ onOpenSidebar, authContext }: AppHeaderProps) {
+export function AppHeader({ authContext }: AppHeaderProps) {
   const initials = getInitials(authContext.profile.fullName);
 
+  const firstName = formatPersonName((authContext.profile.fullName.trim() || authContext.profile.displayName).split(/\s+/)[0]);
   const actions = useRef<HTMLDivElement>(null);
   useEffect(() => {
     function openMenu() {
@@ -94,28 +91,15 @@ export function AppHeader({ onOpenSidebar, authContext }: AppHeaderProps) {
     <S.HeaderRoot>
       <S.HeaderInner>
         <S.HeaderLeft>
-          <S.MobileMenuButton
-            type="button"
-            onClick={onOpenSidebar}
-            aria-label="Abrir menu"
-          >
-            <Menu size={20} strokeWidth={1.8} />
-          </S.MobileMenuButton>
-
           <S.Greeting>
             Paz do Senhor, <strong>{authContext.profile.displayName}</strong> 👋
           </S.Greeting>
         </S.HeaderLeft>
 
         <S.HeaderActions ref={actions}>
-          {hasPermission(authContext.permissions, PERMISSIONS.settingsView) && (
-            <S.MobileSettingsShortcut as={Link} href="/configuracoes" aria-label="Abrir configurações" title="Configurações">
-              <Settings size={20} strokeWidth={1.8} aria-hidden />
-            </S.MobileSettingsShortcut>
-          )}
           {canViewBirthdays(authContext) && <BirthdayNotification key={authContext.access.id} accessId={authContext.access.id} />}
 
-          <S.UserMenu name="header-menu" ref={(details) => () => details?.removeAttribute("open")}>
+          <S.UserMenu data-profile-menu name="header-menu" ref={(details) => () => details?.removeAttribute("open")}>
             <summary aria-label="Menu do perfil">
               <S.UserArea>
                 <S.UserMeta>
@@ -126,7 +110,12 @@ export function AppHeader({ onOpenSidebar, authContext }: AppHeaderProps) {
                 <S.UserAvatar>{initials}</S.UserAvatar>
                 <ChevronDown size={18} strokeWidth={1.8} color="#637381" />
               </S.UserArea>
-              <S.MobileAvatar>{initials}</S.MobileAvatar>
+              <S.MobileIdentity>
+                <S.MobileAvatar>{authContext.profile.avatarUrl
+                  ? <Image src={authContext.profile.avatarUrl} width={44} height={44} alt="" unoptimized />
+                  : initials}</S.MobileAvatar>
+                <span><small>{ROLE_LABELS[authContext.access.role]}</small><strong>{firstName}</strong></span>
+              </S.MobileIdentity>
             </summary>
 
             <S.UserDropdown>

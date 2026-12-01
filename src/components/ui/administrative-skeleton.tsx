@@ -137,10 +137,10 @@ export function DashboardBirthdaysSkeleton() {
 
 export function DashboardIndicatorsSkeleton() {
   return <div className={styles.stack} aria-busy="true" aria-label="Carregando indicadores">
-    <Heading /><div className={styles.dashboard}>
-      {["members", "gender", "regions", "congregations"].map(card => <div key={card} data-card={card} className={styles.kpi}>
+    <div className={styles.dashboardHeading}><Heading /></div><div className={styles.dashboard}>
+      {["members", "regions", "congregations"].map(card => <div key={card} data-card={card} className={styles.kpi}>
         <Mark shape="short" /><Mark shape="icon" /><Mark shape="number" />
-        <div className={styles.footerMark}>{card === "members" || card === "gender" ? <Mark /> :
+        <div className={styles.footerMark}>{card === "members" ? <><Mark shape="short" /><Mark shape="short" /></> :
           [84, 100, 42, 51, 26, 92, 100].map((height, i) => <span key={i} className="app-skeleton-block" style={{ height: height + "%" }} />)}
         </div>
       </div>)}

@@ -1,0 +1,32 @@
+.bar, .areas { display: none; }
+@media (max-width: 1023px) {
+  .bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 35;
+    display: flex;
+    align-items: stretch;
+    height: var(--mobile-nav-height);
+    padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
+    background: var(--card);
+    box-shadow: 0 -3px 18px rgb(23 43 77 / 8%);
+  }
+  .bar a {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .bar a[aria-current] svg { color: var(--eclesia-primary); stroke-width: 2.35; }
+  .bar a:focus-visible, .areas a:focus-visible { outline: 2px solid var(--eclesia-primary); outline-offset: -2px; }
+  .areas { display: grid; padding: 16px; margin-bottom: 16px; border-radius: 12px; background: var(--card); }
+  .areas h2 { margin-bottom: 6px; color: var(--text-title); font-size: 16px; font-weight: 600; }
+  .areas a { display: grid; grid-template-columns: 22px 1fr 16px; align-items: center; gap: 10px; min-height: 44px; color: var(--text-body); }
+  .areas a + a { border-top: 1px solid var(--border-soft); }
+  .areas svg { justify-self: center; color: var(--text-muted); }
+}

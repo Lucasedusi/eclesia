@@ -46,7 +46,7 @@ test.describe("navegação autenticada instantânea", () => {
       const header = page.locator("header").filter({ visible: true });
       const profile = header.getByLabel("Menu do perfil");
       await profile.click();
-      await page.getByRole("heading", { name: "Dashboard", exact: true }).click();
+      await page.getByRole("heading", { name: "Membros por congregação", exact: true }).click();
       await expect(header.locator("details[open]")).toHaveCount(0);
       await profile.click();
       await page.keyboard.press("Escape");

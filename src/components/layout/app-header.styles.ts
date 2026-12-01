@@ -12,18 +12,23 @@ export const HeaderRoot = styled.header`
   z-index: 30;
   background: #ffffff;
   border-bottom: 1px solid ${({ theme }) => theme.colors.border.soft};
+
+  @media (max-width: 1023px) {
+    background: ${({ theme }) => theme.colors.surface.background};
+    border-bottom: 0;
+  }
 `;
 
 export const HeaderInner = styled.div`
-  // height: ${({ theme }) => theme.layout.topbarHeight};
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding: 14px 28px;
 
-  @media (max-width: 640px) {
-    padding: 0 16px;
+  @media (max-width: 1023px) {
+    min-height: 76px;
+    padding: 12px clamp(16px, 3vw, 24px);
   }
 `;
 
@@ -32,31 +37,7 @@ export const HeaderLeft = styled.div`
   display: flex;
   align-items: center;
   gap: 12px;
-`;
-
-export const MobileMenuButton = styled.button`
-  width: 40px;
-  height: 40px;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: ${({ theme }) => theme.radius.sm};
-  color: #637381;
-  background: #f2f4f7;
-  cursor: pointer;
-  transition:
-    color ${({ theme }) => theme.transitions.fast},
-    background ${({ theme }) => theme.transitions.fast};
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.brand.primary};
-    background: ${({ theme }) => theme.colors.brand.primarySoft};
-  }
-
-  @media (max-width: 1023px) {
-    display: flex;
-  }
+  @media (max-width: 1023px) { display: none; }
 `;
 
 export const Greeting = styled.p`
@@ -81,8 +62,11 @@ export const HeaderActions = styled.div`
   align-items: center;
   gap: 12px;
 
-  @media (max-width: 640px) {
-    gap: 8px;
+  @media (max-width: 1023px) {
+    width: 100%;
+    justify-content: space-between;
+    [data-profile-menu] { order: -1; min-width: 0; }
+    [data-profile-menu] > div { left: 0; right: auto; max-width: calc(100vw - 32px); }
   }
 `;
 
@@ -107,14 +91,11 @@ export const BellTrigger = styled.summary`
     background: #f2f4f7;
   }
 
+  @media (max-width: 1023px) { width: 44px; height: 44px; }
   @media (min-width: 1024px) {
     background: var(--surface-soft);
     &:hover, details[open] > & { color: var(--eclesia-primary); background: var(--eclesia-primary-soft); }
   }
-`;
-
-export const MobileSettingsShortcut = styled(BellTrigger)`
-  @media (min-width: 1024px) { display: none; }
 `;
 
 export const NotificationDot = styled.span`
@@ -135,7 +116,7 @@ export const UserArea = styled.div`
   align-items: center;
   gap: 12px;
 
-  @media (max-width: 640px) {
+  @media (max-width: 1023px) {
     display: none;
   }
 `;
@@ -177,14 +158,33 @@ export const UserAvatar = styled.div`
   font-weight: 700;
 `;
 
-export const MobileAvatar = styled(UserAvatar)`
-  width: 40px;
-  height: 40px;
-  box-shadow: none;
+export const MobileIdentity = styled.span`
+  display: none;
 
-  @media (min-width: 641px) {
-    display: none;
+  @media (max-width: 1023px) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    > span { min-width: 0; }
+    small, strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    small { color: var(--text-muted); font-size: 12px; line-height: 17px; }
+    strong { color: var(--text-title); font-size: 19px; line-height: 24px; font-weight: 650; }
   }
+`;
+
+export const MobileAvatar = styled.span`
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--eclesia-primary-soft);
+  color: var(--eclesia-primary);
+  font-size: 15px;
+  font-weight: 650;
+  img { width: 100%; height: 100%; object-fit: cover; }
 `;
 
 export const UserMenu = styled.details`
@@ -214,7 +214,7 @@ export const NotificationPanel = styled(UserDropdown)`
   width: min(392px, calc(100vw - 32px));
   padding: 0;
   color: ${({ theme }) => theme.colors.text.body};
-  @media (max-width: 640px) { right: -48px; }
+
   @media (min-width: 641px) and (max-width: 820px) { width: min(392px, 55vw); }
 
   .notice-heading, li { display: flex; align-items: center; gap: 12px; }

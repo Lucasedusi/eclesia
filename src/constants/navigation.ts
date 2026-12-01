@@ -1,6 +1,9 @@
 import {
   CalendarDays,
   FileArchive,
+  House,
+  UserRound,
+  type LucideIcon,
   LayoutDashboard,
   Network,
   Settings,
@@ -10,6 +13,21 @@ import {
   Wallet,
 } from "lucide-react";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
+
+import type { AuthContext } from "@/modules/auth/types/auth.types";
+
+export type NavigationItem = {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  requiredPermission?: string;
+  churchAdminOnly?: boolean;
+};
+
+export function canAccessNavigationItem(context: Pick<AuthContext, "access" | "permissions">, item: NavigationItem) {
+  return (!item.requiredPermission || context.permissions.includes(item.requiredPermission))
+    && (!item.churchAdminOnly || (context.access.role === "ADMIN" && context.access.scope === "CHURCH"));
+}
 
 export const mainNavigation = [
   {
@@ -73,3 +91,14 @@ export const secondaryNavigation = [
 ];
 
 export const footerNavigation = [] as const;
+
+export const mobileNavigation: NavigationItem[] = [
+  { label: "Início", href: "/", icon: House, requiredPermission: PERMISSIONS.dashboardView },
+  ...mainNavigation.filter(item => item.href === "/membros" || item.href === "/financeiro"),
+  { label: "Perfil", href: "/perfil", icon: UserRound },
+];
+
+export const mobileProfileNavigation = [
+  ...mainNavigation.filter(item => !mobileNavigation.some(tab => tab.href === item.href)),
+  ...secondaryNavigation,
+];

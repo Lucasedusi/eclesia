@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
-import { MobileSidebar } from "./mobile-sidebar";
+import { MobileNavigation } from "./mobile-navigation";
 import * as S from "./app-shell.styles";
 
 type AppShellProps = {
@@ -15,7 +15,6 @@ type AppShellProps = {
 const SIDEBAR_STORAGE_KEY = "eclesias-sidebar-collapsed";
 
 export function AppShell({ children, authContext }: AppShellProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -41,26 +40,22 @@ export function AppShell({ children, authContext }: AppShellProps) {
 
   return (
     <S.ShellRoot data-app-shell>
-        <S.DesktopSidebarSlot>
-          <AppSidebar
-            collapsed={sidebarCollapsed === true}
-            onToggleCollapse={sidebarCollapsed === null ? undefined : handleToggleSidebar}
-            authContext={authContext}
-          />
-        </S.DesktopSidebarSlot>
+      <S.DesktopSidebarSlot>
+        <AppSidebar
+          collapsed={sidebarCollapsed === true}
+          onToggleCollapse={sidebarCollapsed === null ? undefined : handleToggleSidebar}
+          authContext={authContext}
+        />
+      </S.DesktopSidebarSlot>
 
-        <MobileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} authContext={authContext} />
+      <S.Content $collapsed={sidebarCollapsed === true}>
+        <AppHeader authContext={authContext} />
 
-        <S.Content $collapsed={sidebarCollapsed === true}>
-          <AppHeader
-            onOpenSidebar={() => setSidebarOpen(true)}
-            authContext={authContext}
-          />
-
-          <S.Main>
-            <S.MainInner>{children}</S.MainInner>
-          </S.Main>
-        </S.Content>
+        <S.Main>
+          <S.MainInner>{children}</S.MainInner>
+        </S.Main>
+      </S.Content>
+      <MobileNavigation authContext={authContext} />
     </S.ShellRoot>
   );
 }

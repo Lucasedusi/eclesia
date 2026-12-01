@@ -31,6 +31,7 @@ function RankingPanel({ view, rows, controls, footer, mobileActive }: {
   const title = titles[view];
   const Icon = byRole ? ContactRound : ChartColumnDecreasing;
   const hasMore = full.length > top.length;
+  const mobileOnlyMore = !byRole && !hasMore && top.length > 5;
   return <section className="church-dashboard-panel church-dashboard-rank-panel" data-series={byRole ? "roles" : "organization"} data-mobile-active={mobileActive} aria-label={title}>
     <div className="church-dashboard-section-header">
       <h2><Icon aria-hidden size={19} />{title}</h2>
@@ -49,9 +50,9 @@ function RankingPanel({ view, rows, controls, footer, mobileActive }: {
         </li>)}
       </ol>
     </div>}
-    {(footer || hasMore) && <div className="church-dashboard-ranking-footer">
+    {(footer || hasMore || mobileOnlyMore) && <div className="church-dashboard-ranking-footer" data-mobile-only={mobileOnlyMore || undefined}>
       {footer}
-      {hasMore && <button type="button" className="church-dashboard-more" aria-haspopup="dialog" onClick={() => setExpanded(true)}>
+      {(hasMore || mobileOnlyMore) && <button type="button" className="church-dashboard-more" aria-haspopup="dialog" onClick={() => setExpanded(true)}>
         Ver {byRole ? "todos" : "todas"} ({format(full.length)})<ArrowRight aria-hidden size={14} />
       </button>}
     </div>}

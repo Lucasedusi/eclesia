@@ -1,3 +1,4 @@
+import { MobileProfileAreas } from "@/components/layout/mobile-profile-areas";
 import { PageHeader } from "@/components/ui/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
@@ -9,6 +10,7 @@ export default async function ProfilePage() {
   const { data } = await supabase.from("profiles").select("full_name, display_name, email, phone, whatsapp, locale, timezone").eq("id", context.profile.id).single();
   return <>
     <PageHeader title="Meu perfil" subtitle="Atualize seus dados de exibição e preferências de acesso." badge="Conta pessoal" />
+    <MobileProfileAreas authContext={context} />
     <ProfileForm profile={{
       fullName: data?.full_name ?? context.profile.fullName,
       displayName: data?.display_name ?? context.profile.displayName,

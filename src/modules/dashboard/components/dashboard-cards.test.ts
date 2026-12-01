@@ -12,10 +12,10 @@ function cards(total: number, male: number, female: number) {
 }
 
 describe("composição por sexo no Dashboard", () => {
-  it("inclui os cadastros sem sexo informado na legenda e na proporção", () => {
+  it("inclui os cadastros sem sexo informado no cartão de total de membros", () => {
     const html = cards(10, 3, 5);
     expect(html).toContain("Não informado</dt><dd>2</dd>");
-    expect(html).toContain('class="unknown" style="flex-grow:2"');
+    expect(html.match(/<article/g)).toHaveLength(1);
   });
 
   it("mantém os totais zerados legíveis quando o escopo não tem membros", () => {
@@ -34,4 +34,11 @@ it("exibe os quatro primeiros cargos em colunas e permite consultar o restante",
   expect(html).toContain("Cargo 3");
   expect(html).not.toContain("Cargo 4");
   expect(html).toContain("Ver todos");
+});
+
+it("oferece a lista completa no celular quando há entre seis e dez congregações", () => {
+  const rows = Array.from({ length: 6 }, (_, i) => ({ id: String(i), name: `Unidade ${i + 1}`, count: 10 - i }));
+  const html = renderToStaticMarkup(createElement(DashboardRanking, { roles: null, congregations: rows, regions: [], total: 45 }));
+  expect(html).toContain('data-mobile-only="true"');
+  expect(html).toContain("Ver todas (6)");
 });

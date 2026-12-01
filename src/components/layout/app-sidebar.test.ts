@@ -6,6 +6,8 @@ import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { theme } from "@/styles/theme";
 import { AppSidebar } from "./app-sidebar";
+import { MobileNavigation } from "./mobile-navigation";
+import { MobileProfileAreas } from "./mobile-profile-areas";
 import { AppHeader } from "./app-header";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
@@ -29,7 +31,7 @@ function sidebar(props: Partial<Parameters<typeof AppSidebar>[0]> = {}) {
   ));
 }
 
-it.each([{}, { collapsed: true }, { mobile: true }])("exibe a igreja e os atalhos disponíveis na sidebar (%j)", (props) => {
+it.each([{}, { collapsed: true }])("exibe a igreja e os atalhos disponíveis na sidebar (%j)", (props) => {
   const html = sidebar(props);
   const footer = html.slice(html.indexOf("<footer"), html.indexOf("</footer>"));
   expect(footer).toContain(context.church.name);
@@ -43,14 +45,13 @@ it.each([{}, { collapsed: true }, { mobile: true }])("exibe a igreja e os atalho
   expect(html).toContain('href="/configuracoes"');
 });
 
-it.each([true, false])("respeita a permissão de configurações no atalho e no menu do perfil (%s)", (allowed) => {
+it.each([true, false])("respeita a permissão de configurações no menu do perfil (%s)", (allowed) => {
   const authContext = { ...context, permissions: allowed ? [PERMISSIONS.settingsView] : [] };
   const html = renderToStaticMarkup(createElement(ThemeProvider, { theme },
     createElement(AppHeader, { authContext }),
   ));
   const links = Array.from(html.matchAll(/<a\b[^>]*href="([^"]+)"/g), (match) => match[1]);
-  expect(html.includes('aria-label="Abrir configurações"')).toBe(allowed);
-  expect(links).toEqual(allowed ? ["/configuracoes", "/perfil", "/configuracoes"] : ["/perfil"]);
+  expect(links).toEqual(allowed ? ["/perfil", "/configuracoes"] : ["/perfil"]);
 });
 
 it.each([true, false])("oferece o sino apenas para quem pode consultar aniversariantes (%s)", (allowed) => {
@@ -65,4 +66,14 @@ it("exibe apenas a navegação autorizada quando o menu do sistema fica vazio", 
   expect(html).toContain('href="/membros"');
   expect(html).not.toContain('href="/configuracoes"');
   expect(html).not.toContain('aria-label="Menu do sistema"');
+});
+
+it("oferece os destinos móveis permitidos e restringe Documentos ao administrador do campo", () => {
+  const authContext = { ...context, permissions: [PERMISSIONS.membersViewBasic, PERMISSIONS.documentsView] };
+  const bar = renderToStaticMarkup(createElement(MobileNavigation, { authContext }));
+  expect(Array.from(bar.matchAll(/href="([^"]+)"/g), match => match[1])).toEqual(["/membros", "/perfil"]);
+  expect(renderToStaticMarkup(createElement(MobileProfileAreas, { authContext }))).toContain('href="/documentos"');
+  expect(renderToStaticMarkup(createElement(MobileProfileAreas, { authContext: {
+    ...authContext, access: { ...context.access, scope: "CONGREGATION" },
+  } }))).toBe("");
 });

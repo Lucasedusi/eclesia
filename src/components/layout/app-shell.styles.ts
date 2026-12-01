@@ -3,6 +3,7 @@
 import styled from "styled-components";
 
 export const ShellRoot = styled.div`
+  --mobile-nav-height: calc(64px + env(safe-area-inset-bottom, 0px));
   min-height: 100vh;
   background: ${({ theme }) => theme.colors.surface.background};
 
@@ -39,6 +40,11 @@ export const Main = styled.main`
 
   @media (min-width: 640px) {
     padding: 24px;
+  }
+
+  @media (max-width: 1023px) {
+    padding-bottom: calc(24px + var(--mobile-nav-height));
+    &:has(.church-dashboard) { padding-top: 4px; }
   }
 
   @media (min-width: 1024px) {
