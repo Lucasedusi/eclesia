@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { AuthShell } from "@/modules/auth/components/auth-shell/auth-shell";
 import { LoginForm } from "@/modules/auth/components/login-form";
-import { LoginFormSkeleton } from "@/modules/auth/components/login-form-skeleton";
+import { LoginFormSkeleton } from "@/modules/auth/components/auth-form-skeleton";
 import { getCachedInitialRegistrationAvailability } from "@/modules/auth/services/initial-registration.service";
 
 async function LoginContent({ searchParams }: { searchParams: Promise<{ next?: string; erro?: string; cadastro?: string }> }) {

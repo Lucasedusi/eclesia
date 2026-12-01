@@ -2,11 +2,9 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { LockKeyhole } from "lucide-react";
-import { APP_CONFIG } from "@/constants/app";
 import { signUpAction } from "../actions/auth.actions";
 import { INITIAL_ACTION_STATE } from "../types/auth.types";
-import { AuthBrand } from "./auth-shell/auth-shell";
+import { RegistrationHeader } from "./auth-shell/auth-shell";
 import { PasswordField } from "./password-field";
 import * as S from "./auth-shell/auth-shell.styles";
 
@@ -18,17 +16,11 @@ export function SignUpForm() {
 
   return (
     <>
-      <AuthBrand />
-      <S.Eyebrow>Comece com segurança</S.Eyebrow>
-      <S.Title>Crie a primeira conta</S.Title>
-      <S.Description>
-        Esta conta será o primeiro Administrador. Em seguida, você cadastrará a
-        igreja e a Congregação Sede.
-      </S.Description>
+      <RegistrationHeader />
 
       <S.Form action={formAction} noValidate>
         {state.status !== "idle" ? (
-          <S.Alert $success={state.status === "success"}>
+          <S.Alert role="status" $success={state.status === "success"}>
             {state.message}
           </S.Alert>
         ) : null}
@@ -91,9 +83,6 @@ export function SignUpForm() {
       <S.SwitchText>
         Já possui uma conta? <Link href="/login">Entrar no sistema</Link>
       </S.SwitchText>
-      <S.SecurityNote>
-        <LockKeyhole size={14} /> Sua senha nunca é armazenada pelo {APP_CONFIG.name}.
-      </S.SecurityNote>
     </>
   );
 }

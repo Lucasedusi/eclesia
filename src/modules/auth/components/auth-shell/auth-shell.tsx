@@ -47,6 +47,27 @@ export function AuthBrand({ alwaysVisible = false }: { alwaysVisible?: boolean }
   );
 }
 
+export function RegistrationHeader() {
+  return (
+    <>
+      <S.RegistrationBrandSlot><AuthBrand /></S.RegistrationBrandSlot>
+      <S.Title>Crie a primeira conta</S.Title>
+      <S.Description>
+        Você será o primeiro administrador. Em seguida, cadastrará a igreja e a Congregação Sede.
+      </S.Description>
+    </>
+  );
+}
+
+export function LoginHeader() {
+  return (
+    <>
+      <S.Title>Acesse sua conta</S.Title>
+      <S.Description>Entre com seu e-mail e senha.</S.Description>
+    </>
+  );
+}
+
 export function AuthFormCard({ children, loading = false }: {
   children: React.ReactNode;
   loading?: boolean;

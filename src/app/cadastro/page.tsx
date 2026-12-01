@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AuthShell } from "@/modules/auth/components/auth-shell/auth-shell";
+import { RegistrationFormSkeleton } from "@/modules/auth/components/auth-form-skeleton";
 import { SignUpForm } from "@/modules/auth/components/signup-form";
 import { getInitialRegistrationAvailability } from "@/modules/auth/services/initial-registration.service";
 
@@ -34,7 +35,7 @@ async function SignUpContent() {
 
 export default function SignUpPage() {
   return (
-    <Suspense fallback={<AuthShell><p>Verificando disponibilidade...</p></AuthShell>}>
+    <Suspense fallback={<AuthShell><RegistrationFormSkeleton /></AuthShell>}>
       <SignUpContent />
     </Suspense>
   );

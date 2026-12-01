@@ -10,12 +10,21 @@ import * as S from "./auth-shell/auth-shell.styles";
 
 export function ForgotPasswordForm() {
   const [state, action, pending] = useActionState(forgotPasswordAction, INITIAL_ACTION_STATE);
+  if (state.status === "success") {
+    return (
+      <AuthFormCard>
+        <S.Title>Confira seu e-mail</S.Title>
+        <S.Description role="status">{state.message}</S.Description>
+        <S.SwitchText><Link href="/login">Voltar para o login</Link></S.SwitchText>
+      </AuthFormCard>
+    );
+  }
   return (
     <AuthFormCard>
       <S.Title>Esqueceu a senha?</S.Title>
       <S.Description>Informe seu e-mail para solicitar um link de recuperação.</S.Description>
       <S.Form action={action} noValidate>
-        {state.status !== "idle" && <S.Alert role="status" $success={state.status === "success"}>{state.message}</S.Alert>}
+        {state.status === "error" && <S.Alert role="alert">{state.message}</S.Alert>}
         <S.Field>
           <S.Label htmlFor="recovery-email">E-mail</S.Label>
           <S.Input

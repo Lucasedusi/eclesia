@@ -28,6 +28,15 @@ export const Page = styled.main`
       radial-gradient(circle at 12% 4%, rgba(65, 91, 165, 0.1), transparent 34%),
       #f3f5fa;
   }
+
+  @media (max-width: 640px) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    background:
+      radial-gradient(ellipse 115% 280px at 8% 0%, ${({ theme }) => theme.colors.brand.primarySoft}, transparent 100%),
+      ${({ theme }) => theme.colors.surface.soft};
+  }
 `;
 
 export const FormPanel = styled.section`
@@ -48,6 +57,13 @@ export const FormPanel = styled.section`
       max(24px, env(safe-area-inset-left));
   }
 
+  @media (max-width: 640px) {
+    height: auto;
+    overflow: visible;
+    background: transparent;
+    padding-top: calc(env(safe-area-inset-top) + clamp(24px, 7svh, 68px));
+    padding-bottom: calc(env(safe-area-inset-bottom) + 28px);
+  }
 `;
 
 export const FormContent = styled.div`
@@ -55,6 +71,10 @@ export const FormContent = styled.div`
   max-width: 480px;
   margin: auto;
   animation: ${rise} 420ms ease both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 `;
 
 export const LoginStack = styled.div`
@@ -62,8 +82,8 @@ export const LoginStack = styled.div`
   width: 100%;
   gap: 22px;
 
-  @media (max-width: 420px) {
-    gap: 18px;
+  @media (max-width: 640px) {
+    gap: clamp(24px, 5svh, 42px);
   }
 `;
 
@@ -77,6 +97,21 @@ export const LoginCard = styled.div`
   background: #fff;
   padding: clamp(28px, 3.2vw, 42px);
   box-shadow: 0 8px 32px -8px rgb(27 42 74 / 0.18);
+
+  @media (max-width: 640px) {
+    background: transparent;
+    padding: 0;
+    box-shadow: none;
+  }
+`;
+
+export const RegistrationBrandSlot = styled.div`
+  @media (max-width: 640px) {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 24px;
+    > div { margin-bottom: 0; }
+  }
 `;
 
 export const LoginSkeletonLine = styled.span<{
@@ -109,13 +144,6 @@ export const LoginSkeletonLine = styled.span<{
 export const LoginSkeletonForm = styled.div`
   display: grid;
   gap: 16px;
-  margin-top: 28px;
-`;
-
-export const LoginSkeletonFieldTop = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
 `;
 
 export const Brand = styled.div<{ $alwaysVisible?: boolean }>`
@@ -169,13 +197,6 @@ export const BrandText = styled.div`
   }
 `;
 
-export const Eyebrow = styled.p`
-  margin: 0 0 10px;
-  color: ${({ theme }) => theme.colors.brand.primary};
-  font-size: calc(13px + var(--eclesia-font-size-adjustment, 0px));
-  font-weight: 700;
-`;
-
 export const Title = styled.h1`
   margin: 0;
   color: ${({ theme }) => theme.colors.text.title};
@@ -221,6 +242,12 @@ export const FieldLink = styled.a`
   font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px));
   font-weight: 700;
 
+  @media (max-width: 640px) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+
   &:hover {
     text-decoration: underline;
   }
@@ -242,6 +269,11 @@ export const Input = styled.input<{ $invalid?: boolean }>`
   font-size: calc(14px + var(--eclesia-font-size-adjustment, 0px));
   font-weight: 500;
   transition: 160ms ease;
+
+  @media (max-width: 640px) {
+    background: ${({ theme }) => theme.colors.surface.card};
+    font-size: max(16px, calc(14px + var(--eclesia-font-size-adjustment, 0px)));
+  }
 
   &::placeholder {
     color: #a5adbd;
@@ -270,6 +302,11 @@ export const PasswordButton = styled.button`
   border-radius: 6px;
   background: transparent;
   color: #8c97aa;
+  @media (max-width: 640px) {
+    right: 4px;
+    width: 44px;
+    height: 44px;
+  }
   &:hover {
     color: ${({ theme }) => theme.colors.brand.primary};
     background: rgba(65, 91, 165, 0.08);
@@ -333,6 +370,7 @@ export const Alert = styled.div<{ $success?: boolean }>`
   font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px));
   font-weight: 600;
   line-height: 1.55;
+  a { text-decoration: underline; }
 `;
 
 export const CheckRow = styled.label`
@@ -363,23 +401,20 @@ export const SwitchText = styled.p`
   font-size: calc(13px + var(--eclesia-font-size-adjustment, 0px));
   font-weight: 500;
 
+  @media (max-width: 640px) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    column-gap: 4px;
+  }
+
   a {
     color: ${({ theme }) => theme.colors.brand.primary};
     font-weight: 700;
-  }
-`;
-
-export const SecurityNote = styled.p`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 28px 0 0;
-  color: #98a2b3;
-  font-size: calc(11px + var(--eclesia-font-size-adjustment, 0px));
-  font-weight: 600;
-  svg {
-    color: #2f9e73;
+    @media (max-width: 640px) {
+      padding-block: 6px;
+    }
   }
 `;
 

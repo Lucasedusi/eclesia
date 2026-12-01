@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { APP_CONFIG } from "@/constants/app";
 import { loginAction } from "../actions/auth.actions";
 import { INITIAL_ACTION_STATE } from "../types/auth.types";
-import { AuthFormCard } from "./auth-shell/auth-shell";
+import { AuthFormCard, LoginHeader } from "./auth-shell/auth-shell";
 import { PasswordField } from "./password-field";
 import * as S from "./auth-shell/auth-shell.styles";
 
@@ -29,13 +29,15 @@ export function LoginForm({
 
   return (
     <AuthFormCard>
-      <S.Title>Acesse sua conta</S.Title>
-      <S.Description>Entre com seu e-mail e senha.</S.Description>
+      <LoginHeader />
 
       <S.Form action={formAction} noValidate>
         <input type="hidden" name="next" value={next ?? ""} />
         {linkError ? (
-          <S.Alert>Este link é inválido ou expirou. Entre novamente ou solicite um novo link.</S.Alert>
+          <S.Alert role="alert">
+            Este link é inválido ou expirou.{" "}
+            <Link href="/recuperar-senha">Solicitar novo link de recuperação</Link>
+          </S.Alert>
         ) : null}
         {registrationStatus === "closed" ? (
           <S.Alert>
@@ -49,7 +51,7 @@ export function LoginForm({
             configuração do servidor.
           </S.Alert>
         ) : null}
-        {state.status === "error" ? <S.Alert>{state.message}</S.Alert> : null}
+        {state.status === "error" ? <S.Alert role="alert">{state.message}</S.Alert> : null}
 
         <S.Field>
           <S.Label htmlFor="login-email">E-mail</S.Label>
@@ -60,9 +62,11 @@ export function LoginForm({
             placeholder="voce@igreja.com.br"
             autoComplete="email"
             $invalid={Boolean(state.fieldErrors?.email)}
+            aria-invalid={Boolean(state.fieldErrors?.email)}
+            aria-describedby={state.fieldErrors?.email ? "login-email-error" : undefined}
             required
           />
-          {state.fieldErrors?.email?.[0] ? <S.FieldError>{state.fieldErrors.email[0]}</S.FieldError> : null}
+          {state.fieldErrors?.email?.[0] ? <S.FieldError id="login-email-error">{state.fieldErrors.email[0]}</S.FieldError> : null}
         </S.Field>
 
         <PasswordField
@@ -74,7 +78,7 @@ export function LoginForm({
 
         <S.Submit type="submit" disabled={pending}>
           {pending ? <S.Spinner /> : null}
-          {pending ? "Entrando..." : "Entrar no sistema"}
+          {pending ? "Entrando..." : "Entrar"}
         </S.Submit>
       </S.Form>
 
