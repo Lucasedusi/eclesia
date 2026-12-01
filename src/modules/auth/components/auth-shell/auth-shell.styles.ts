@@ -521,11 +521,10 @@ export const LoginHero = styled.header`
     min-height: calc(clamp(216px, 46svh, 370px) + env(safe-area-inset-top));
     padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + var(--login-overlap));
     background-color: ${({ theme }) => theme.colors.brand.primary};
-    background-image:
-      linear-gradient(125deg, rgb(45 53 128 / 0.93), rgb(65 81 158 / 0.87) 51%, rgb(49 60 135 / 0.66)),
-      url("/acesso-capela.webp");
-    background-position: center, center top;
-    background-size: cover;
+    background-image: linear-gradient(125deg,
+      ${({ theme }) => theme.colors.brand.primaryHover},
+      ${({ theme }) => theme.colors.brand.primary} 52%,
+      color-mix(in srgb, ${({ theme }) => theme.colors.brand.primary} 83%, white));
 
     ${Title} {
       margin-top: clamp(14px, 3svh, 25px);

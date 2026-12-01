@@ -32,7 +32,7 @@ async function LoginContent({ searchParams }: { searchParams: Promise<{ next?: s
 
 export default function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; erro?: string; cadastro?: string }> }) {
   return (
-    <AuthShell login>
+    <AuthShell>
       <Suspense fallback={<LoginFormSkeleton />}>
         <LoginContent searchParams={searchParams} />
       </Suspense>

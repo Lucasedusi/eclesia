@@ -1,4 +1,4 @@
-import { AuthFormCard, LoginHeader, RegistrationHeader } from "./auth-shell/auth-shell";
+import { AuthFormCard, loginHeading, RegistrationHeader } from "./auth-shell/auth-shell";
 import * as S from "./auth-shell/auth-shell.styles";
 
 function FieldSkeleton({ recoveryLink = false }: { recoveryLink?: boolean }) {
@@ -15,8 +15,7 @@ function FieldSkeleton({ recoveryLink = false }: { recoveryLink?: boolean }) {
 
 export function LoginFormSkeleton() {
   return (
-    <AuthFormCard loading>
-      <LoginHeader />
+    <AuthFormCard {...loginHeading} loading>
       <S.LoginSkeletonForm aria-hidden="true">
         <FieldSkeleton />
         <FieldSkeleton recoveryLink />

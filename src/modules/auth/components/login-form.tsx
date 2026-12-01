@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { APP_CONFIG } from "@/constants/app";
 import { loginAction } from "../actions/auth.actions";
 import { INITIAL_ACTION_STATE } from "../types/auth.types";
-import { AuthFormCard, LoginHeader } from "./auth-shell/auth-shell";
+import { AuthFormCard, loginHeading } from "./auth-shell/auth-shell";
 import { PasswordField } from "./password-field";
 import * as S from "./auth-shell/auth-shell.styles";
 
@@ -28,8 +28,7 @@ export function LoginForm({
   );
 
   return (
-    <AuthFormCard>
-      <LoginHeader />
+    <AuthFormCard {...loginHeading}>
 
       <S.Form action={formAction} noValidate>
         <input type="hidden" name="next" value={next ?? ""} />

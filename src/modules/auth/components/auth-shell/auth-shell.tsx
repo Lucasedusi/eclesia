@@ -2,22 +2,15 @@ import { Building2, CheckCircle2, Church, Users, Wallet } from "lucide-react";
 import { APP_CONFIG } from "@/constants/app";
 import * as S from "./auth-shell.styles";
 
-export function AuthShell({ children, login = false }: { children: React.ReactNode; login?: boolean }) {
-  const Panel = login ? S.LoginPanel : S.FormPanel;
+export function AuthShell({ children, registration = false }: { children: React.ReactNode; registration?: boolean }) {
   return (
     <S.Page>
-      <Panel>
-        {login ? (
-          <S.LoginHero>
-            <S.LoginSignature>
-              <Church aria-hidden="true" size={42} strokeWidth={1.5} />
-              <strong>{APP_CONFIG.name}</strong>
-            </S.LoginSignature>
-            <LoginHeader />
-          </S.LoginHero>
-        ) : <S.MobileHeader><AuthBrand alwaysVisible /></S.MobileHeader>}
-        <S.FormContent>{children}</S.FormContent>
-      </Panel>
+      {registration ? (
+        <S.FormPanel>
+          <S.MobileHeader><AuthBrand alwaysVisible /></S.MobileHeader>
+          <S.FormContent>{children}</S.FormContent>
+        </S.FormPanel>
+      ) : children}
 
       <S.VisualPanel aria-label={`Sobre o ${APP_CONFIG.name}`}>
         <S.VisualFrame>
@@ -69,23 +62,35 @@ export function RegistrationHeader() {
   );
 }
 
-export function LoginHeader() {
-  return (
-    <>
-      <S.Title>Acesse sua conta</S.Title>
-      <S.Description>Entre com seu e-mail e senha.</S.Description>
-    </>
-  );
-}
+export const loginHeading = { title: "Acesse sua conta", description: "Entre com seu e-mail e senha." };
 
-export function AuthFormCard({ children, loading = false }: {
+export function AuthFormCard({ title, description, children, loading = false }: {
+  title: string;
+  description?: string;
   children: React.ReactNode;
   loading?: boolean;
 }) {
+  const heading = (
+    <>
+      <S.Title>{title}</S.Title>
+      {description && <S.Description>{description}</S.Description>}
+    </>
+  );
   return (
-    <S.LoginStack aria-busy={loading || undefined} aria-label={loading ? "Preparando formulário de acesso" : undefined}>
-      <S.LoginBrandSlot><AuthBrand alwaysVisible /></S.LoginBrandSlot>
-      <S.LoginCard>{children}</S.LoginCard>
-    </S.LoginStack>
+    <S.LoginPanel>
+      <S.LoginHero>
+        <S.LoginSignature>
+          <Church aria-hidden="true" size={42} strokeWidth={1.5} />
+          <strong>{APP_CONFIG.name}</strong>
+        </S.LoginSignature>
+        {heading}
+      </S.LoginHero>
+      <S.FormContent>
+        <S.LoginStack aria-busy={loading || undefined} aria-label={loading ? "Preparando formulário de acesso" : undefined}>
+          <S.LoginBrandSlot><AuthBrand alwaysVisible /></S.LoginBrandSlot>
+          <S.LoginCard>{heading}{children}</S.LoginCard>
+        </S.LoginStack>
+      </S.FormContent>
+    </S.LoginPanel>
   );
 }

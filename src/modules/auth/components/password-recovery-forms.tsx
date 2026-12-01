@@ -12,17 +12,14 @@ export function ForgotPasswordForm() {
   const [state, action, pending] = useActionState(forgotPasswordAction, INITIAL_ACTION_STATE);
   if (state.status === "success") {
     return (
-      <AuthFormCard>
-        <S.Title>Confira seu e-mail</S.Title>
-        <S.Description role="status">{state.message}</S.Description>
+      <AuthFormCard title="Confira seu e-mail">
+        <S.Alert role="status" $success>{state.message}</S.Alert>
         <S.SwitchText><Link href="/login">Voltar para o login</Link></S.SwitchText>
       </AuthFormCard>
     );
   }
   return (
-    <AuthFormCard>
-      <S.Title>Esqueceu a senha?</S.Title>
-      <S.Description>Informe seu e-mail para solicitar um link de recuperação.</S.Description>
+    <AuthFormCard title="Esqueceu a senha?" description="Informe seu e-mail para solicitar um link de recuperação.">
       <S.Form action={action} noValidate>
         {state.status === "error" && <S.Alert role="alert">{state.message}</S.Alert>}
         <S.Field>
@@ -52,9 +49,7 @@ export function ForgotPasswordForm() {
 export function ResetPasswordForm() {
   const [state, action, pending] = useActionState(updatePasswordAction, INITIAL_ACTION_STATE);
   return (
-    <AuthFormCard>
-      <S.Title>Defina uma nova senha</S.Title>
-      <S.Description>Use ao menos 8 caracteres, incluindo letras e números.</S.Description>
+    <AuthFormCard title="Defina uma nova senha" description="Use ao menos 8 caracteres, incluindo letras e números.">
       <S.Form action={action} noValidate>
         {state.status === "error" && <S.Alert role="alert">{state.message}</S.Alert>}
         <PasswordField name="password" label="Nova senha" autoComplete="new-password" error={state.fieldErrors?.password?.[0]} />

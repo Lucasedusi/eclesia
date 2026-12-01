@@ -27,7 +27,7 @@ async function SignUpContent() {
   }
 
   return (
-    <AuthShell>
+    <AuthShell registration>
       <SignUpForm />
     </AuthShell>
   );
@@ -35,7 +35,7 @@ async function SignUpContent() {
 
 export default function SignUpPage() {
   return (
-    <Suspense fallback={<AuthShell><RegistrationFormSkeleton /></AuthShell>}>
+    <Suspense fallback={<AuthShell registration><RegistrationFormSkeleton /></AuthShell>}>
       <SignUpContent />
     </Suspense>
   );
