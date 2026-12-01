@@ -19,7 +19,7 @@ for (const width of [1440, 390]) {
       await expect(title).toBeVisible();
       const card = title.locator("..");
       const cardBounds = (await card.boundingBox())!;
-      const brand = shell.locator("section").getByText("EKLESIAS", { exact: true }).locator("../..");
+      const brand = shell.locator("section").getByText("EKLESIAS", { exact: true }).filter({ visible: true }).locator("../..");
       const brandBounds = (await brand.boundingBox())!;
       expect(Math.abs(brandBounds.x + brandBounds.width / 2 - cardBounds.x - cardBounds.width / 2)).toBeLessThan(1);
       const panel = shell.locator("aside");
@@ -30,7 +30,12 @@ for (const width of [1440, 390]) {
         await expect(panel.getByRole("listitem")).toHaveText(["Membros", "Congregações", "Financeiro"]);
       } else {
         await expect(panel).toBeHidden();
-        await expect(card).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        const header = shell.locator("header");
+        await expect(header).toBeVisible();
+        const headerBounds = (await header.boundingBox())!;
+        expect(headerBounds.width).toBe(width);
+        expect(headerBounds.y + headerBounds.height).toBeLessThan((await title.boundingBox())!.y);
+        await expect(title).toHaveCSS("text-align", "center");
         const field = page.locator("form input:visible").first();
         expect((await field.boundingBox())!.width).toBeGreaterThanOrEqual(width - 48);
       }

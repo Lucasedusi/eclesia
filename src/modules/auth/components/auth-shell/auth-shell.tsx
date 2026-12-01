@@ -6,6 +6,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <S.Page>
       <S.FormPanel>
+        <S.MobileHeader><AuthBrand alwaysVisible /></S.MobileHeader>
         <S.FormContent>{children}</S.FormContent>
       </S.FormPanel>
 

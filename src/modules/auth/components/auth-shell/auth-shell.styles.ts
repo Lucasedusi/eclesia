@@ -33,9 +33,7 @@ export const Page = styled.main`
     height: auto;
     min-height: 100dvh;
     overflow: visible;
-    background:
-      radial-gradient(ellipse 115% 280px at 8% 0%, ${({ theme }) => theme.colors.brand.primarySoft}, transparent 100%),
-      ${({ theme }) => theme.colors.surface.soft};
+    background: ${({ theme }) => theme.colors.surface.card};
   }
 `;
 
@@ -58,11 +56,12 @@ export const FormPanel = styled.section`
   }
 
   @media (max-width: 640px) {
+    flex-direction: column;
     height: auto;
+    min-height: 100dvh;
     overflow: visible;
-    background: transparent;
-    padding-top: calc(env(safe-area-inset-top) + clamp(24px, 7svh, 68px));
-    padding-bottom: calc(env(safe-area-inset-bottom) + 28px);
+    padding: 0;
+    background: ${({ theme }) => theme.colors.surface.card};
   }
 `;
 
@@ -71,6 +70,23 @@ export const FormContent = styled.div`
   max-width: 480px;
   margin: auto;
   animation: ${rise} 420ms ease both;
+
+  @media (max-width: 640px) {
+    position: relative;
+    flex: 1;
+    max-width: none;
+    margin: -12px 0 0;
+    padding:
+      clamp(24px, 4svh, 36px)
+      max(24px, env(safe-area-inset-right))
+      calc(28px + env(safe-area-inset-bottom))
+      max(24px, env(safe-area-inset-left));
+    border-radius: ${({ theme }) => theme.radius.lg} ${({ theme }) => theme.radius.lg} 0 0;
+    background: ${({ theme }) => theme.colors.surface.card};
+    animation: none;
+
+    > * { max-width: 480px; margin-inline: auto; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -82,13 +98,11 @@ export const LoginStack = styled.div`
   width: 100%;
   gap: 22px;
 
-  @media (max-width: 640px) {
-    gap: clamp(24px, 5svh, 42px);
-  }
 `;
 
 export const LoginBrandSlot = styled.div`
   justify-self: center;
+  @media (max-width: 640px) { display: none; }
 `;
 
 export const LoginCard = styled.div`
@@ -106,12 +120,7 @@ export const LoginCard = styled.div`
 `;
 
 export const RegistrationBrandSlot = styled.div`
-  @media (max-width: 640px) {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 24px;
-    > div { margin-bottom: 0; }
-  }
+  @media (max-width: 640px) { display: none; }
 `;
 
 export const LoginSkeletonLine = styled.span<{
@@ -197,6 +206,60 @@ export const BrandText = styled.div`
   }
 `;
 
+export const MobileHeader = styled.header`
+  display: none;
+
+  @media (max-width: 640px) {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    min-height: calc(clamp(112px, 28svh, 224px) + env(safe-area-inset-top));
+    padding: calc(16px + env(safe-area-inset-top)) 24px 34px;
+    overflow: hidden;
+    background: linear-gradient(116deg, ${({ theme }) => theme.colors.brand.primary}, #264d91 58%, #173970);
+
+    &::before {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      content: "";
+      background: linear-gradient(128deg,
+        rgb(255 255 255 / 0.08) 0 18%, transparent 18% 27%,
+        rgb(255 255 255 / 0.035) 27% 38%, transparent 38% 75%,
+        rgb(255 255 255 / 0.045) 75% 86%, transparent 86%);
+    }
+
+    &::after {
+      position: absolute;
+      inset: auto 16px 0;
+      height: 20px;
+      border-radius: ${({ theme }) => theme.radius.lg} ${({ theme }) => theme.radius.lg} 0 0;
+      background: rgb(255 255 255 / 0.26);
+      content: "";
+    }
+
+    ${BrandMark} {
+      border: 1px solid rgb(255 255 255 / 0.34);
+      background: rgb(255 255 255 / 0.12);
+      box-shadow: none;
+      svg { width: 29px; height: 29px; stroke-width: 1.6; }
+    }
+    ${BrandText} strong {
+      color: white;
+      font-size: calc(28px + var(--eclesia-font-size-adjustment, 0px));
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      line-height: 1.1;
+    }
+    ${BrandText} span {
+      color: rgb(255 255 255 / 0.84);
+      font-weight: 400;
+      letter-spacing: 0.03em;
+    }
+  }
+`;
+
 export const Title = styled.h1`
   margin: 0;
   color: ${({ theme }) => theme.colors.text.title};
@@ -204,6 +267,11 @@ export const Title = styled.h1`
   font-weight: 700;
   letter-spacing: -0.045em;
   line-height: 1.08;
+  @media (max-width: 640px) {
+    text-align: center;
+    font-weight: 600;
+    text-wrap: balance;
+  }
 `;
 
 export const Description = styled.p`
@@ -212,6 +280,11 @@ export const Description = styled.p`
   font-size: calc(14px + var(--eclesia-font-size-adjustment, 0px));
   font-weight: 400;
   line-height: 1.6;
+  @media (max-width: 640px) {
+    margin: 8px auto 26px;
+    text-align: center;
+    text-wrap: balance;
+  }
 `;
 
 export const Form = styled.form`
@@ -335,6 +408,11 @@ export const Submit = styled.button`
   font-size: calc(14px + var(--eclesia-font-size-adjustment, 0px));
   font-weight: 700;
   transition: 180ms ease;
+
+  @media (max-width: 640px) {
+    background: linear-gradient(110deg, ${({ theme }) => theme.colors.brand.primary}, #274c8d);
+    box-shadow: 0 4px 10px rgb(29 58 113 / 0.14);
+  }
 
   &:hover:not(:disabled) {
     transform: translateY(-1px);
