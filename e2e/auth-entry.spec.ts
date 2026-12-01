@@ -31,6 +31,10 @@ for (const width of [1440, 390]) {
         if (path.startsWith("/login")) {
           await expect(title).toHaveCSS("font-family", /Poppins/);
           await expect(title).toHaveCSS("font-size", "30px");
+          const logo = shell.getByText("EKLESIAS", { exact: true }).filter({ visible: true });
+          await expect(logo).toHaveCSS("color", "rgb(133, 149, 191)");
+          const mark = (await logo.boundingBox())!;
+          expect(mark.y + mark.height).toBeLessThan((await title.boundingBox())!.y);
           await expect(shell.getByText("Que bom ter você de volta!")).toBeVisible();
         } else {
           await expect(shell.getByText("EKLESIAS", { exact: true }).filter({ visible: true })).toBeVisible();
@@ -96,8 +100,9 @@ test("as boas-vindas e o formulário respeitam a disponibilidade de cadastro", a
   await page.setViewportSize({ width: 390, height: 568 });
   await page.goto("/login");
   const welcome = page.getByRole("region", { name: "Bem-vindo ao Eklesias" });
-  const register = welcome.getByRole("link", { name: "Criar primeira conta" });
+  const register = welcome.getByRole("link", { name: "Cadastrar a primeira conta" });
   const invitation = welcome.getByText("Primeiro acesso? Use o convite da sua igreja.");
+  await expect(welcome.getByRole("heading")).toHaveCSS("font-family", /Poppins/);
   await expect(register.or(invitation)).toBeVisible();
   if (await invitation.isVisible()) {
     await expect(register).toHaveCount(0);
@@ -108,6 +113,8 @@ test("as boas-vindas e o formulário respeitam a disponibilidade de cadastro", a
   await register.click();
   const name = page.getByRole("textbox", { name: "Nome completo" });
   await expect(name).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Crie a primeira conta" })).toHaveCSS("font-family", /Poppins/);
+  await expect(name).toHaveCSS("background-color", "rgb(241, 244, 252)");
   const bounds = (await name.boundingBox())!;
   const email = page.getByRole("textbox", { name: "E-mail" });
   expect((await email.boundingBox())!.y).toBeGreaterThan(bounds.y + bounds.height);

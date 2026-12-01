@@ -56,6 +56,7 @@ export function LoginForm({
         <S.Field>
           <S.Label htmlFor={emailId}>E-mail</S.Label>
           <S.Input
+            data-entry-start
             id={emailId}
             name="email"
             type="email"

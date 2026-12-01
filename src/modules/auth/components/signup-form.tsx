@@ -28,9 +28,10 @@ export function SignUpForm() {
         <S.Field>
           <S.Label htmlFor="fullName">Nome completo</S.Label>
           <S.Input
+            data-entry-start
             id="fullName"
             name="fullName"
-            placeholder="Seu nome completo"
+            placeholder="Nome completo"
             autoComplete="name"
             $invalid={Boolean(state.fieldErrors?.fullName)}
             aria-invalid={Boolean(state.fieldErrors?.fullName)}
@@ -47,7 +48,7 @@ export function SignUpForm() {
             id="signup-email"
             name="email"
             type="email"
-            placeholder="voce@igreja.com.br"
+            placeholder="E-mail"
             autoComplete="email"
             $invalid={Boolean(state.fieldErrors?.email)}
             aria-invalid={Boolean(state.fieldErrors?.email)}
@@ -61,12 +62,14 @@ export function SignUpForm() {
         <PasswordField
           name="password"
           label="Senha"
+          placeholder="Senha"
           autoComplete="new-password"
           error={state.fieldErrors?.password?.[0]}
         />
         <PasswordField
           name="passwordConfirmation"
           label="Confirmar senha"
+          placeholder="Confirmar senha"
           autoComplete="new-password"
           error={state.fieldErrors?.passwordConfirmation?.[0]}
         />
@@ -88,7 +91,7 @@ export function SignUpForm() {
         </S.Submit>
       </S.Form>
       <S.SwitchText>
-        Já possui uma conta? <Link href={LOGIN_FORM_URL}>Entrar no sistema</Link>
+        <S.DesktopDescription>Já possui uma conta? </S.DesktopDescription><Link href={LOGIN_FORM_URL}>Entrar no sistema</Link>
       </S.SwitchText>
     </>
   );

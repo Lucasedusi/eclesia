@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { Suspense, use, useEffect } from "react";
-import { AuthSignature } from "./auth-shell/auth-shell";
 import { LOGIN_FORM_URL, WELCOME_COOKIE } from "../constants/auth-entry";
 import styles from "./mobile-welcome.module.css";
 
@@ -10,7 +9,7 @@ function WelcomeRegistration({ availability }: { availability: Promise<boolean |
   const available = use(availability);
   if (available === null) return null;
   return available
-    ? <Link className={styles.register} href="/cadastro">Criar primeira conta</Link>
+    ? <Link className={styles.register} href="/cadastro" aria-label="Cadastrar a primeira conta">Cadastrar</Link>
     : <p>Primeiro acesso? Use o convite da sua igreja.</p>;
 }
 
@@ -28,7 +27,6 @@ export function MobileWelcome({ availability }: { availability: Promise<boolean 
   }, []);
 
   return <section className={styles.welcome} aria-labelledby="welcome-title">
-    <AuthSignature />
     <div className={styles.illustration} aria-hidden="true" />
     <div className={styles.introduction}>
       <h1 id="welcome-title">Bem-vindo ao Eklesias</h1>

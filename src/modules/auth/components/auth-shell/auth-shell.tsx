@@ -9,9 +9,9 @@ export function AuthShell({ children, registration = false }: { children: React.
   return (
     <S.Page>
       {registration ? (
-        <S.FormPanel>
+        <S.RegistrationPanel>
           <S.FormContent>{children}</S.FormContent>
-        </S.FormPanel>
+        </S.RegistrationPanel>
       ) : children}
 
       <S.VisualPanel aria-label={`Sobre o ${APP_CONFIG.name}`}>
@@ -63,10 +63,10 @@ export function RegistrationHeader() {
   return (
     <>
       <S.RegistrationBrandSlot><AuthBrand /></S.RegistrationBrandSlot>
-      <AuthSignature />
       <S.Title>Crie a primeira conta</S.Title>
       <S.Description>
-        Você será o primeiro administrador. Em seguida, cadastrará a igreja e a Congregação Sede.
+        <S.DesktopDescription>Você será o primeiro administrador. Em seguida, cadastrará a igreja e a Congregação Sede.</S.DesktopDescription>
+        <S.MobileDescription>Crie sua conta para administrar a sua igreja.</S.MobileDescription>
       </S.Description>
     </>
   );
@@ -88,7 +88,7 @@ export function AuthFormCard({ title, description, children, loading = false, lo
         <S.LoginStack aria-busy={loading || undefined} aria-label={loading ? "Preparando formulário de acesso" : undefined}>
           <S.LoginBrandSlot><AuthBrand alwaysVisible /></S.LoginBrandSlot>
           <S.LoginCard>
-            {!login && <AuthSignature />}
+            <AuthSignature />
             <S.Title>{title}</S.Title>
             {description && <S.Description>{login ? (
               <>
