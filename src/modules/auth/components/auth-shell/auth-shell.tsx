@@ -69,18 +69,16 @@ export function RegistrationHeader() {
   );
 }
 
-export const loginHeading = { login: true, title: "Acesse sua conta", description: "Entre com seu e-mail e senha." };
+export const loginHeading = { title: "Acesse sua conta", description: "Entre com seu e-mail e senha." };
 
-export function AuthFormCard({ title, description, children, loading = false, login = false }: {
+export function AuthFormCard({ title, description, children, loading = false }: {
   title: string;
   description?: string;
   children: React.ReactNode;
   loading?: boolean;
-  login?: boolean;
 }) {
-  const Panel = login ? S.LoginPanel : S.FormPanel;
   return (
-    <Panel>
+    <S.FormPanel>
       <S.FormContent>
         <S.LoginStack aria-busy={loading || undefined} aria-label={loading ? "Preparando formulário de acesso" : undefined}>
           <S.LoginBrandSlot><AuthBrand alwaysVisible /></S.LoginBrandSlot>
@@ -92,6 +90,6 @@ export function AuthFormCard({ title, description, children, loading = false, lo
           </S.LoginCard>
         </S.LoginStack>
       </S.FormContent>
-    </Panel>
+    </S.FormPanel>
   );
 }
