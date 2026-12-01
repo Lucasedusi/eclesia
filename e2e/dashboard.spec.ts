@@ -130,6 +130,8 @@ for (const width of [320, 390, 820]) {
     const main = page.getByRole("main");
     const header = page.getByRole("banner");
     await expect(header.getByLabel("Menu do perfil")).toBeVisible();
+    await expect(header).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(page.locator("[data-app-shell]:visible")).toHaveCSS("background-color", "rgb(255, 255, 255)");
     const profile = header.getByLabel("Menu do perfil");
     await expect(profile.locator("small:visible")).toHaveText("Administrador da Igreja");
     const firstName = profile.locator("strong:visible");
@@ -145,8 +147,27 @@ for (const width of [320, 390, 820]) {
     expect(regions!.y).toBeGreaterThanOrEqual(hero!.y + hero!.height);
     expect(regions!.y).toBe(congregations!.y);
     expect(regions!.width).toBeCloseTo(congregations!.width, 0);
+    expect(regions!.height).toBe(congregations!.height);
     expect(hero!.x + hero!.width).toBeCloseTo(congregations!.x + congregations!.width, 0);
+    await expect(total).toHaveCSS("background-image", /radial-gradient.*linear-gradient/);
+    for (const name of ["Regionais", "Congregações"]) {
+      const card = main.getByRole("article", { name, exact: true });
+      await expect(card).toHaveCSS("background-color", "rgba(65, 91, 165, 0.1)");
+      await expect(card).toHaveCSS("box-shadow", "none");
+      await expect(card.locator(".church-dashboard-mini-bars")).toBeHidden();
+      const icon = card.locator("svg");
+      const value = card.locator(".church-dashboard-metric-value");
+      const label = card.getByRole("heading");
+      await expect(icon).toHaveCSS("color", "rgb(65, 91, 165)");
+      await expect(value).toHaveCSS("color", "rgb(16, 24, 40)");
+      const [iconBox, valueBox, labelBox] = await Promise.all([icon.boundingBox(), value.boundingBox(), label.boundingBox()]);
+      expect(iconBox!.y + iconBox!.height / 2).toBeCloseTo(valueBox!.y + valueBox!.height / 2, 0);
+      expect(valueBox!.x).toBeGreaterThan(iconBox!.x + iconBox!.width);
+      expect(labelBox!.x).toBeCloseTo(iconBox!.x, 0);
+      expect(labelBox!.y).toBeGreaterThan(valueBox!.y + valueBox!.height);
+    }
     const tabs = main.getByRole("group", { name: "Exibir ranking por" });
+    expect((await tabs.boundingBox())!.y - (regions!.y + regions!.height)).toBeGreaterThanOrEqual(24);
     for (const tab of ["Regionais", "Cargos", "Congregações"]) {
       const button = tabs.getByRole("button", { name: tab });
       await button.click();
@@ -177,6 +198,7 @@ test("navega entre membros, perfil e financeiro pelo rodapé do celular", async 
   const nav = page.getByRole("navigation", { name: "Navegação inferior" });
   await nav.getByRole("link", { name: "Membros" }).click();
   await expect(nav.getByRole("link", { name: "Membros" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("banner")).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
   await nav.getByRole("link", { name: "Perfil" }).click();
   await expect(nav.getByRole("link", { name: "Perfil" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("navigation", { name: "Áreas administrativas" }).getByRole("link", { name: "Organização" })).toBeVisible();

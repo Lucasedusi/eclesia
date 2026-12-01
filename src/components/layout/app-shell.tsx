@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
@@ -15,6 +16,7 @@ type AppShellProps = {
 const SIDEBAR_STORAGE_KEY = "eclesias-sidebar-collapsed";
 
 export function AppShell({ children, authContext }: AppShellProps) {
+  const pathname = usePathname();
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -39,7 +41,7 @@ export function AppShell({ children, authContext }: AppShellProps) {
   }
 
   return (
-    <S.ShellRoot data-app-shell>
+    <S.ShellRoot data-app-shell data-overview={pathname === "/" || undefined}>
       <S.DesktopSidebarSlot>
         <AppSidebar
           collapsed={sidebarCollapsed === true}

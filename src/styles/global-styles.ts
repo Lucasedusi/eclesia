@@ -340,6 +340,16 @@ export const GlobalStyles = createGlobalStyle`
   }
 
   @media (max-width: 1023px) {
+    .church-dashboard, [data-screen="dashboard"] {
+      --dashboard-members-gradient:
+        radial-gradient(ellipse 68% 150% at 112% 143%, rgb(255 255 255 / 8%) 65%, transparent 66%),
+        radial-gradient(ellipse 50% 145% at 113% 28%, rgb(255 255 255 / 6%) 82%, transparent 83%),
+        linear-gradient(110deg, var(--eclesia-primary-hover), var(--eclesia-primary) 65%, #526bb1);
+    }
+    [data-app-shell][data-overview], .app-shell-skeleton:has([data-screen="dashboard"]) {
+      --dashboard-shadow: 0 2px 6px rgb(23 43 77 / 11%), var(--shadow-card);
+      background-color: var(--white);
+    }
     .app-shell-skeleton { grid-template-columns: 1fr; }
     .app-shell-skeleton > aside { display: none; }
     .app-shell-skeleton > div > header { height: 76px; justify-content: start; gap: 12px; padding: 12px clamp(16px, 3vw, 24px); background: transparent; border: 0; }

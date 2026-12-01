@@ -16,6 +16,7 @@ export const HeaderRoot = styled.header`
   @media (max-width: 1023px) {
     background: ${({ theme }) => theme.colors.surface.background};
     border-bottom: 0;
+    [data-overview] & { background: var(--white); }
   }
 `;
 

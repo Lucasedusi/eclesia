@@ -5,7 +5,8 @@ import type { DashboardSummary } from "../services/dashboard.service";
 function Metric({ label, count, icon: Icon, color, bars, children }: {
   label: string; count: number; icon: LucideIcon; color?: string; bars?: number[]; children?: ReactNode;
 }) {
-  return <article className={`church-dashboard-metric church-dashboard-unit${children ? " church-dashboard-members" : ""}`} aria-label={label}>
+  const variant = children ? "church-dashboard-members" : "church-dashboard-organization";
+  return <article className={`church-dashboard-metric church-dashboard-unit ${variant}`} aria-label={label}>
     <div><h2>{label}</h2><strong className="church-dashboard-metric-value">{count.toLocaleString("pt-BR")}</strong></div>
     <span className={`church-dashboard-icon ${color ?? ""}`}><Icon size={34} strokeWidth={1.65} aria-hidden /></span>
     {children}
