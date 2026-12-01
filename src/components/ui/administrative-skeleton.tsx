@@ -140,9 +140,7 @@ export function DashboardIndicatorsSkeleton() {
     <div className={styles.dashboardHeading}><Heading /></div><div className={styles.dashboard}>
       {["members", "regions", "congregations"].map(card => <div key={card} data-card={card} className={styles.kpi}>
         <Mark shape="short" /><Mark shape="icon" /><Mark shape="number" />
-        <div className={styles.footerMark}>{card === "members" ? <><Mark shape="short" /><Mark shape="short" /></> :
-          [84, 100, 42, 51, 26, 92, 100].map((height, i) => <span key={i} className="app-skeleton-block" style={{ height: height + "%" }} />)}
-        </div>
+        {card === "members" && <div className={styles.footerMark}><Mark shape="short" /><Mark shape="short" /></div>}
       </div>)}
       <div className={styles.mobileRankingTabs}><Tabs count={3} /></div>
       <div className={styles.ranking}><Heading actions={1} /><div className={styles.rankingBars}>

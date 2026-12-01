@@ -40,22 +40,8 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   expect(cards.map(card => card.height)).toEqual([175, 175, 175]);
   const composition = (await genders.locator(".church-dashboard-member-composition").boundingBox())!;
   expect(cards[0].y + cards[0].height - composition.y - composition.height).toBeCloseTo(18, 0);
-  for (const name of ["Regionais", "Congregações"]) {
-    const card = main.getByRole("article", { name });
-    const decoration = card.locator(".church-dashboard-mini-bars");
-    await expect(decoration).toBeVisible();
-    await expect(decoration).toHaveAttribute("aria-hidden", "true");
-    const bars = decoration.locator("i");
-    await expect(bars).toHaveCount(7);
-    const chart = (await decoration.boundingBox())!;
-    const heading = (await card.getByRole("heading").boundingBox())!;
-    const icon = (await card.locator(".church-dashboard-icon").boundingBox())!;
-    const first = (await bars.first().boundingBox())!;
-    const last = (await bars.last().boundingBox())!;
-    expect(first.x).toBeCloseTo(heading.x, 0);
-    expect(last.x + last.width).toBeCloseTo(icon.x + icon.width, 0);
-    expect(chart.y + chart.height).toBeCloseTo(composition.y + composition.height, 0);
-  }
+  await expect(genders.locator(".church-dashboard-metric-value")).toHaveCSS("margin-top", "14px");
+  await expect(genders.locator(".church-dashboard-member-composition")).toHaveCSS("border-top", "1px solid rgba(255, 255, 255, 0.22)");
   expect(cards.map(card => card.y)).toEqual(cards.map(() => cards[0].y));
   expect(left.y).toBe(right.y);
   expect(left.x).toBeCloseTo(cards[0].x, 0);
@@ -64,7 +50,11 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   await expect(genders).toHaveCSS("background-image", /linear-gradient\(108deg, rgb\(24, 46, 85\), rgb\(53, 76, 146\)\)/);
   await expect(genders.getByRole("definition").first()).toHaveCSS("color", "rgb(255, 255, 255)");
   for (const card of await main.getByRole("article", { name: /^(Regionais|Congregações)$/ }).all()) {
-    await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(card.locator(".church-dashboard-mini-bars")).toHaveCount(0);
+    const heading = (await card.getByRole("heading").boundingBox())!;
+    const value = (await card.locator(".church-dashboard-metric-value").boundingBox())!;
+    expect(value.y).toBeGreaterThan(heading.y + heading.height);
+    await expect(card).toHaveCSS("background-color", "rgba(65, 91, 165, 0.1)");
     await expect(card).toHaveCSS("background-image", "none");
   }
   for (const panel of await main.locator(".church-dashboard-metric:visible, .church-dashboard-panel:visible").all()) {
@@ -76,14 +66,11 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   expect(left.width).toBeCloseTo(cards[0].width, 0);
   expect(right.x).toBeCloseTo(cards[1].x, 0);
   expect(right.x + right.width).toBeCloseTo(cards[2].x + cards[2].width, 0);
-  const leadingEdges = await main.getByRole("article").evaluateAll(items => items.map(item => ({
+  const leadingEdges = await main.locator(".church-dashboard-organization").evaluateAll(items => items.map(item => ({
     title: item.querySelector("h2")!.getBoundingClientRect().top,
     icon: item.querySelector(".church-dashboard-icon")!.getBoundingClientRect().top,
   })));
-  for (const edge of leadingEdges) {
-    expect(edge.title).toBeCloseTo(leadingEdges[0].title, 0);
-    expect(edge.icon).toBeCloseTo(edge.title, 0);
-  }
+  expect(leadingEdges[0]).toEqual(leadingEdges[1]);
   const labelBottom = await roles.locator(".church-dashboard-columns li > span")
     .evaluateAll(labels => Math.max(...labels.map(label => label.getBoundingClientRect().bottom)));
   const more = (await roles.getByRole("button", { name: "Ver todos (7)" }).boundingBox())!;
@@ -163,20 +150,20 @@ for (const width of [320, 390, 820]) {
       const card = main.getByRole("article", { name, exact: true });
       await expect(card).toHaveCSS("background-color", "rgba(65, 91, 165, 0.1)");
       await expect(card).toHaveCSS("box-shadow", "none");
-      await expect(card.locator(".church-dashboard-mini-bars")).toBeHidden();
+      await expect(card.locator(".church-dashboard-mini-bars")).toHaveCount(0);
       const icon = card.locator("svg");
       const value = card.locator(".church-dashboard-metric-value");
       const label = card.getByRole("heading");
-      await expect(icon).toHaveCSS("color", "rgb(65, 91, 165)");
+      await expect(icon).toHaveAttribute("stroke-width", "1.4");
       await expect(value).toHaveCSS("color", "rgb(16, 24, 40)");
       const [iconBox, valueBox, labelBox] = await Promise.all([icon.boundingBox(), value.boundingBox(), label.boundingBox()]);
       await expect(card).toHaveCSS("padding", "36px");
       expect(labelBox!.height).toBe(18);
       expect(iconBox!.width).toBe(28);
-      expect(iconBox!.y).toBeCloseTo(valueBox!.y, 0);
+      expect(iconBox!.y).toBeCloseTo(width === 820 ? labelBox!.y : valueBox!.y, 0);
       expect(iconBox!.x).toBeGreaterThan(valueBox!.x);
       expect(labelBox!.x).toBeCloseTo(valueBox!.x, 0);
-      expect(labelBox!.y).toBeGreaterThan(valueBox!.y + valueBox!.height);
+      expect(valueBox!.y).toBeGreaterThan(labelBox!.y + labelBox!.height);
     }
     const tabs = main.getByRole("group", { name: "Exibir ranking por" });
     await expect(tabs).toHaveCSS("box-shadow", "none");
