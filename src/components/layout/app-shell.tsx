@@ -41,7 +41,7 @@ export function AppShell({ children, authContext }: AppShellProps) {
   }
 
   return (
-    <S.ShellRoot data-app-shell data-overview={pathname === "/" || undefined}>
+    <S.ShellRoot data-app-shell data-members-list={pathname === "/membros" || undefined} data-overview={pathname === "/" || undefined}>
       <S.DesktopSidebarSlot>
         <AppSidebar
           collapsed={sidebarCollapsed === true}

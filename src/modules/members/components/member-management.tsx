@@ -20,6 +20,8 @@ import dynamic from "next/dynamic";
 import {
   Archive,
   ArchiveRestore,
+  Cake,
+  BriefcaseBusiness,
   ArrowLeft,
   ArrowRight,
   Building2,
@@ -65,6 +67,8 @@ import {
 } from "../utils/member-formatters";
 import { MemberIdentity, MemberSearchField } from "./member-list-fields";
 import { MemberDetailsModal, prepareMemberDetails } from "./member-details-dialog";
+import styles from "./member-mobile.module.css";
+import { MemberFilterChips, MemberFilterSheet } from "./member-mobile-filters";
 import * as S from "./members.styles";
 
 const MemberReportModal = dynamic(
@@ -112,14 +116,14 @@ function DetailsWithFilters({ filters, ...props }: Omit<ComponentProps<typeof Me
 export function MemberStatsCards({ stats }: { stats: MemberStats | null }) {
   if (!stats) return <S.Panel className="p-4" role="status">Resumo dos membros indisponível.</S.Panel>;
   return (
-    <S.Stats aria-label="Resumo dos membros">
+    <S.Stats className={styles.stats} aria-label="Resumo dos membros">
       <S.Stat>
         <span>
           <UsersRound size={19} />
         </span>
         <div>
           <strong>{stats.total}</strong>
-          <small>Total de Cadastros</small>
+          <small><span className={styles.desktopOnly}>Total de Cadastros</span><span className={styles.mobileOnly}>Total</span></small>
         </div>
       </S.Stat>
       <S.Stat $tone="success">
@@ -173,6 +177,8 @@ export function MemberManagement({
   );
   const [pending, setPending] = useState(false);
   const [selection, setSelection] = useState<ReturnType<typeof prepareMemberDetails> | null>(null);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [menuMember, setMenuMember] = useState<MemberListItem | null>(null);
   const [lifecycle, setLifecycle] = useState<MemberLifecycleInput | null>(null);
@@ -417,8 +423,8 @@ export function MemberManagement({
   return (
     <>
       <S.Module>
-        <S.Panel>
-          <S.PanelHeader>
+        <S.Panel className={styles.panel}>
+          <S.PanelHeader className={styles.desktopOnly}>
             <div>
               <h2>Relação de membros</h2>
               <p>
@@ -452,9 +458,13 @@ export function MemberManagement({
             </S.HeaderActions>
           </S.PanelHeader>
 
-          <S.Toolbar>
+          <S.Toolbar className={styles.toolbar}>
             <MemberSearchField label="Pesquisar membros" placeholder={capabilities.viewSensitiveIdentity ? "Nome, código ou CPF" : "Nome ou código"}
               value={searchInput} maxLength={80} pending={pending} onChange={search} onKeyDown={submitSearch} onClear={clearSearch} />
+            <button type="button" className={styles.filterTrigger} aria-haspopup="dialog" aria-label="Abrir filtros de membros" onClick={() => setFilterSheetOpen(true)}>
+              <SlidersHorizontal aria-hidden size={20} />
+            </button>
+            <div className={styles.desktopControls}>
             <S.Select
               aria-label="Situação dos membros"
               value={params.status}
@@ -530,7 +540,14 @@ export function MemberManagement({
                 </S.Select>
               </S.AdvancedFilters>
             )}
+            </div>
           </S.Toolbar>
+          <div className={styles.mobileOnly}>
+            <MemberFilterChips params={params} filters={filters} onApply={changes => load({ ...params, ...changes, search: searchInput, page: 1 })} />
+            <div className={styles.listHeading}><h2>Lista de membros</h2>
+              <button type="button" aria-label="Mais opções da lista" onClick={() => setOptionsOpen(true)}><MoreHorizontal size={21} /></button>
+            </div>
+          </div>
 
           {editingSearch ? (
             <ResultsSkeleton label="Carregando membros" columns={6} />
@@ -541,7 +558,7 @@ export function MemberManagement({
             </Suspense>
           )}
 
-          <S.Pagination>
+          <S.Pagination className={styles.pagination}>
             <span>
               Página {params.page}
               <Suspense fallback=" · Calculando total…"><MemberTotal total={list.total} pageSize={params.pageSize} /></Suspense>
@@ -573,6 +590,15 @@ export function MemberManagement({
         </S.Panel>
       </S.Module>
 
+      {filterSheetOpen && <MemberFilterSheet params={params} filters={filters} onClose={() => setFilterSheetOpen(false)}
+        onApply={changes => load({ ...params, ...changes, search: searchInput, page: 1 })} />}
+      {optionsOpen && <Modal title="Opções da lista" className={styles.sheet} onClose={() => setOptionsOpen(false)}>
+        <div className={styles.links}>
+          <Link href="/membros/aniversariantes" onClick={() => setOptionsOpen(false)}><Cake />Aniversariantes</Link>
+          {capabilities.import && <Link href="/membros/importar" onClick={() => setOptionsOpen(false)}><FileSpreadsheet />Cadastro em lote</Link>}
+          {capabilities.exportSheet && <button onClick={() => { setOptionsOpen(false); setReportOpen(true); }}><FileChartColumn />Relatório</button>}
+        </div>
+      </Modal>}
       {reportOpen && <MemberReportModal params={params} capabilities={capabilities} onClose={() => setReportOpen(false)} />}
 
       {selection && (
@@ -597,6 +623,10 @@ export function MemberManagement({
           onClose={() => setMenuMember(null)}
         >
           <S.Menu>
+            <S.MenuButton className={styles.mobileAction} onClick={() => { setSelection(prepareMemberDetails(menuMember.id)); setMenuMember(null); }}>
+              <Eye /> Ver ficha
+            </S.MenuButton>
+            {capabilities.update && !menuMember.archived && <Link className={styles.editLink} href={`/membros/${menuMember.id}/editar`} onClick={() => setMenuMember(null)}><Pencil size={18} /> Editar cadastro</Link>}
             {menuMember.archived ? (
               capabilities.restore && (
                 <S.MenuButton
@@ -924,44 +954,21 @@ function MemberRows({ rows, capabilities, onDetails, onMenu }: {
           </tbody>
         </S.Table>
       </S.TableWrap>
-      <S.MobileList>
-        {result.items.map((member) => (
-          <S.MobileCard key={member.id}>
-            <MemberIdentity name={member.fullName} code={member.memberCode} />
-            <S.MobileMeta>
-              <div>
-                <span>Congregação</span>
-                <strong>{member.congregationName}</strong>
-              </div>
-              <div>
-                <span>Cargo</span>
-                <strong>{member.role || "—"}</strong>
-              </div>
-              <div>
-                <span>WhatsApp</span>
-                <strong>{member.whatsapp || "Não informado"}</strong>
-              </div>
-            </S.MobileMeta>
-            <S.Actions>
-              <S.IconButton aria-label="Ver ficha" onClick={() => onDetails(member)}>
-                <Eye />
-              </S.IconButton>
-              {capabilities.update && !member.archived && (
-                <Link
-                  href={`/membros/${member.id}/editar`}
-                  aria-label={`Editar ${member.fullName}`}
-                >
-                  <S.IconButton as="span" title="Editar">
-                    <Pencil />
-                    <LinkPendingIndicator />
-                  </S.IconButton>
-                </Link>
-              )}
-              <S.IconButton onClick={() => onMenu(member)}>
-                <MoreHorizontal />
-              </S.IconButton>
-            </S.Actions>
-          </S.MobileCard>
+      <S.MobileList className={styles.cards}>
+        {result.items.map(member => (
+          <article className={styles.card} key={member.id}>
+            <button type="button" className={styles.openCard} aria-label={`Ver ficha de ${member.fullName}`} onClick={() => onDetails(member)}>
+              <span className={styles.avatar} aria-hidden>{member.fullName.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase()}</span>
+              <span className={styles.identity}><strong>{member.fullName}</strong><span>{member.congregationName}</span></span>
+              <S.Status className={styles.badge} $status={member.archived ? "ARCHIVED" : member.memberStatus}>
+                {member.archived ? "Arquivado" : memberStatusLabels[member.memberStatus]}
+              </S.Status>
+            </button>
+            <div className={styles.cardFooter}>
+              {member.role && <span><BriefcaseBusiness size={15} aria-hidden />{member.role}</span>}
+              <button type="button" aria-label={`Ações de ${member.fullName}`} onClick={() => onMenu(member)}><MoreHorizontal size={19} /></button>
+            </div>
+          </article>
         ))}
       </S.MobileList>
     </>

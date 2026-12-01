@@ -9,7 +9,7 @@ const fixture = process.env.E2E_MEMBER_REPORT_FIXTURE
 async function openMember(page: Page) {
   await page.goto("/membros");
   await page
-    .getByRole("button", { name: "Ver ficha", exact: true })
+    .getByRole("button", { name: /^Ver ficha(?: de .+)?$/ })
     .first()
     .click();
   const dialog = page.getByRole("dialog", {
@@ -605,4 +605,36 @@ test.describe("ajustes de membros", () => {
       "Congregado",
     );
   });
+});
+
+test("lista mobile abre a ficha e aplica ou descarta filtros no painel inferior", async ({ page }, info) => {
+  test.skip(!fixture || !process.env.E2E_STORAGE_STATE, "Requer membros fictícios locais.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/membros");
+  await expect(page.getByRole("link", { name: "Novo membro" })).toBeVisible();
+  const summary = page.getByRole("region", { name: "Resumo dos membros" });
+  await expect(summary.locator("article:visible")).toHaveCount(3);
+  const card = page.getByRole("button", { name: /^Ver ficha de / });
+  await expect(card.nth(1)).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("membros-mobile.png"), animations: "disabled" });
+  await card.first().click();
+  await expect(page.getByRole("dialog", { name: "Ficha do membro" })).toBeVisible();
+  await page.getByRole("button", { name: "Fechar modal" }).click();
+  const open = page.getByRole("button", { name: "Abrir filtros de membros" });
+  await open.click();
+  const sheet = page.getByRole("dialog", { name: "Filtros de membros" });
+  const region = sheet.getByRole("combobox", { name: "Regional", exact: true });
+  await region.selectOption(fixture.regions[0]);
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await expect(page).not.toHaveURL(/region=/);
+  await open.click();
+  await expect(region).toHaveValue("");
+  await region.selectOption(fixture.regions[0]);
+  await sheet.getByRole("button", { name: "Aplicar filtros" }).click();
+  await expect(page).toHaveURL(/region=/);
+  await page.getByRole("button", { name: /Remover filtro Regional de Teste A/ }).click();
+  await expect(page).not.toHaveURL(/region=/);
+  await page.getByRole("button", { name: "Mais opções da lista" }).click();
+  await expect(page.getByRole("link", { name: "Aniversariantes" })).toBeVisible();
 });

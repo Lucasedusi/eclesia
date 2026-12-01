@@ -232,6 +232,25 @@ export const GlobalStyles = createGlobalStyle`
   .app-results-skeleton .app-skeleton-block { height: 12px; width: 85%; }
   .app-results-skeleton > div:nth-child(even) .app-skeleton-block { width: 65%; }
 
+  @media (max-width: 850px) {
+    [data-members-list] .app-results-skeleton { gap: 10px; }
+    [data-members-list] .app-results-skeleton > div {
+      grid-template-columns: 40px minmax(0, 1fr) 52px;
+      grid-template-rows: 18px 16px;
+      align-content: start;
+      min-height: 100px;
+      gap: 5px 10px;
+      padding: 15px 12px;
+      border: 1px solid #e1e7ef;
+      border-radius: 12px;
+    }
+    [data-members-list] .app-results-skeleton > div > span:first-child {
+      grid-row: span 2; width: 40px; height: 40px; border-radius: 50%;
+    }
+    [data-members-list] .app-results-skeleton > div > span:nth-child(3) { width: 100%; height: 18px; }
+    [data-members-list] .app-results-skeleton > div > span:nth-child(n+5) { display: none; }
+  }
+
   .app-skeleton-block {
     position: relative;
     display: block;

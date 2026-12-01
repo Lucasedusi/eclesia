@@ -13,6 +13,8 @@ export const HeaderRoot = styled.header`
   background: #ffffff;
   border-bottom: 1px solid ${({ theme }) => theme.colors.border.soft};
 
+  @media (max-width: 850px) { [data-members-list] & { background: white; } }
+
   @media (max-width: 1023px) {
     background: ${({ theme }) => theme.colors.surface.background};
     border-bottom: 0;
