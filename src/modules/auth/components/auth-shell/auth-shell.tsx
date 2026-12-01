@@ -7,7 +7,6 @@ export function AuthShell({ children, registration = false }: { children: React.
     <S.Page>
       {registration ? (
         <S.FormPanel>
-          <S.MobileHeader><AuthBrand alwaysVisible /></S.MobileHeader>
           <S.FormContent>{children}</S.FormContent>
         </S.FormPanel>
       ) : children}
@@ -50,10 +49,18 @@ export function AuthBrand({ alwaysVisible = false }: { alwaysVisible?: boolean }
   );
 }
 
+export function AuthSignature() {
+  return <S.MobileSignature>
+    <Church aria-hidden="true" size={22} strokeWidth={1.65} />
+    <span>{APP_CONFIG.name}</span>
+  </S.MobileSignature>;
+}
+
 export function RegistrationHeader() {
   return (
     <>
       <S.RegistrationBrandSlot><AuthBrand /></S.RegistrationBrandSlot>
+      <AuthSignature />
       <S.Title>Crie a primeira conta</S.Title>
       <S.Description>
         Você será o primeiro administrador. Em seguida, cadastrará a igreja e a Congregação Sede.
@@ -70,27 +77,19 @@ export function AuthFormCard({ title, description, children, loading = false }: 
   children: React.ReactNode;
   loading?: boolean;
 }) {
-  const heading = (
-    <>
-      <S.Title>{title}</S.Title>
-      {description && <S.Description>{description}</S.Description>}
-    </>
-  );
   return (
-    <S.LoginPanel>
-      <S.LoginHero>
-        <S.LoginSignature>
-          <Church aria-hidden="true" size={42} strokeWidth={1.5} />
-          <strong>{APP_CONFIG.name}</strong>
-        </S.LoginSignature>
-        {heading}
-      </S.LoginHero>
+    <S.FormPanel>
       <S.FormContent>
         <S.LoginStack aria-busy={loading || undefined} aria-label={loading ? "Preparando formulário de acesso" : undefined}>
           <S.LoginBrandSlot><AuthBrand alwaysVisible /></S.LoginBrandSlot>
-          <S.LoginCard>{heading}{children}</S.LoginCard>
+          <S.LoginCard>
+            <AuthSignature />
+            <S.Title>{title}</S.Title>
+            {description && <S.Description>{description}</S.Description>}
+            {children}
+          </S.LoginCard>
         </S.LoginStack>
       </S.FormContent>
-    </S.LoginPanel>
+    </S.FormPanel>
   );
 }

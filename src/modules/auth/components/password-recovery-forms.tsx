@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LOGIN_FORM_URL } from "../constants/auth-entry";
 import { useActionState } from "react";
 import { forgotPasswordAction, updatePasswordAction } from "../actions/auth.actions";
 import { INITIAL_ACTION_STATE } from "../types/auth.types";
@@ -14,7 +15,7 @@ export function ForgotPasswordForm() {
     return (
       <AuthFormCard title="Confira seu e-mail">
         <S.Alert role="status" $success>{state.message}</S.Alert>
-        <S.SwitchText><Link href="/login">Voltar para o login</Link></S.SwitchText>
+        <S.SwitchText><Link href={LOGIN_FORM_URL}>Voltar para o login</Link></S.SwitchText>
       </AuthFormCard>
     );
   }
@@ -41,7 +42,7 @@ export function ForgotPasswordForm() {
           {pending && <S.Spinner />}{pending ? "Enviando..." : "Enviar instruções"}
         </S.Submit>
       </S.Form>
-      <S.SwitchText><Link href="/login">Voltar para o login</Link></S.SwitchText>
+      <S.SwitchText><Link href={LOGIN_FORM_URL}>Voltar para o login</Link></S.SwitchText>
     </AuthFormCard>
   );
 }

@@ -33,7 +33,15 @@ export const Page = styled.main`
     height: auto;
     min-height: 100dvh;
     overflow: visible;
-    background: ${({ theme }) => theme.colors.surface.card};
+    background-color: var(--white);
+    background-image:
+      radial-gradient(ellipse at 100% 0%, #f2f4fb 0 46%, transparent 46.4%),
+      radial-gradient(ellipse at 95% 0%, transparent 0 59%, #e9edf7 59.1% 59.35%, transparent 59.6%),
+      linear-gradient(26deg, transparent 28%, #edf0f8 28.15% 28.45%, transparent 28.65%),
+      linear-gradient(98deg, transparent 32%, #edf0f8 32.15% 32.45%, transparent 32.65%);
+    background-size: 100% 320px, 100% 320px, 180px 160px, 140px 150px;
+    background-position: right top, right top, left bottom, left bottom;
+    background-repeat: no-repeat;
   }
 `;
 
@@ -61,7 +69,7 @@ export const FormPanel = styled.section`
     min-height: 100dvh;
     overflow: visible;
     padding: 0;
-    background: ${({ theme }) => theme.colors.surface.card};
+    background: transparent;
   }
 `;
 
@@ -72,17 +80,10 @@ export const FormContent = styled.div`
   animation: ${rise} 420ms ease both;
 
   @media (max-width: 640px) {
-    position: relative;
     flex: 1;
-    max-width: none;
-    margin: -12px 0 0;
-    padding:
-      clamp(24px, 4svh, 36px)
-      max(24px, env(safe-area-inset-right))
-      calc(28px + env(safe-area-inset-bottom))
-      max(24px, env(safe-area-inset-left));
-    border-radius: ${({ theme }) => theme.radius.lg} ${({ theme }) => theme.radius.lg} 0 0;
-    background: ${({ theme }) => theme.colors.surface.card};
+    width: min(100%, 480px);
+    margin: 0 auto;
+    padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(30px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
     animation: none;
 
     > * { max-width: 480px; margin-inline: auto; }
@@ -97,7 +98,6 @@ export const LoginStack = styled.div`
   display: grid;
   width: 100%;
   gap: 22px;
-
 `;
 
 export const LoginBrandSlot = styled.div`
@@ -206,57 +206,20 @@ export const BrandText = styled.div`
   }
 `;
 
-export const MobileHeader = styled.header`
+export const MobileSignature = styled.div`
   display: none;
-
   @media (max-width: 640px) {
-    position: relative;
-    isolation: isolate;
-    display: grid;
-    place-items: center;
-    min-height: calc(clamp(112px, 28svh, 224px) + env(safe-area-inset-top));
-    padding: calc(16px + env(safe-area-inset-top)) 24px 34px;
-    overflow: hidden;
-    background: linear-gradient(116deg, ${({ theme }) => theme.colors.brand.primary}, #264d91 58%, #173970);
-
-    &::before {
-      position: absolute;
-      z-index: -1;
-      inset: 0;
-      content: "";
-      background: linear-gradient(128deg,
-        rgb(255 255 255 / 0.08) 0 18%, transparent 18% 27%,
-        rgb(255 255 255 / 0.035) 27% 38%, transparent 38% 75%,
-        rgb(255 255 255 / 0.045) 75% 86%, transparent 86%);
-    }
-
-    &::after {
-      position: absolute;
-      inset: auto 16px 0;
-      height: 20px;
-      border-radius: ${({ theme }) => theme.radius.lg} ${({ theme }) => theme.radius.lg} 0 0;
-      background: rgb(255 255 255 / 0.26);
-      content: "";
-    }
-
-    ${BrandMark} {
-      border: 1px solid rgb(255 255 255 / 0.34);
-      background: rgb(255 255 255 / 0.12);
-      box-shadow: none;
-      svg { width: 29px; height: 29px; stroke-width: 1.6; }
-    }
-    ${BrandText} strong {
-      color: white;
-      font-size: calc(28px + var(--eclesia-font-size-adjustment, 0px));
-      font-weight: 600;
-      letter-spacing: -0.04em;
-      line-height: 1.1;
-    }
-    ${BrandText} span {
-      color: rgb(255 255 255 / 0.84);
-      font-weight: 400;
-      letter-spacing: 0.03em;
-    }
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-inline: auto;
+    color: var(--eclesia-primary);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    line-height: 24px;
+    svg { flex: none; }
   }
 `;
 
@@ -268,8 +231,10 @@ export const Title = styled.h1`
   letter-spacing: -0.045em;
   line-height: 1.08;
   @media (max-width: 640px) {
+    margin-top: clamp(26px, 8svh, 72px);
+    color: var(--eclesia-primary);
     text-align: center;
-    font-weight: 600;
+    font-weight: 700;
     text-wrap: balance;
   }
 `;
@@ -281,7 +246,8 @@ export const Description = styled.p`
   font-weight: 400;
   line-height: 1.6;
   @media (max-width: 640px) {
-    margin: 8px auto 26px;
+    max-width: 32ch;
+    margin: 10px auto clamp(24px, 5svh, 44px);
     text-align: center;
     text-wrap: balance;
   }
@@ -337,7 +303,7 @@ export const Input = styled.input<{ $invalid?: boolean }>`
   transition: 160ms ease;
 
   @media (max-width: 640px) {
-    background: ${({ theme }) => theme.colors.surface.card};
+    background: #f4f6fb;
     font-size: max(16px, calc(14px + var(--eclesia-font-size-adjustment, 0px)));
   }
 
@@ -392,6 +358,13 @@ export const PasswordGroup = styled(Field)`
 
   ${InputWrap}, ${FieldError} { grid-column: 1 / -1; }
   ${FieldLink} { grid-area: 1 / 2; }
+  @media (max-width: 640px) {
+    ${FieldLink} {
+      grid-area: auto / 1 / auto / -1;
+      justify-self: end;
+      min-height: 44px;
+    }
+  }
 `;
 
 export const Submit = styled.button`
@@ -411,7 +384,7 @@ export const Submit = styled.button`
   transition: 180ms ease;
 
   @media (max-width: 640px) {
-    background: linear-gradient(110deg, ${({ theme }) => theme.colors.brand.primary}, #274c8d);
+    background: var(--eclesia-primary);
     box-shadow: 0 4px 10px rgb(29 58 113 / 0.14);
   }
 
@@ -493,78 +466,6 @@ export const SwitchText = styled.p`
     font-weight: 700;
     @media (max-width: 640px) {
       padding-block: 6px;
-    }
-  }
-`;
-
-export const LoginSignature = styled.div`
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-  color: #fff;
-
-  strong {
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-  }
-`;
-
-export const LoginHero = styled.header`
-  display: none;
-
-  @media (max-width: 640px) {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: calc(clamp(216px, 46svh, 370px) + env(safe-area-inset-top));
-    padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + var(--login-overlap));
-    background-color: ${({ theme }) => theme.colors.brand.primary};
-    background-image: linear-gradient(125deg,
-      ${({ theme }) => theme.colors.brand.primaryHover},
-      ${({ theme }) => theme.colors.brand.primary} 52%,
-      color-mix(in srgb, ${({ theme }) => theme.colors.brand.primary} 83%, white));
-
-    ${Title} {
-      margin-top: clamp(14px, 3svh, 25px);
-      color: white;
-      font-size: calc(28px + var(--eclesia-font-size-adjustment, 0px));
-    }
-    ${Description} {
-      margin: 6px 0 0;
-      color: rgb(255 255 255 / 0.91);
-    }
-  }
-`;
-
-export const LoginPanel = styled(FormPanel)`
-  @media (max-width: 640px) {
-    --login-overlap: clamp(36px, 8svh, 72px);
-    background: #f5f6fa;
-
-    ${FormContent} {
-      margin-top: calc(-1 * var(--login-overlap));
-      padding: 0 max(18px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
-      background: transparent;
-    }
-    ${LoginCard} {
-      padding: clamp(24px, 6.5vw, 32px) clamp(18px, 5.5vw, 28px);
-      background: ${({ theme }) => theme.colors.surface.card};
-      box-shadow: 0 12px 32px -18px rgb(39 49 99 / 0.28);
-    }
-    ${LoginCard} > ${Title}, ${LoginCard} > ${Description} { display: none; }
-    ${Input}:not(:focus) { background: #f5f6fa; }
-    ${PasswordGroup} ${FieldLink} {
-      grid-area: auto / 1 / auto / -1;
-      justify-self: end;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-    ${SwitchText} {
-      margin-top: 22px;
-      padding-top: 14px;
-      border-top: 1px solid ${({ theme }) => theme.colors.border.soft};
     }
   }
 `;

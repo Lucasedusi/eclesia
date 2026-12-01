@@ -7,7 +7,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
 
     for (const [path, heading] of [
-      ["/login", "Acesse sua conta"],
+      ["/login?etapa=entrar", "Acesse sua conta"],
       ["/recuperar-senha", "Esqueceu a senha?"],
       ["/redefinir-senha", "Defina uma nova senha"],
     ]) {
@@ -19,9 +19,6 @@ for (const width of [1440, 390]) {
       await expect(title).toBeVisible();
       const card = shell.locator("form").locator("..");
       const cardBounds = (await card.boundingBox())!;
-      const brand = shell.locator("section").getByText("EKLESIAS", { exact: true }).filter({ visible: true }).locator("../..");
-      const brandBounds = (await brand.boundingBox())!;
-      expect(Math.abs(brandBounds.x + brandBounds.width / 2 - cardBounds.x - cardBounds.width / 2)).toBeLessThan(1);
       const panel = shell.locator("aside");
       if (width === 1440) {
         await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -30,19 +27,12 @@ for (const width of [1440, 390]) {
         await expect(panel.getByRole("listitem")).toHaveText(["Membros", "Congregações", "Financeiro"]);
       } else {
         await expect(panel).toBeHidden();
-        const header = shell.locator("header");
-        await expect(header).toBeVisible();
-        const headerBounds = (await header.boundingBox())!;
-        expect(headerBounds.width).toBe(width);
         await expect(title).toHaveCSS("text-align", "center");
-        await expect(header.getByRole("heading", { name: heading })).toBeVisible();
-        await expect(header).toHaveCSS("background-image", /^linear-gradient\([^;]*\)$/);
-        await expect(header).not.toHaveCSS("background-image", /url\(/);
+        await expect(shell.getByText("EKLESIAS", { exact: true }).filter({ visible: true })).toBeVisible();
         expect(cardBounds.x).toBeGreaterThan(0);
-        expect(cardBounds.y).toBeLessThan(headerBounds.y + headerBounds.height);
-        await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
-        if (path === "/login") {
-          const password = (await page.getByLabel("Senha", { exact: true }).boundingBox())!;
+        expect(cardBounds.width).toBeLessThan(width);
+        if (path.startsWith("/login")) {
+          const password = (await page.getByLabel("Senha", { exact: true }).filter({ visible: true }).boundingBox())!;
           const recovery = (await page.getByRole("link", { name: "Esqueci minha senha" }).boundingBox())!;
           expect(recovery.y).toBeGreaterThanOrEqual(password.y + password.height);
         }
@@ -50,6 +40,27 @@ for (const width of [1440, 390]) {
     }
   });
 }
+
+test("primeira visita no celular apresenta as boas-vindas e o retorno abre o formulário", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Bem-vindo ao Eklesias" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "E-mail" })).toHaveCount(0);
+  const enter = page.getByRole("link", { name: "Entrar", exact: true });
+  await expect(enter).toBeInViewport();
+  await enter.click();
+  await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("textbox", { name: "E-mail" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bem-vindo ao Eklesias" })).toHaveCount(0);
+});
+
+test("um link para uma área restrita leva ao login com o destino original", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/membros?status=ACTIVE");
+  await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
+  await expect(page.locator('form input[name="next"]')).toHaveValue("/membros?status=ACTIVE");
+});
 
 test("link expirado permite solicitar outro e corrigir o e-mail em uma tela baixa", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 430 });
@@ -66,19 +77,31 @@ test("link expirado permite solicitar outro e corrigir o e-mail em uma tela baix
 test("voltar da recuperação mantém o rótulo associado ao e-mail do formulário ativo", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("link", { name: "Esqueci minha senha" }).click();
+  await expect(page.getByRole("heading", { name: "Esqueceu a senha?" })).toBeVisible();
   await page.getByText("E-mail", { exact: true }).filter({ visible: true }).click();
   await expect(page.getByRole("textbox", { name: "E-mail", exact: true })).toBeFocused();
   await page.getByRole("link", { name: "Voltar para o login" }).click();
+  await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
   await page.getByText("E-mail", { exact: true }).filter({ visible: true }).click();
   await expect(page.getByRole("textbox", { name: "E-mail", exact: true })).toBeFocused();
 });
 
-test("cadastro inicial disponível cabe em uma coluna e permite alcançar o aceite", async ({ page }) => {
+test("as boas-vindas e o formulário respeitam a disponibilidade de cadastro", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 568 });
-  await page.goto("/cadastro");
+  await page.goto("/login");
+  const welcome = page.getByRole("region", { name: "Bem-vindo ao Eklesias" });
+  const register = welcome.getByRole("link", { name: "Criar primeira conta" });
+  const invitation = welcome.getByText("Primeiro acesso? Use o convite da sua igreja.");
+  await expect(register.or(invitation)).toBeVisible();
+  if (await invitation.isVisible()) {
+    await expect(register).toHaveCount(0);
+    await page.goto("/cadastro");
+    await expect(page.getByRole("main").getByText(/O cadastro inicial já foi concluído/)).toBeVisible();
+    return;
+  }
+  await register.click();
   const name = page.getByRole("textbox", { name: "Nome completo" });
-  await expect(name.or(page.getByRole("heading", { name: "Acesse sua conta" }))).toBeVisible();
-  test.skip(!await name.isVisible(), "Requer cadastro inicial disponível.");
+  await expect(name).toBeVisible();
   const bounds = (await name.boundingBox())!;
   const email = page.getByRole("textbox", { name: "E-mail" });
   expect((await email.boundingBox())!.y).toBeGreaterThan(bounds.y + bounds.height);
@@ -86,6 +109,10 @@ test("cadastro inicial disponível cabe em uma coluna e permite alcançar o acei
   const submit = page.getByRole("button", { name: "Criar minha conta" });
   await submit.scrollIntoViewIfNeeded();
   await expect(submit).toBeInViewport();
+  await submit.click();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("link", { name: "Entrar no sistema" }).click();
+  await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
 });
 
 test("entrar e sair duas vezes mantém o login utilizável e a barra de navegação inativa", async ({ page }) => {
@@ -104,6 +131,6 @@ test("entrar e sair duas vezes mantém o login utilizável e a barra de navegaç
     await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeEnabled();
     await expect(page.locator(".app-navigation-progress")).toHaveAttribute("data-visible", "false");
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login\?etapa=entrar$/);
   }
 });

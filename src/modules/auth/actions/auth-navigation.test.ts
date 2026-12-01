@@ -84,5 +84,5 @@ it("encerra a sessão, limpa a igreja ativa e substitui a página pelo login", a
   await expect(logoutAction()).rejects.toThrow("navigation");
   expect(mocks.signOut).toHaveBeenCalledOnce();
   expect(mocks.deleteCookie).toHaveBeenCalledExactlyOnceWith("church-context");
-  expect(mocks.redirect).toHaveBeenCalledExactlyOnceWith("/login", "replace");
+  expect(mocks.redirect).toHaveBeenCalledExactlyOnceWith("/login?etapa=entrar", "replace");
 });

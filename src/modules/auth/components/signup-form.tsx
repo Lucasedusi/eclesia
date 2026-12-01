@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LOGIN_FORM_URL } from "../constants/auth-entry";
 import { useActionState } from "react";
 import { signUpAction } from "../actions/auth.actions";
 import { INITIAL_ACTION_STATE } from "../types/auth.types";
@@ -32,10 +33,12 @@ export function SignUpForm() {
             placeholder="Seu nome completo"
             autoComplete="name"
             $invalid={Boolean(state.fieldErrors?.fullName)}
+            aria-invalid={Boolean(state.fieldErrors?.fullName)}
+            aria-describedby={state.fieldErrors?.fullName ? "fullName-error" : undefined}
             required
           />
           {state.fieldErrors?.fullName?.[0] ? (
-            <S.FieldError>{state.fieldErrors.fullName[0]}</S.FieldError>
+            <S.FieldError id="fullName-error">{state.fieldErrors.fullName[0]}</S.FieldError>
           ) : null}
         </S.Field>
         <S.Field>
@@ -47,10 +50,12 @@ export function SignUpForm() {
             placeholder="voce@igreja.com.br"
             autoComplete="email"
             $invalid={Boolean(state.fieldErrors?.email)}
+            aria-invalid={Boolean(state.fieldErrors?.email)}
+            aria-describedby={state.fieldErrors?.email ? "signup-email-error" : undefined}
             required
           />
           {state.fieldErrors?.email?.[0] ? (
-            <S.FieldError>{state.fieldErrors.email[0]}</S.FieldError>
+            <S.FieldError id="signup-email-error">{state.fieldErrors.email[0]}</S.FieldError>
           ) : null}
         </S.Field>
         <PasswordField
@@ -66,14 +71,16 @@ export function SignUpForm() {
           error={state.fieldErrors?.passwordConfirmation?.[0]}
         />
         <S.CheckRow>
-          <input type="checkbox" name="acceptedTerms" />
+          <input type="checkbox" name="acceptedTerms" required
+            aria-invalid={Boolean(state.fieldErrors?.acceptedTerms)}
+            aria-describedby={state.fieldErrors?.acceptedTerms ? "signup-terms-error" : undefined} />
           <span>
             Li e aceito os <a href="#">Termos de Uso</a> e a{" "}
             <a href="#">Política de Privacidade</a>.
           </span>
         </S.CheckRow>
         {state.fieldErrors?.acceptedTerms?.[0] ? (
-          <S.FieldError>{state.fieldErrors.acceptedTerms[0]}</S.FieldError>
+          <S.FieldError id="signup-terms-error">{state.fieldErrors.acceptedTerms[0]}</S.FieldError>
         ) : null}
         <S.Submit type="submit" disabled={pending}>
           {pending ? <S.Spinner /> : null}
@@ -81,7 +88,7 @@ export function SignUpForm() {
         </S.Submit>
       </S.Form>
       <S.SwitchText>
-        Já possui uma conta? <Link href="/login">Entrar no sistema</Link>
+        Já possui uma conta? <Link href={LOGIN_FORM_URL}>Entrar no sistema</Link>
       </S.SwitchText>
     </>
   );

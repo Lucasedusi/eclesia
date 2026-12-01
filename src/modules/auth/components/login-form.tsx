@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import { APP_CONFIG } from "@/constants/app";
 import { loginAction } from "../actions/auth.actions";
 import { INITIAL_ACTION_STATE } from "../types/auth.types";
@@ -22,6 +22,7 @@ export function LoginForm({
   canCreateInitialAccount,
   registrationStatus,
 }: LoginFormProps) {
+  const emailId = useId();
   const [state, formAction, pending] = useActionState(
     loginAction,
     INITIAL_ACTION_STATE,
@@ -53,19 +54,19 @@ export function LoginForm({
         {state.status === "error" ? <S.Alert role="alert">{state.message}</S.Alert> : null}
 
         <S.Field>
-          <S.Label htmlFor="login-email">E-mail</S.Label>
+          <S.Label htmlFor={emailId}>E-mail</S.Label>
           <S.Input
-            id="login-email"
+            id={emailId}
             name="email"
             type="email"
             placeholder="voce@igreja.com.br"
             autoComplete="email"
             $invalid={Boolean(state.fieldErrors?.email)}
             aria-invalid={Boolean(state.fieldErrors?.email)}
-            aria-describedby={state.fieldErrors?.email ? "login-email-error" : undefined}
+            aria-describedby={state.fieldErrors?.email ? `${emailId}-error` : undefined}
             required
           />
-          {state.fieldErrors?.email?.[0] ? <S.FieldError id="login-email-error">{state.fieldErrors.email[0]}</S.FieldError> : null}
+          {state.fieldErrors?.email?.[0] ? <S.FieldError id={`${emailId}-error`}>{state.fieldErrors.email[0]}</S.FieldError> : null}
         </S.Field>
 
         <PasswordField

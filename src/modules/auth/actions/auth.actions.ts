@@ -11,6 +11,7 @@ import {
   getAuthenticatedDestination,
 } from "../services/access-context.service";
 import type { ActionState } from "../types/auth.types";
+import { LOGIN_FORM_URL } from "../constants/auth-entry";
 import { getSafeRedirect } from "../utils/safe-redirect";
 import { getInitialRegistrationAvailability } from "../services/initial-registration.service";
 import {
@@ -222,7 +223,7 @@ export async function logoutAction() {
 
   const cookieStore = await cookies();
   cookieStore.delete(CHURCH_CONTEXT_COOKIE);
-  redirect("/login", RedirectType.replace);
+  redirect(LOGIN_FORM_URL, RedirectType.replace);
 }
 
 export async function switchChurchAction(formData: FormData) {
