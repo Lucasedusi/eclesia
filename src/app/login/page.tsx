@@ -16,7 +16,7 @@ async function LoginContent({ searchParams }: { searchParams: Promise<{ next?: s
     canCreateInitialAccount = false;
   }
 
-  return <AuthShell><LoginForm
+  return <LoginForm
     next={params.next}
     linkError={params.erro === "link-invalido"}
     canCreateInitialAccount={canCreateInitialAccount}
@@ -27,13 +27,15 @@ async function LoginContent({ searchParams }: { searchParams: Promise<{ next?: s
           ? "unavailable"
           : undefined
     }
-  /></AuthShell>;
+  />;
 }
 
 export default function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; erro?: string; cadastro?: string }> }) {
   return (
-    <Suspense fallback={<AuthShell><LoginFormSkeleton /></AuthShell>}>
-      <LoginContent searchParams={searchParams} />
-    </Suspense>
+    <AuthShell login>
+      <Suspense fallback={<LoginFormSkeleton />}>
+        <LoginContent searchParams={searchParams} />
+      </Suspense>
+    </AuthShell>
   );
 }

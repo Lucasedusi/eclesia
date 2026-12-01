@@ -25,11 +25,8 @@ export function PasswordField({
   const [visible, setVisible] = useState(false);
 
   return (
-    <S.Field>
-      <S.FieldTop>
-        <S.Label htmlFor={id}>{label}</S.Label>
-        {labelAction}
-      </S.FieldTop>
+    <S.PasswordGroup>
+      <S.Label htmlFor={id}>{label}</S.Label>
       <S.InputWrap>
         <S.Input
           id={id}
@@ -51,6 +48,7 @@ export function PasswordField({
         </S.PasswordButton>
       </S.InputWrap>
       {error ? <S.FieldError id={`${id}-error`}>{error}</S.FieldError> : null}
-    </S.Field>
+      {labelAction}
+    </S.PasswordGroup>
   );
 }

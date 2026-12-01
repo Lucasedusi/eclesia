@@ -297,13 +297,6 @@ export const Field = styled.div`
   gap: 8px;
 `;
 
-export const FieldTop = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-`;
-
 export const Label = styled.label`
   color: ${({ theme }) => theme.colors.text.title};
   font-size: calc(13px + var(--eclesia-font-size-adjustment, 0px));
@@ -391,6 +384,14 @@ export const FieldError = styled.p`
   color: #d74f49;
   font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px));
   font-weight: 600;
+`;
+
+export const PasswordGroup = styled(Field)`
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+
+  ${InputWrap}, ${FieldError} { grid-column: 1 / -1; }
+  ${FieldLink} { grid-area: 1 / 2; }
 `;
 
 export const Submit = styled.button`
@@ -492,6 +493,79 @@ export const SwitchText = styled.p`
     font-weight: 700;
     @media (max-width: 640px) {
       padding-block: 6px;
+    }
+  }
+`;
+
+export const LoginSignature = styled.div`
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  color: #fff;
+
+  strong {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+  }
+`;
+
+export const LoginHero = styled.header`
+  display: none;
+
+  @media (max-width: 640px) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(clamp(216px, 46svh, 370px) + env(safe-area-inset-top));
+    padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + var(--login-overlap));
+    background-color: ${({ theme }) => theme.colors.brand.primary};
+    background-image:
+      linear-gradient(125deg, rgb(45 53 128 / 0.93), rgb(65 81 158 / 0.87) 51%, rgb(49 60 135 / 0.66)),
+      url("/acesso-capela.webp");
+    background-position: center, center top;
+    background-size: cover;
+
+    ${Title} {
+      margin-top: clamp(14px, 3svh, 25px);
+      color: white;
+      font-size: calc(28px + var(--eclesia-font-size-adjustment, 0px));
+    }
+    ${Description} {
+      margin: 6px 0 0;
+      color: rgb(255 255 255 / 0.91);
+    }
+  }
+`;
+
+export const LoginPanel = styled(FormPanel)`
+  @media (max-width: 640px) {
+    --login-overlap: clamp(36px, 8svh, 72px);
+    background: #f5f6fa;
+
+    ${FormContent} {
+      margin-top: calc(-1 * var(--login-overlap));
+      padding: 0 max(18px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      background: transparent;
+    }
+    ${LoginCard} {
+      padding: clamp(24px, 6.5vw, 32px) clamp(18px, 5.5vw, 28px);
+      background: ${({ theme }) => theme.colors.surface.card};
+      box-shadow: 0 12px 32px -18px rgb(39 49 99 / 0.28);
+    }
+    ${LoginCard} > ${Title}, ${LoginCard} > ${Description} { display: none; }
+    ${Input}:not(:focus) { background: #f5f6fa; }
+    ${PasswordGroup} ${FieldLink} {
+      grid-area: auto / 1 / auto / -1;
+      justify-self: end;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    ${SwitchText} {
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1px solid ${({ theme }) => theme.colors.border.soft};
     }
   }
 `;

@@ -17,7 +17,7 @@ for (const width of [1440, 390]) {
       const shell = page.getByRole("main").filter({ has: page.locator("form") });
       const title = shell.getByRole("heading", { name: heading, exact: true });
       await expect(title).toBeVisible();
-      const card = title.locator("..");
+      const card = shell.locator("form").locator("..");
       const cardBounds = (await card.boundingBox())!;
       const brand = shell.locator("section").getByText("EKLESIAS", { exact: true }).filter({ visible: true }).locator("../..");
       const brandBounds = (await brand.boundingBox())!;
@@ -34,8 +34,18 @@ for (const width of [1440, 390]) {
         await expect(header).toBeVisible();
         const headerBounds = (await header.boundingBox())!;
         expect(headerBounds.width).toBe(width);
-        expect(headerBounds.y + headerBounds.height).toBeLessThan((await title.boundingBox())!.y);
         await expect(title).toHaveCSS("text-align", "center");
+        if (path === "/login") {
+          await expect(header.getByRole("heading", { name: heading })).toBeVisible();
+          expect(cardBounds.x).toBeGreaterThan(0);
+          expect(cardBounds.y).toBeLessThan(headerBounds.y + headerBounds.height);
+          await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+          const password = (await page.getByLabel("Senha", { exact: true }).boundingBox())!;
+          const recovery = (await page.getByRole("link", { name: "Esqueci minha senha" }).boundingBox())!;
+          expect(recovery.y).toBeGreaterThanOrEqual(password.y + password.height);
+          continue;
+        }
+        expect(headerBounds.y + headerBounds.height).toBeLessThan((await title.boundingBox())!.y);
         const field = page.locator("form input:visible").first();
         expect((await field.boundingBox())!.width).toBeGreaterThanOrEqual(width - 48);
       }

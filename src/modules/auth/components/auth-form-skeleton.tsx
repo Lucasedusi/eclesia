@@ -3,15 +3,13 @@ import * as S from "./auth-shell/auth-shell.styles";
 
 function FieldSkeleton({ recoveryLink = false }: { recoveryLink?: boolean }) {
   return (
-    <S.Field>
-      <S.FieldTop>
-        <S.LoginSkeletonLine $width="22%" $height="16px" />
-        {recoveryLink && (
-          <S.FieldLink as="span"><S.LoginSkeletonLine $width="100px" $height="13px" /></S.FieldLink>
-        )}
-      </S.FieldTop>
-      <S.LoginSkeletonLine $width="100%" $height="54px" />
-    </S.Field>
+    <S.PasswordGroup>
+      <S.LoginSkeletonLine $width="72px" $height="16px" />
+      <S.InputWrap><S.LoginSkeletonLine $width="100%" $height="54px" /></S.InputWrap>
+      {recoveryLink && (
+        <S.FieldLink as="span"><S.LoginSkeletonLine $width="100px" $height="13px" /></S.FieldLink>
+      )}
+    </S.PasswordGroup>
   );
 }
 
