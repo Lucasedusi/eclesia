@@ -69,7 +69,7 @@ export function AuthenticatedShellSkeleton({ children }: { children: ReactNode }
   return (
     <div className="app-shell-skeleton" aria-busy="true" aria-label="Preparando área segura">
       <aside aria-hidden="true"><Block className="app-shell-skeleton-logo" />{Array.from({ length: 7 }, (_, index) => <Block key={index} className="app-shell-skeleton-link" />)}</aside>
-      <div><header><Block className="app-shell-skeleton-mobile-avatar" /><Block className="app-shell-skeleton-greeting" /><Block className="app-shell-skeleton-avatar" /></header><main>{children}</main>
+      <div><header><Block className="app-shell-skeleton-mobile-avatar" /><span className="app-shell-skeleton-identity"><Block className="app-shell-skeleton-greeting" /><Block className="app-shell-skeleton-role" /></span><Block className="app-shell-skeleton-avatar" /></header><main>{children}</main>
         <div className="app-shell-skeleton-bottom" aria-hidden="true">
           {Array.from({ length: 4 }, (_, i) => <Block key={i} />)}
         </div>

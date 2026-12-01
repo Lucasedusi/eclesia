@@ -74,14 +74,13 @@
 @media (max-width: 1023px) {
   .dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .dashboardHeading, .birthdays { display: none; }
-  .kpi, .ranking, .mobileRankingTabs .tabs { box-shadow: var(--dashboard-shadow); }
-  .kpi { padding: 16px; }
+  .kpi, .ranking { box-shadow: var(--dashboard-shadow); }
+  .kpi { padding: 36px; }
   .kpi[data-card="members"] {
     grid-column: 1 / -1;
     grid-template-rows: 18px 1fr auto;
     row-gap: 4px;
-    height: 164px;
-    padding: 20px;
+    height: 200px;
     background: var(--dashboard-members-gradient);
   }
   .kpi[data-card="members"] :global(.app-skeleton-block) { background-color: rgb(255 255 255 / 28%); }
@@ -89,23 +88,24 @@
   .kpi[data-card="members"] .number { grid-area: 2 / 1; height: 40px; }
   .kpi[data-card="members"] .footerMark { border-top: 1px solid rgb(255 255 255 / 22%); padding-top: 10px; }
   .kpi:not([data-card="members"]) {
-    height: 100px;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-content: center;
-    align-items: center;
-    gap: 8px;
+    height: auto;
+    min-height: 136px;
+    grid-template-columns: minmax(0, 1fr) 28px;
+    align-content: space-between;
+    align-items: start;
+    gap: 18px clamp(0px, 50cqi - 152px, 18px);
     background: var(--eclesia-primary-soft);
     box-shadow: none;
   }
   .kpi:not([data-card="members"]) > span { background-color: #ced8ea; }
-  .kpi:not([data-card="members"]) .icon { grid-area: 1 / 1; width: 24px; height: 24px; }
-  .kpi:not([data-card="members"]) .number { grid-area: 1 / 2; width: min(32px, 100%); }
+  .kpi:not([data-card="members"]) .icon { grid-area: 1 / 2; width: 28px; height: 28px; }
+  .kpi:not([data-card="members"]) .number { grid-area: 1 / 1; width: min(32px, 100%); }
   .kpi:not([data-card="members"]) .short { grid-area: 2 / 1 / 3 / -1; }
   .kpi:not([data-card="members"]) .footerMark { display: none; }
   .mobileRankingTabs { display: block; grid-column: 1 / -1; margin-top: 16px; }
   .mobileRankingTabs .tabs { width: 100%; }
   .mobileRankingTabs .control { flex: 1; height: 44px; }
-  .ranking { grid-column: 1 / -1; height: auto; }
+  .ranking { grid-column: 1 / -1; height: auto; margin-bottom: 32px; }
   .ranking .actions { display: none; }
   .rankingBars > div { grid-template-columns: 1fr; gap: 5px; }
   .rankingBars > div > span:last-child { height: 6px; }

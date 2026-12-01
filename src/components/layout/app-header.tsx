@@ -114,7 +114,7 @@ export function AppHeader({ authContext }: AppHeaderProps) {
                 <S.MobileAvatar>{authContext.profile.avatarUrl
                   ? <Image src={authContext.profile.avatarUrl} width={44} height={44} alt="" unoptimized />
                   : initials}</S.MobileAvatar>
-                <span><small>{ROLE_LABELS[authContext.access.role]}</small><strong>{firstName}</strong></span>
+                <span><strong>{firstName}</strong><small>{ROLE_LABELS[authContext.access.role].split(" ")[0]}</small></span>
               </S.MobileIdentity>
             </summary>
 

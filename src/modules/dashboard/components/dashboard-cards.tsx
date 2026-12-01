@@ -17,13 +17,11 @@ function Metric({ label, count, icon: Icon, color, bars, children }: {
 }
 
 export function DashboardCards({ summary }: { summary: DashboardSummary }) {
-  const unknown = summary.total - summary.male - summary.female;
   return <>
     <Metric label="Total de membros" count={summary.total} icon={UsersRound}>
       <dl className="church-dashboard-member-composition" aria-label="Membros por sexo">
         <div><dt>Masculino</dt><dd>{summary.male.toLocaleString("pt-BR")}</dd></div>
         <div><dt>Feminino</dt><dd>{summary.female.toLocaleString("pt-BR")}</dd></div>
-        {unknown > 0 && <div className="church-dashboard-unreported"><dt>Não informado</dt><dd>{unknown.toLocaleString("pt-BR")}</dd></div>}
       </dl>
     </Metric>
     {summary.regions && <Metric label="Regionais" count={summary.regions.length} icon={Network} color="church-dashboard-green"

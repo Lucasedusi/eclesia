@@ -14,7 +14,8 @@ function cards(total: number, male: number, female: number) {
 describe("composição por sexo no Dashboard", () => {
   it("inclui os cadastros sem sexo informado no cartão de total de membros", () => {
     const html = cards(10, 3, 5);
-    expect(html).toContain("Não informado</dt><dd>2</dd>");
+    expect(html).toContain('class="church-dashboard-metric-value">10</strong>');
+    expect(html).not.toContain("Não informado");
     expect(html.match(/<article/g)).toHaveLength(1);
   });
 

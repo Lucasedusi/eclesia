@@ -92,7 +92,7 @@ export const BellTrigger = styled.summary`
     background: #f2f4f7;
   }
 
-  @media (max-width: 1023px) { width: 44px; height: 44px; }
+  @media (max-width: 1023px) { width: 44px; height: 44px; background: var(--surface-soft); }
   @media (min-width: 1024px) {
     background: var(--surface-soft);
     &:hover, details[open] > & { color: var(--eclesia-primary); background: var(--eclesia-primary-soft); }
@@ -168,8 +168,8 @@ export const MobileIdentity = styled.span`
     gap: 12px;
     > span { min-width: 0; }
     small, strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    small { color: var(--text-muted); font-size: 12px; line-height: 17px; }
-    strong { color: var(--text-title); font-size: 19px; line-height: 24px; font-weight: 650; }
+    small { color: var(--text-muted); font-size: 11px; line-height: 16px; }
+    strong { color: var(--text-body); font-size: 14px; line-height: 22px; font-weight: 650; }
   }
 `;
 
