@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 for (const width of [1440, 390]) {
-  test(`login e recuperação compartilham a apresentação em ${width}px`, async ({ page }) => {
+  test(`login e recuperação respeitam o layout em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
 
     for (const [path, heading] of [
@@ -27,19 +27,36 @@ for (const width of [1440, 390]) {
         await expect(panel.getByRole("listitem")).toHaveText(["Membros", "Congregações", "Financeiro"]);
       } else {
         await expect(panel).toBeHidden();
-        await expect(title).toHaveCSS("text-align", "center");
+        await expect(title).toHaveCSS("text-align", path.startsWith("/login") ? "left" : "center");
         await expect(shell.getByText("EKLESIAS", { exact: true }).filter({ visible: true })).toBeVisible();
         expect(cardBounds.x).toBeGreaterThan(0);
         expect(cardBounds.width).toBeLessThan(width);
         if (path.startsWith("/login")) {
           const password = (await page.getByLabel("Senha", { exact: true }).filter({ visible: true }).boundingBox())!;
           const recovery = (await page.getByRole("link", { name: "Esqueci minha senha" }).boundingBox())!;
-          expect(recovery.y).toBeGreaterThanOrEqual(password.y + password.height);
+          expect(recovery.y + recovery.height).toBeLessThanOrEqual(password.y + 1);
+          await expect(title).toHaveCSS("font-weight", "400");
+          await expect(card.getByRole("button", { name: "Entrar" })).toHaveCSS("box-shadow", "none");
         }
       }
     }
   });
 }
+
+test("login mantém campos e ações acessíveis em uma janela baixa", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 380 });
+  await page.goto("/login?etapa=entrar");
+  const email = page.getByRole("textbox", { name: "E-mail", exact: true });
+  await email.focus();
+  await page.keyboard.type("pessoa@example.org");
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Senha", { exact: true }).filter({ visible: true })).toBeFocused();
+  await page.getByRole("button", { name: "Mostrar senha" }).click();
+  await expect(page.getByRole("textbox", { name: "Senha", exact: true })).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page.getByLabel("Senha", { exact: true }).filter({ visible: true })).toHaveAttribute("aria-invalid", "true");
+  expect(await page.locator("body").evaluate(el => el.scrollWidth)).toBe(320);
+});
 
 test("primeira visita no celular apresenta as boas-vindas e o retorno abre o formulário", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -59,7 +76,7 @@ test("um link para uma área restrita leva ao login com o destino original", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/membros?status=ACTIVE");
   await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
-  await expect(page.locator('form input[name="next"]')).toHaveValue("/membros?status=ACTIVE");
+  await expect(page.locator('form:visible input[name="next"]')).toHaveValue("/membros?status=ACTIVE");
 });
 
 test("link expirado permite solicitar outro e corrigir o e-mail em uma tela baixa", async ({ page }) => {

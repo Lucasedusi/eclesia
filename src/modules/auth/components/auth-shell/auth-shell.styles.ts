@@ -646,3 +646,72 @@ export const ModuleList = styled.ul`
     li { flex-direction: column; }
   }
 `;
+
+export const LoginPanel = styled(FormPanel)`
+  @media (max-width: 640px) {
+    background: radial-gradient(ellipse 90% 280px at 100% 0%, #edf2f7, transparent), #fdfcf9;
+    font-family: system-ui, sans-serif;
+
+    ${FormContent} {
+      padding-inline: max(clamp(24px, 8vw, 40px), env(safe-area-inset-left)) max(clamp(24px, 8vw, 40px), env(safe-area-inset-right));
+    }
+    ${MobileSignature} {
+      justify-content: flex-start;
+      gap: 8px;
+      color: #476080;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .16em;
+    }
+    ${Title} {
+      margin: clamp(30px, 10svh, 88px) 0 clamp(24px, 5svh, 40px);
+      color: #253546;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(32px, 9vw, 40px);
+      font-weight: 400;
+      letter-spacing: -.045em;
+      line-height: 1.14;
+      text-align: left;
+    }
+    ${Description} { display: none; }
+    ${Form}, ${LoginSkeletonForm} { gap: 20px; }
+    ${Field} { gap: 0; }
+    ${Label}, ${FieldLink}, ${SwitchText} a { font-weight: 500; }
+    ${Label} { color: var(--text-body); font-size: 14px; }
+    ${Input} {
+      min-height: 50px;
+      padding-inline: 2px 44px;
+      border: 0;
+      border-bottom: 1px solid #8b96a3;
+      /* The global form reset enforces rounded controls with !important. */
+      border-radius: 0 !important;
+      background: transparent;
+      font-weight: 400;
+      &::placeholder { color: #687381; }
+      &[aria-invalid="true"] { border-color: #ac4846; }
+      &:focus { border-color: var(--eclesia-primary); box-shadow: 0 1px 0 var(--eclesia-primary); }
+    }
+    ${PasswordGroup} ${FieldLink} {
+      grid-area: 1 / 2;
+      font-size: 13px;
+    }
+    ${PasswordButton} { right: 0; color: #667585; }
+    ${Submit} {
+      min-height: 50px;
+      margin-top: 10px;
+      border-radius: 12px;
+      background: #354f78;
+      box-shadow: none;
+      font-size: 16px;
+      font-weight: 500;
+    }
+    ${SwitchText} { font-size: 13px; font-weight: 400; }
+    ${LoginSkeletonForm} ${InputWrap} > span {
+      height: 50px;
+      border-bottom: 1px solid #bdc6cf;
+      border-radius: 0;
+      background: transparent;
+    }
+    ${LoginSkeletonForm} > ${LoginSkeletonLine} { height: 50px; margin-top: 10px; border-radius: 12px; }
+  }
+`;
