@@ -146,7 +146,7 @@ test("aplica a cor somente enquanto o Financeiro está aberto", async ({ page })
   await nav.getByRole("button", { name: "Mais" }).tap();
   await nav.getByRole("link", { name: "Voltar ao sistema" }).tap();
   await expect(page).not.toHaveURL(/\/financeiro/);
-  await expect(color).toHaveCount(0);
+  await expect(color).toHaveAttribute("content", "#ffffff");
   await page.goBack();
   await expect(nav).toBeVisible();
   await expect(color).toHaveAttribute("content", "#0B3D32");

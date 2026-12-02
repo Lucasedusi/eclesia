@@ -5,9 +5,9 @@ import "@fontsource/poppins/latin-700.css";
 import { APP_CONFIG } from "@/constants/app";
 import * as S from "./auth-shell.styles";
 
-export function AuthShell({ children, registration = false }: { children: React.ReactNode; registration?: boolean }) {
+export function AuthShell({ children, registration = false, entry = false }: { children: React.ReactNode; registration?: boolean; entry?: boolean }) {
   return (
-    <S.Page>
+    <S.Page data-auth-entry={entry || undefined}>
       {registration ? (
         <S.RegistrationPanel>
           <S.FormContent>{children}</S.FormContent>

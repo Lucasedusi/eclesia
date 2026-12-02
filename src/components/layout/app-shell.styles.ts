@@ -46,7 +46,7 @@ export const Main = styled.main`
 
   @media (max-width: 1023px) {
     padding-bottom: calc(24px + var(--mobile-nav-height));
-    &:has(.church-dashboard) { padding-top: 4px; }
+    padding-top: var(--admin-header-gap);
   }
 
   @media (min-width: 1024px) {

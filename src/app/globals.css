@@ -8,6 +8,7 @@
 @font-face { font-family: CredentialRubik; src: url("/fonts/credential/Rubik-750.ttf") format("truetype"); font-weight: 750; font-style: normal; font-display: swap; }
 
 :root {
+  --admin-header-gap: 24px;
   /* Brand / Design System */
   --eclesia-primary: #415ba5;
   --eclesia-primary-hover: #354b8e;
@@ -288,4 +289,12 @@ a {
   font-size: calc(14px + var(--eclesia-font-size-adjustment, 0px));
   font-weight: 400;
   line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  html:has([data-auth-entry]), body:has([data-auth-entry]) {
+    min-height: 100dvh;
+    background: white;
+    overscroll-behavior-y: none;
+  }
 }

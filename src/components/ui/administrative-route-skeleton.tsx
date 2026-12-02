@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AdministrativeSkeleton, type AdministrativeScreen } from "./administrative-skeleton";
+import { ProfileSkeleton } from "@/modules/auth/components/profile/profile-skeleton";
 
 const routes = new Map<string, AdministrativeScreen>([
   ["/", "dashboard"],
@@ -21,6 +22,8 @@ const routes = new Map<string, AdministrativeScreen>([
 ]);
 
 export function AdministrativeRouteSkeleton({ children }: { children: ReactNode }) {
-  const screen = routes.get(usePathname());
+  const pathname = usePathname();
+  if (pathname === "/perfil") return <ProfileSkeleton />;
+  const screen = routes.get(pathname);
   return screen ? <AdministrativeSkeleton screen={screen} /> : children;
 }

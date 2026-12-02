@@ -147,3 +147,25 @@ test("entrar e sair duas vezes mantém o login utilizável e a barra de navegaç
     await expect(page).toHaveURL(/\/login\?etapa=entrar$/);
   }
 });
+
+test("a entrada mobile ocupa a área visível sem rolagem vazia", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/login");
+  async function checkSurface() {
+    await page.evaluate(() => document.fonts.ready);
+    const surface = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      bodyColor: getComputedStyle(document.body).backgroundColor,
+      rootColor: getComputedStyle(document.documentElement).backgroundColor,
+    }));
+    expect(surface.overflow).toBeLessThanOrEqual(1);
+    expect(surface.bodyColor).toBe("rgb(255, 255, 255)");
+    expect(surface.rootColor).toBe("rgb(255, 255, 255)");
+  }
+  await expect(page.getByRole("heading", { name: "Bem-vindo ao Eklesias" })).toBeVisible();
+  await checkSurface();
+  await page.getByRole("link", { name: "Entrar", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "E-mail" })).toBeVisible();
+  await checkSurface();
+  await expect(page.locator('head meta[name="theme-color"]')).toHaveAttribute("content", "#ffffff");
+});

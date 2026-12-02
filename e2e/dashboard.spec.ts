@@ -298,3 +298,51 @@ test("a resposta autenticada do Dashboard mantém os dados pessoais e os ranking
     } finally { await api.dispose(); }
   }
 });
+
+test("rodapé mobile mostra o destino no toque e respeita a última aba escolhida", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let releaseMembers!: () => void;
+  let releaseProfile!: () => void;
+  const membersGate = new Promise<void>(resolve => { releaseMembers = resolve; });
+  const profileGate = new Promise<void>(resolve => { releaseProfile = resolve; });
+  await page.route("**/*", async route => {
+    if (route.request().headers().rsc) {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/membros") await membersGate;
+      if (path === "/perfil") await profileGate;
+    }
+    await route.continue();
+  });
+  try {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const nav = page.getByRole("navigation", { name: "Navegação inferior" });
+    await expect(page.getByRole("article", { name: "Total de membros" })).toBeVisible();
+    await page.evaluate(() => scrollTo({ top: 400, behavior: "instant" }));
+    const members = nav.getByRole("link", { name: "Membros" });
+    await members.click();
+    await expect(members).toHaveAttribute("aria-current", "page");
+    await expect(page.locator('main [data-screen="members"]')).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    const profile = nav.getByRole("link", { name: "Perfil" });
+    await profile.click();
+    await expect(profile).toHaveAttribute("aria-current", "page");
+    await expect(page.getByLabel("Carregando perfil").filter({ visible: true })).toBeInViewport();
+    releaseProfile();
+    releaseMembers();
+    await expect(page).toHaveURL(/\/perfil$/);
+    await expect(page.getByRole("heading", { name: "Dados pessoais" })).toBeVisible();
+    const header = (await page.getByRole("banner").boundingBox())!;
+    const form = (await page.locator("main form").boundingBox())!;
+    expect(form.y - header.y - header.height).toBeCloseTo(24, 0);
+    const title = page.getByRole("heading", { name: "Segurança da conta" });
+    const lines = await title.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    });
+    expect(lines).toBe(1);
+  } finally {
+    releaseProfile();
+    releaseMembers();
+  }
+});

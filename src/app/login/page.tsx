@@ -62,7 +62,7 @@ async function LoginEntry({ searchParams }: LoginPageProps) {
 
 export default function LoginPage({ searchParams }: LoginPageProps) {
   return (
-    <AuthShell>
+    <AuthShell entry>
       <Suspense fallback={<LoginFormSkeleton />}>
         <LoginEntry searchParams={searchParams} />
       </Suspense>

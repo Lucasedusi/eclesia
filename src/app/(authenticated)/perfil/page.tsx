@@ -1,4 +1,4 @@
-import styles from "./profile.module.css";
+import styles from "@/modules/auth/components/profile/profile.module.css";
 import { PageHeader } from "@/components/ui/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";

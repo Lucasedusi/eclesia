@@ -31,8 +31,8 @@ export const HeaderInner = styled.div`
   padding: 14px 28px;
 
   @media (max-width: 1023px) {
-    min-height: 76px;
-    padding: 12px clamp(16px, 3vw, 24px);
+    padding: calc(12px + env(safe-area-inset-top, 0px)) clamp(16px, 3vw, 24px) 12px;
+    min-height: calc(76px + env(safe-area-inset-top, 0px));
   }
 `;
 

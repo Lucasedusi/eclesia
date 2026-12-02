@@ -371,7 +371,7 @@ export const GlobalStyles = createGlobalStyle`
     }
     .app-shell-skeleton { grid-template-columns: 1fr; }
     .app-shell-skeleton > aside { display: none; }
-    .app-shell-skeleton > div > header { height: 76px; justify-content: start; gap: 12px; padding: 12px clamp(16px, 3vw, 24px); background: transparent; border: 0; }
+    .app-shell-skeleton > div > header { height: calc(76px + env(safe-area-inset-top, 0px)); justify-content: start; gap: 12px; padding: calc(12px + env(safe-area-inset-top, 0px)) clamp(16px, 3vw, 24px) 12px; background: transparent; border: 0; }
     .app-shell-skeleton-mobile-avatar { display: block; width: 44px; height: 44px; border-radius: 50%; }
     .app-shell-skeleton-identity { display: grid; gap: 5px; }
     .app-shell-skeleton-greeting { width: 74px; height: 14px; }
@@ -379,7 +379,7 @@ export const GlobalStyles = createGlobalStyle`
     .app-shell-skeleton-avatar { margin-left: auto; width: 44px; height: 44px; border-radius: var(--radius-control); }
     .app-shell-skeleton-bottom { position: fixed; inset: auto 0 0; display: flex; justify-content: space-around; align-items: center; height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--card); }
     .app-shell-skeleton-bottom span { width: 24px; height: 24px; }
-    .app-shell-skeleton main:has([data-screen="dashboard"]) { padding: 4px 16px calc(88px + env(safe-area-inset-bottom)); }
+    .app-shell-skeleton main { padding: var(--admin-header-gap) 16px calc(88px + env(safe-area-inset-bottom)); }
   }
 
   @media (max-width: 720px) {
@@ -392,7 +392,7 @@ export const GlobalStyles = createGlobalStyle`
     .app-skeleton-dashboard-grid,
     .app-skeleton-details { grid-template-columns: 1fr; }
     .app-skeleton-chart { height: 230px; }
-    .app-shell-skeleton main { padding: 20px 16px; }
+
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -4,7 +4,7 @@ import { APP_CONFIG } from "@/constants/app";
 import { AppProviders } from "@/providers/app-providers";
 import { WebVitals } from "@/components/observability/web-vitals";
 import { Suspense } from "react";
-import { FinanceBrowserTheme } from "@/modules/finance/components/finance-browser-theme";
+import { BrowserTheme } from "@/components/layout/browser-theme";
 import "./globals.css";
 
 const appFont = Rubik({
@@ -15,6 +15,7 @@ const appFont = Rubik({
 
 export const metadata: Metadata = {
   title: APP_CONFIG.name,
+  appleWebApp: { capable: true, statusBarStyle: "default", title: APP_CONFIG.name },
   description: APP_CONFIG.description,
 };
 
@@ -26,7 +27,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body className={appFont.variable} suppressHydrationWarning>
-        <Suspense fallback={null}><FinanceBrowserTheme /></Suspense>
+        <Suspense fallback={null}><BrowserTheme /></Suspense>
         <WebVitals />
         <AppProviders>{children}</AppProviders>
       </body>

@@ -48,6 +48,7 @@ export const Page = styled.main`
     background-size: 100% 320px, 100% 320px, 180px 160px, 140px 150px;
     background-position: right top, right top, left bottom, left bottom;
     background-repeat: no-repeat;
+    &[data-auth-entry] { background: white; }
   }
 `;
 
@@ -573,6 +574,12 @@ export const LoginPanel = styled(EntryPanel)`
   @media (max-width: 640px) {
     ${FormContent} { padding-top: max(clamp(36px, 10.5svh, 97px), calc(env(safe-area-inset-top) + 36px)); }
     ${LoginCard} { position: relative; }
+    @media (max-height: 700px) {
+      ${FormContent} { padding-top: max(44px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+      ${Description} { margin-block: 8px 20px; }
+      ${Form}, ${LoginSkeletonForm} { gap: 16px; }
+      ${Input}, ${Submit} { min-height: 50px; }
+    }
     ${MobileSignature} {
       position: absolute;
       inset-inline: 0;

@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
 import { MobileNavigation } from "./mobile-navigation";
+import { AdministrativeSkeleton } from "@/components/ui/administrative-skeleton";
+import { ProfileSkeleton } from "@/modules/auth/components/profile/profile-skeleton";
+import { FinanceSkeleton } from "@/modules/finance/components/finance-skeleton";
 import * as S from "./app-shell.styles";
 
 type AppShellProps = {
@@ -17,6 +20,32 @@ const SIDEBAR_STORAGE_KEY = "eclesias-sidebar-collapsed";
 
 export function AppShell({ children, authContext }: AppShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  const [target, setTarget] = useOptimistic<string | null>(null);
+  const activePath = target ?? pathname;
+  const scrollTarget = useRef<string | null>(null);
+
+  function navigate(href: string) {
+    scrollTarget.current = href;
+    if (href === pathname && !target) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      scrollTarget.current = null;
+      if (!window.location.search && !window.location.hash) return;
+    }
+    startTransition(() => {
+      setTarget(href);
+      router.push(href, { scroll: false });
+    });
+  }
+
+  useLayoutEffect(() => {
+    if (scrollTarget.current === activePath) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      scrollTarget.current = null;
+    }
+  }, [activePath]);
+
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -41,7 +70,7 @@ export function AppShell({ children, authContext }: AppShellProps) {
   }
 
   return (
-    <S.ShellRoot data-app-shell data-mobile-white={["/membros", "/perfil", "/membros/novo"].includes(pathname) || undefined} data-members-list={pathname === "/membros" || undefined} data-overview={pathname === "/" || undefined}>
+    <S.ShellRoot data-app-shell data-mobile-white={["/membros", "/perfil", "/membros/novo"].includes(activePath) || undefined} data-members-list={activePath === "/membros" || undefined} data-overview={activePath === "/" || undefined}>
       <S.DesktopSidebarSlot>
         <AppSidebar
           collapsed={sidebarCollapsed === true}
@@ -54,10 +83,21 @@ export function AppShell({ children, authContext }: AppShellProps) {
         <AppHeader authContext={authContext} />
 
         <S.Main>
-          <S.MainInner>{children}</S.MainInner>
+          <S.MainInner>
+            {target && target !== pathname ? <MobileDestinationSkeleton href={target} /> : children}
+          </S.MainInner>
         </S.Main>
       </S.Content>
-      <MobileNavigation authContext={authContext} />
+      <MobileNavigation authContext={authContext} pathname={activePath} navigate={navigate} />
     </S.ShellRoot>
   );
+}
+
+function MobileDestinationSkeleton({ href }: { href: string }) {
+  switch (href) {
+    case "/perfil": return <ProfileSkeleton />;
+    case "/financeiro": return <FinanceSkeleton screen="Visão geral" />;
+    case "/membros": return <AdministrativeSkeleton screen="members" />;
+    default: return <AdministrativeSkeleton screen="dashboard" />;
+  }
 }

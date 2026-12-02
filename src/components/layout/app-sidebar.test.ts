@@ -69,6 +69,6 @@ it("exibe apenas a navegação autorizada quando o menu do sistema fica vazio", 
 
 it("oferece apenas os destinos móveis permitidos", () => {
   const authContext = { ...context, permissions: [PERMISSIONS.membersViewBasic, PERMISSIONS.documentsView] };
-  const bar = renderToStaticMarkup(createElement(MobileNavigation, { authContext }));
+  const bar = renderToStaticMarkup(createElement(MobileNavigation, { authContext, pathname: "/", navigate: vi.fn() }));
   expect(Array.from(bar.matchAll(/href="([^"]+)"/g), match => match[1])).toEqual(["/membros", "/perfil"]);
 });
