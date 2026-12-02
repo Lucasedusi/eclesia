@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import styles from "./mobile-create.module.css";
 import * as S from "./member-create-form.styles";
 
 type MemberFormFooterProps = {
@@ -33,7 +34,7 @@ export function MemberFormFooter({
   }, []);
 
   return (
-    <S.FormFooter ref={footer}>
+    <S.FormFooter ref={footer} className={styles.footer}>
       {belowViewport && <S.JumpToFooter type="button" aria-label="Ir para o fim da etapa" title="Ir para o fim da etapa"
         onClick={() => {
           footer.current?.scrollIntoView({ block: "end", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
@@ -41,7 +42,7 @@ export function MemberFormFooter({
         }}>
         <ArrowDown size={20} aria-hidden />
       </S.JumpToFooter>}
-      <S.FooterHint>
+      <S.FooterHint className={!saving && !isLastStep ? styles.text : undefined}>
         {saving
           ? "Aguarde enquanto o cadastro é salvo."
           : isLastStep
@@ -54,11 +55,12 @@ export function MemberFormFooter({
           <Button
             type="button"
             variant="secondary"
+            aria-label="Voltar"
             onClick={onBack}
             disabled={saving}
           >
             <ArrowLeft aria-hidden="true" />
-            Voltar
+            <span className={styles.text}>Voltar</span>
           </Button>
         )}
 

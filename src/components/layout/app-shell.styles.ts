@@ -7,7 +7,7 @@ export const ShellRoot = styled.div`
   min-height: 100vh;
   background: ${({ theme }) => theme.colors.surface.background};
 
-  @media (max-width: 850px) { &[data-members-list] { background: white; } }
+  @media (max-width: 850px) { &[data-mobile-white] { background: white; } }
 
   &.modal-background-blur {
     filter: blur(1px);

@@ -177,10 +177,17 @@
   .personalForm { padding: 24px; }
   .personalForm .fields { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 639px) {
-  .page[data-screen="newMember"] > .heading { align-items: stretch; flex-direction: column; }
-  .page[data-screen="newMember"] > .heading .actions { justify-content: flex-start; }
-  .page[data-screen="newMember"] > .heading .actions .control { width: 148px; }
+@media (max-width: 850px) {
+  .page[data-screen="newMember"] > .heading { min-height: 44px; }
+  .page[data-screen="newMember"] > .heading > :first-child,
+  .steps > .heading, .steps .progressTrack, .steps .step > div,
+  .personalForm .memberFooter > .line { display: none; }
+  .page[data-screen="newMember"] > .heading .control { width: 44px; height: 44px; }
+  .steps { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; padding: 8px; }
+  .steps .step { justify-content: center; padding: 8px 0; }
+  .steps .icon { width: 28px; height: 28px; border-radius: 50%; }
+  .steps, .personalForm { border-radius: 12px; box-shadow: 0 3px 14px rgb(31 47 75 / 8%); }
+  .personalForm .memberFooter > .control { width: 100%; height: 46px; }
 }
 @media (max-width: 620px) {
   .birthdayFilters { grid-template-columns: minmax(0, 1fr) 44px; }
@@ -196,7 +203,7 @@
   .page[data-screen="members"] .tableHeading,
   .stats[data-stats="members"] .stat > .icon,
   .stats[data-stats="members"] .stat:last-child { display: none; }
-  .page[data-screen="members"] > .stats { margin-bottom: 14px; }
+  .page[data-screen="members"] > .stats { margin-bottom: 4px; }
   .stats[data-stats="members"] { grid-template-columns: repeat(3, 1fr); gap: 0; align-items: center; height: 90px; background: #e8edf8; border-radius: 14px; }
   .stats[data-stats="members"] .stat { background: none; border: 0; }
   .stats[data-stats="members"] .stat span { margin-inline: auto; }

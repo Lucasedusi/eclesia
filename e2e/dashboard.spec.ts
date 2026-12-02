@@ -202,7 +202,8 @@ test("navega entre membros, perfil e financeiro pelo rodapé do celular", async 
   await expect(page.getByRole("banner")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await nav.getByRole("link", { name: "Perfil" }).click();
   await expect(nav.getByRole("link", { name: "Perfil" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Meu perfil" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Meu perfil" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Dados pessoais" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Áreas administrativas" })).toHaveCount(0);
   await nav.getByRole("link", { name: "Financeiro" }).click();
   await expect(page.getByRole("navigation", { name: "Navegação financeira mobile" })).toBeVisible();

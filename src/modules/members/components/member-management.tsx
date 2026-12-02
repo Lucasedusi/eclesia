@@ -558,12 +558,16 @@ export function MemberManagement({
           )}
 
           <S.Pagination className={styles.pagination}>
-            <span>
+            <span className={styles.mobileOnly}>
+              <Suspense fallback="Contando…"><MemberTotal total={list.total} pageSize={params.pageSize} format="records" /></Suspense>
+            </span>
+            <span className={styles.desktopOnly}>
               Página {params.page}
               <Suspense fallback=" · Calculando total…"><MemberTotal total={list.total} pageSize={params.pageSize} /></Suspense>
             </span>
             <div>
               <S.Select
+                fieldClassName={styles.desktopOnly}
                 value={params.pageSize}
                 onChange={(event) =>
                   changeFilter("pageSize", Number(event.target.value))
@@ -576,12 +580,16 @@ export function MemberManagement({
               <Button
                 size="sm"
                 variant="secondary"
+                aria-label="Anterior"
                 disabled={params.page <= 1 || pending || editingSearch}
                 onClick={() => load({ ...params, search: searchInput, page: params.page - 1 })}
               >
-                <ArrowLeft size={14} /> Anterior
+                <ArrowLeft size={16} aria-hidden /><span className={styles.desktopOnly}>Anterior</span>
               </Button>
-              <Suspense fallback={<Button size="sm" variant="secondary" disabled>Próxima <ArrowRight size={14} /></Button>}>
+              <span className={styles.mobileOnly}>
+                <span className="sr-only">Página </span>{params.page}<Suspense fallback=""><MemberTotal total={list.total} pageSize={params.pageSize} format="pages" /></Suspense>
+              </span>
+              <Suspense fallback={<Button size="sm" variant="secondary" aria-label="Próxima" disabled><span className={styles.desktopOnly}>Próxima</span><ArrowRight size={16} aria-hidden /></Button>}>
                 <NextPage rows={list.rows} disabled={editingSearch} onNext={() => load({ ...params, search: searchInput, page: params.page + 1 })} />
               </Suspense>
             </div>
@@ -589,6 +597,9 @@ export function MemberManagement({
         </S.Panel>
       </S.Module>
 
+      {capabilities.create && <Link href="/membros/novo" className={styles.createButton} aria-label="Novo membro">
+        <Plus size={24} aria-hidden />
+      </Link>}
       {filterSheetOpen && <MemberFilterSheet params={params} filters={filters} onClose={() => setFilterSheetOpen(false)}
         onApply={changes => load({ ...params, ...changes, search: searchInput, page: 1 })} />}
       {reportOpen && <MemberReportModal params={params} capabilities={capabilities} onClose={() => setReportOpen(false)} />}
@@ -850,15 +861,19 @@ export function MemberManagement({
   );
 }
 
-function MemberTotal({ total, pageSize }: { total: MemberListData["total"]; pageSize: number }) {
+function MemberTotal({ total, pageSize, format = "summary" }: { total: MemberListData["total"]; pageSize: number; format?: "records" | "pages" | "summary" }) {
   const count = use(total);
-  return count === null ? " · Total indisponível" : ` de ${Math.max(1, Math.ceil(count / pageSize))} · ${count} registro(s)`;
+  if (count === null) return format === "pages" ? "" : "Total indisponível";
+  const pages = ` de ${Math.max(1, Math.ceil(count / pageSize))}`;
+  if (format === "pages") return pages;
+  if (format === "records") return `${count} ${count === 1 ? "registro" : "registros"}`;
+  return `${pages} · ${count} registro(s)`;
 }
 
 function NextPage({ rows, disabled, onNext }: { rows: MemberListData["rows"]; disabled: boolean; onNext: () => void }) {
   const result = use(rows);
-  return <Button size="sm" variant="secondary" disabled={disabled || !result?.hasNextPage} onClick={onNext}>
-    Próxima <ArrowRight size={14} />
+  return <Button size="sm" variant="secondary" aria-label="Próxima" disabled={disabled || !result?.hasNextPage} onClick={onNext}>
+    <span className={styles.desktopOnly}>Próxima</span><ArrowRight size={16} aria-hidden />
   </Button>;
 }
 

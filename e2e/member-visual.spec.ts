@@ -611,7 +611,7 @@ test("lista mobile abre a ficha e aplica ou descarta filtros no painel inferior"
   test.skip(!fixture || !process.env.E2E_STORAGE_STATE, "Requer membros fictícios locais.");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/membros");
-  await expect(page.getByRole("link", { name: "Novo membro" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Novo membro" })).toBeVisible();
   const summary = page.getByRole("region", { name: "Resumo dos membros" });
   await expect(summary.locator("article:visible")).toHaveCount(3);
   const card = page.getByRole("button", { name: /^Ver ficha de / });
@@ -684,4 +684,62 @@ test("busca mobile mantém a dica e o indicador de carregamento dentro do campo"
   const searchBox = (await search.boundingBox())!;
   expect(loadedRow.y - (searchBox.y + searchBox.height)).toBeCloseTo(16, 0);
   await expect(search).toBeFocused();
+});
+
+test("paginação e cadastro de membros funcionam em uma tela estreita", async ({ page }) => {
+  test.skip(!fixture || !process.env.E2E_STORAGE_STATE, "Requer os membros fictícios locais.");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/membros");
+  const nextPage = page.getByRole("button", { name: "Próxima", exact: true });
+  await nextPage.click();
+  await expect(page).toHaveURL(/page=2/);
+  const filters = page.getByRole("button", { name: "Abrir filtros de membros" });
+  await filters.click();
+  const sheet = page.getByRole("dialog", { name: "Filtros de membros" });
+  await sheet.getByRole("combobox", { name: "Registros por página" }).selectOption("50");
+  await sheet.getByRole("button", { name: "Aplicar filtros" }).click();
+  await expect(page).toHaveURL(/pageSize=50/);
+  await expect(filters).toHaveAttribute("data-active", "false");
+  await expect(nextPage).toBeDisabled();
+  await expect(page.getByRole("main").getByText("Página 1 de 1", { exact: true })).toBeVisible();
+  const add = page.getByRole("link", { name: "Novo membro" });
+  await expect(add).toHaveCSS("position", "fixed");
+  await add.click();
+  await expect(page).toHaveURL(/\/membros\/novo$/);
+  await expect(page.getByRole("heading", { name: "Cadastrar Membro" })).toBeHidden();
+  const steps = page.getByRole("list", { name: "Etapas do formulário de membros" });
+  await expect(steps.getByRole("button")).toHaveCount(6);
+  await expect(steps.getByRole("button").first()).toHaveAttribute("aria-current", "step");
+  await page.getByRole("textbox", { name: "Nome completo *", exact: true }).fill("Ana de Teste");
+  const field = page.getByRole("textbox", { name: "Profissão", exact: true });
+  await field.focus();
+  // Em alguns celulares o teclado reduz somente a área visível da página.
+  await page.evaluate(() => {
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, "height", { configurable: true, value: 330 });
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  try {
+    await expect.poll(() => field.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(330);
+    await expect(field).toBeFocused();
+  } finally {
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Reflect.deleteProperty(viewport, "height");
+      viewport.dispatchEvent(new Event("resize"));
+    });
+  }
+  await page.setViewportSize({ width: 320, height: 330 });
+  await expect.poll(async () => {
+    const box = (await field.boundingBox())!;
+    const header = (await page.getByRole("banner").boundingBox())!;
+    const nav = (await page.getByRole("navigation", { name: "Navegação inferior" }).boundingBox())!;
+    return box.y >= header.y + header.height && box.y + box.height <= nav.y;
+  }).toBe(true);
+  await expect(field).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.getByRole("button", { name: "Próximo", exact: true }).click();
+  await expect(steps.getByRole("button").nth(1)).toHaveAttribute("aria-current", "step");
+  await page.getByRole("button", { name: "Voltar", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Nome completo *", exact: true })).toHaveValue("Ana de Teste");
 });

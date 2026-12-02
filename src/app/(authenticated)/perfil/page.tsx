@@ -1,3 +1,4 @@
+import styles from "./profile.module.css";
 import { PageHeader } from "@/components/ui/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
@@ -8,7 +9,7 @@ export default async function ProfilePage() {
   const supabase = await createClient();
   const { data } = await supabase.from("profiles").select("full_name, display_name, email, phone, whatsapp, locale, timezone").eq("id", context.profile.id).single();
   return <>
-    <PageHeader title="Meu perfil" subtitle="Atualize seus dados de exibição e preferências de acesso." badge="Conta pessoal" />
+    <PageHeader className={styles.header} title="Meu perfil" subtitle="Atualize seus dados de exibição e preferências de acesso." badge="Conta pessoal" />
     <ProfileForm profile={{
       fullName: data?.full_name ?? context.profile.fullName,
       displayName: data?.display_name ?? context.profile.displayName,

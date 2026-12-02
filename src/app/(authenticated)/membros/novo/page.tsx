@@ -1,3 +1,4 @@
+import styles from "@/modules/members/components/member-create-form/mobile-create.module.css";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
@@ -12,19 +13,19 @@ export default async function NewMemberPage() {
   const options = await getMemberFormOptions(context);
 
   return (
-    <>
-      <PageHeader
+    <div className={styles.page} data-member-create>
+      <PageHeader className={styles.header}
         title="Cadastrar Membro"
         subtitle="Preencha a ficha por etapas sem perder os dados ao avançar ou voltar."
         action={
-          <Link href="/membros" className="app-button-secondary">
+          <Link href="/membros" aria-label="Voltar para membros" className="app-button-secondary">
             <ArrowLeft size={18} aria-hidden="true" />
-            Voltar para membros <LinkPendingIndicator />
+            <span className={styles.text}>Voltar para membros</span> <LinkPendingIndicator />
           </Link>
         }
       />
 
       <MemberCreateForm options={options} />
-    </>
+    </div>
   );
 }

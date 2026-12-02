@@ -33,6 +33,7 @@ import {
 import { formatDateOnly, formatGender, formatMaritalStatus, receivedByLabels } from "../../utils/member-formatters";
 import { MemberFormFooter } from "./member-form-footer";
 import { MemberFormProgress } from "./member-form-progress";
+import { useVisibleMemberField } from "./use-visible-member-field";
 import * as S from "./member-create-form.styles";
 
 type Props = {
@@ -75,6 +76,7 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
   const [cpfMessage, setCpfMessage] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  useVisibleMemberField(formRef, mode === "create");
   const cepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cepRequest = useRef<AbortController | null>(null);
   const cpfTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

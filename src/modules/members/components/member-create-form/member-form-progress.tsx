@@ -3,6 +3,7 @@
 import {
   BookOpen,
   CheckCircle,
+  Check,
   Church,
   LucideIcon,
   MapPin,
@@ -13,6 +14,7 @@ import type {
   MemberFormStep,
   MemberFormStepId,
 } from "../../types/member-form.types";
+import styles from "./mobile-create.module.css";
 import * as S from "./member-form-progress.styles";
 
 const stepIcons: Record<MemberFormStepId, LucideIcon> = {
@@ -39,7 +41,7 @@ export function MemberFormProgress({
   const progress = Math.round(((currentStepIndex + 1) / steps.length) * 100);
 
   return (
-    <S.ProgressRoot>
+    <S.ProgressRoot className={styles.progress}>
       <S.ProgressSummary>
         <div>
           <S.ProgressLabel>
@@ -62,17 +64,19 @@ export function MemberFormProgress({
           const isCompleted = index < currentStepIndex;
 
           return (
-            <S.StepItem key={step.id}>
+            <S.StepItem key={step.id} data-complete={isCompleted || undefined}>
               <S.StepButton
                 type="button"
                 $active={isActive}
                 $completed={isCompleted}
+                aria-label={`Etapa ${index + 1}: ${step.title}`}
                 title={`Ir para ${step.title}`}
                 aria-current={isActive ? "step" : undefined}
                 onClick={() => onStepChange(index)}
               >
                 <S.StepIcon $active={isActive} $completed={isCompleted}>
-                  <Icon aria-hidden="true" />
+                  {isCompleted && <Check className={styles.check} aria-hidden />}
+                  <Icon className={isCompleted ? styles.completedIcon : undefined} aria-hidden="true" />
                 </S.StepIcon>
 
                 <S.StepContent>

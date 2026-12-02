@@ -20,9 +20,9 @@ const catalogFields = [
 ] as const;
 
 type Catalog = Promise<MemberFilters | null>;
-type FilterValues = Pick<MemberListParams, "regionId" | "congregationId" | "roleId" | "status" | "memberType" | "archived" | "sort" | "importBatchId">;
+type FilterValues = Pick<MemberListParams, "regionId" | "congregationId" | "roleId" | "status" | "memberType" | "archived" | "sort" | "importBatchId" | "pageSize">;
 type Apply = (changes: Partial<FilterValues>) => void;
-const cleared: FilterValues = { regionId: "", congregationId: "", roleId: "", status: "", memberType: "", archived: false, sort: "name_asc", importBatchId: "" };
+const cleared: Omit<FilterValues, "pageSize"> = { regionId: "", congregationId: "", roleId: "", status: "", memberType: "", archived: false, sort: "name_asc", importBatchId: "" };
 
 function CatalogLabel({ filters, field, value }: { filters: Catalog; field: typeof catalogFields[number]; value: string }) {
   return use(filters)?.[field.catalog].find(option => option.value === value)?.label ?? field.label;
@@ -58,12 +58,12 @@ export function MemberFilterSheet({ params, filters, onApply, onClose }: {
   params: MemberListParams; filters: Catalog; onApply: Apply; onClose: () => void;
 }) {
   const [draft, setDraft] = useState<FilterValues>(() => ({
-    regionId: params.regionId, congregationId: params.congregationId, roleId: params.roleId,
+    pageSize: params.pageSize, regionId: params.regionId, congregationId: params.congregationId, roleId: params.roleId,
     status: params.status, memberType: params.memberType, archived: params.archived, sort: params.sort, importBatchId: params.importBatchId,
   }));
   const change: Apply = changes => setDraft(current => ({ ...current, ...changes }));
   return <Modal title="Filtros de membros" className={styles.sheet} onClose={onClose}
-    footer={<><Button variant="outline" onClick={() => setDraft(cleared)}>Limpar</Button>
+    footer={<><Button variant="outline" onClick={() => setDraft({ ...cleared, pageSize: draft.pageSize })}>Limpar</Button>
       <Button onClick={() => { onApply(draft); onClose(); }}>Aplicar filtros</Button></>}>
     <div className={styles.fields}>
       <Select label="Situação" value={draft.status} onChange={e => change({ status: e.target.value })}>
@@ -77,6 +77,9 @@ export function MemberFilterSheet({ params, filters, onApply, onClose }: {
       </Select>
       <Select label="Cadastros" value={draft.archived ? "archived" : "current"} onChange={e => change({ archived: e.target.value === "archived", status: e.target.value === "archived" ? "" : "ACTIVE" })}>
         <option value="current">Cadastros atuais</option><option value="archived">Arquivados</option>
+      </Select>
+      <Select label="Registros por página" value={draft.pageSize} onChange={e => change({ pageSize: Number(e.target.value) as FilterValues["pageSize"] })}>
+        {[20, 50, 100].map(size => <option key={size} value={size}>{size} por página</option>)}
       </Select>
       <Select label="Ordenação" value={draft.sort} onChange={e => change({ sort: e.target.value as FilterValues["sort"] })}>
         {sortOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
