@@ -1,16 +1,26 @@
-.check { display: none; }
+.check, .backLink { display: none; }
 
 @media (max-width: 850px) {
   .page {
     --form-shadow: 0 3px 14px rgb(31 47 75 / 8%);
     padding-bottom: var(--keyboard-space, 0px);
   }
-  .page .header { align-items: flex-start; margin-bottom: 12px; }
-  .page .header > :first-child, .page .text { display: none; }
-  .page .header a { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+  .page .header, .page .text { display: none; }
   .page form, .page .progress { border-radius: 12px; box-shadow: var(--form-shadow); }
   .page form input:not([type="checkbox"]), .page form textarea { font-size: 16px; }
-  .page .progress { padding: 8px; }
+  .page form :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea):enabled {
+    background-color: #f8f9fc;
+  }
+  .page form :is(input, select, textarea):enabled:is(:focus, [aria-expanded="true"]) { background-color: white; }
+  .page .progress {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center;
+    padding: 6px; background: #eef2fb; border-color: #e0e6f3; box-shadow: none;
+  }
+  .page .backLink {
+    display: grid; place-items: center; min-height: 44px; color: #344875; border-radius: 8px;
+  }
+  .page .backLink:focus-visible { outline: 2px solid var(--eclesia-primary); outline-offset: -2px; }
+  .page .backLink svg { width: 20px; height: 20px; }
   .page .progress > div { display: none; }
   .page .progress ol {
     display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; gap: 0;
@@ -31,7 +41,8 @@
     border: 1px solid #cdd5e2; color: #64748b;
   }
   .page .progress button[aria-current] > span {
-    color: var(--eclesia-primary); border: 2px solid currentColor; box-shadow: 0 0 0 3px #edf1fb;
+    background: var(--eclesia-primary); color: white; border-color: var(--eclesia-primary);
+    box-shadow: 0 0 0 3px #d7e0f5;
   }
   .page .progress li[data-complete] button > span {
     color: white; border-color: var(--eclesia-primary); background: var(--eclesia-primary);
@@ -44,5 +55,9 @@
   .page .footer > div > button { min-height: 46px; }
   .page .footer button[data-step-action] { flex: 1; }
   .page .footer button[aria-label="Voltar"] { flex: 0 0 18%; min-width: 44px; padding: 0; }
-  .page[data-typing] .footer > button { display: none; }
+  .page .footer > button { display: none; }
+}
+
+@media (max-width: 360px) {
+  .page .progress { margin-inline: -16px; padding-inline: 0; border-inline: 0; border-radius: 0; }
 }

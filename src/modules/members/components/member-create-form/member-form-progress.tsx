@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   BookOpen,
   CheckCircle,
   Check,
@@ -10,6 +11,7 @@ import {
   User,
   Users,
 } from "lucide-react";
+import Link from "next/link";
 import type {
   MemberFormStep,
   MemberFormStepId,
@@ -27,12 +29,14 @@ const stepIcons: Record<MemberFormStepId, LucideIcon> = {
 };
 
 type MemberFormProgressProps = {
+  showBackLink: boolean;
   steps: MemberFormStep[];
   currentStepIndex: number;
   onStepChange: (stepIndex: number) => void;
 };
 
 export function MemberFormProgress({
+  showBackLink,
   steps,
   currentStepIndex,
   onStepChange,
@@ -42,6 +46,11 @@ export function MemberFormProgress({
 
   return (
     <S.ProgressRoot className={styles.progress}>
+      {showBackLink && (
+        <Link className={styles.backLink} href="/membros" aria-label="Voltar para membros">
+          <ArrowLeft size={20} aria-hidden />
+        </Link>
+      )}
       <S.ProgressSummary>
         <div>
           <S.ProgressLabel>

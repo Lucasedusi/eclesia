@@ -178,15 +178,15 @@
   .personalForm .fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 850px) {
-  .page[data-screen="newMember"] > .heading { min-height: 44px; }
-  .page[data-screen="newMember"] > .heading > :first-child,
+  .page[data-screen="newMember"] > .heading,
   .steps > .heading, .steps .progressTrack, .steps .step > div,
   .personalForm .memberFooter > .line { display: none; }
-  .page[data-screen="newMember"] > .heading .control { width: 44px; height: 44px; }
-  .steps { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; padding: 8px; }
+  .steps { grid-template-columns: 44px repeat(6, minmax(0, 1fr)); gap: 0; padding: 6px; background: #eef2fb; }
+  .steps::before { content: ""; align-self: center; justify-self: center; width: 18px; height: 18px; border-radius: 50%; background: #d6deea; }
   .steps .step { justify-content: center; padding: 8px 0; }
   .steps .icon { width: 28px; height: 28px; border-radius: 50%; }
-  .steps, .personalForm { border-radius: 12px; box-shadow: 0 3px 14px rgb(31 47 75 / 8%); }
+  .steps { border-radius: 12px; }
+  .personalForm { border-radius: 12px; box-shadow: 0 3px 14px rgb(31 47 75 / 8%); }
   .personalForm .memberFooter > .control { width: 100%; height: 46px; }
 }
 @media (max-width: 620px) {
@@ -211,4 +211,8 @@
   .page[data-screen="members"] .filters { order: -1; display: grid; grid-template-columns: 1fr 46px; }
   .page[data-screen="members"] .filters .control:nth-child(n+3),
   .page[data-screen="members"] .panel .actions { display: none; }
+}
+
+@media (max-width: 360px) {
+  .steps { margin-inline: -16px; padding-inline: 0; border-inline: 0; border-radius: 0; }
 }

@@ -97,8 +97,8 @@ test("o filtro do dashboard atualiza somente os aniversariantes", async ({ page 
   await expect(page).toHaveURL(/period=week/);
 });
 
-test("o atalho do cadastro leva ao fim da etapa e desaparece ao alcançar o rodapé", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 700 });
+test("no desktop o atalho do cadastro leva ao fim da etapa e desaparece ao alcançar o rodapé", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/membros/novo");
   await page.getByRole("button", { name: "Ir para o fim da etapa" }).click();

@@ -325,6 +325,7 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
     <>
       <S.FormLayout>
         <MemberFormProgress
+          showBackLink={mode === "create"}
           steps={memberFormSteps}
           currentStepIndex={stepIndex}
           onStepChange={goToStep}

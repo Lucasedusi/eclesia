@@ -710,7 +710,18 @@ test("paginação e cadastro de membros funcionam em uma tela estreita", async (
   const steps = page.getByRole("list", { name: "Etapas do formulário de membros" });
   await expect(steps.getByRole("button")).toHaveCount(6);
   await expect(steps.getByRole("button").first()).toHaveAttribute("aria-current", "step");
-  await page.getByRole("textbox", { name: "Nome completo *", exact: true }).fill("Ana de Teste");
+  const back = page.getByRole("link", { name: "Voltar para membros" });
+  await expect(back).toHaveAttribute("href", "/membros");
+  const row = (await steps.boundingBox())!;
+  const arrow = (await back.boundingBox())!;
+  expect(arrow.x + arrow.width).toBeLessThanOrEqual(row.x + 1);
+  expect(arrow.y + arrow.height / 2).toBeCloseTo(row.y + row.height / 2, 0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect(page.getByRole("button", { name: "Ir para o fim da etapa" })).toBeHidden();
+  const name = page.getByRole("textbox", { name: "Nome completo *", exact: true });
+  await expect(name).toHaveCSS("background-color", "rgb(248, 249, 252)");
+  await name.fill("Ana de Teste");
+  await expect(name).toHaveCSS("background-color", "rgb(255, 255, 255)");
   const field = page.getByRole("textbox", { name: "Profissão", exact: true });
   await field.focus();
   // Em alguns celulares o teclado reduz somente a área visível da página.

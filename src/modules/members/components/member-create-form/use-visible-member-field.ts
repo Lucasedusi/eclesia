@@ -18,7 +18,6 @@ export function useVisibleMemberField(ref: RefObject<HTMLFormElement | null>, en
       const field = document.activeElement;
       const typing = mobile.matches && field instanceof HTMLElement && form.contains(field)
         && field.matches('textarea, input:not([type="checkbox"], [type="radio"], [type="hidden"], [readonly])');
-      page.toggleAttribute("data-typing", typing);
       if (!typing) {
         page.style.removeProperty("--keyboard-space");
         return;
@@ -51,7 +50,6 @@ export function useVisibleMemberField(ref: RefObject<HTMLFormElement | null>, en
       form.removeEventListener("focusout", schedule);
       viewport?.removeEventListener("resize", schedule);
       window.removeEventListener("resize", schedule);
-      page.removeAttribute("data-typing");
       page.style.removeProperty("--keyboard-space");
     };
   }, [ref, enabled]);
