@@ -27,7 +27,7 @@ O projeto ainda está em fase inicial. A base técnica, layout principal e desig
 
 ## Configuração do fluxo de convites
 
-O convite de usuários utiliza um token interno do Eclésias e o Brevo apenas para entregar esse link. O convidado cria a senha diretamente no sistema; não há Magic Link, segundo cadastro ou nova confirmação por e-mail.
+O convite de usuários utiliza um token interno do Eclésias. A aplicação envia o link pela API do Brevo. Quem recebe o primeiro convite cria uma senha no sistema. Quem já tem conta confirma o acesso com a senha atual.
 
 Copie `.env.example` para `.env.local` e preencha:
 
@@ -43,6 +43,17 @@ BREVO_SENDER_NAME=Eclésias
 ```
 
 `BREVO_API_KEY` deve ser uma chave da aba **API Keys** do Brevo, não a chave SMTP. `SUPABASE_SECRET_KEY` e `BREVO_API_KEY` são usadas somente no servidor e nunca devem receber o prefixo `NEXT_PUBLIC_`.
+
+### Checklist de deploy de convites e recuperação de senha
+
+Substitua `<dominio-oficial>` pelo domínio ou subdomínio que hospedará o Eklesias.
+
+- [ ] **Domínio da aplicação.** Na hospedagem, defina `NEXT_PUBLIC_SITE_URL=https://<dominio-oficial>` antes de compilar e publicar. Confirme que `https://<dominio-oficial>/login` abre por HTTPS.
+- [ ] **URLs do Supabase Auth.** Em **URL Configuration**, use `https://<dominio-oficial>` em **Site URL** e adicione `https://<dominio-oficial>/auth/callback?next=/redefinir-senha` em **Redirect URLs**. Esse é o retorno solicitado pela aplicação. [Guia de redirecionamentos](https://supabase.com/docs/guides/auth/redirect-urls)
+- [ ] **Brevo para convites.** Autentique o domínio remetente no Brevo e confirme o endereço de envio. Configure na hospedagem uma `BREVO_API_KEY` ativa para envio transacional, o endereço em `BREVO_SENDER_EMAIL` e o nome em `BREVO_SENDER_NAME`.
+- [ ] **SMTP para recuperação.** No Supabase Auth, habilite o SMTP personalizado. Preencha servidor, porta e login informados pelo Brevo, use a chave **SMTP** como senha e configure o remetente verificado. [Guia de SMTP do Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
+- [ ] **Teste de convite.** Em **Usuários**, envie um convite para uma caixa de teste. Abra o link recebido em `https://<dominio-oficial>/convite/<token>`, conclua o aceite e confira o papel e a congregação atribuídos. Reabra o mesmo link e confirme que o convite aparece como indisponível.
+- [ ] **Teste de recuperação.** Com a sessão encerrada, solicite o e-mail em `https://<dominio-oficial>/recuperar-senha`. Abra o link no mesmo navegador, confirme a chegada a `/redefinir-senha`, salve a nova senha e entre por `/login`. Reabra o link usado e confirme que a tela permite solicitar outro.
 
 ## Papéis e escopos de acesso
 
@@ -102,7 +113,7 @@ Fluxo final:
 Administrador cria o convite
 → Brevo envia o link interno
 → Nome e e-mail aparecem bloqueados
-→ Convidado cria a senha
+→ Convidado cria a senha ou confirma a senha atual
 → Conta e convite são ativados
 → Login automático
 → Sistema
