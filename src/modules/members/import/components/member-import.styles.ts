@@ -246,13 +246,6 @@ export const FileSelected = styled.div`
   }
 `;
 
-export const InlineActions = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 9px;
-`;
-
 export const Footer = styled.footer`
   display: flex;
   align-items: center;

@@ -11,7 +11,6 @@ import type {
   CongregationDetails,
   CongregationItem,
   OrganizationData,
-  OrganizationOption,
   PositionItem,
   RegionCongregationSummary,
   RegionDetails,
@@ -393,31 +392,3 @@ async function loadOrganizationData(): Promise<OrganizationData> {
 // Deduplica consumidores do catálogo na mesma renderização sem compartilhar
 // dados entre usuários, igrejas ou requisições.
 export const getOrganizationData = cache(loadOrganizationData);
-
-export async function listRegions(): Promise<RegionItem[]> {
-  return (await getOrganizationData()).regions;
-}
-
-export async function listCongregations(): Promise<CongregationItem[]> {
-  return (await getOrganizationData()).congregations;
-}
-
-export async function listPositions(): Promise<PositionItem[]> {
-  return (await getOrganizationData()).positions;
-}
-
-export async function getRegionOptions(): Promise<OrganizationOption[]> {
-  return (await getOrganizationData()).activeRegionOptions;
-}
-
-export async function getCongregationOptions(): Promise<OrganizationOption[]> {
-  return (await getOrganizationData()).congregations
-    .filter((item) => item.status === "ACTIVE")
-    .map(({ id, name }) => ({ id, name }));
-}
-
-export async function getPositionOptions(): Promise<OrganizationOption[]> {
-  return (await getOrganizationData()).positions
-    .filter((item) => item.status === "ACTIVE")
-    .map(({ id, name }) => ({ id, name }));
-}

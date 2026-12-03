@@ -19,11 +19,6 @@ const enter = keyframes`
   to { opacity: 1; transform: translateY(0); }
 `;
 
-const shimmer = keyframes`
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
-`;
-
 export const CongregationModal = styled(Modal)`
   height: min(860px, calc(100dvh - 40px));
   ${Body} { flex: 1; }
@@ -986,14 +981,6 @@ export const ModalFooter = styled.div`
 
 export const DeleteName = styled.strong`
   color: #344054;
-`;
-
-export const Skeleton = styled.div<{ $height?: string }>`
-  height: ${({ $height = "54px" }) => $height};
-  border-radius: 6px;
-  background: linear-gradient(90deg, #eef1f5 25%, #f8f9fb 50%, #eef1f5 75%);
-  background-size: 200% 100%;
-  animation: ${shimmer} 1.25s linear infinite;
 `;
 
 export const SkeletonGrid = styled.div`

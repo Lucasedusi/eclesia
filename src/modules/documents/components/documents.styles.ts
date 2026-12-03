@@ -363,11 +363,6 @@ export const FileIcon = styled.span<{ $kind?: "pdf" | "image" | "sheet" | "word"
   svg { width: 16px; height: 16px; }
 `;
 
-export const PathCell = styled.div`
-  strong { display: block; color: #475467; font-size: calc(9px + var(--eclesia-font-size-adjustment, 0px)); font-weight: 700; }
-  small { display: block; margin-top: 3px; color: #98a2b3; font-size: calc(8px + var(--eclesia-font-size-adjustment, 0px)); }
-`;
-
 export const Tags = styled.div`
   display: flex;
   max-width: 180px;
@@ -476,7 +471,6 @@ export const IconButton = styled.button<{ $danger?: boolean }>`
   &:disabled { cursor: not-allowed; opacity: .45; }
   svg { width: 14px; height: 14px; }
 `;
-
 
 export const Empty = styled.div`
   display: grid;

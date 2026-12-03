@@ -34,18 +34,6 @@ export const StepHeader = styled.div`
   margin-bottom: 24px;
 `;
 
-export const StepEyebrow = styled.p`
-  color: ${({ theme }) => theme.colors.brand.primary};
-  font-size: calc(10px + var(--eclesia-font-size-adjustment, 0px));
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  background: rgba(65, 91, 165, 0.1);
-  width: fit-content;
-  padding: 4px 8px;
-  border-radius: ${({ theme }) => theme.radius.sm};
-`;
-
 export const StepTitle = styled.h2`
   margin-top: 8px;
   color: ${({ theme }) => theme.colors.text.title};
@@ -81,23 +69,6 @@ export const FieldFull = styled.div`
 export const FieldGroup = styled.div`
   display: grid;
   gap: 18px;
-`;
-
-export const GroupTitle = styled.h3`
-  margin: 26px 0 14px;
-  color: ${({ theme }) => theme.colors.text.title};
-  font-size: calc(15px + var(--eclesia-font-size-adjustment, 0px));
-  font-weight: 500;
-  letter-spacing: -0.02em;
-`;
-
-export const CheckGrid = styled.div`
-  display: grid;
-  gap: 12px;
-
-  @media (min-width: 768px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 `;
 
 export const CheckCard = styled.div`
@@ -348,15 +319,6 @@ export const WarningBox = styled(InfoBox)`
   }
 `;
 
-export const SuccessBox = styled(InfoBox)`
-  border-color: rgba(47, 158, 115, 0.22);
-  background: rgba(47, 158, 115, 0.08);
-
-  svg {
-    color: ${({ theme }) => theme.colors.state.success};
-  }
-`;
-
 export const FormFooter = styled.footer`
   display: flex;
   flex-direction: column;
@@ -420,13 +382,6 @@ export const ReviewCard = styled.article`
   padding: 18px;
 `;
 
-export const ReviewTitle = styled.h3`
-  color: ${({ theme }) => theme.colors.text.title};
-  font-size: calc(14px + var(--eclesia-font-size-adjustment, 0px));
-  font-weight: 700;
-  letter-spacing: -0.02em;
-`;
-
 export const ReviewList = styled.dl`
   display: grid;
   gap: 10px;
@@ -452,22 +407,6 @@ export const ReviewItem = styled.div`
     color: ${({ theme }) => theme.colors.text.title};
     font-size: calc(13px + var(--eclesia-font-size-adjustment, 0px));
   }
-`;
-
-export const ReviewLabel = styled.dt`
-  color: ${({ theme }) => theme.colors.text.soft};
-  font-size: calc(11px + var(--eclesia-font-size-adjustment, 0px));
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-`;
-
-export const ReviewValue = styled.dd`
-  color: ${({ theme }) => theme.colors.text.body};
-  font-size: calc(13px + var(--eclesia-font-size-adjustment, 0px));
-  font-weight: 500;
-  line-height: 20px;
-  word-break: break-word;
 `;
 
 export const ReviewSection = styled.section`
