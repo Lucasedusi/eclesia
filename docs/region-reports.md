@@ -14,9 +14,9 @@ Os PDFs usam logo, cores e rodapé compartilhados com a ficha do membro, em A4, 
 
 ## Acesso e dados
 
-A exportação exige `organization.view` e `regions.reports.export`. A nova permissão é concedida por padrão a **ADMIN** e **SECRETARY**, independentemente da permissão de edição. Os demais perfis dependem de concessão explícita; o escopo de ministério não exporta regionais.
+A exportação exige `organization.view` e `regions.reports.export`. A nova permissão é concedida por padrão a **ADMIN** e **SECRETARY**, independentemente da permissão de edição. O visualizador pode consultar os dados que lhe foram liberados. A exportação exige um papel que permita essa operação.
 
-Cada emissão consulta novamente os dados com sessão autenticada, RLS, igreja ativa e exclusão lógica. Acesso regional vê sua regional; acesso congregacional vê a regional vinculada e somente sua congregação na ficha. Relatórios restritos exibem uma indicação de que contêm apenas os registros autorizados.
+Cada emissão consulta novamente os dados com sessão autenticada, RLS, igreja ativa e exclusão lógica. Quem tem acesso a uma congregação vê a regional vinculada e somente sua congregação na ficha. Relatórios restritos exibem uma indicação de que contêm apenas os registros autorizados.
 
 Cada emissão registra auditoria com tipo, formato, escopo e quantidades, sem nomes, telefones ou conteúdo da busca. Se a auditoria falhar, o arquivo não é entregue. As respostas não são armazenadas em cache.
 

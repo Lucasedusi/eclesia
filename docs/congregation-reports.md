@@ -29,7 +29,7 @@ Na listagem (PDF e Excel) e na ficha, **WhatsApp** usa apenas o WhatsApp cadastr
 
 ## Acesso e operação
 
-A exportação exige `organization.view` e `congregations.reports.export`, concedida por padrão a ADMIN e SECRETARY. Não exige permissão de edição. Igreja, escopo regional/congregacional e exclusão lógica são verificados no servidor com cliente autenticado e RLS. Escopo de ministério não exporta. Uma sede sem regional pode aparecer no relatório, conforme as regras existentes do cadastro.
+A exportação exige `organization.view` e `congregations.reports.export`, concedida por padrão a ADMIN e SECRETARY. Não exige permissão de edição. O servidor verifica a igreja, o escopo de igreja ou congregação e a exclusão lógica com cliente autenticado e RLS. Uma sede sem regional pode aparecer no relatório, conforme as regras existentes do cadastro.
 
 O serviço consulta os campos opcionais conforme a seleção. Observações são lidas apenas para a ficha; cônjuge é lido na ficha e quando selecionado na listagem. E-mail não é consultado para estes relatórios. Auditoria registra formato, quantidade, escopo, opções e presença de filtros, sem nomes, telefones, e-mails, observações ou texto da busca. Falha na auditoria impede a entrega do arquivo. Respostas usam `private, no-store`.
 

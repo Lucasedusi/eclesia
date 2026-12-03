@@ -206,7 +206,7 @@ test.describe("relatórios de regionais", () => {
   test("endpoint restringe regionais e bloqueia outra igreja", async ({ browser }) => {
     test.skip(!process.env.E2E_REPORT_FIXTURE, "Requer as contas fictícias locais do harness");
     const fixture = JSON.parse(await readFile(process.env.E2E_REPORT_FIXTURE!, "utf8"));
-    for (const scope of ["regional", "congregation"]) {
+    for (const scope of ["congregation"]) {
       const scoped = await browser.newContext({ storageState: path.join(path.dirname(process.env.E2E_REPORT_FIXTURE!), `${scope}-session.json`) });
       try {
         const response = await scoped.request.post("/api/organization/regions/reports", { data: { kind: "simplified", format: "xlsx" } });

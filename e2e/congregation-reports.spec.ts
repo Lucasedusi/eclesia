@@ -141,7 +141,7 @@ test.describe("relatórios de congregações", () => {
   test("respeita permissões e escopos e bloqueia dados de outra igreja", async ({ page, browser }) => {
     await expect(page.getByRole("button", { name: "Novo cadastro", exact: true })).toHaveCount(0);
     const fixture = JSON.parse(await readFile(process.env.E2E_REPORT_FIXTURE!, "utf8"));
-    for (const scope of ["regional", "congregation", "viewer"]) {
+    for (const scope of ["congregation", "viewer"]) {
       const ctx = await browser.newContext({ storageState: path.join(path.dirname(process.env.E2E_REPORT_FIXTURE!), `${scope}-session.json`) });
       try {
         const response = await ctx.request.post(endpoint, { data: { kind: "simplified", format: "xlsx" } });
@@ -153,7 +153,7 @@ test.describe("relatórios de congregações", () => {
         } else {
           expect(response.status()).toBe(200);
           const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await response.body() as never);
-          expect(wb.worksheets[0].rowCount).toBe(scope === "regional" ? 32 : 7);
+          expect(wb.worksheets[0].rowCount).toBe(7);
           const forbidden = await ctx.request.post(endpoint, { data: { kind: "individual", format: "pdf", congregationId: fixture.otherCongregation } }); expect(forbidden.status()).toBe(404);
           if (scope === "congregation") expect((await ctx.request.post(endpoint, { data: { kind: "individual", format: "pdf", congregationId: fixture.secondCongregation } })).status()).toBe(404);
         }

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ACCESS_ROLES, ACCESS_SCOPES } from "../types/auth.types";
 import { PERMISSIONS } from "../constants/permissions";
 import { cache } from "react";
 import { io } from "next/cache";
@@ -37,6 +38,7 @@ type AccessRow = {
   status: AccessStatus;
   region_id: string | null;
   congregation_id: string | null;
+  congregation_name?: string | null;
   ministry_id: string | null;
   churches:
     | { id: string; name: string; logo_url: string | null }
@@ -120,14 +122,18 @@ async function loadLegacyContext(
 
   const profile = profileResult.data as ProfileRow | null;
   const rows = (accessResult.data ?? []) as unknown as AccessRow[];
-  const selectedRow = rows.find((row) => row.church_id === preferredChurchId) ?? rows[0];
+  const eligible = rows.filter(row => ACCESS_ROLES.includes(row.role) && ACCESS_SCOPES.includes(row.access_scope));
+  const selectedRow = eligible.find(row => row.church_id === preferredChurchId) ?? eligible[0];
+  if (selectedRow && eligible.filter(row => row.church_id === selectedRow.church_id).length > 1) {
+    return { profile: null, rows: [], selectedAccessId: null, permissions: [] };
+  }
   const permissionResult = selectedRow
     ? await supabase.rpc("get_my_permissions", { p_church_id: selectedRow.church_id })
     : { data: [] };
 
   return {
     profile,
-    rows,
+    rows: eligible,
     selectedAccessId: selectedRow?.id ?? null,
     permissions: normalizePermissions(permissionResult.data),
   };
@@ -197,12 +203,16 @@ export const resolveAccessContext = cache(async (): Promise<AccessResolution> =>
     return { status: "profile-unavailable" };
   }
 
+  rows = rows.filter(row => ACCESS_ROLES.includes(row.role) && ACCESS_SCOPES.includes(row.access_scope));
+
   if (rows.length === 0) {
     const { count } = await supabase
       .from("church_invitations")
       .select("id", { count: "exact", head: true })
       .eq("email_normalized", identity.email.trim().toLowerCase())
       .eq("status", "PENDING")
+      .in("role", ACCESS_ROLES)
+      .in("access_scope", ACCESS_SCOPES)
       .gt("expires_at", new Date().toISOString())
       .is("deleted_at", null);
 
@@ -266,6 +276,7 @@ export const resolveAccessContext = cache(async (): Promise<AccessResolution> =>
         status: row.status,
         regionId: row.region_id,
         congregationId: row.congregation_id,
+        congregationName: row.congregation_name,
         ministryId: row.ministry_id,
       })),
       availableChurches: [...churchMap.values()],

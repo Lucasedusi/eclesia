@@ -1,8 +1,7 @@
 -- Local-only acceptance test. All fictional data is rolled back.
 begin;
 \ir finance_fixture.sql
-insert into public.user_permission_overrides(access_id,permission_id,effect)
-select '40000000-0000-4000-8000-000000000004',id,'ALLOW' from public.permissions where key='finance.accounting.export' and deleted_at is null;
+update public.user_church_access set role='ACCOUNTANT' where id='40000000-0000-4000-8000-000000000004';
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 do $$
 declare

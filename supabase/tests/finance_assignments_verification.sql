@@ -19,36 +19,30 @@ insert into public.user_church_access(id,profile_id,church_id,role,access_scope,
  ('40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','ADMIN','CHURCH',null,'ACTIVE'),
  ('40000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','TREASURER','CONGREGATION','30000000-0000-4000-8000-000000000001','ACTIVE'),
  ('40000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001','SECRETARY','CONGREGATION','30000000-0000-4000-8000-000000000002','ACTIVE');
-insert into public.user_church_access(id,profile_id,church_id,role,access_scope,region_id,status) values
- ('40000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000001','VIEWER','REGION','25000000-0000-4000-8000-000000000001','ACTIVE');
+insert into public.user_church_access(id,profile_id,church_id,role,access_scope,congregation_id,status) values
+ ('40000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000001','SECRETARY','CHURCH',null,'ACTIVE');
 insert into public.user_permission_overrides(access_id,permission_id,effect)
 select a.id,p.id,'ALLOW' from public.user_church_access a cross join public.permissions p
 where a.id in ('40000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000004')
-and p.key in ('finance.view','finance.transactions.create') and p.deleted_at is null;
+and p.key in ('finance.view','finance.transactions.create') and p.deleted_at is null
+and (a.role <> 'VIEWER' or p.key = 'finance.view');
 
 create function pg_temp.assert_true(value boolean,message text) returns void language plpgsql as $$ begin if value is distinct from true then raise exception '%',message; end if; end $$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 set local role authenticated;
-select pg_temp.assert_true(jsonb_array_length(public.list_finance_operators('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001'))=1,'administrator lists other active regional access');
+select pg_temp.assert_true(jsonb_array_length(public.list_finance_operators('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001'))=1,'administrator lists church-wide operator');
 select public.assign_finance_operator('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000001');
 reset role;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
-select pg_temp.assert_true(private.can_access_finance_unit('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','finance.transactions.create'),'assigned regional operator allowed');
+select pg_temp.assert_true(private.can_access_finance_unit('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','finance.transactions.create'),'assigned church-wide operator allowed');
 do $$ begin
  perform public.assign_finance_operator('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000002');
  raise exception 'operator must not grant own scope';
  exception when insufficient_privilege then null; end $$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 do $$ begin
- perform public.assign_finance_operator('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000002');
- raise exception 'region must not expand';
+ perform public.assign_finance_operator('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000003');
+ raise exception 'operator must not be assigned outside the church';
  exception when insufficient_privilege then null; end $$;
-insert into public.ministries(id,church_id,congregation_id,name) values('50000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','Ministry fixture');
-update public.user_church_access set access_scope='MINISTRY',region_id=null,ministry_id='50000000-0000-4000-8000-000000000001' where id='40000000-0000-4000-8000-000000000004';
-select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
-select pg_temp.assert_true(private.can_access_finance_unit('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','finance.transactions.create'),'ministry receives assigned own unit');
-select pg_temp.assert_true(not private.can_access_finance_unit('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002','finance.view'),'ministry no unrelated unit');
-update public.ministries set status='INACTIVE' where id='50000000-0000-4000-8000-000000000001';
-select pg_temp.assert_true(not private.can_access_finance_unit('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','finance.view'),'inactive ministry denied');
 select pg_temp.assert_true(not has_function_privilege('anon','public.assign_finance_operator(uuid,uuid,uuid,uuid)','EXECUTE'),'anonymous assignment denied');
 rollback;

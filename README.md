@@ -44,6 +44,18 @@ BREVO_SENDER_NAME=Eclésias
 
 `BREVO_API_KEY` deve ser uma chave da aba **API Keys** do Brevo, não a chave SMTP. `SUPABASE_SECRET_KEY` e `BREVO_API_KEY` são usadas somente no servidor e nunca devem receber o prefixo `NEXT_PUBLIC_`.
 
+## Papéis e escopos de acesso
+
+| Papel | Escopo | Administrativo | Financeiro |
+| --- | --- | --- | --- |
+| Administrador | Igreja | Administra a igreja, os acessos e os cadastros. | Administra as unidades e suas configurações. |
+| Secretário | Igreja ou congregação | Gerencia membros, eventos e relatórios conforme as permissões do vínculo. | Depende das permissões financeiras concedidas. |
+| Tesoureiro | Igreja ou congregação | Consulta os módulos autorizados. Eventos e pagamentos de eventos ficam fora do papel. | Opera lançamentos, transferências e demonstrativos conforme a unidade de operação. |
+| Visualizador | Igreja ou congregação | Consulta os dados liberados. Pode alterar a própria senha. | Consulta quando recebe acesso ao Financeiro. |
+| Contador | Uma ou mais congregações | A entrada leva ao Financeiro. | Consulta e exporta os dados contábeis das congregações autorizadas. |
+
+Uma pessoa com papéis diferentes na mesma igreja usa **Menu do perfil → Trocar vínculo**. A sessão passa a usar o papel e o escopo escolhidos. Regionais agrupam congregações e podem ser usadas como filtro nos relatórios. Os perfis de liderança e os escopos regional e de ministério foram retirados dos convites e da administração de acessos.
+
 ## Checkout Pix dos eventos
 
 O checkout público multifases e a integração Pix via Mercado Pago estão documentados em [docs/EVENTOS_CHECKOUT_PIX.md](docs/EVENTOS_CHECKOUT_PIX.md). O Access Token e o segredo de Webhook são variáveis exclusivas do servidor.
@@ -211,12 +223,7 @@ Módulo essencial para segurança.
 
 Perfis possíveis:
 
-Administrador geral;
-Secretaria;
-Tesouraria;
-Liderança;
-Visualizador;
-Usuário por departamento.
+Administrador, secretário, tesoureiro, visualizador e contador.
 
 ```
 

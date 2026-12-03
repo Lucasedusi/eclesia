@@ -20,12 +20,13 @@ insert into public.user_church_access(id,profile_id,church_id,role,access_scope,
  ('40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','ADMIN','CHURCH',null,'ACTIVE'),
  ('40000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','TREASURER','CONGREGATION','30000000-0000-4000-8000-000000000001','ACTIVE'),
  ('40000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001','SECRETARY','CONGREGATION','30000000-0000-4000-8000-000000000002','ACTIVE');
-insert into public.user_church_access(id,profile_id,church_id,role,access_scope,region_id,status) values
- ('40000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000001','VIEWER','REGION','25000000-0000-4000-8000-000000000001','ACTIVE');
+insert into public.user_church_access(id,profile_id,church_id,role,access_scope,congregation_id,status) values
+ ('40000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000001','VIEWER','CONGREGATION','30000000-0000-4000-8000-000000000001','ACTIVE');
 insert into public.user_permission_overrides(access_id,permission_id,effect)
 select a.id,p.id,'ALLOW' from public.user_church_access a cross join public.permissions p
 where a.id in ('40000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000004')
-and p.key in ('finance.view','finance.transactions.create') and p.deleted_at is null;
+and p.key in ('finance.view','finance.transactions.create') and p.deleted_at is null
+and (a.role <> 'VIEWER' or p.key = 'finance.view');
 
 select pg_temp.assert_true(to_regprocedure('private.can_access_finance_unit(uuid,uuid,text)') is not null, 'scoped finance helper missing');
 select pg_temp.assert_true(not private.can_access_finance_unit(gen_random_uuid(),gen_random_uuid(),'finance.view'), 'anonymous denied');
@@ -36,8 +37,8 @@ select pg_temp.assert_true(private.can_access_finance_unit('20000000-0000-4000-8
 select pg_temp.assert_true(not private.can_access_finance_unit('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002','finance.view'),'treasurer cannot read headquarters');
 select pg_temp.assert_true(not private.can_access_finance_unit('20000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000003','finance.view'),'cross tenant denied');
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
-select pg_temp.assert_true(private.can_access_finance_unit('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','finance.view'),'regional reader allowed within region');
-select pg_temp.assert_true(not private.can_access_finance_unit('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','finance.transactions.create'),'regional access lacks operational assignment');
+select pg_temp.assert_true(private.can_access_finance_unit('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','finance.view'),'viewer reads assigned congregation');
+select pg_temp.assert_true(not private.can_access_finance_unit('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','finance.transactions.create'),'viewer cannot create transactions');
 update public.profiles set status='BLOCKED' where id='10000000-0000-4000-8000-000000000004';
 select pg_temp.assert_true(not private.can_access_finance_unit('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','finance.view'),'blocked profile denied');
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);

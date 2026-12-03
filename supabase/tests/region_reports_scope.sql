@@ -22,7 +22,7 @@ insert into public.congregations(id, church_id, region_id, name) values
  ('a4000000-0000-4000-8000-000000000003', 'a2000000-0000-4000-8000-000000000001', 'a3000000-0000-4000-8000-000000000002', 'Congregação C');
 insert into public.user_church_access(profile_id, church_id, role, access_scope, region_id, congregation_id, status) values
  ('a1000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', 'ADMIN', 'CHURCH', null, null, 'ACTIVE'),
- ('a1000000-0000-4000-8000-000000000002', 'a2000000-0000-4000-8000-000000000001', 'SECRETARY', 'REGION', 'a3000000-0000-4000-8000-000000000001', null, 'ACTIVE'),
+ ('a1000000-0000-4000-8000-000000000002', 'a2000000-0000-4000-8000-000000000001', 'SECRETARY', 'CONGREGATION', null, 'a4000000-0000-4000-8000-000000000002', 'ACTIVE'),
  ('a1000000-0000-4000-8000-000000000003', 'a2000000-0000-4000-8000-000000000001', 'SECRETARY', 'CONGREGATION', null, 'a4000000-0000-4000-8000-000000000001', 'ACTIVE'),
  ('a1000000-0000-4000-8000-000000000004', 'a2000000-0000-4000-8000-000000000001', 'VIEWER', 'CHURCH', null, null, 'ACTIVE');
 
@@ -45,7 +45,7 @@ select set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000002
 set local role authenticated;
 do $$ begin
   if not public.has_permission('a2000000-0000-4000-8000-000000000001', 'regions.reports.export') then raise exception 'secretary export denied'; end if;
-  if (select count(*) from public.regions) <> 1 or (select count(*) from public.congregations) <> 2 then raise exception 'regional scope incorrect'; end if;
+  if (select count(*) from public.regions) <> 1 or (select count(*) from public.congregations) <> 1 then raise exception 'sibling congregation scope incorrect'; end if;
 end $$;
 reset role;
 select set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);

@@ -18,6 +18,7 @@ async function Content({
   const receipt = await getFinanceReceipt(context, receiptId);
   return (
     <FinanceReceipt
+      canPrint={context.auth.access.role !== "VIEWER"}
       receipt={receipt}
       unit={context.congregationId}
       autoPrint={search.imprimir === "1"}

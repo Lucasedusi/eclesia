@@ -2,21 +2,35 @@ export const ACCESS_ROLES = [
   "ADMIN",
   "SECRETARY",
   "TREASURER",
-  "LEADER",
-  "MINISTRY_LEADER",
   "VIEWER",
   "ACCOUNTANT",
 ] as const;
 
 export const ACCESS_SCOPES = [
   "CHURCH",
-  "REGION",
   "CONGREGATION",
-  "MINISTRY",
 ] as const;
 
 export type AccessRole = (typeof ACCESS_ROLES)[number];
 export type AccessScope = (typeof ACCESS_SCOPES)[number];
+export function scopesForRole(role: AccessRole): readonly AccessScope[] {
+  if (role === "ADMIN") return ["CHURCH"];
+  if (role === "ACCOUNTANT") return ["CONGREGATION"];
+  return ACCESS_SCOPES;
+}
+
+const churchOnlyPermissions = new Set([
+  "church.update", "settings.update", "audit.view", "regions.manage",
+  "positions.manage", "documents.manage", "finance.settings.manage",
+]);
+
+export function canCustomizePermission(role: AccessRole, key: string, scope: AccessScope = "CHURCH") {
+  if (scope === "CONGREGATION" && (key.startsWith("users.") || churchOnlyPermissions.has(key))) return false;
+  if (role === "ACCOUNTANT") return false;
+  if (role === "VIEWER") return /\.view(?:_|$)/.test(key);
+  return role !== "TREASURER" || !key.startsWith("events.");
+}
+
 export type AccessStatus = "ACTIVE" | "INACTIVE" | "BLOCKED";
 export type ProfileStatus = "PENDING" | "ACTIVE" | "INACTIVE" | "BLOCKED";
 
@@ -39,10 +53,11 @@ export type AccessSummary = {
   id: string;
   churchId: string;
   role: AccessRole;
-  scope: AccessScope;
+  scope: AccessScope | "REGION" | "MINISTRY";
   status: AccessStatus;
   regionId: string | null;
   congregationId: string | null;
+  congregationName?: string | null;
   ministryId: string | null;
 };
 
@@ -72,15 +87,11 @@ export const ROLE_LABELS: Record<AccessRole, string> = {
   ADMIN: "Administrador da Igreja",
   SECRETARY: "Secretário",
   TREASURER: "Tesoureiro",
-  LEADER: "Líder",
-  MINISTRY_LEADER: "Líder de Ministério",
   VIEWER: "Visualizador",
   ACCOUNTANT: "Contador",
 };
 
 export const SCOPE_LABELS: Record<AccessScope, string> = {
   CHURCH: "Toda a igreja",
-  REGION: "Regional",
   CONGREGATION: "Congregação",
-  MINISTRY: "Ministério",
 };

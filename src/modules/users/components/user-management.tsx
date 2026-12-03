@@ -3,20 +3,13 @@
 import { useActionState, useMemo, useState } from "react";
 import { getInitials } from "@/utils/person-name";
 import { ChevronDown, ChevronUp, Clock3, Copy, MailPlus, Save, ShieldCheck, UserCheck, Users } from "lucide-react";
-import { ACCESS_ROLES, ACCESS_SCOPES, INITIAL_ACTION_STATE, ROLE_LABELS, SCOPE_LABELS, type AccessScope, type AccessRole, type AccessStatus } from "@/modules/auth/types/auth.types";
-import type { InvitationItem, PermissionOption, ScopeOption, UserAccessItem, UserManagementData } from "../services/user-management.service";
+import { ACCESS_ROLES, canCustomizePermission, scopesForRole, INITIAL_ACTION_STATE, ROLE_LABELS, SCOPE_LABELS, type AccessScope, type AccessRole, type AccessStatus } from "@/modules/auth/types/auth.types";
+import type { InvitationItem, PermissionOption, UserAccessItem, UserManagementData } from "../services/user-management.service";
 import { cancelInvitationAction, inviteUserAction, resendInvitationAction, setPermissionOverrideAction, updateAccessAction } from "../actions/user-management.actions";
 import { UserFinanceAssignmentEditor } from "./user-finance-assignment";
 import * as S from "./user-management.styles";
 
 const statusLabels = { ACTIVE: "Ativo", INACTIVE: "Inativo", BLOCKED: "Bloqueado" } as const;
-
-function scopeOptions(scope: AccessScope, data: Pick<UserManagementData,"regions"|"congregations"|"ministries">): ScopeOption[] {
-  if (scope === "REGION") return data.regions;
-  if (scope === "CONGREGATION") return data.congregations;
-  if (scope === "MINISTRY") return data.ministries;
-  return [];
-}
 
 const ADMIN_ONLY_PERMISSIONS = new Set([
   "regions.manage",
@@ -28,7 +21,7 @@ const ADMIN_ONLY_PERMISSIONS = new Set([
 
 function PermissionEditor({ access, permissions }: { access: UserAccessItem; permissions: PermissionOption[] }) {
   const availablePermissions = permissions.filter(
-    (permission) => access.role === "ADMIN" || !ADMIN_ONLY_PERMISSIONS.has(permission.key),
+    (permission) => canCustomizePermission(access.role, permission.key, access.scope) && (access.role === "ADMIN" || !ADMIN_ONLY_PERMISSIONS.has(permission.key)),
   );
   const [state, action, pending] = useActionState(setPermissionOverrideAction, INITIAL_ACTION_STATE);
   return <S.PermissionBox>
@@ -60,22 +53,23 @@ function AccessEditor({ access, data }: { access: UserAccessItem; data: UserMana
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<AccessScope>(access.scope);
   const [state, action, pending] = useActionState(updateAccessAction, INITIAL_ACTION_STATE);
-  const initialTargetId = access.regionId ?? access.congregationId ?? access.ministryId ?? "";
+  const initialTargetId = access.congregationId ?? "";
   const [targetId, setTargetId] = useState(initialTargetId);
   const [role, setRole] = useState<AccessRole>(access.role);
   const [status, setStatus] = useState<AccessStatus>(access.status);
   const operation = data.financeOperations?.assignments.find(item => item.accessId === access.id);
+  const canExpand = data.canUpdateAccess || data.canManagePermissions || Boolean(operation);
   const accessChanged = role !== access.role || status !== access.status || scope !== access.scope || targetId !== initialTargetId;
   return <S.AccessCard>
     <S.AccessSummary>
       <S.Person><S.Avatar>{getInitials(access.name)}</S.Avatar><S.PersonMeta><strong>{access.name}</strong><small>{access.email}</small></S.PersonMeta></S.Person>
       <S.Meta><span>Papel</span><strong>{ROLE_LABELS[access.role]}</strong></S.Meta>
       <S.Meta><span>Escopo</span><strong>{access.targetName}</strong></S.Meta>
-      <div style={{display:"flex",alignItems:"center",gap:8}}><S.Badge $status={access.status}>{statusLabels[access.status]}</S.Badge><S.ExpandButton type="button" onClick={()=>setOpen((value)=>!value)} aria-label="Editar acesso">{open?<ChevronUp size={17}/>:<ChevronDown size={17}/>}</S.ExpandButton></div>
+      <div style={{display:"flex",alignItems:"center",gap:8}}><S.Badge $status={access.status}>{statusLabels[access.status]}</S.Badge>{canExpand && <S.ExpandButton type="button" onClick={()=>setOpen((value)=>!value)} aria-label="Editar acesso">{open?<ChevronUp size={17}/>:<ChevronDown size={17}/>}</S.ExpandButton>}</div>
     </S.AccessSummary>
     {open ? <S.Editor>
       {state.status !== "idle" ? <S.Alert $success={state.status === "success"}>{state.message}</S.Alert> : null}
-      <form action={action}>
+      {data.canUpdateAccess && <form action={action}>
         <input type="hidden" name="accessId" value={access.id}/>
         {access.accessIds.map(id => <input key={id} type="hidden" name="expectedAccessIds" value={id} />)}
         <input type="hidden" name="previousRole" value={access.role}/>
@@ -83,18 +77,18 @@ function AccessEditor({ access, data }: { access: UserAccessItem; data: UserMana
           <S.Field><span>Papel de acesso</span><S.Select name="role" value={role} onChange={event => {
             const next = event.target.value as AccessRole;
             setRole(next);
-            if (next === "ACCOUNTANT" && scope !== "CONGREGATION") { setScope("CONGREGATION"); setTargetId(""); }
+            if (!scopesForRole(next).includes(scope)) { setScope(scopesForRole(next)[0]); setTargetId(""); }
           }}>{ACCESS_ROLES.map((role)=><option key={role} value={role}>{ROLE_LABELS[role]}</option>)}</S.Select></S.Field>
-          <S.Field><span>Escopo</span><S.Select name="scope" value={scope} onChange={(event)=>{setScope(event.target.value as AccessScope); setTargetId("");}}>{ACCESS_SCOPES.filter(item => role !== "ACCOUNTANT" || item === "CONGREGATION").map((item)=><option key={item} value={item}>{SCOPE_LABELS[item]}</option>)}</S.Select></S.Field>
+          <S.Field><span>Escopo</span><S.Select name="scope" value={scope} onChange={(event)=>{setScope(event.target.value as AccessScope); setTargetId("");}}>{scopesForRole(role).map((item)=><option key={item} value={item}>{SCOPE_LABELS[item]}</option>)}</S.Select></S.Field>
           <S.Field><span>Situação</span><S.Select name="status" value={status} onChange={event => setStatus(event.target.value as AccessStatus)}><option value="ACTIVE">Ativo</option><option value="INACTIVE">Inativo</option><option value="BLOCKED">Bloqueado</option></S.Select></S.Field>
-          {role === "ACCOUNTANT" ? <AccountantUnits options={data.congregations} selected={access.accountantUnits} /> : scope !== "CHURCH" ? <S.Field><span>Alvo do escopo</span><S.Select name="targetId" value={targetId} onChange={event => setTargetId(event.target.value)}><option value="">Selecione</option>{scopeOptions(scope,data).map((option)=><option key={option.id} value={option.id}>{option.name}</option>)}</S.Select></S.Field> : <input type="hidden" name="targetId" value=""/>}
+          {role === "ACCOUNTANT" ? <AccountantUnits options={data.congregations} selected={access.accountantUnits} /> : scope !== "CHURCH" ? <S.Field><span>Alvo do escopo</span><S.Select name="targetId" value={targetId} onChange={event => setTargetId(event.target.value)}><option value="">Selecione</option>{data.congregations.map((option)=><option key={option.id} value={option.id}>{option.name}</option>)}</S.Select></S.Field> : <input type="hidden" name="targetId" value=""/>}
           <S.Field style={{gridColumn:"1 / -1"}}><span>Observação administrativa</span><S.Textarea name="notes" defaultValue={access.notes ?? ""}/></S.Field>
         </S.FormGrid>
         <S.FormFooter><S.Button type="submit" disabled={pending}>{pending?<S.Spinner/>:<Save size={15}/>} {pending?"Salvando...":"Salvar alterações"}</S.Button></S.FormFooter>
-      </form>
+      </form>}
       {operation && data.financeOperations && <UserFinanceAssignmentEditor assignment={operation} authorizationUnitId={data.financeOperations.authorizationUnitId} accessChanged={accessChanged}/>}
       {access.role !== "ACCOUNTANT" && access.scope === "CONGREGATION" && <S.PermissionBox><h3>Operação financeira</h3><p>Utiliza automaticamente a congregação deste acesso, conforme as permissões concedidas.</p></S.PermissionBox>}
-      {access.role !== "ACCOUNTANT" && <PermissionEditor access={access} permissions={data.permissions}/>}
+      {data.canManagePermissions && access.role !== "ACCOUNTANT" && <PermissionEditor access={access} permissions={data.permissions}/>}
     </S.Editor> : null}
   </S.AccessCard>;
 }
@@ -111,18 +105,18 @@ function InvitationForm({ data }: { data: UserManagementData }) {
     <S.InviteField><span>Papel</span><S.Select name="role" value={role} onChange={event => {
       const next = event.target.value as AccessRole;
       setRole(next);
-      if (next === "ACCOUNTANT") setScope("CONGREGATION");
+      if (!scopesForRole(next).includes(scope)) setScope(scopesForRole(next)[0]);
     }}>{ACCESS_ROLES.map((role)=><option key={role} value={role}>{ROLE_LABELS[role]}</option>)}</S.Select></S.InviteField>
-    <S.InviteField><span>Escopo</span><S.Select name="scope" value={scope} onChange={(event)=>setScope(event.target.value as AccessScope)}>{ACCESS_SCOPES.filter(item => role !== "ACCOUNTANT" || item === "CONGREGATION").map((item)=><option key={item} value={item}>{SCOPE_LABELS[item]}</option>)}</S.Select></S.InviteField>
-    {role === "ACCOUNTANT" ? <AccountantUnits options={data.congregations} /> : scope !== "CHURCH" ? <S.InviteField><span>Regional, congregação ou ministério</span><S.Select name="targetId" defaultValue="" required><option value="">Selecione</option>{scopeOptions(scope,data).map((option)=><option key={option.id} value={option.id}>{option.name}</option>)}</S.Select></S.InviteField> : <input type="hidden" name="targetId" value=""/>}
+    <S.InviteField><span>Escopo</span><S.Select name="scope" value={scope} onChange={(event)=>setScope(event.target.value as AccessScope)}>{scopesForRole(role).map((item)=><option key={item} value={item}>{SCOPE_LABELS[item]}</option>)}</S.Select></S.InviteField>
+    {role === "ACCOUNTANT" ? <AccountantUnits options={data.congregations} /> : scope !== "CHURCH" ? <S.InviteField><span>Congregação</span><S.Select name="targetId" defaultValue="" required><option value="">Selecione</option>{data.congregations.map((option)=><option key={option.id} value={option.id}>{option.name}</option>)}</S.Select></S.InviteField> : <input type="hidden" name="targetId" value=""/>}
     {role === "ACCOUNTANT" && <p>O contador pode consultar o Financeiro, gerar relatórios e exportar os dados das congregações selecionadas.</p>}
     <S.InviteField><span>Observação administrativa</span><S.Textarea name="notes" placeholder="Opcional"/></S.InviteField>
     <S.Button type="submit" disabled={pending}>{pending?<S.Spinner/>:<MailPlus size={16}/>} {pending?"Enviando...":"Enviar convite"}</S.Button>
   </S.InviteForm>;
 }
 
-function PendingInvitations({ invitations }: { invitations: InvitationItem[] }) {
-  return <S.PendingList>{invitations.length ? invitations.map((invitation)=><S.Pending key={invitation.id}><strong>{invitation.name}</strong><small>{invitation.email} · {ROLE_LABELS[invitation.role]} · {invitation.targetName}</small><div className="actions"><form action={resendInvitationAction}><input type="hidden" name="invitationId" value={invitation.id}/><button type="submit">Reenviar</button></form><form action={cancelInvitationAction}><input type="hidden" name="invitationId" value={invitation.id}/><button type="submit">Cancelar</button></form></div></S.Pending>):<S.Empty>Nenhum convite pendente.</S.Empty>}</S.PendingList>;
+function PendingInvitations({ invitations, canInvite }: { invitations: InvitationItem[]; canInvite: boolean }) {
+  return <S.PendingList>{invitations.length ? invitations.map((invitation)=><S.Pending key={invitation.id}><strong>{invitation.name}</strong><small>{invitation.email} · {ROLE_LABELS[invitation.role]} · {invitation.targetName}</small>{canInvite && <div className="actions"><form action={resendInvitationAction}><input type="hidden" name="invitationId" value={invitation.id}/><button type="submit">Reenviar</button></form><form action={cancelInvitationAction}><input type="hidden" name="invitationId" value={invitation.id}/><button type="submit">Cancelar</button></form></div>}</S.Pending>):<S.Empty>Nenhum convite pendente.</S.Empty>}</S.PendingList>;
 }
 
 export function UserManagement({ data }: { data: UserManagementData }) {
@@ -145,8 +139,8 @@ export function UserManagement({ data }: { data: UserManagementData }) {
         <S.AccessList>{filtered.length?filtered.map((access)=><AccessEditor key={[access.id, access.role, access.status, ...access.accountantUnits].join(":")} access={access} data={data}/>):<S.Empty>Nenhum usuário encontrado com estes filtros.</S.Empty>}</S.AccessList>
       </S.CardBody></S.Card>
       <div style={{display:"grid",gap:20}}>
-        <S.Card><S.CardHeader><div><h2>Convidar usuário</h2><p>O link seguro expira automaticamente em sete dias.</p></div></S.CardHeader><S.CardBody><InvitationForm data={data}/></S.CardBody></S.Card>
-        <S.Card><S.CardHeader><div><h2>Convites pendentes</h2><p>Reenvie ou cancele convites ainda não aceitos.</p></div></S.CardHeader><S.CardBody><PendingInvitations invitations={data.invitations}/></S.CardBody></S.Card>
+        {data.canInvite && <S.Card><S.CardHeader><div><h2>Convidar usuário</h2><p>O link seguro expira automaticamente em sete dias.</p></div></S.CardHeader><S.CardBody><InvitationForm data={data}/></S.CardBody></S.Card>}
+        <S.Card><S.CardHeader><div><h2>Convites pendentes</h2><p>Reenvie ou cancele convites ainda não aceitos.</p></div></S.CardHeader><S.CardBody><PendingInvitations invitations={data.invitations} canInvite={data.canInvite}/></S.CardBody></S.Card>
       </div>
     </S.Grid>
   </S.Layout>;

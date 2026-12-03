@@ -10066,6 +10066,10 @@ export type Database = {
           uploaded_by_name: string
         }[]
       }
+      select_my_church_access: {
+        Args: { p_access_id: string }
+        Returns: string
+      }
       set_access_permission_override: {
         Args: {
           p_access_id: string

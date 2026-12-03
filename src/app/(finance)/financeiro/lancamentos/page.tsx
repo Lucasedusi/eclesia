@@ -48,6 +48,7 @@ async function Content({
       catalogs={catalogs}
       result={result}
       transfers={transfers}
+      canIssueReceipts={context.auth.access.role !== "VIEWER"}
       capabilities={context.capabilities}
       date={todayLocal()}
       initialEntry={

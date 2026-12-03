@@ -44,8 +44,8 @@ A exportação exige `members.view_basic`, `members.view_full` e `members.export
 - CPF, RG e órgão emissor exigem `members.view_sensitive_identity`.
 - Cargo e início no cargo exigem `member_roles.view`. Sem essa permissão, a simplificada conserva a coluna Cargo com “Informação restrita”; a completa omite ambas as colunas. Solicitações personalizadas forjadas são rejeitadas.
 - Arquivados exigem `members.restore`.
-- O servidor aplica igreja, exclusão lógica e escopo ativo (`CHURCH`, `REGION`, `CONGREGATION` ou `MINISTRY`), além das políticas do banco. Um segundo acesso mais amplo não amplia a listagem do escopo selecionado.
-- Escopo de ministério exige `ministries.view` e vínculos ativos com o ministério do contexto. A congregação pode estar indisponível pelas políticas existentes; isso não exclui o membro autorizado da exportação. Nessa situação, sua coluna mostra “Informação indisponível”. Filtros e escopo de regional exigem acesso de leitura à organização.
+- O servidor aplica igreja, exclusão lógica e escopo ativo (`CHURCH` ou `CONGREGATION`), além das políticas do banco. Um segundo acesso mais amplo não amplia a listagem do escopo selecionado.
+- O filtro por regional exige acesso de leitura à organização e respeita a congregação do vínculo selecionado.
 - A consulta seleciona somente os campos necessários; CPF pode ser lido para a busca autorizada sem aparecer como coluna. A observação geral só é lida quando faz parte do modelo escolhido.
 - O POST `/api/members/reports` verifica sessão, permissões, origem, tamanho do corpo e esquema estrito. Respostas usam `private, no-store` e `nosniff`.
 - A auditoria `EXPORT_MEMBER_REPORT` guarda modelo, formato, colunas, quantidade, escopo e presença de filtros, sem valores pessoais nem texto da busca. Uma falha de auditoria impede a entrega do arquivo.
@@ -75,9 +75,9 @@ node scripts/member-reports-local.mjs e2e
 node scripts/member-reports-local.mjs cleanup
 ```
 
-O roteiro usa a porta 3222, aceita somente Supabase local e desativa credenciais de e-mail/pagamento. Cria duas igrejas fictícias, 32 membros não arquivados na igreja principal, um arquivado, um membro de outra igreja e seis sessões com diferentes permissões/escopos. Identificadores e sessões ficam em `tmp/member-reports`, ignorado pelo Git. `cleanup` remove apenas esses registros. Interrompa o servidor ao terminar.
+O roteiro usa a porta 3222, aceita somente Supabase local e desativa credenciais de e-mail/pagamento. Cria duas igrejas fictícias, 32 membros não arquivados na igreja principal, um arquivado, um membro de outra igreja e sessões com diferentes papéis e escopos conforme as opções do roteiro. Identificadores e sessões ficam em `tmp/member-reports`, ignorado pelo Git. `cleanup` remove apenas esses registros. Interrompa o servidor ao terminar.
 
-Os testes de navegador verificam os três modelos, todas as páginas, filtros, dados de outra igreja, arquivados, acesso regional/congregacional/ministerial, identidade restrita, clique duplicado, recuperação de erro e tela estreita. Os testes unitários cobrem validação, projeção, paginação, erros, auditoria, planilhas reais e PDFs com texto longo e marca d'água.
+Os testes de navegador verificam os três modelos, todas as páginas, filtros, dados de outra igreja, arquivados, acesso por igreja e congregação, identidade restrita, clique duplicado, recuperação de erro e tela estreita. Os testes unitários cobrem validação, projeção, paginação, erros, auditoria, planilhas reais e PDFs com texto longo e marca d'água.
 
 Para gerar amostras fictícias de revisão visual:
 

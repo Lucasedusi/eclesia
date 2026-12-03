@@ -6,11 +6,12 @@ import { ProfileForm } from "@/modules/auth/components/profile/profile-form";
 
 export default async function ProfilePage() {
   const context = await requireAccessContext();
+  const readOnly = context.access.role === "VIEWER";
   const supabase = await createClient();
   const { data } = await supabase.from("profiles").select("full_name, display_name, email, phone, whatsapp, locale, timezone").eq("id", context.profile.id).single();
   return <>
-    <PageHeader className={styles.header} title="Meu perfil" subtitle="Atualize seus dados de exibição e preferências de acesso." badge="Conta pessoal" />
-    <ProfileForm profile={{
+    <PageHeader className={styles.header} title="Meu perfil" subtitle={readOnly ? "Consulte seus dados e gerencie sua senha." : "Atualize seus dados de exibição e preferências de acesso."} badge="Conta pessoal" />
+    <ProfileForm readOnly={readOnly} profile={{
       fullName: data?.full_name ?? context.profile.fullName,
       displayName: data?.display_name ?? context.profile.displayName,
       email: data?.email ?? context.profile.email,

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { sendInvitationEmail } from "@/lib/email/invitation-email";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
-import { ACCESS_ROLES, type ActionState } from "@/modules/auth/types/auth.types";
+import { ACCESS_ROLES, ACCESS_SCOPES, type ActionState } from "@/modules/auth/types/auth.types";
 
 const emailSchema = z
   .string()
@@ -18,7 +18,7 @@ const accessSchema = z.object({
   accessId: z.uuid(),
   accountantUnits: z.array(z.uuid()).default([]),
   role: z.enum(ACCESS_ROLES),
-  scope: z.enum(["CHURCH", "REGION", "CONGREGATION", "MINISTRY"]),
+  scope: z.enum(ACCESS_SCOPES),
   status: z.enum(["ACTIVE", "INACTIVE", "BLOCKED"]),
   targetId: z.string().optional().default(""),
   notes: z.string().trim().max(500).optional().default(""),
@@ -40,9 +40,9 @@ function validationError(error: z.ZodError): ActionState {
 
 function resolveTargets(scope: string, targetId: string) {
   return {
-    p_region_id: scope === "REGION" ? targetId || null : null,
+    p_region_id: null,
     p_congregation_id: scope === "CONGREGATION" ? targetId || null : null,
-    p_ministry_id: scope === "MINISTRY" ? targetId || null : null,
+    p_ministry_id: null,
   };
 }
 
@@ -54,12 +54,6 @@ function validateRoleScope(role: string, scope: string): ActionState | null {
     return {
       status: "error",
       message: "Administrador deve possuir acesso a toda a igreja.",
-    };
-  }
-  if (role === "MINISTRY_LEADER" && scope !== "MINISTRY") {
-    return {
-      status: "error",
-      message: "Líder de Ministério deve estar vinculado a um ministério.",
     };
   }
   return null;

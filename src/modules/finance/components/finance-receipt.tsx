@@ -11,10 +11,12 @@ export function FinanceReceipt({
   receipt,
   unit,
   autoPrint = false,
+  canPrint,
 }: {
   receipt: ReceiptDTO;
   unit: string;
   autoPrint?: boolean;
+  canPrint: boolean;
 }) {
   const [width, setWidth] = useState(58),
     [error, setError] = useState(""),
@@ -49,11 +51,11 @@ export function FinanceReceipt({
     }
   }, [unit, receipt.id]);
   useEffect(() => {
-    if (autoPrint && !started.current) {
+    if (canPrint && autoPrint && !started.current) {
       started.current = true;
       void requestPrint();
     }
-  }, [autoPrint, requestPrint]);
+  }, [canPrint, autoPrint, requestPrint]);
   return (
     <div className="stack finance-receipt-roll">
       <style>{`
@@ -93,7 +95,7 @@ export function FinanceReceipt({
           ` : ""}
         }
       `}</style>
-      <div className="no-print row finance-receipt-controls finance-mobile-receipt-controls">
+      {canPrint && <div className="no-print row finance-receipt-controls finance-mobile-receipt-controls">
         <FinanceSelect label="Largura do papel"
           value={width}
           onChange={(e) => setWidth(Number(e.target.value))}
@@ -109,7 +111,7 @@ export function FinanceReceipt({
           O navegador abrirá a escolha da impressora.
           {` Selecione papel de ${width} mm e escala de 100% no diálogo de impressão.`}
         </span>
-      </div>
+      </div>}
       {error && (
         <div role="alert" className="no-print">
           {error}

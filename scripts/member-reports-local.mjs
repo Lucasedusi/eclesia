@@ -27,7 +27,7 @@ if (command === 'setup') {
   const save = () => writeFileSync(`${root}/fixture.json`, JSON.stringify(ids), { mode: 0o600 }); save();
   const credentials = [];
   const dashboard = process.argv.includes('--dashboard');
-  const sessionNames = ['full','limited','region','congregation','ministry','viewer'];
+  const sessionNames = ['full','limited','congregation','viewer'];
   if (dashboard) sessionNames.push('localTreasurer','localViewer');
   if (process.argv.includes('--cpf-search')) {
     ids.cpfSearch = { prefix: '74950', region: randomUUID(), unit: randomUUID(), sibling: randomUUID() };
@@ -69,20 +69,18 @@ if (command === 'setup') {
   ids.users.forEach((u) => {
     if (u.name === 'cpfAllowed' || u.name === 'cpfRestricted') {
       query += `update public.profiles set status='ACTIVE' where id='${u.id}';
-        insert into public.user_church_access(id,profile_id,church_id,role,access_scope,region_id,status,accepted_at)
-        values ('${u.access}','${u.id}','${ids.churches[1]}','SECRETARY','REGION','${ids.cpfSearch.region}','ACTIVE',now());
+        insert into public.user_church_access(id,profile_id,church_id,role,access_scope,congregation_id,status,accepted_at)
+        values ('${u.access}','${u.id}','${ids.churches[1]}','SECRETARY','CONGREGATION','${ids.cpfSearch.unit}','ACTIVE',now());
         insert into public.user_permission_overrides(access_id,permission_id,effect)
         select '${u.access}',id,case when key='members.view_sensitive_identity' and '${u.name}'='cpfRestricted' then 'DENY' else 'ALLOW' end
         from public.permissions where status='ACTIVE' and deleted_at is null
         and key in ('members.export','members.view_basic','members.view_full','members.view_sensitive_identity','organization.view');`;
       return;
     }
-    const scope = u.name==='region'?'REGION':['congregation','localTreasurer','localViewer'].includes(u.name)?'CONGREGATION':u.name==='ministry'?'MINISTRY':'CHURCH';
-    const role = u.name==='full'?'ADMIN':u.name==='ministry'?'MINISTRY_LEADER':u.name==='localTreasurer'?'TREASURER':['viewer','localViewer'].includes(u.name)?'VIEWER':'SECRETARY';
-    query += `insert into public.profiles(id,full_name,status) values ('${u.id}','Usuário Fictício ${u.name}','ACTIVE') on conflict(id) do update set status='ACTIVE'; insert into public.user_church_access(id,profile_id,church_id,role,access_scope,status,region_id,congregation_id,ministry_id,accepted_at) values ('${u.access}','${u.id}','${ids.churches[0]}','${role}','${scope}','ACTIVE',${scope==='REGION'?`'${ids.regions[0]}'`:'null'},${scope==='CONGREGATION'?`'${ids.congregations[0]}'`:'null'},${scope==='MINISTRY'?`'${ids.ministry}'`:'null'},'2020-01-01');`;
+    const scope = ['congregation','localTreasurer','localViewer'].includes(u.name)?'CONGREGATION':'CHURCH';
+    const role = u.name==='full'?'ADMIN':u.name==='localTreasurer'?'TREASURER':['viewer','localViewer'].includes(u.name)?'VIEWER':'SECRETARY';
+    query += `insert into public.profiles(id,full_name,status) values ('${u.id}','Usuário Fictício ${u.name}','ACTIVE') on conflict(id) do update set status='ACTIVE'; insert into public.user_church_access(id,profile_id,church_id,role,access_scope,status,region_id,congregation_id,ministry_id,accepted_at) values ('${u.access}','${u.id}','${ids.churches[0]}','${role}','${scope}','ACTIVE',null,${scope==='CONGREGATION'?`'${ids.congregations[0]}'`:'null'},null,'2020-01-01');`;
     if(!['viewer','localTreasurer','localViewer'].includes(u.name)) query += `insert into public.user_permission_overrides(access_id,permission_id,effect) select '${u.access}',id,case when '${u.name}'='limited' and key in ('members.view_sensitive_identity','member_roles.view','members.restore') then 'DENY' else 'ALLOW' end from public.permissions where status='ACTIVE' and deleted_at is null and key in ('members.export','members.view_basic','members.view_full','members.view_sensitive_identity','members.restore','member_roles.view','ministries.view','organization.view','church.view');`;
-    // A broader second grant makes the explicit selected-scope restriction observable.
-    if(u.name==='region') query += `insert into public.user_church_access(profile_id,church_id,role,access_scope,status,accepted_at) values ('${u.id}','${ids.churches[0]}','SECRETARY','CHURCH','ACTIVE','2027-01-01');`;
   });
   ids.members.forEach((id,i) => {
     const c=i===33?3:i<26||i===32?0:i<29?1:2;
@@ -146,7 +144,7 @@ if (command === 'setup') {
   }
   for(const church of ids.churches) sql(`begin; delete from public.member_ministries where church_id='${church}'; delete from public.member_roles where church_id='${church}'; delete from public.member_history where church_id='${church}'; delete from public.member_pastoral_notes where church_id='${church}'; delete from public.member_sensitive_identity where church_id='${church}'; delete from public.members where church_id='${church}'; delete from public.user_church_access where church_id='${church}'; delete from public.ministries where church_id='${church}'; delete from public.roles where church_id='${church}'; delete from public.congregations where church_id='${church}'; delete from public.regions where church_id='${church}'; delete from public.app_settings where church_id='${church}'; delete from public.audit_logs where church_id='${church}'; delete from public.churches where id='${church}'; commit;`);
   for(const u of ids.users) { const r=await admin.auth.admin.deleteUser(u.id); if(r.error) throw new Error(r.error.message); }
-  for (const name of ['full','limited','region','congregation','ministry','viewer','localTreasurer','localViewer','cpfAllowed','cpfRestricted']) { const session = `${root}/${name}.json`; if (existsSync(session)) unlinkSync(session); }
+  for (const name of ['full','limited','congregation','viewer','localTreasurer','localViewer','cpfAllowed','cpfRestricted']) { const session = `${root}/${name}.json`; if (existsSync(session)) unlinkSync(session); }
   writeFileSync(`${root}/fixture.json`, JSON.stringify({ ...ids, cleanedUp: true }), { mode: 0o600 });
   console.log('Local fictional report fixtures removed.');
 } else {

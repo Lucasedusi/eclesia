@@ -27,6 +27,9 @@ set local role authenticated;
 select public.issue_finance_receipt_link('20000000-0000-4000-8000-000000000001',receipt_id,repeat('a',64)) from receipt_link_test;
 do $$ declare r uuid := (select receipt_id from receipt_link_test); begin
  begin perform count(*) from public.financial_receipt_links; raise exception 'expected table denial'; exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+ begin perform public.issue_finance_receipt_link('20000000-0000-4000-8000-000000000001',r,repeat('b',64)); raise exception 'viewer issued a shared link'; exception when insufficient_privilege then null; end;
+ begin perform public.record_finance_print_request('20000000-0000-4000-8000-000000000001',r); raise exception 'viewer recorded a receipt print'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
  begin perform public.issue_finance_receipt_link('20000000-0000-4000-8000-000000000001',r,repeat('b',64)); raise exception 'expected wrong scope'; exception when raise_exception then if sqlerrm <> 'FORBIDDEN' then raise; end if; end;
  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);

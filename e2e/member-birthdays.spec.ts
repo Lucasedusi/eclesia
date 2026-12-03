@@ -124,7 +124,7 @@ test("exporta o PDF de todas as páginas e mantém os filtros", async ({ page },
   await page.screenshot({ path: info.outputPath("aniversariantes-desktop.png") });
 });
 
-for (const [scope, count] of [["region", 25], ["congregation", 22], ["ministry", 2]] as const) {
+for (const [scope, count] of [["congregation", 22]] as const) {
   test(`aplica escopo ${scope} à lista e às opções de filtro`, async ({ browser }) => {
     const page = await browser.newPage({ storageState: fixture!.sessions[scope] });
     try {

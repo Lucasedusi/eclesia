@@ -2,9 +2,8 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type {
-  AccessRole,
-  AccessScope,
+import {
+  ACCESS_ROLES, ACCESS_SCOPES, type AccessRole, type AccessScope,
 } from "@/modules/auth/types/auth.types";
 
 const INVITATION_TOKEN_PATTERN = /^[a-f0-9]{64}$/i;
@@ -75,6 +74,8 @@ export async function getInvitationByToken(
     )
     .eq("token_hash", hashToken(token))
     .eq("status", "PENDING")
+    .in("role", ACCESS_ROLES)
+    .in("access_scope", ACCESS_SCOPES)
     .gt("expires_at", new Date().toISOString())
     .is("deleted_at", null)
     .maybeSingle();

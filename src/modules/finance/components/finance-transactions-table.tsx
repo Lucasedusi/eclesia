@@ -31,6 +31,7 @@ import { FinanceTransactionAmount, FinanceTransactionPayment } from "./finance-t
 export function FinanceTransactionsTable({
   result,
   initialDetail,
+  canIssueReceipts,
   catalogs,
   unit,
   month,
@@ -39,6 +40,7 @@ export function FinanceTransactionsTable({
   detailActions,
 }: {
   result: FinanceTransactionPage;
+  canIssueReceipts: boolean;
   initialDetail?: FinanceTransactionDetail | null;
   catalogs: FinanceCatalogs;
   unit: string;
@@ -415,6 +417,7 @@ export function FinanceTransactionsTable({
       </section>
       {selectedTransaction && (
         <FinanceTransactionDetails
+          canIssueReceipts={canIssueReceipts}
           summary={selectedTransaction}
           transaction={detail}
           loadError={error}

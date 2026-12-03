@@ -27,6 +27,7 @@ describe("mobile finance documents", () => {
 
   it("keeps receipt content and both thermal widths under one mobile control group", () => {
     const html = renderToStaticMarkup(createElement(ThemeProvider, { theme }, createElement(FinanceReceipt, {
+      canPrint: true,
       unit: "unit-1",
       receipt: {
         direction: "INCOME", id: "receipt-1", number: "A-1", revision: 1, status: "ACTIVE",

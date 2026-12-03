@@ -12,7 +12,7 @@ import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { BirthdayNotification } from "./birthday-notification";
 import { useFormStatus } from "react-dom";
-import { logoutAction, switchChurchAction } from "@/modules/auth/actions/auth.actions";
+import { logoutAction, switchAccessAction, switchChurchAction } from "@/modules/auth/actions/auth.actions";
 import { formatPersonName, getInitials } from "@/utils/person-name";
 import { LinkPendingIndicator } from "@/components/navigation/navigation-feedback";
 import { ROLE_LABELS, type AuthContext } from "@/modules/auth/types/auth.types";
@@ -22,6 +22,8 @@ type HeaderMenuProps = {
   profile: Pick<AuthContext["profile"], "fullName" | "displayName" | "avatarUrl" | "email">;
   role: AuthContext["access"]["role"];
   churchId: string;
+  currentAccessId: string;
+  accessOptions: { id: string; name: string }[];
   churches: { id: string; name: string }[];
   birthdayAccessId?: string;
   showSettings: boolean;
@@ -60,7 +62,7 @@ function LogoutButton() {
   );
 }
 
-export function HeaderMenu({ profile, role, churchId, churches, birthdayAccessId, showSettings }: HeaderMenuProps) {
+export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOptions, churches, birthdayAccessId, showSettings }: HeaderMenuProps) {
   const initials = getInitials(profile.fullName);
 
   const firstName = formatPersonName((profile.fullName.trim() || profile.displayName).split(/\s+/)[0]);
@@ -131,6 +133,17 @@ export function HeaderMenu({ profile, role, churchId, churches, birthdayAccessId
                 <S.DropdownItem data-desktop-only href="/configuracoes">
                   <Settings size={16} aria-hidden="true" /> Configurações <LinkPendingIndicator />
                 </S.DropdownItem>
+              )}
+              {accessOptions.length > 1 && (
+                <S.ChurchList>
+                  <span><Building2 size={14} /> Trocar vínculo</span>
+                  {accessOptions.map(option => (
+                    <form key={option.id} action={switchAccessAction}>
+                      <input type="hidden" name="accessId" value={option.id} />
+                      <ChurchSwitchButton name={option.name} active={option.id === currentAccessId} />
+                    </form>
+                  ))}
+                </S.ChurchList>
               )}
               {churches.length > 1 ? (
                 <S.ChurchList>

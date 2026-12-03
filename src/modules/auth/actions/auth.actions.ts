@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   CHURCH_CONTEXT_COOKIE,
   getAuthenticatedDestination,
+  requireAccessContext,
 } from "../services/access-context.service";
 import type { ActionState } from "../types/auth.types";
 import { LOGIN_FORM_URL } from "../constants/auth-entry";
@@ -226,6 +227,15 @@ export async function logoutAction() {
   redirect(LOGIN_FORM_URL, RedirectType.replace);
 }
 
+export async function switchAccessAction(formData: FormData) {
+  const id = z.uuid().safeParse(formData.get("accessId"));
+  if (!id.success) return;
+  const supabase = await createClient();
+  const { data: churchId, error } = await supabase.rpc("select_my_church_access", { p_access_id: id.data });
+  if (error || !churchId) redirect("/acesso-negado");
+  await selectChurch(churchId);
+}
+
 export async function switchChurchAction(formData: FormData) {
   const churchId = String(formData.get("churchId") ?? "");
   const supabase = await createClient();
@@ -244,7 +254,10 @@ export async function switchChurchAction(formData: FormData) {
     .is("deleted_at", null);
 
   if (!count) return;
+  await selectChurch(churchId);
+}
 
+async function selectChurch(churchId: string) {
   const cookieStore = await cookies();
   cookieStore.set(CHURCH_CONTEXT_COOKIE, churchId, {
     httpOnly: true,
@@ -281,11 +294,11 @@ export async function updateProfileAction(
   });
   if (!parsed.success) return validationFailure(parsed.error);
 
+  const context = await requireAccessContext();
+  if (context.access.role === "VIEWER") {
+    return { status: "error", message: "Seu perfil permite apenas consulta." };
+  }
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { status: "error", message: "Sua sessão expirou." };
 
   const { data: updatedProfile, error } = await supabase
     .from("profiles")
@@ -297,7 +310,7 @@ export async function updateProfileAction(
       locale: parsed.data.locale,
       timezone: parsed.data.timezone,
     })
-    .eq("id", user.id)
+    .eq("id", context.profile.id)
     .is("deleted_at", null)
     .select("id")
     .maybeSingle();

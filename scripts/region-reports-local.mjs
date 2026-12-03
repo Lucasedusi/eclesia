@@ -28,7 +28,7 @@ if (command === "setup") {
   const admin = createClient(status.API_URL, env.SUPABASE_SECRET_KEY);
   const ids = { church: randomUUID(), otherChurch: randomUUID(), region: randomUUID(), otherRegion: randomUUID(), congregation: randomUUID(), secondCongregation: randomUUID() };
   const users = {};
-  for (const [name, role, scope] of [["admin", "ADMIN", "CHURCH"], ["secretary", "SECRETARY", "CHURCH"], ["regional", "SECRETARY", "REGION"], ["congregation", "SECRETARY", "CONGREGATION"], ["viewer", "VIEWER", "CHURCH"]]) {
+  for (const [name, role, scope] of [["admin", "ADMIN", "CHURCH"], ["secretary", "SECRETARY", "CHURCH"], ["congregation", "SECRETARY", "CONGREGATION"], ["viewer", "VIEWER", "CHURCH"]]) {
     const email = `region-${randomUUID()}@example.invalid`, password = `${randomUUID()}Az1!`;
     const result = await admin.auth.admin.createUser({ email, password, email_confirm: true });
     if (result.error) throw result.error;
@@ -50,10 +50,10 @@ if (command === "setup") {
       ('${ids.congregation}', '${ids.church}', '${ids.region}', 'Congregação Central de Teste', 'Dirigente de Teste', '11999998888', '1133334444', 'ACTIVE'),
       ('${ids.secondCongregation}', '${ids.church}', '${ids.region}', 'Congregação Inativa de Teste', 'Outro Dirigente', null, '1144445555', 'INACTIVE');
     ${Object.values(users).map((u) => `insert into public.profiles(id, full_name, status) values ('${u.id}', 'Usuário de teste regional', 'ACTIVE') on conflict(id) do update set status='ACTIVE';
-    insert into public.user_church_access(profile_id, church_id, role, access_scope, region_id, congregation_id, status) values ('${u.id}', '${ids.church}', '${u.role}', '${u.scope}', ${u.scope === "REGION" ? `'${ids.region}'` : "null"}, ${u.scope === "CONGREGATION" ? `'${ids.congregation}'` : "null"}, 'ACTIVE');`).join("\n")}
+    insert into public.user_church_access(profile_id, church_id, role, access_scope, region_id, congregation_id, status) values ('${u.id}', '${ids.church}', '${u.role}', '${u.scope}', null, ${u.scope === "CONGREGATION" ? `'${ids.congregation}'` : "null"}, 'ACTIVE');`).join("\n")}
     commit;`);
   writeFileSync(`${root}/fixture.json`, JSON.stringify({ ...ids, users }), { mode: 0o600 });
-  console.log("Fictional local report fixtures and five scoped sessions created.");
+  console.log("Fictional local report fixtures and four scoped sessions created.");
 } else if (command === "cleanup") {
   const fixture = JSON.parse(readFileSync(`${root}/fixture.json`, "utf8"));
   // Only random IDs created by this harness are accepted for cleanup.

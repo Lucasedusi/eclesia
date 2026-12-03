@@ -25,6 +25,7 @@ export function FinanceTransactionsWorkspace({
   month,
   date,
   initialDetail,
+  canIssueReceipts,
   catalogs,
   capabilities,
   result,
@@ -35,6 +36,7 @@ export function FinanceTransactionsWorkspace({
   unit: string;
   month: string;
   date: string;
+  canIssueReceipts: boolean;
   initialDetail?: FinanceTransactionDetail | null;
   catalogs: FinanceCatalogs;
   capabilities: FinanceCapabilities;
@@ -90,6 +92,7 @@ export function FinanceTransactionsWorkspace({
   return (
     <div className="stack">
       <FinanceTransactionsTable
+        canIssueReceipts={canIssueReceipts}
         initialDetail={initialDetail}
         unit={unit}
         month={month}

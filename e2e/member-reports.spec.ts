@@ -65,7 +65,7 @@ test.describe("listagens de membros", () => {
     expect((await requested).postDataJSON().filters.congregationId).toBe(fixture!.congregations[1]); const file = await promise; expect((await workbook(await readFileAsync((await file.path())!))).rowCount - 6).toBe(3);
   });
   test("aplica escopo, igreja, arquivo e filtros no servidor", async ({ playwright, request }) => {
-    for (const [name, count] of [["region",29],["congregation",26],["ministry",2]] as const) {
+    for (const [name, count] of [["congregation",26]] as const) {
       const api = await playwright.request.newContext({ baseURL: process.env.E2E_BASE_URL, storageState: fixture!.sessions[name] });
       try { const sheet = await exportSheet(api, { kind: "simplified", format: "xlsx" }); expect(sheet.rowCount - 6, name).toBe(count); } finally { await api.dispose(); }
     }
@@ -88,7 +88,7 @@ test.describe("listagens de membros", () => {
     const viewer = await playwright.request.newContext({ baseURL: process.env.E2E_BASE_URL, storageState: fixture!.sessions.viewer });
     try { expect((await viewer.post("/api/members/reports", { data: { kind: "simplified", format: "xlsx" } })).status()).toBe(403); } finally { await viewer.dispose(); }
   });
-  test("busca por CPF acima de 100 registros respeita permissão, regional e congregação na lista e no Excel", async ({ browser, baseURL }) => {
+  test("busca por CPF acima de 100 registros respeita permissão e congregação na lista e no Excel", async ({ browser, baseURL }) => {
     test.skip(!fixture?.cpfSearch, "Requer setup --cpf-search no Supabase local.");
     const { prefix, unit } = fixture!.cpfSearch!;
     for (const name of ["cpfAllowed", "cpfRestricted"]) {
@@ -98,7 +98,7 @@ test.describe("listagens de membros", () => {
         const page = await context.newPage();
         const search = new URLSearchParams({ search: prefix, pageSize: "100" });
         await page.goto(`/membros?${search}`);
-        await expect(page.getByRole("main").getByText(allowed ? /· 126 registro\(s\)/ : /· 0 registro\(s\)/).filter({ visible: true })).toBeVisible();
+        await expect(page.getByRole("main").getByText(allowed ? /· 125 registro\(s\)/ : /· 0 registro\(s\)/).filter({ visible: true })).toBeVisible();
         search.set("congregation", unit);
         search.set("page", allowed ? "2" : "1");
         await page.goto(`/membros?${search}`);
@@ -120,13 +120,22 @@ test.describe("listagens de membros", () => {
     }
   });
   test("permite nova tentativa após erro e cabe na tela pequena", async ({ page }, info) => {
-    await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/membros"); await page.getByRole("button", { name: "Relatório", exact: true }).click();
+    await page.goto("/membros");
+    const trigger = page.getByRole("button", { name: "Relatório", exact: true });
     const dialog = page.getByRole("dialog", { name: "Listagem de membros", exact: true });
+    await trigger.click();
+    await expect(dialog.locator(":focus")).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.route("**/api/members/reports", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "Não foi possível gerar a listagem agora. Tente novamente." }) }));
     await dialog.getByRole("button", { name: "Baixar PDF" }).click(); await expect(dialog.getByRole("alert")).toContainText("Tente novamente"); await expect(dialog.getByRole("button", { name: "Baixar PDF" })).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await page.screenshot({ path: info.outputPath("modal-mobile.png") });
     await page.unroute("**/api/members/reports"); const promise = page.waitForEvent("download"); await dialog.getByRole("button", { name: "Baixar PDF" }).click(); await promise;
-    await page.keyboard.press("Escape"); await expect(dialog).not.toBeVisible(); await expect(page.getByRole("button", { name: "Relatório", exact: true })).toBeFocused();
-    await page.screenshot({ path: info.outputPath("botoes-mobile.png") });
+    await expect(dialog.getByRole("status")).toContainText("O download foi iniciado.");
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await expect(trigger).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+    await page.screenshot({ path: info.outputPath("botoes-desktop.png") });
   });
 });

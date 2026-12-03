@@ -27,6 +27,7 @@ const historyActions = { CREATED: "Lançado", UPDATED: "Alterado", CANCELLED: "C
 
 export function FinanceTransactionDetails({
   transaction: t,
+  canIssueReceipts,
   summary,
   loadError,
   onRetry,
@@ -37,6 +38,7 @@ export function FinanceTransactionDetails({
   actions,
 }: {
   transaction: FinanceTransactionDetail | null;
+  canIssueReceipts: boolean;
   summary: FinanceTransactionRow;
   loadError?: string;
   onRetry?: () => void;
@@ -106,7 +108,7 @@ export function FinanceTransactionDetails({
                   )}
                 >
                   <Printer size={17} />
-                  Imprimir comprovante
+                  {canIssueReceipts ? "Imprimir comprovante" : "Consultar comprovante"}
                   {(r.status === "SUPERSEDED" || r.status === "CANCELLED") && (
                     <span className="muted">
                       {" "}
@@ -114,7 +116,7 @@ export function FinanceTransactionDetails({
                     </span>
                   )}
                 </Link>
-                {t.status === "CONFIRMED" && SHAREABLE_RECEIPT_STATUSES.includes(r.status) && <Button className="finance-secondary-link" variant="outline" size="sm" loading={preparingReceipt === r.id} disabled={preparingReceipt !== null} onClick={async () => {
+                {canIssueReceipts && t.status === "CONFIRMED" && SHAREABLE_RECEIPT_STATUSES.includes(r.status) && <Button className="finance-secondary-link" variant="outline" size="sm" loading={preparingReceipt === r.id} disabled={preparingReceipt !== null} onClick={async () => {
                   setPreparingReceipt(r.id);
                   setError("");
                   try {

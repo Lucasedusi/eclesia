@@ -26,7 +26,7 @@ insert into public.congregations(id, church_id, region_id, name, deleted_at) val
  ('a4000000-0000-4000-8000-000000000005', 'a2000000-0000-4000-8000-000000000001', 'a3000000-0000-4000-8000-000000000001', 'Arquivada', now());
 insert into public.user_church_access(profile_id, church_id, role, access_scope, region_id, congregation_id, status) values
  ('a1000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', 'ADMIN', 'CHURCH', null, null, 'ACTIVE'),
- ('a1000000-0000-4000-8000-000000000002', 'a2000000-0000-4000-8000-000000000001', 'SECRETARY', 'REGION', 'a3000000-0000-4000-8000-000000000001', null, 'ACTIVE'),
+ ('a1000000-0000-4000-8000-000000000002', 'a2000000-0000-4000-8000-000000000001', 'SECRETARY', 'CONGREGATION', null, 'a4000000-0000-4000-8000-000000000002', 'ACTIVE'),
  ('a1000000-0000-4000-8000-000000000003', 'a2000000-0000-4000-8000-000000000001', 'SECRETARY', 'CONGREGATION', null, 'a4000000-0000-4000-8000-000000000001', 'ACTIVE'),
  ('a1000000-0000-4000-8000-000000000004', 'a2000000-0000-4000-8000-000000000001', 'VIEWER', 'CHURCH', null, null, 'ACTIVE'),
  ('a1000000-0000-4000-8000-000000000005', 'a2000000-0000-4000-8000-000000000001', 'ACCOUNTANT', 'CONGREGATION', null, 'a4000000-0000-4000-8000-000000000001', 'ACTIVE');
@@ -66,10 +66,10 @@ select set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000002
 set local role authenticated;
 do $$ begin
   if not public.has_permission('a2000000-0000-4000-8000-000000000001', 'congregations.reports.export') then raise exception 'secretary export denied'; end if;
-  if (select count(*) from public.congregation_utility_accounts) <> 2 then raise exception 'utility region scope incorrect'; end if;
+  if (select count(*) from public.congregation_utility_accounts) <> 1 then raise exception 'utility congregation scope incorrect'; end if;
   update public.congregation_utility_accounts set energy_unit = 'denied';
   if found then raise exception 'secretary edited account'; end if;
-  if (select count(*) from public.regions) <> 1 or (select count(*) from public.congregations) <> 2 then raise exception 'regional scope incorrect'; end if;
+  if (select count(*) from public.regions) <> 1 or (select count(*) from public.congregations) <> 1 then raise exception 'sibling congregation scope incorrect'; end if;
 end $$;
 reset role;
 select set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000003', true);

@@ -300,8 +300,8 @@ for (const role of ["congregation", "localTreasurer", "localViewer"]) {
   });
 }
 
-test("um acesso regional não recebe os indicadores do campo", async ({ browser, baseURL }) => {
-  const page = await browser.newPage({ baseURL, storageState: fixture!.sessions.region });
+test("um secretário com acesso à igreja não recebe os indicadores do campo", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, storageState: fixture!.sessions.limited });
   try {
     await page.goto("/");
     await expect(page.getByRole("main").getByText("Seu perfil não possui indicadores disponíveis neste painel.")).toBeVisible();
@@ -310,7 +310,7 @@ test("um acesso regional não recebe os indicadores do campo", async ({ browser,
 });
 
 test("a resposta autenticada do Dashboard mantém os dados pessoais e os rankings dentro do escopo", async ({ playwright, baseURL }) => {
-  for (const session of ["full", "congregation", "localTreasurer", "localViewer", "region"]) {
+  for (const session of ["full", "congregation", "localTreasurer", "localViewer", "limited"]) {
     const api = await playwright.request.newContext({ baseURL, storageState: fixture!.sessions[session] });
     try {
       const response = await api.get("/?period=week&scope=CHURCH&congregationId=outra");
@@ -327,7 +327,7 @@ test("a resposta autenticada do Dashboard mantém os dados pessoais e os ranking
         expect(html).toContain("Regional de Teste B");
       } else {
         expect(html).not.toMatch(/Regional de Teste B|Congregação de Teste 2/);
-        if (session === "region") expect(html).not.toMatch(/ana de teste/i);
+        if (session === "limited") expect(html).not.toMatch(/ana de teste/i);
         else expect(html).toContain("Membros por cargo");
       }
     } finally { await api.dispose(); }

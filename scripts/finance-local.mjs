@@ -41,7 +41,7 @@ if (command === "setup") {
     map.set(id[0], randomUUID());
   const sessions = {},
     clients = [];
-  for (let i = 1; i <= 4; i++) {
+  for (let i = 1; i <= 6; i++) {
     const email = `finance-${randomUUID()}@example.invalid`,
       password = randomUUID() + "Az1!";
     const r = await admin.auth.admin.createUser({
@@ -66,7 +66,7 @@ if (command === "setup") {
     const login = await client.auth.signInWithPassword({ email, password });
     if (login.error) throw login.error;
     clients.push(client);
-    const name = ["admin", "treasurer", "secretary", "observer"][i - 1];
+    const name = ["admin", "treasurer", "secretary", "observer", "operator", "mixed"][i - 1];
     writeFileSync(
       `tmp/finance-${name}-session.json`,
       JSON.stringify({
@@ -85,6 +85,14 @@ if (command === "setup") {
     );
     sessions[name] = r.data.user.id;
   }
+  sql += `
+    update public.profiles set status='ACTIVE' where id='${sessions.mixed}';
+    insert into public.user_church_access(profile_id,church_id,role,access_scope,congregation_id,status,accepted_at)
+    values ('${sessions.mixed}','20000000-0000-4000-8000-000000000001','VIEWER','CONGREGATION','30000000-0000-4000-8000-000000000001','ACTIVE','2025-01-01'),
+           ('${sessions.mixed}','20000000-0000-4000-8000-000000000001','SECRETARY','CONGREGATION','30000000-0000-4000-8000-000000000002','ACTIVE','2025-01-02');
+    update public.profiles set status='ACTIVE' where id='${sessions.operator}';
+    insert into public.user_church_access(profile_id,church_id,role,access_scope,status)
+    values ('${sessions.operator}','20000000-0000-4000-8000-000000000001','TREASURER','CHURCH','ACTIVE');`;
   sql = sql.replace(/insert into auth.users[\s\S]*?;/, "");
   for (const [from, to] of map) sql = sql.replaceAll(from, to);
   execFileSync(

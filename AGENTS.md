@@ -47,7 +47,7 @@ Follow existing domain structure before adding abstractions or directories. Keep
 - Never trust a client-provided `churchId`, role, scope, permission, ownership field, price, or payment status.
 - Derive the active church from the authenticated context. Public flows must resolve ownership server-side from validated public identifiers or opaque tokens.
 - Every tenant-owned read or mutation must include `church_id` and the relevant resource identifier. Preserve `deleted_at is null` filtering unless the operation explicitly targets archived records.
-- Preserve access scopes: `CHURCH`, `REGION`, `CONGREGATION`, and `MINISTRY`. Authentication alone is not authorization.
+- Authorize users within the `CHURCH` or `CONGREGATION` access scope. Regions group congregations. Ministries remain organizational records. Authentication alone is not authorization.
 - New cross-table tenant relationships must prevent cross-church references at the database level, normally through composite unique keys and foreign keys that include `church_id`.
 - Return only the fields required by the caller, especially when data crosses from Server Components to Client Components.
 - Never log CPF, tokens, secrets, payment payloads, QR/Pix data, document contents, or unnecessary personal data.

@@ -94,7 +94,7 @@ execute scope_counts(1000,0,'permission and scope stay on the same access');
 reset role;
 update public.user_permission_overrides set effect='ALLOW' where access_id='40000000-0000-4000-8000-000000000005';
 set local role authenticated;
-execute scope_counts(1001,0,'grant is visible to the next prepared query');
+execute scope_counts(1000,0,'an unselected second grant cannot widen this query');
 reset role;
 update public.user_permission_overrides set effect='DENY' where access_id='40000000-0000-4000-8000-000000000005';
 insert into public.user_church_access(id,profile_id,church_id,role,access_scope,congregation_id,status) values
@@ -115,30 +115,7 @@ reset role;
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
 set local role authenticated;
-execute scope_counts(1000,0,'regional reader cannot see headquarters outside region');
-reset role;
-insert into public.ministries(id,church_id,congregation_id,name) values
- ('50000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','Scope ministry');
-update public.user_church_access set access_scope='MINISTRY',region_id=null,ministry_id='50000000-0000-4000-8000-000000000001' where id='40000000-0000-4000-8000-000000000004';
-set local role authenticated;
-execute scope_counts(0,0,'unassigned ministry cannot read a congregation');
-reset role;
-insert into public.financial_operational_assignments(church_id,access_id,congregation_id,created_by) values
- ('20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001');
-set local role authenticated;
-execute scope_counts(1000,0,'local ministry sees its assigned unit');
-reset role;
-update public.financial_operational_assignments set congregation_id='30000000-0000-4000-8000-000000000002' where access_id='40000000-0000-4000-8000-000000000004';
-set local role authenticated;
-execute scope_counts(0,0,'assignment does not override local ministry scope');
-reset role;
-update public.ministries set is_global=true,congregation_id=null where id='50000000-0000-4000-8000-000000000001';
-set local role authenticated;
-execute scope_counts(1,0,'global ministry sees only its assigned unit');
-reset role;
-update public.ministries set status='INACTIVE' where id='50000000-0000-4000-8000-000000000001';
-set local role authenticated;
-execute scope_counts(0,0,'inactive ministry denied');
+execute scope_counts(1000,0,'congregation viewer cannot see headquarters');
 reset role;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 update public.profiles set status='BLOCKED' where id='10000000-0000-4000-8000-000000000001';

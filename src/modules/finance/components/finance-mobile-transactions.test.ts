@@ -74,6 +74,7 @@ function renderTransactions(activeFilter = false, unnamedExpense = false, expens
         },
       } as Parameters<typeof FinanceShell>[0],
       createElement(FinanceTransactionsTable, {
+        canIssueReceipts: true,
         unit: "unit-1",
         month: "2026-10",
         catalogs: {

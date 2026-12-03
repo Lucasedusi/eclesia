@@ -20,12 +20,13 @@ insert into public.user_church_access(id,profile_id,church_id,role,access_scope,
  ('40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','ADMIN','CHURCH',null,'ACTIVE'),
  ('40000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','TREASURER','CONGREGATION','30000000-0000-4000-8000-000000000001','ACTIVE'),
  ('40000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001','SECRETARY','CONGREGATION','30000000-0000-4000-8000-000000000002','ACTIVE');
-insert into public.user_church_access(id,profile_id,church_id,role,access_scope,region_id,status) values
- ('40000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000001','VIEWER','REGION','25000000-0000-4000-8000-000000000001','ACTIVE');
+insert into public.user_church_access(id,profile_id,church_id,role,access_scope,congregation_id,status) values
+ ('40000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000001','VIEWER','CONGREGATION','30000000-0000-4000-8000-000000000001','ACTIVE');
 insert into public.user_permission_overrides(access_id,permission_id,effect)
 select a.id,p.id,'ALLOW' from public.user_church_access a cross join public.permissions p
 where a.id in ('40000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000004')
-and p.key in ('finance.view','finance.transactions.create') and p.deleted_at is null;
+and p.key in ('finance.view','finance.transactions.create') and p.deleted_at is null
+and (a.role <> 'VIEWER' or p.key = 'finance.view');
 
 insert into public.members(id,church_id,congregation_id,full_name,member_code) values
  ('50000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','Pessoa Homônima','FIN001'),

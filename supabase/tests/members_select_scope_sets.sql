@@ -80,8 +80,8 @@ begin
   insert into public.user_church_access(id, profile_id, church_id, role, access_scope, region_id, congregation_id, ministry_id, status) values
     (accesses[1], users[1], home, 'ADMIN', 'CHURCH', null, null, null, 'ACTIVE'),
     (accesses[2], users[2], home, 'VIEWER', 'CONGREGATION', null, units[1], null, 'ACTIVE'),
-    (accesses[3], users[3], home, 'VIEWER', 'REGION', region, null, null, 'ACTIVE'),
-    (accesses[4], users[4], home, 'MINISTRY_LEADER', 'MINISTRY', null, null, ministry, 'ACTIVE'),
+    (accesses[3], users[3], home, 'VIEWER', 'CONGREGATION', null, units[1], null, 'ACTIVE'),
+    (accesses[4], users[4], home, 'SECRETARY', 'CONGREGATION', null, units[1], null, 'ACTIVE'),
     (accesses[5], users[5], home, 'ACCOUNTANT', 'CONGREGATION', null, units[1], null, 'ACTIVE');
 
   select id into strict basic from public.permissions where key = 'members.view_basic' and deleted_at is null;
@@ -94,11 +94,11 @@ begin
 
   perform pg_temp.assert_member_scope('church', users[1], members, array[members[1],members[2],members[3],members[4],members[6],members[7]]);
   perform pg_temp.assert_member_scope('congregation', users[2], members, array[members[1],members[6]]);
-  perform pg_temp.assert_member_scope('region', users[3], members, array[members[1],members[6]]);
+  perform pg_temp.assert_member_scope('second viewer', users[3], members, array[members[1],members[6]]);
   update public.congregations set status = 'INACTIVE' where id = units[1];
-  perform pg_temp.assert_member_scope('region with inactive congregation', users[3], members, array[members[1],members[6]]);
+  perform pg_temp.assert_member_scope('viewer with inactive congregation', users[3], members, array[members[1],members[6]]);
   update public.congregations set status = 'ACTIVE' where id = units[1];
-  perform pg_temp.assert_member_scope('ministry', users[4], members, array[members[1],members[2],members[3]]);
+  perform pg_temp.assert_member_scope('secretary with restore', users[4], members, array[members[1],members[2],members[6]]);
   perform pg_temp.assert_member_scope('accountant with overrides', users[5], members, '{}');
   perform pg_temp.assert_member_scope('no access', users[6], members, '{}');
 
@@ -107,16 +107,17 @@ begin
   update public.user_permission_overrides set effect = 'DENY' where access_id = accesses[4] and permission_id = restore;
   perform pg_temp.assert_member_scope('both denied', users[4], members, '{}');
 
-  -- Basic comes from the congregation access; the wider access supplies scope.
+  -- A denied church-wide grant cannot borrow the congregation grant.
+  update public.user_church_access set accepted_at='2020-01-01' where id=accesses[2];
   insert into public.user_church_access(id, profile_id, church_id, role, access_scope, status)
     values (accesses[6], users[2], home, 'VIEWER', 'CHURCH', 'ACTIVE');
   insert into public.user_permission_overrides(access_id, permission_id, effect) values
     (accesses[6], basic, 'DENY'), (accesses[6], restore, 'DENY');
-  perform pg_temp.assert_member_scope('permission and scope from different accesses', users[2], members, array[members[1],members[3],members[6],members[7]]);
+  perform pg_temp.assert_member_scope('wide scope cannot borrow the unit grant', users[2], members, array[members[1],members[6]]);
   insert into public.user_church_access(id, profile_id, church_id, role, access_scope, congregation_id, status)
     values (accesses[7], users[2], other, 'VIEWER', 'CONGREGATION', units[3], 'ACTIVE');
   insert into public.user_permission_overrides(access_id, permission_id, effect) values (accesses[7], basic, 'ALLOW');
-  perform pg_temp.assert_member_scope('second church independently granted', users[2], members, array[members[1],members[3],members[5],members[6],members[7]]);
+  perform pg_temp.assert_member_scope('second church independently granted', users[2], members, array[members[1],members[5],members[6]]);
   update public.user_church_access set deleted_at = now() where id = accesses[6];
   update public.user_church_access set status = 'INACTIVE' where id = accesses[7];
   perform pg_temp.assert_member_scope('revocations', users[2], members, array[members[1],members[6]]);
