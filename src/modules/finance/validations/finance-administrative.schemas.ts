@@ -147,10 +147,3 @@ export const deliveryDeadlineSchema = z
     message:
       "Escolha o mês de referência atual ou um mês futuro para preservar o histórico.",
   });
-export const rankingAmountsSchema = z.object({
-  incomeCents: cents,
-  expenseCents: cents,
-  closingCents: cents,
-  grossPrebendCents: cents,
-  transferCents: cents,
-});

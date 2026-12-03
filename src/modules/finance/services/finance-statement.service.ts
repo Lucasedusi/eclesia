@@ -115,29 +115,6 @@ export async function listStatementRules(
     items: v.items as StatementRuleSet["items"],
   }));
 }
-export async function listStatementVersions(
-  context: FinanceContext,
-  month: string,
-) {
-  generateStatementSchema.shape.month.parse(month);
-  const c = await createClient();
-  const { data, error } = await c
-    .from("report_delivery_versions")
-    .select("id,revision,created_at")
-    .eq("church_id", context.churchId)
-    .eq("congregation_id", context.congregationId)
-    .eq("month", `${month}-01`)
-    .is("deleted_at", null)
-    .order("revision", { ascending: false })
-    .limit(100);
-  if (error) throwFinanceDatabaseError(error);
-  return (data ?? []).map((v) => ({
-    id: v.id,
-    revision: v.revision,
-    createdAt: v.created_at,
-  }));
-}
-
 export async function listStatements(
   context: FinanceContext,
   input: { month: string },
