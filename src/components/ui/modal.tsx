@@ -2,8 +2,7 @@
 
 import { ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CheckCircle2, LoaderCircle, Trash2, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { LoaderCircle, X } from "lucide-react";
 import { useModalPortalRoot } from "@/components/ui/modal-portal";
 import { lockModalScroll } from "./modal-scroll-lock";
 import * as S from "./modal.styles";
@@ -195,68 +194,4 @@ export function ModalLoading({
       </S.LoadingContent>
     </Modal>
   );
-}
-
-type ConfirmModalProps = {
-  open?: boolean;
-  variant?: "confirm" | "danger";
-  title?: string;
-  description?: string;
-  confirmLabel?: string;
-  cancelLabel?: string;
-  onClose?: () => void;
-  onConfirm?: () => void;
-};
-
-export function ConfirmModal({
-  open = true,
-  variant = "confirm",
-  title = variant === "danger" ? "Confirmação de Delete" : "Confirmação",
-  description =
-    variant === "danger"
-      ? "Tem certeza que deseja excluir, essa ação apagará tudo."
-      : "Tem certeza que deseja confirmar esta ação?",
-  confirmLabel = variant === "danger" ? "Delete" : "Confirm",
-  cancelLabel = "Cancel",
-  onClose,
-  onConfirm,
-}: ConfirmModalProps) {
-  const destructive = variant === "danger";
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={title}
-      description={description}
-      size="sm"
-      icon={
-        <S.ConfirmIconOuter $destructive={destructive}>
-          <S.ConfirmIconInner $destructive={destructive}>
-            {destructive ? <Trash2 /> : <CheckCircle2 />}
-          </S.ConfirmIconInner>
-        </S.ConfirmIconOuter>
-      }
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            {cancelLabel}
-          </Button>
-          <Button variant={destructive ? "danger" : "primary"} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-        </>
-      }
-    />
-  );
-}
-
-export function ModalIcon({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return <S.ModalIconRoot className={className}>{children}</S.ModalIconRoot>;
 }

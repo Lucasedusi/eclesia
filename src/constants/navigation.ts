@@ -90,8 +90,6 @@ export const secondaryNavigation = [
   },
 ];
 
-export const footerNavigation = [] as const;
-
 export const mobileNavigation: NavigationItem[] = [
   { label: "Visão Geral", href: "/", icon: House, requiredPermission: PERMISSIONS.dashboardView },
   ...mainNavigation.filter(item => item.href === "/membros" || item.href === "/financeiro"),

@@ -15,10 +15,6 @@ type DialogProps = {
   $size: StyledModalSize;
 };
 
-type ConfirmIconProps = {
-  $destructive: boolean;
-};
-
 const overlayIn = keyframes`
   from { opacity: 0; }
   to { opacity: 1; }
@@ -185,55 +181,5 @@ export const LoadingContent = styled.div`
 
   @media (prefers-reduced-motion: reduce) {
     svg { animation: none; }
-  }
-`;
-
-export const ConfirmIconOuter = styled.span<ConfirmIconProps>`
-  display: flex;
-  width: 56px;
-  height: 56px;
-  align-items: center;
-  justify-content: center;
-  border-radius: ${({ theme }) => theme.radius.full};
-  background: ${({ theme, $destructive }) =>
-    $destructive
-      ? theme.colors.state.dangerGradient
-      : theme.colors.state.successSoft};
-`;
-
-export const ConfirmIconInner = styled.span<ConfirmIconProps>`
-  display: flex;
-  width: 36px;
-  height: 36px;
-  align-items: center;
-  justify-content: center;
-  border-radius: ${({ theme }) => theme.radius.full};
-  background: ${({ theme }) => theme.colors.surface.card};
-  color: ${({ theme, $destructive }) =>
-    $destructive ? "#c3002f" : theme.colors.state.success};
-
-  svg {
-    width: ${({ $destructive }) => ($destructive ? "21px" : "22px")};
-    height: ${({ $destructive }) => ($destructive ? "21px" : "22px")};
-    stroke-width: 1.8;
-  }
-`;
-
-export const ModalIconRoot = styled.span`
-  display: flex;
-  width: 56px;
-  height: 56px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid ${({ theme }) => theme.colors.border.soft};
-  border-radius: ${({ theme }) => theme.radius.md};
-  background: ${({ theme }) => theme.colors.surface.card};
-  color: #5e6366;
-  box-shadow: ${({ theme }) => theme.shadows.card};
-
-  svg {
-    width: 24px;
-    height: 24px;
-    stroke-width: 1.7;
   }
 `;
