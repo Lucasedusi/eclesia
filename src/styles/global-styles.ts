@@ -359,19 +359,25 @@ export const GlobalStyles = createGlobalStyle`
   }
 
   @media (max-width: 1023px) {
-    .church-dashboard, [data-screen="dashboard"] {
-      --dashboard-members-gradient:
-        radial-gradient(ellipse 68% 150% at 112% 143%, rgb(255 255 255 / 8%) 65%, transparent 66%),
-        radial-gradient(ellipse 50% 145% at 113% 28%, rgb(255 255 255 / 6%) 82%, transparent 83%),
-        linear-gradient(110deg, var(--eclesia-primary-hover), var(--eclesia-primary) 65%, #526bb1);
-    }
-    [data-app-shell][data-overview], .app-shell-skeleton:has([data-screen="dashboard"]) {
+    [data-admin-shell], .app-shell-skeleton {
       --dashboard-shadow: 0 2px 6px rgb(23 43 77 / 11%), var(--shadow-card);
       background-color: var(--white);
     }
+    :is([data-admin-shell], .app-shell-skeleton) > div:has(> main) {
+      background: var(--eclesia-primary);
+      display: flex;
+      flex-direction: column;
+    }
+    :is([data-admin-shell], .app-shell-skeleton) > div > main {
+      flex: 1;
+      background: var(--white);
+      border-radius: 24px 24px 0 0;
+      padding-left: max(clamp(16px, 3vw, 24px), env(safe-area-inset-left));
+      padding-right: max(clamp(16px, 3vw, 24px), env(safe-area-inset-right));
+    }
     .app-shell-skeleton { grid-template-columns: 1fr; }
     .app-shell-skeleton > aside { display: none; }
-    .app-shell-skeleton > div > header { height: calc(76px + env(safe-area-inset-top, 0px)); justify-content: start; gap: 12px; padding: calc(12px + env(safe-area-inset-top, 0px)) clamp(16px, 3vw, 24px) 12px; background: transparent; border: 0; }
+    .app-shell-skeleton > div > header { height: calc(76px + env(safe-area-inset-top, 0px)); justify-content: start; gap: 12px; padding: calc(12px + env(safe-area-inset-top, 0px)) clamp(16px, 3vw, 24px) 12px; background: var(--mobile-header-gradient); border: 0; }
     .app-shell-skeleton-mobile-avatar { display: block; width: 44px; height: 44px; border-radius: 50%; }
     .app-shell-skeleton-identity { display: grid; gap: 5px; }
     .app-shell-skeleton-greeting { width: 74px; height: 14px; }

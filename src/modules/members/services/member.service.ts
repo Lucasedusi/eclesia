@@ -387,8 +387,8 @@ export async function getMemberHistory(context: AuthContext, memberId: string, p
   return { items, total: count ?? 0, page, pageCount: Math.ceil((count ?? 0) / pageSize) };
 }
 
-export async function getMemberFinance(context: AuthContext, memberId: string, page = 1, filters: unknown = {}): Promise<MemberFinancialPage> {
-  const data = await loadMemberFinancialData(context, memberId, filters);
+export async function getMemberFinance(context: AuthContext, memberId: string, page = 1, filters: unknown = {}, incomeOnly = false): Promise<MemberFinancialPage> {
+  const data = await loadMemberFinancialData(context, memberId, filters, { incomeOnly });
   page = Number.isSafeInteger(page) ? Math.max(1, page) : 1;
   const pageCount = Math.ceil(data.items.length / 20);
   page = Math.min(page, pageCount || 1);

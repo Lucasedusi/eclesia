@@ -26,11 +26,26 @@ export function MemberFormFooter({
   useEffect(() => {
     const target = footer.current?.querySelector<HTMLButtonElement>("[data-step-action]");
     if (!target) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      setBelowViewport(!entry.isIntersecting && entry.boundingClientRect.top > 0);
-    });
-    observer.observe(target);
-    return () => observer.disconnect();
+    const nav = target.closest("[data-app-shell]")?.querySelector<HTMLElement>('nav[aria-label="Navegação inferior"]');
+    const viewport = window.visualViewport;
+    let observer: IntersectionObserver;
+    function observe() {
+      const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      const bottom = Math.min(viewportBottom, nav?.offsetHeight ? nav.getBoundingClientRect().top : window.innerHeight);
+      observer?.disconnect();
+      observer = new IntersectionObserver(([entry]) => {
+        setBelowViewport(entry.boundingClientRect.bottom > bottom);
+      }, { rootMargin: `0px 0px -${Math.max(0, window.innerHeight - bottom)}px 0px`, threshold: [0, 1] });
+      observer.observe(target!);
+    }
+    observe();
+    viewport?.addEventListener("resize", observe);
+    window.addEventListener("resize", observe);
+    return () => {
+      observer.disconnect();
+      viewport?.removeEventListener("resize", observe);
+      window.removeEventListener("resize", observe);
+    };
   }, []);
 
   return (

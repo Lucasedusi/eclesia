@@ -18,7 +18,7 @@ export async function loadMemberFinancialData(
   context: AuthContext,
   memberId: string,
   input: unknown,
-  options: { confirmedIncomeOnly?: boolean } = {},
+  options: { incomeOnly?: boolean; confirmedIncomeOnly?: boolean } = {},
 ): Promise<MemberFinancialData> {
   if (
     ![PERMISSIONS.financeView, PERMISSIONS.membersViewBasic].every((p) =>
@@ -27,6 +27,7 @@ export async function loadMemberFinancialData(
   )
     throw new MemberFinanceError("FORBIDDEN");
   z.uuid().parse(memberId);
+  const incomeOnly = options.incomeOnly || options.confirmedIncomeOnly;
   const filters = memberFinanceFiltersSchema.parse(input);
   const c = await createClient();
   let memberQuery = c
@@ -158,8 +159,8 @@ export async function loadMemberFinancialData(
     if (filters.dateFrom) q = q.gte("transaction_date", filters.dateFrom);
     if (filters.dateTo) q = q.lte("transaction_date", filters.dateTo);
     if (filters.categoryId) q = q.eq("category_id", filters.categoryId);
-    if (options.confirmedIncomeOnly)
-      q = q.eq("transaction_type", "INCOME").eq("status", "CONFIRMED");
+    if (incomeOnly) q = q.eq("transaction_type", "INCOME");
+    if (options.confirmedIncomeOnly) q = q.eq("status", "CONFIRMED");
     const page = await q
       .order("transaction_date", { ascending: false })
       .order("id", { ascending: false })
@@ -180,8 +181,8 @@ export async function loadMemberFinancialData(
         row.church_id !== context.church.id ||
         row.member_id !== memberId ||
         (filters.categoryId && row.category_id !== filters.categoryId) ||
-        (options.confirmedIncomeOnly &&
-          (row.transaction_type !== "INCOME" || row.status !== "CONFIRMED")) ||
+        (incomeOnly && row.transaction_type !== "INCOME") ||
+        (options.confirmedIncomeOnly && row.status !== "CONFIRMED") ||
         !units.includes(String(row.congregation_id))
       )
         throw new MemberFinanceError("UNAVAILABLE");

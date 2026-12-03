@@ -1,6 +1,8 @@
 function disablePageScroll() {
   const body = document.body;
   const root = document.documentElement;
+  const scrollTop = window.scrollY;
+  const pageUrl = window.location.href;
   const previousBodyOverflow = body.style.overflow;
   const previousBodyPaddingRight = body.style.paddingRight;
   const previousRootOverflow = root.style.overflow;
@@ -18,6 +20,9 @@ function disablePageScroll() {
     root.style.overflow = previousRootOverflow;
     body.style.overflow = previousBodyOverflow;
     body.style.paddingRight = previousBodyPaddingRight;
+    if (window.location.href === pageUrl && window.scrollY !== scrollTop) {
+      window.scrollTo({ top: scrollTop, behavior: "instant" });
+    }
   };
 }
 

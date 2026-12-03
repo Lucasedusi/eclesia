@@ -3,6 +3,8 @@ import { PickerSelect } from "@/components/form/pickers/picker-select";
 import { administrativeControl, administrativeSelect } from "@/styles/administrative-controls";
 
 import styled from "styled-components";
+export { Divider, Field, Grid, Section } from "./member-detail-fields.styles";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 
@@ -16,6 +18,10 @@ export const RolesAccordion = styled.details`
   &[open] summary > svg { transform: rotate(180deg); }
   > div { display: grid; gap: 14px; padding-top: 18px; }
 `;
+export const EditRoleButton = styled(Button)`
+  @media (max-width: 850px) { width: 44px; min-height: 44px; padding: 0; flex-shrink: 0; }
+`;
+
 export const RoleBadge = styled(Badge)`
   min-width: 0;
   padding: 5px 9px;
@@ -24,13 +30,8 @@ export const RoleBadge = styled(Badge)`
   overflow-wrap: anywhere;
 `;
 
-export const HeaderCard = styled.section`display: flex; align-items: center; justify-content: space-between; gap: 16px; border: 1px solid #e8ebf0; border-radius: 6px; background: linear-gradient(135deg, #f7f9ff, #fff); padding: 16px;`;
-export const Identity = styled.div`display: flex; align-items: center; gap: 13px; > span { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 6px; background: #415ba5; color: #fff; font-weight: 700; } h3 { margin: 0; color: #101828; font-size: calc(16px + var(--eclesia-font-size-adjustment, 0px)); font-weight: 700; } p { margin: 4px 0 0; color: #667085; font-size: calc(10px + var(--eclesia-font-size-adjustment, 0px)); font-weight: 500; }`;
 export const Tabs = styled.nav`display: flex; gap: 5px; margin: 16px 0; overflow-x: auto; border-bottom: 1px solid #e9ecf1;`;
 export const Tab = styled.button<{ $active: boolean }>`display: inline-flex; min-height: 42px; align-items: center; gap: 7px; border: 0; border-bottom: 2px solid ${({ $active }) => $active ? "#415ba5" : "transparent"}; background: transparent; padding: 0 13px; color: ${({ $active }) => $active ? "#415ba5" : "#667085"}; font-size: calc(10px + var(--eclesia-font-size-adjustment, 0px)); font-weight: 700; white-space: nowrap; cursor: pointer; svg { width: 15px; }`;
-export const Section = styled.section`display: grid; gap: 18px; h4 { margin: 2px 0 0; color: #101828; font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px)); font-weight: 700; }`;
-export const Grid = styled.dl`display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; @media (max-width: 780px) { grid-template-columns: 1fr 1fr; } @media (max-width: 520px) { grid-template-columns: 1fr; }`;
-export const Field = styled.div`border: 1px solid #e8ebf0; border-radius: 6px; background: #fbfcfd; padding: 11px 12px; dt { color: #98a2b3; font-size: calc(8px + var(--eclesia-font-size-adjustment, 0px)); font-weight: 700; text-transform: uppercase; } dd { margin: 4px 0 0; color: #344054; font-size: calc(11px + var(--eclesia-font-size-adjustment, 0px)); font-weight: 600; line-height: 1.45; word-break: break-word; }`;
 export const WhatsAppValue = styled.span`
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   > span { min-width: 0; }
@@ -42,7 +43,6 @@ export const WhatsAppLink = styled.a`
   svg { width: 13px; height: 13px; }
   &:hover { background: #d9f3e4; color: #0c6d38; }
 `;
-export const Divider = styled.hr`width: 100%; height: 1px; border: 0; background: #edf0f4; margin: 10px 0;`;
 export const Timeline = styled.ol`display: grid; gap: 10px; margin: 0; padding: 0; list-style: none;`;
 export const Event = styled.li`display: grid; grid-template-columns: 11px 1fr; gap: 12px; &:before { content: ""; width: 10px; height: 10px; margin-top: 5px; border: 3px solid #dce4ff; border-radius: 50%; background: #415ba5; } article { border: 1px solid #e8ebf0; border-radius: 6px; padding: 12px; } h5 { margin: 0; color: #101828; font-size: calc(11px + var(--eclesia-font-size-adjustment, 0px)); font-weight: 700; } time { color: #667085; font-size: calc(10px + var(--eclesia-font-size-adjustment, 0px)); font-weight: 600; } p { margin: 6px 0 0; color: #667085; font-size: calc(10px + var(--eclesia-font-size-adjustment, 0px)); line-height: 1.55; }`;
 export const HistoryChange = styled.div`
@@ -52,9 +52,30 @@ export const HistoryChange = styled.div`
   svg { width: 13px; height: 13px; color: #98a2b3; }
 `;
 export const TabHeader = styled.header`display: flex; align-items: center; justify-content: space-between; gap: 12px; h4 { margin: 0; } p { margin: 3px 0 0; color: #667085; font-size: calc(10px + var(--eclesia-font-size-adjustment, 0px)); }`;
+export const HistoryHeader = styled(TabHeader)`
+  @media (max-width: 850px) {
+    margin-left: 23px;
+    > div { display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 8px; }
+    p { margin: 0; }
+  }
+`;
+
+export const MemberCards = styled.ul`
+  display: grid; gap: 10px; margin: 0; padding: 0; list-style: none;
+  li { display: grid; gap: 4px 12px; padding: 16px; border: 1px solid #e1e7ef; border-radius: 12px; background: white; }
+  strong { min-width: 0; overflow-wrap: anywhere; color: #253247; font-size: 13px; }
+  span, time { color: #667085; font-size: 12px; }
+`;
+
+export const IncomeCards = styled(MemberCards)`
+  li { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+  .amount, time { text-align: right; font-variant-numeric: tabular-nums; }
+  .amount { color: #186749; }
+`;
+
 export const FinanceSummary = styled.section`
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
-  @media (max-width: 520px) { grid-template-columns: 1fr; }
+  @media (max-width: 850px) { grid-template-columns: 1fr; }
 `;
 export const FinanceSummaryCard = styled.article<{ $tone: "success" | "danger" | "neutral" }>`
   display: flex; align-items: center; gap: 12px; min-width: 0;
@@ -148,7 +169,20 @@ export const FinanceFilters = styled.form`
   margin: 20px 0;
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) auto; align-items: end; gap: 12px;
   > div { min-width: 0; grid-column: auto; } input { min-width: 0; }
-  @media (max-width: 640px) { grid-template-columns: 1fr 1fr; > label:last-of-type, > div:last-child { grid-column: 1 / -1; } }
+  @media (max-width: 850px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 48px; gap: 8px;
+    > label { min-width: 0; }
+    > div:last-child { grid-column: auto; }
+    button[type="submit"] { width: 48px; height: 48px; padding: 0; }
+  }
+  @media (max-width: 390px) {
+    /* Free the input width for the complete date while keeping its calendar available. */
+    > label > span { min-height: 32px; display: flex; align-items: center; }
+    && [data-picker] input { padding-inline: 8px; }
+    [data-picker] button[aria-haspopup="dialog"] {
+      inset: auto 0 calc(100% + 5px) auto; transform: none; width: 32px; height: 32px;
+    }
+  }
 `;
 export const FinanceFilterSelect = styled(PickerSelect)`
   width: 100%; min-width: 0; min-height: 44px; border: 1px solid #d9deea; border-radius: 6px; outline: 0; background: #f8f9fc; padding: 0 12px;

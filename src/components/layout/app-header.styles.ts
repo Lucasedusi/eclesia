@@ -13,13 +13,10 @@ export const HeaderRoot = styled.header`
   background: #ffffff;
   border-bottom: 1px solid ${({ theme }) => theme.colors.border.soft};
 
-  @media (max-width: 850px) { [data-mobile-white] & { background: white; } }
-
   @media (max-width: 1023px) {
-    background: ${({ theme }) => theme.colors.surface.background};
+    background: var(--mobile-header-gradient);
     border-bottom: 0;
-    box-shadow: 0 3px 12px rgb(28 47 78 / 7%);
-    [data-overview] & { background: var(--white); }
+    summary:focus-visible { outline: 2px solid white; outline-offset: 2px; }
   }
 `;
 
@@ -33,6 +30,8 @@ export const HeaderInner = styled.div`
   @media (max-width: 1023px) {
     padding: calc(12px + env(safe-area-inset-top, 0px)) clamp(16px, 3vw, 24px) 12px;
     min-height: calc(76px + env(safe-area-inset-top, 0px));
+    padding-left: max(clamp(16px, 3vw, 24px), env(safe-area-inset-left));
+    padding-right: max(clamp(16px, 3vw, 24px), env(safe-area-inset-right));
   }
 `;
 
@@ -95,7 +94,16 @@ export const BellTrigger = styled.summary`
     background: #f2f4f7;
   }
 
-  @media (max-width: 1023px) { width: 44px; height: 44px; background: var(--surface-soft); }
+  @media (max-width: 1023px) {
+    width: 44px;
+    height: 44px;
+    color: white;
+    background: rgb(255 255 255 / 12%);
+    &:hover, details[open] > & {
+      color: white;
+      background: rgb(255 255 255 / 22%);
+    }
+  }
   @media (min-width: 1024px) {
     background: var(--surface-soft);
     &:hover, details[open] > & { color: var(--eclesia-primary); background: var(--eclesia-primary-soft); }
@@ -171,8 +179,8 @@ export const MobileIdentity = styled.span`
     gap: 12px;
     > span { min-width: 0; }
     small, strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    small { color: var(--text-muted); font-size: 11px; line-height: 16px; }
-    strong { color: var(--text-body); font-size: 14px; line-height: 22px; font-weight: 650; }
+    small { color: #e0e9fb; font-size: 11px; line-height: 16px; }
+    strong { color: white; font-size: 14px; line-height: 22px; font-weight: 650; }
   }
 `;
 
@@ -184,8 +192,9 @@ export const MobileAvatar = styled.span`
   height: 44px;
   border-radius: 50%;
   overflow: hidden;
-  background: var(--eclesia-primary-soft);
-  color: var(--eclesia-primary);
+  color: var(--eclesia-primary-hover);
+  background: #edf1fb;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 28%);
   font-size: 15px;
   font-weight: 650;
   img { width: 100%; height: 100%; object-fit: cover; }

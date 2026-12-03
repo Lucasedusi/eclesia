@@ -29,14 +29,12 @@ const stepIcons: Record<MemberFormStepId, LucideIcon> = {
 };
 
 type MemberFormProgressProps = {
-  showBackLink: boolean;
   steps: MemberFormStep[];
   currentStepIndex: number;
   onStepChange: (stepIndex: number) => void;
 };
 
 export function MemberFormProgress({
-  showBackLink,
   steps,
   currentStepIndex,
   onStepChange,
@@ -46,11 +44,9 @@ export function MemberFormProgress({
 
   return (
     <S.ProgressRoot className={styles.progress}>
-      {showBackLink && (
-        <Link className={styles.backLink} href="/membros" aria-label="Voltar para membros">
-          <ArrowLeft size={20} aria-hidden />
-        </Link>
-      )}
+      <Link className={styles.backLink} href="/membros" aria-label="Voltar para membros">
+        <ArrowLeft size={20} aria-hidden />
+      </Link>
       <S.ProgressSummary>
         <div>
           <S.ProgressLabel>

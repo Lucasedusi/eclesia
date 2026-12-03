@@ -1,3 +1,4 @@
+import { canAccessNavigationItem, mobileNavigation } from "@/constants/navigation";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ThemeProvider } from "styled-components";
@@ -69,6 +70,6 @@ it("exibe apenas a navegação autorizada quando o menu do sistema fica vazio", 
 
 it("oferece apenas os destinos móveis permitidos", () => {
   const authContext = { ...context, permissions: [PERMISSIONS.membersViewBasic, PERMISSIONS.documentsView] };
-  const bar = renderToStaticMarkup(createElement(MobileNavigation, { authContext, pathname: "/", navigate: vi.fn() }));
+  const bar = renderToStaticMarkup(createElement(MobileNavigation, { hrefs: mobileNavigation.filter(item => canAccessNavigationItem(authContext, item)).map(item => item.href), pathname: "/", navigate: vi.fn() }));
   expect(Array.from(bar.matchAll(/href="([^"]+)"/g), match => match[1])).toEqual(["/membros", "/perfil"]);
 });

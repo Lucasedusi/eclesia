@@ -3,7 +3,7 @@
 import { Suspense, use, useState } from "react";
 import { Select } from "./members.styles";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { MemberPanel } from "./member-details-dialog.styles";
 import { memberStatusOptions, memberTypeOptions } from "../constants/member-form-options";
 import type { MemberFilters, MemberListParams } from "../types/member.types";
 import styles from "./member-mobile.module.css";
@@ -44,14 +44,17 @@ export function getMemberFilterChips(params: FilterValues, filters: Catalog) {
   ];
 }
 
-function CatalogFields({ filters, draft, change }: {
-  filters: Catalog; draft: FilterValues; change: Apply;
+function CatalogFields({ options, draft, change }: {
+  options: MemberFilters | null | undefined; draft: FilterValues; change: Apply;
 }) {
-  const options = use(filters);
   return catalogFields.map(field => <Select key={field.key} label={field.label} value={draft[field.key]} disabled={!options} onChange={event => change({ [field.key]: event.target.value })}>
-      <option value="">{options ? field.all : "Opções indisponíveis"}</option>
+      <option value="">{options === undefined ? "Carregando…" : options ? field.all : "Opções indisponíveis"}</option>
       {options?.[field.catalog].map(item => <option value={item.value} key={item.value}>{item.label}</option>)}
   </Select>);
+}
+
+function LoadedCatalog({ filters, ...props }: { filters: Catalog; draft: FilterValues; change: Apply }) {
+  return <CatalogFields options={use(filters)} {...props} />;
 }
 
 export function MemberFilterSheet({ params, filters, onApply, onClose }: {
@@ -62,15 +65,16 @@ export function MemberFilterSheet({ params, filters, onApply, onClose }: {
     status: params.status, memberType: params.memberType, archived: params.archived, sort: params.sort, importBatchId: params.importBatchId,
   }));
   const change: Apply = changes => setDraft(current => ({ ...current, ...changes }));
-  return <Modal title="Filtros de membros" className={styles.sheet} onClose={onClose}
-    footer={<><Button variant="outline" onClick={() => setDraft({ ...cleared, pageSize: draft.pageSize })}>Limpar</Button>
-      <Button onClick={() => { onApply(draft); onClose(); }}>Aplicar filtros</Button></>}>
+  return <MemberPanel title="Filtros de membros" onClose={onClose}
+    footer={<div className={styles.applyFilters}><Button onClick={() => { onApply(draft); onClose(); }}>Aplicar filtros</Button></div>}>
     <div className={styles.fields}>
       <Select label="Situação" value={draft.status} onChange={e => change({ status: e.target.value })}>
         <option value="">Todas as situações</option>
         {memberStatusOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
       </Select>
-      <Suspense fallback={<p role="status">Carregando filtros…</p>}><CatalogFields filters={filters} draft={draft} change={change} /></Suspense>
+      <Suspense fallback={<CatalogFields options={undefined} draft={draft} change={change} />}>
+        <LoadedCatalog filters={filters} draft={draft} change={change} />
+      </Suspense>
       <Select label="Tipo de cadastro" value={draft.memberType} onChange={e => change({ memberType: e.target.value })}>
         <option value="">Todos os tipos</option>
         {memberTypeOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -84,6 +88,7 @@ export function MemberFilterSheet({ params, filters, onApply, onClose }: {
       <Select label="Ordenação" value={draft.sort} onChange={e => change({ sort: e.target.value as FilterValues["sort"] })}>
         {sortOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
       </Select>
+      <Button variant="outline" onClick={() => setDraft({ ...cleared, pageSize: draft.pageSize })}>Limpar</Button>
     </div>
-  </Modal>;
+  </MemberPanel>;
 }

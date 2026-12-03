@@ -131,6 +131,14 @@ beforeEach(() => {
   ]);
 });
 describe("member financial data", () => {
+  it("filters mobile cards to income before pagination and keeps cancelled income out of the KPI", async () => {
+    const calls = database();
+    const data = await loadMemberFinancialData(context, memberId, {}, { incomeOnly: true });
+    expect(calls.find(call => call.table === "financial_transactions")?.filters).toContainEqual(["transaction_type", "INCOME"]);
+    expect(data.items).toHaveLength(500);
+    expect(data.items.every(item => item.transactionType === "INCOME")).toBe(true);
+    expect(data.summary).toMatchObject({ incomeCents: 4990, cancelledCents: 10, expenseCents: 0 });
+  });
   it("limits contributor statements to confirmed income at the database before pagination", async () => {
     const calls = database();
     const result = await loadMemberFinancialData(

@@ -142,11 +142,16 @@ test("aplica a cor somente enquanto o Financeiro está aberto", async ({ page })
   await page.goto(`/financeiro?unidade=${headquartersId}&mes=2026-10`);
   const color = page.locator('head meta[name="theme-color"]');
   await expect(color).toHaveAttribute("content", "#0B3D32");
+  const header = page.locator(".finance-topbar");
+  await expect(header.getByLabel("Período", { exact: true })).toBeVisible();
+  await expect(header).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.getByLabel("Menu do perfil")).toHaveCount(0);
   const nav = page.getByRole("navigation", { name: "Navegação financeira mobile" });
   await nav.getByRole("button", { name: "Mais" }).tap();
   await nav.getByRole("link", { name: "Voltar ao sistema" }).tap();
   await expect(page).not.toHaveURL(/\/financeiro/);
-  await expect(color).toHaveAttribute("content", "#ffffff");
+  await expect(page.locator('head meta[name="theme-color"][media="(max-width: 1023px)"]')).toHaveAttribute("content", "#354B8E");
+  await expect(page.getByRole("banner").getByLabel("Menu do perfil")).toBeVisible();
   await page.goBack();
   await expect(nav).toBeVisible();
   await expect(color).toHaveAttribute("content", "#0B3D32");

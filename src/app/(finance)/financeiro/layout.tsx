@@ -1,9 +1,11 @@
+import { AppShell } from "@/components/layout/app-shell";
+import { AdministrativeSkeleton } from "@/components/ui/administrative-skeleton";
 import { logoutAction } from "@/modules/auth/actions/auth.actions";
 import { Button } from "@/components/ui/button";
 import { canManagePayables } from "@/modules/finance/utils/finance-payables";
 import { Suspense } from "react";
 import { isFinanceMobileRequest } from "@/modules/finance/utils/finance-mobile-request";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   requireFinanceContext,
   listFinanceUnits,
@@ -12,6 +14,9 @@ import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { FinanceShell } from "@/modules/finance/components/finance-shell";
 import { todayLocal } from "@/modules/finance/utils/finance-period";
 import { FinanceEntrySkeleton } from "@/modules/finance/components/finance-entry-skeleton";
+// BrowserTheme keeps the Finance color mounted during streamed transitions.
+export const viewport: Viewport = { themeColor: [] };
+
 export const metadata: Metadata = {
   title: "Financeiro | Eclesias",
   manifest: "/financeiro.webmanifest",
@@ -38,6 +43,9 @@ async function AuthenticatedFinance({
   const mobileDevice = await isFinanceMobileRequest();
   return (
     <FinanceShell
+      administrativeEntry={!financeOnly && <AppShell authContext={context.auth} mobileOnly>
+        <AdministrativeSkeleton screen="dashboard" />
+      </AppShell>}
       sessionControl={
         financeOnly && (
           <form action={logoutAction}>

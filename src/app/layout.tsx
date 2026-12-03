@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Rubik } from "next/font/google";
 import { APP_CONFIG } from "@/constants/app";
 import { AppProviders } from "@/providers/app-providers";
 import { WebVitals } from "@/components/observability/web-vitals";
 import { Suspense } from "react";
 import { BrowserTheme } from "@/components/layout/browser-theme";
+import { MobileTransitionProvider } from "@/components/navigation/mobile-transition";
 import "./globals.css";
 
 const appFont = Rubik({
@@ -12,6 +13,8 @@ const appFont = Rubik({
   display: "swap",
   variable: "--font-app",
 });
+
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export const metadata: Metadata = {
   title: APP_CONFIG.name,
@@ -27,9 +30,15 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body className={appFont.variable} suppressHydrationWarning>
-        <Suspense fallback={null}><BrowserTheme /></Suspense>
         <WebVitals />
-        <AppProviders>{children}</AppProviders>
+        <MobileTransitionProvider>
+          <AppProviders>
+            <Suspense fallback={children}>
+              <BrowserTheme />
+              {children}
+            </Suspense>
+          </AppProviders>
+        </MobileTransitionProvider>
       </body>
     </html>
   );

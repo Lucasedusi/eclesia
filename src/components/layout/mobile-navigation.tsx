@@ -1,17 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { canAccessNavigationItem, mobileNavigation } from "@/constants/navigation";
-import type { AuthContext } from "@/modules/auth/types/auth.types";
+import { mobileNavigation } from "@/constants/navigation";
 import styles from "./mobile-navigation.module.css";
 
-export function MobileNavigation({ authContext, pathname, navigate }: {
-  authContext: AuthContext;
+export function MobileNavigation({ hrefs, pathname, navigate }: {
+  hrefs: readonly string[];
   pathname: string;
   navigate: (href: string) => void;
 }) {
   return <nav aria-label="Navegação inferior" className={styles.bar}>
-    {mobileNavigation.filter(item => canAccessNavigationItem(authContext, item)).map(({ href, label, icon: Icon }) => {
+    {mobileNavigation.filter(item => hrefs.includes(item.href)).map(({ href, label, icon: Icon }) => {
       const active = pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
       return <Link key={href} href={href} aria-current={active ? "page" : undefined}
         onNavigate={event => {

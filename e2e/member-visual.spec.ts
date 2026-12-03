@@ -137,6 +137,7 @@ test.describe("ajustes de membros", () => {
     page,
   }, info) => {
     const dialog = await openMember(page);
+    await dialog.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
     const height = (await dialog.boundingBox())!.height;
     for (const field of [
       "Nacionalidade",
@@ -478,10 +479,11 @@ test.describe("ajustes de membros", () => {
     const rect = (await dialog.boundingBox())!;
     expect(rect.x).toBeGreaterThanOrEqual(0);
     expect(rect.y + rect.height).toBeLessThanOrEqual(844);
+    await dialog.getByRole("button", { name: "Seções da ficha" }).click();
     await dialog
       .getByRole("button", { name: "Financeiro", exact: true })
       .click();
-    await expect(dialog.getByText("Entradas", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("region", { name: "Resumo financeiro do membro" })).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -492,6 +494,26 @@ test.describe("ajustes de membros", () => {
       path: info.outputPath("financeiro-mobile.png"),
     });
   });
+  test("eventos e entradas usam cartões com datas locais e paginação no celular", async ({ page }) => {
+    test.skip(!fixture?.memberVisualEvent, "Requer os lançamentos e o evento fictícios de member-visual-local.");
+    await page.setViewportSize({ width: 320, height: 568 });
+    const dialog = await openMember(page);
+    const menu = dialog.getByRole("button", { name: "Seções da ficha" });
+    await menu.click();
+    await dialog.getByRole("button", { name: "Eventos", exact: true }).click();
+    const events = dialog.getByRole("list", { name: "Eventos do membro" });
+    await expect(events.locator("strong")).toHaveText("Encontro de teste da ficha");
+    await expect(events.locator("time")).toHaveText("01/11/2026");
+    await menu.click();
+    await dialog.getByRole("button", { name: "Financeiro", exact: true }).click();
+    const cards = dialog.getByRole("list", { name: "Entradas do membro" });
+    await expect(cards.getByRole("listitem")).toHaveCount(20);
+    await expect(cards.locator("time").first()).toHaveText("01/11/26");
+    await expect(dialog.getByRole("table")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Próxima" }).click();
+    await expect(cards.getByRole("listitem")).toHaveCount(5);
+  });
+
   test("campos administrativos seguem o padrão em organização, eventos e configurações", async ({
     page,
   }, info) => {
@@ -618,9 +640,19 @@ test("lista mobile abre a ficha e aplica ou descarta filtros no painel inferior"
   await expect(card.nth(1)).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath("membros-mobile.png"), animations: "disabled" });
   await expect(card.first().locator("strong")).toHaveCSS("font-size", "12px");
-  await card.first().click();
-  await expect(page.getByRole("dialog", { name: "Ficha do membro" })).toBeVisible();
-  await page.getByRole("button", { name: "Fechar modal" }).click();
+  await card.nth(12).evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const listPosition = await page.evaluate(() => scrollY);
+  await card.nth(12).click();
+  const details = page.getByRole("dialog", { name: "Ficha do membro", exact: true });
+  await expect(details).toHaveCSS("border-top-left-radius", "0px");
+  await expect.poll(() => details.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return [Math.round(rect.left), Math.round(rect.width), Math.round(rect.bottom)];
+  })).toEqual([0, 390, 844]);
+  await expect(details.getByRole("link", { name: "Editar cadastro" })).toBeVisible();
+  await details.getByRole("button", { name: "Fechar modal" }).click();
+  await expect(card.nth(12)).toBeFocused();
+  expect(Math.abs(await page.evaluate(() => scrollY) - listPosition)).toBeLessThanOrEqual(1);
   const open = page.getByRole("button", { name: "Abrir filtros de membros" });
   await expect(open).toHaveAttribute("data-active", "false");
   await open.click();
@@ -717,7 +749,15 @@ test("paginação e cadastro de membros funcionam em uma tela estreita", async (
   expect(arrow.x + arrow.width).toBeLessThanOrEqual(row.x + 1);
   expect(arrow.y + arrow.height / 2).toBeCloseTo(row.y + row.height / 2, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await expect(page.getByRole("button", { name: "Ir para o fim da etapa" })).toBeHidden();
+  const jump = page.getByRole("button", { name: "Ir para o fim da etapa" });
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  await jump.click();
+  await expect(jump).toBeHidden();
+  const next = page.getByRole("button", { name: "Próximo", exact: true });
+  await expect(next).toBeFocused();
+  const nav = await page.getByRole("navigation", { name: "Navegação inferior" }).boundingBox();
+  const action = await next.boundingBox();
+  expect(action!.y + action!.height).toBeLessThanOrEqual(nav!.y);
   const name = page.getByRole("textbox", { name: "Nome completo *", exact: true });
   await expect(name).toHaveCSS("background-color", "rgb(248, 249, 252)");
   await name.fill("Ana de Teste");
@@ -753,4 +793,75 @@ test("paginação e cadastro de membros funcionam em uma tela estreita", async (
   await expect(steps.getByRole("button").nth(1)).toHaveAttribute("aria-current", "step");
   await page.getByRole("button", { name: "Voltar", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Nome completo *", exact: true })).toHaveValue("Ana de Teste");
+  await steps.getByRole("button").nth(3).click();
+  const church = page.getByText("Igreja atual:", { exact: false }).filter({ has: page.locator("strong") }).last();
+  await expect(church).toHaveCSS("display", "grid");
+  const labelAndName = await church.evaluate(el => {
+    const label = document.createRange();
+    label.selectNodeContents(el.firstChild!);
+    return [label.getBoundingClientRect().bottom, el.querySelector("strong")!.getBoundingClientRect().top];
+  });
+  expect(labelAndName[1]).toBeGreaterThanOrEqual(labelAndName[0]);
 });
+
+for (const width of [320, 390]) {
+  test(`skeletons e ações da ficha acompanham as abas a ${width}px`, async ({ page }) => {
+    test.skip(!fixture?.memberVisualEvent || !process.env.E2E_STORAGE_STATE, "Requer os dados fictícios de member-visual-local.");
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/membros");
+    let gate = Promise.withResolvers<void>();
+    await page.route("**/membros*", async route => {
+      if (route.request().headers()["next-action"]) await gate.promise;
+      await route.continue();
+    });
+    const dialog = page.getByRole("dialog", { name: "Ficha do membro" });
+    const menu = dialog.getByRole("button", { name: "Seções da ficha" });
+    try {
+      await page.getByRole("button", { name: "Ver ficha de Ana de Teste", exact: true }).click();
+      const initial = dialog.getByRole("status", { name: "Carregando ficha do membro" });
+      await expect(initial.locator("dl").first().locator("dt")).toHaveCount(14);
+      const fields = await initial.locator("dl").first().boundingBox();
+      gate.resolve();
+      await expect(initial).toBeHidden();
+      const loadedFields = await dialog.locator("dl").first().boundingBox();
+      expect(Math.abs(fields!.y - loadedFields!.y)).toBeLessThan(2);
+      expect(Math.abs(fields!.height - loadedFields!.height)).toBeLessThan(2);
+      await dialog.locator("details summary").click();
+      const edit = dialog.getByRole("button", { name: "Editar Cargo", exact: true });
+      await expect(edit).toHaveText("");
+      await edit.click();
+      const editor = page.getByRole("dialog", { name: "Editar Cargo", exact: true });
+      await editor.getByRole("button", { name: "Fechar modal" }).click();
+
+      for (const [tab, label, list] of [
+        ["Histórico eclesiástico", "Carregando histórico eclesiástico", "ol"],
+        ["Eventos", "Carregando eventos do membro", "ul"],
+        ["Financeiro", "Carregando financeiro", "ul"],
+      ]) {
+        gate = Promise.withResolvers<void>();
+        await menu.click();
+        await dialog.getByRole("button", { name: tab, exact: true }).click();
+        const pending = dialog.getByRole("status", { name: label });
+        await expect(pending.locator(list + " > li")).toHaveCount(3);
+        const firstRow = await pending.locator(list + " > li").first().boundingBox();
+        gate.resolve();
+        await expect(pending).toBeHidden();
+        const loaded = await dialog.locator("[data-modal-body] " + list + " > li:visible").first().boundingBox();
+        expect(Math.abs(firstRow!.y - loaded!.y)).toBeLessThan(3);
+        expect(firstRow!.width).toBe(loaded!.width);
+      }
+
+      const start = dialog.getByRole("textbox", { name: "Data inicial" });
+      const end = dialog.getByRole("textbox", { name: "Data final" });
+      const apply = dialog.getByRole("button", { name: "Aplicar filtros" });
+      await expect(apply).toHaveText("");
+      const boxes = await Promise.all([start.boundingBox(), end.boundingBox(), apply.boundingBox()]);
+      expect(boxes.map(box => box!.y)).toEqual([boxes[0]!.y, boxes[0]!.y, boxes[0]!.y]);
+      expect(boxes[2]!.height).toEqual(boxes[0]!.height);
+      await start.fill("02/11/2026");
+      await end.fill("02/11/2026");
+      await apply.click();
+      await expect(dialog.getByText("Nenhuma entrada encontrada para o período.")).toBeVisible();
+    } finally { gate.resolve(); }
+  });
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberTabSkeleton } from "./member-tab-skeleton";
 import { ResultsSkeleton } from "@/components/ui/results-skeleton";
 import { DateField } from "@/components/form/pickers/date-field";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -9,6 +10,7 @@ import {
   CircleX,
   Download,
   Printer,
+  Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getMemberFinanceAction } from "../actions/member.actions";
@@ -22,10 +24,14 @@ import {
 import { formatDateOnly } from "../utils/member-formatters";
 import * as S from "./member-details.styles";
 import { MemberThermalStatementModal } from "./member-thermal-statement-modal";
+const shortDate = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "UTC" });
+
 export function MemberFinanceTab({
   memberId,
   canExport,
+  mobile,
 }: {
+  mobile: boolean;
   memberId: string;
   canExport: boolean;
 }) {
@@ -51,7 +57,7 @@ export function MemberFinanceTab({
     setLoading(true);
     setError("");
     try {
-      const result = await getMemberFinanceAction(memberId, page, next);
+      const result = await getMemberFinanceAction(memberId, page, next, mobile);
       if (id !== request.current) return;
       if (result.success) {
         setData(result.data);
@@ -74,7 +80,7 @@ export function MemberFinanceTab({
     let active = true;
     const counter = request;
     const id = ++counter.current;
-    getMemberFinanceAction(memberId, 1, {})
+    getMemberFinanceAction(memberId, 1, {}, mobile)
       .then((result) => {
         if (!active || id !== request.current) return;
         if (result.success) {
@@ -95,7 +101,7 @@ export function MemberFinanceTab({
       active = false;
       counter.current++;
     };
-  }, [memberId]);
+  }, [memberId, mobile]);
   function filter(event: FormEvent) {
     event.preventDefault();
     const parsed = memberFinanceFiltersSchema.safeParse(filters);
@@ -173,7 +179,7 @@ export function MemberFinanceTab({
             onChange={(value) => setFilters({ ...filters, dateTo: value })}
           />
         </S.FormField>
-        <S.FormField>
+        {!mobile && <S.FormField>
           <span>Categoria</span>
           <S.FinanceFilterSelect
             value={filters.categoryId}
@@ -189,10 +195,10 @@ export function MemberFinanceTab({
               </option>
             ))}
           </S.FinanceFilterSelect>
-        </S.FormField>
+        </S.FormField>}
         <S.FormActions>
-          <Button type="submit" disabled={loading || downloading}>
-            Aplicar filtros
+          <Button type="submit" aria-label="Aplicar filtros" title="Aplicar filtros" disabled={loading || downloading}>
+            {mobile ? <Search size={19} aria-hidden="true" /> : "Aplicar filtros"}
           </Button>
         </S.FormActions>
       </S.FinanceFilters>
@@ -212,16 +218,16 @@ export function MemberFinanceTab({
         </S.Error>
       )}
       {loading ? (
-        <ResultsSkeleton label="Carregando financeiro" columns={4} />
+        mobile ? <MemberTabSkeleton section="finance" /> : <ResultsSkeleton label="Carregando financeiro" columns={4} />
       ) : (
         data && (
           <>
             <S.TabHeader>
               <p>
-                {data.period} · {data.total} lançamento(s)
+                {data.period} · {data.total} {mobile ? (data.total === 1 ? "entrada" : "entradas") : "lançamento(s)"}
                 {data.category && ` · Categoria: ${data.category}`}
               </p>
-              {canExport && (
+              {!mobile && canExport && (
                 <S.ExportActions>
                   <Button
                     variant="outline"
@@ -279,7 +285,7 @@ export function MemberFinanceTab({
                     tone: "neutral",
                   },
                 ] as const
-              ).map(({ label, cents, icon: Icon, tone }) => (
+              ).filter(item => !mobile || item.label === "Entradas").map(({ label, cents, icon: Icon, tone }) => (
                 <S.FinanceSummaryCard key={label} $tone={tone}>
                   <span>
                     <Icon size={20} aria-hidden="true" />
@@ -292,7 +298,18 @@ export function MemberFinanceTab({
               ))}
             </S.FinanceSummary>
             {!data.items.length ? (
-              <S.Empty>Nenhum lançamento encontrado para o período.</S.Empty>
+              <S.Empty>{mobile ? "Nenhuma entrada encontrada para o período." : "Nenhum lançamento encontrado para o período."}</S.Empty>
+            ) : mobile ? (
+              <S.IncomeCards aria-label="Entradas do membro">
+                {data.items.map(item => (
+                  <li key={item.id}>
+                    <strong>{item.category}</strong>
+                    <strong className="amount">{formatMemberMoney(item.amount)}</strong>
+                    <span>{item.paymentMethod || "Não informado"}{item.status !== "CONFIRMED" && ` · ${financeStatusLabel(item.status)}`}</span>
+                    <time dateTime={item.transactionDate}>{shortDate.format(new Date(`${item.transactionDate}T12:00:00Z`))}</time>
+                  </li>
+                ))}
+              </S.IncomeCards>
             ) : (
               <S.SimpleTable>
                 <table>

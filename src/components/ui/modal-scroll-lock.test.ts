@@ -16,6 +16,9 @@ it.each(["ficha", "editor"])(
     vi.stubGlobal("document", { documentElement: root, body });
     vi.stubGlobal("window", {
       innerWidth: 1000,
+      location: { href: "http://localhost/membros" },
+      scrollY: 400,
+      scrollTo: vi.fn(),
       getComputedStyle: () => body.style,
     });
 
@@ -25,11 +28,14 @@ it.each(["ficha", "editor"])(
 
     const [closeFirst, closeLast] =
       firstToClose === "ficha" ? [closeDetails, closeEditor] : [closeEditor, closeDetails];
+    window.scrollY = 320;
     closeFirst();
+    expect(window.scrollTo).not.toHaveBeenCalled();
     expect(root.style.overflow).toBe("hidden");
     expect(body.style).toEqual({ overflow: "hidden", paddingRight: "26px" });
 
     closeLast();
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 400, behavior: "instant" });
     expect(root.style.overflow).toBe("auto");
     expect(body.style).toEqual({ overflow: "visible", paddingRight: "6px" });
   },

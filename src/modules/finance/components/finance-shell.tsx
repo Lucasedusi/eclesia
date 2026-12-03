@@ -40,6 +40,7 @@ import { FinanceContextBar } from "./finance-context-bar";
 import { FinanceTransactionPeriod } from "./finance-transaction-period";
 import { FinanceMobileNavigation } from "./finance-mobile-navigation";
 import { FinancePwaController } from "./finance-pwa-controller";
+import { useMobileTransition } from "@/components/navigation/mobile-transition";
 import { Workspace } from "./finance-shell.styles";
 const sidebarPreference = "eclesias:finance:sidebar-collapsed";
 function subscribeSidebar(callback: () => void) {
@@ -108,11 +109,14 @@ export function FinanceShell({
   context,
   children,
   sessionControl,
+  administrativeEntry,
 }: {
   context: FinanceShellDTO;
   children: React.ReactNode;
   sessionControl?: React.ReactNode;
+  administrativeEntry?: React.ReactNode;
 }) {
+  const mobile = useMobileTransition();
   const path = usePathname(),
     search = useSearchParams(),
     router = useRouter();
@@ -145,14 +149,20 @@ export function FinanceShell({
     [router],
   );
   const push = useCallback(
-    (url: string) => startTransition(() => {
+    (url: string) => {
       const destination = new URL(url, window.location.origin).pathname;
-      const menuPath = destination !== path && destination.startsWith("/financeiro") ? destination : null;
-      scrollTarget.current = menuPath;
-      selectPath(menuPath);
-      router.push(url, { scroll: false });
-    }),
-    [path, router, selectPath],
+      if (destination === "/" && mobile && window.matchMedia("(max-width: 760px)").matches) {
+        mobile.navigate(url, administrativeEntry);
+        return;
+      }
+      startTransition(() => {
+        const menuPath = destination !== path && destination.startsWith("/financeiro") ? destination : null;
+        scrollTarget.current = menuPath;
+        selectPath(menuPath);
+        router.push(url, { scroll: false });
+      });
+    },
+    [administrativeEntry, mobile, path, router, selectPath],
   );
   const unit =
     context.units.find((u) => u.id === search.get("unidade")) ??
@@ -231,6 +241,9 @@ export function FinanceShell({
       desktopOnly: true,
     },
   ];
+  if (administrativeEntry && mobile?.destination && !mobile.destination.startsWith("/financeiro")) {
+    return administrativeEntry;
+  }
   const screen = links.find((link) => link.show && link.path === activePath)?.label;
   return (
     <FinanceThemeProvider>

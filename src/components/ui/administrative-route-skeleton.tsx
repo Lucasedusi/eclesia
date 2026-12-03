@@ -24,6 +24,6 @@ const routes = new Map<string, AdministrativeScreen>([
 export function AdministrativeRouteSkeleton({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   if (pathname === "/perfil") return <ProfileSkeleton />;
-  const screen = routes.get(pathname);
+  const screen = /^\/membros\/[^/]+\/editar$/.test(pathname) ? "newMember" : routes.get(pathname);
   return screen ? <AdministrativeSkeleton screen={screen} /> : children;
 }

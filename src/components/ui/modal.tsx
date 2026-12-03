@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect, useId, useRef, useState } from "react";
+import { ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, LoaderCircle, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -67,7 +67,7 @@ export function Modal({
     busyRef.current = busy;
   }, [busy, onClose]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !portalRoot) return;
 
     const appShell = document.querySelector<HTMLElement>("[data-app-shell]");
@@ -85,7 +85,7 @@ export function Modal({
       const target = dialogRef.current?.querySelector<HTMLElement>(
         `[data-autofocus], ${FOCUSABLE_ELEMENTS}`,
       );
-      (target ?? dialogRef.current)?.focus();
+      (target ?? dialogRef.current)?.focus({ preventScroll: true });
     });
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -136,7 +136,7 @@ export function Modal({
       document.removeEventListener("keydown", handleKeyDown);
       releaseScroll();
 
-      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+      if (previouslyFocused?.isConnected) previouslyFocused.focus({ preventScroll: true });
     };
   }, [open, portalRoot]);
 
@@ -172,7 +172,7 @@ export function Modal({
           {headerActions}
         </S.Header>
 
-        {children && <S.Body onScroll={headerShadowOnScroll ? (event) => setBodyScrolled(event.currentTarget.scrollTop > 4) : undefined}>{children}</S.Body>}
+        {children && <S.Body data-modal-body onScroll={headerShadowOnScroll ? (event) => setBodyScrolled(event.currentTarget.scrollTop > 4) : undefined}>{children}</S.Body>}
         {footer && <S.Footer>{footer}</S.Footer>}
       </S.Dialog>
     </S.Overlay>,

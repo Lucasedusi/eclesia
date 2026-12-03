@@ -2,11 +2,11 @@
 
 import { useEffect, type RefObject } from "react";
 
-export function useVisibleMemberField(ref: RefObject<HTMLFormElement | null>, enabled: boolean) {
+export function useVisibleMemberField(ref: RefObject<HTMLFormElement | null>) {
   useEffect(() => {
     const form = ref.current;
-    const page = form?.closest<HTMLElement>("[data-member-create]");
-    if (!enabled || !form || !page) return;
+    const page = form?.closest<HTMLElement>("[data-member-form]");
+    if (!form || !page) return;
     const viewport = window.visualViewport;
     const mobile = window.matchMedia("(max-width: 850px)");
     const header = page.closest("[data-app-shell]")?.querySelector("header");
@@ -52,5 +52,5 @@ export function useVisibleMemberField(ref: RefObject<HTMLFormElement | null>, en
       window.removeEventListener("resize", schedule);
       page.style.removeProperty("--keyboard-space");
     };
-  }, [ref, enabled]);
+  }, [ref]);
 }

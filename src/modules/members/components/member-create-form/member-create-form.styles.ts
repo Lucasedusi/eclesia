@@ -332,6 +332,10 @@ export const InfoBox = styled.div`
 `;
 
 export const ChurchContextBox = styled(InfoBox)`
+  @media (max-width: 850px) {
+    span { display: grid; gap: 2px; min-width: 0; }
+    strong { font-size: 14px; overflow-wrap: anywhere; }
+  }
   font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px));
 `;
 

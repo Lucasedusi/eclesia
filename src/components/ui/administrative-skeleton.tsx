@@ -131,7 +131,7 @@ function Settings() {
 
 export function DashboardBirthdaysSkeleton() {
   return <div className={`${styles.panel} ${styles.birthdays}`} aria-busy="true" aria-label="Carregando aniversariantes">
-    <Heading actions={1} /><Rows columns={4} rows={3} />
+    <Heading actions={1} /><div className={styles.birthdayRecords}><Rows columns={4} rows={3} /></div>
   </div>;
 }
 

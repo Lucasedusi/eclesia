@@ -4,17 +4,14 @@ import { MemberFinanceTab } from "./member-finance-tab";
 import { ChevronDown } from "lucide-react";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { MemberTabSkeleton } from "./member-tab-skeleton";
 import { ResultsSkeleton } from "@/components/ui/results-skeleton";
 import {
   ArrowRight,
-  BookOpen,
-  CalendarDays,
-  CreditCard,
   Download,
   Eye,
   File,
   FileText,
-  FolderOpen,
   Image as ImageIcon,
   Loader2,
   MessageCircle,
@@ -23,7 +20,6 @@ import {
   Plus,
   Trash2,
   Upload,
-  UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -74,13 +70,12 @@ import {
   receivedByLabels,
   whatsappUrl,
 } from "../utils/member-formatters";
-import * as M from "./members.styles";
+import { MemberDetailSections, type MemberDetailSection as Tab } from "./member-detail-sections";
 import * as S from "./member-details.styles";
 
 export { MemberSheetModal } from "./member-sheet-modal";
 export { MemberCredentialModal } from "./member-credential-modal";
 
-type Tab = "data" | "history" | "events" | "finance" | "documents";
 type Notice = {
   title: string;
   description: string;
@@ -105,6 +100,8 @@ function dateTime(value: string) {
     timeStyle: "short",
   }).format(new Date(value));
 }
+
+const eventDate = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" });
 
 function eventDateTime(value: string) {
   return new Intl.DateTimeFormat("pt-BR", {
@@ -136,15 +133,6 @@ function validateBrowserFile(file: File | null) {
     return "Formato não permitido. Envie PDF, JPG, PNG ou WebP.";
   }
   return null;
-}
-
-function initials(name: string) {
-  return name
-    .split(" ")
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
 }
 
 function Field({ label, value }: { label: string; value?: string | null }) {
@@ -201,6 +189,8 @@ function DocumentIcon({ document }: { document: MemberDocumentItem }) {
 }
 
 type Props = {
+  mobile: boolean;
+  menuHost: HTMLElement | null;
   initial: MemberCoreDetails;
   busy: boolean;
   setBusy: (value: boolean) => void;
@@ -212,7 +202,7 @@ type Props = {
 };
 
 export function MemberDetailsContent({
-  initial, busy, setBusy,
+  initial, busy, setBusy, menuHost, mobile,
   memberId,
   capabilities,
   filters,
@@ -221,7 +211,8 @@ export function MemberDetailsContent({
 }: Props) {
   const [supabase] = useState(() => createClient());
   const [details, setDetails] = useState(initial);
-  const [tab, setTab] = useState<Tab>("data");
+  const [selectedTab, setTab] = useState<Tab>("data");
+  const tab = mobile && selectedTab === "documents" ? "data" : selectedTab;
   const [history, setHistory] =
     useState<PaginatedTab<MemberHistoryItem> | null>(null);
 
@@ -684,66 +675,13 @@ export function MemberDetailsContent({
   );
   return (
     <>
-      <S.HeaderCard>
-        <S.Identity>
-          <span>{initials(details.fullName)}</span>
-          <div>
-            <h3>{details.fullName}</h3>
-            <p>
-              {details.memberCode || "Sem código"} ·{" "}
-              {details.congregationName}
-              {details.regionName ? ` · ${details.regionName}` : ""}
-            </p>
-          </div>
-        </S.Identity>
-        <M.Status $status={details.memberStatus}>
-          {memberStatusLabels[details.memberStatus]}
-        </M.Status>
-      </S.HeaderCard>
-      <S.Tabs aria-label="Seções da ficha">
-        <S.Tab
-          $active={tab === "data"}
-          onClick={() => void chooseTab("data")}
-        >
-          <UserRound /> Dados de cadastro
-        </S.Tab>
-        {capabilities.viewHistory && (
-          <S.Tab
-            $active={tab === "history"}
-            onClick={() => void chooseTab("history")}
-          >
-            <BookOpen /> Histórico eclesiástico
-          </S.Tab>
-        )}
-        {capabilities.viewEvents && (
-          <S.Tab
-            $active={tab === "events"}
-            onClick={() => void chooseTab("events")}
-          >
-            <CalendarDays /> Eventos
-          </S.Tab>
-        )}
-        {capabilities.viewFinance && (
-          <S.Tab
-            $active={tab === "finance"}
-            onClick={() => void chooseTab("finance")}
-          >
-            <CreditCard /> Financeiro
-          </S.Tab>
-        )}
-        {capabilities.viewDocuments && (
-          <S.Tab
-            $active={tab === "documents"}
-            onClick={() => void chooseTab("documents")}
-          >
-            <FolderOpen /> Documentos
-          </S.Tab>
-        )}
-      </S.Tabs>
+      <MemberDetailSections active={tab} capabilities={capabilities} host={menuHost} onSelect={chooseTab} />
 
-      {tabLoading && (
+      {tabLoading && (mobile && (tab === "events" || tab === "history") ? (
+        <MemberTabSkeleton section={tab} />
+      ) : (
         <ResultsSkeleton label="Carregando seção da ficha" columns={tab === "documents" ? 2 : 3} />
-      )}
+      ))}
 
       {!tabLoading && tab === "data" && (
         <S.Section>
@@ -816,13 +754,14 @@ export function MemberDetailsContent({
               </p>
             </div>
             {capabilities.manageRoles && (
-              <Button
+              <S.EditRoleButton
                 size="sm"
                 variant="secondary"
+                aria-label="Editar Cargo" title="Editar Cargo"
                 onClick={openRoleEditor}
               >
-                <Pencil size={14} /> Editar Cargo
-              </Button>
+                <Pencil size={mobile ? 18 : 14} aria-hidden="true" />{!mobile && " Editar Cargo"}
+              </S.EditRoleButton>
             )}
           </S.TabHeader>
           {!details.roles.length ? (
@@ -908,12 +847,12 @@ export function MemberDetailsContent({
 
       {!tabLoading && tab === "history" && (
         <S.Section>
-          <S.TabHeader>
+          <S.HistoryHeader>
             <div>
               <h4>Linha do tempo</h4>
-              <p>{history?.total ?? 0} evento(s) visível(is).</p>
+              <p>{history?.total ?? 0} {history?.total === 1 ? "evento visível" : "eventos visíveis"}</p>
             </div>
-            {capabilities.createHistory && (
+            {!mobile && capabilities.createHistory && (
               <Button
                 size="sm"
                 variant="secondary"
@@ -922,8 +861,8 @@ export function MemberDetailsContent({
                 <Plus size={14} /> Adicionar evento
               </Button>
             )}
-          </S.TabHeader>
-          {showHistoryForm && (
+          </S.HistoryHeader>
+          {!mobile && showHistoryForm && (
             <S.UploadForm onSubmit={addHistory}>
               <S.FormField>
                 <span>Título *</span>
@@ -980,7 +919,7 @@ export function MemberDetailsContent({
         </S.Section>
       )}
 
-      {financeVisited && <div hidden={tab !== "finance"}><MemberFinanceTab memberId={memberId} canExport={capabilities.exportSheet} /></div>}
+      {financeVisited && <div hidden={tab !== "finance"}><MemberFinanceTab key={mobile ? "mobile" : "desktop"} mobile={mobile} memberId={memberId} canExport={capabilities.exportSheet} /></div>}
 
       {!tabLoading && tab === "events" && (
         <S.Section>
@@ -990,7 +929,14 @@ export function MemberDetailsContent({
             </S.Empty>
           ) : (
             <>
-              <S.SimpleTable>
+              {mobile ? (
+                <S.MemberCards aria-label="Eventos do membro">
+                  {events.items.map(item => <li key={item.id}>
+                    <strong>{item.name}</strong>
+                    <time dateTime={item.startsAt}>{eventDate.format(new Date(item.startsAt))}</time>
+                  </li>)}
+                </S.MemberCards>
+              ) : <S.SimpleTable>
                 <table>
                   <thead>
                     <tr>
@@ -1009,7 +955,7 @@ export function MemberDetailsContent({
                     ))}
                   </tbody>
                 </table>
-              </S.SimpleTable>
+              </S.SimpleTable>}
               {events.pageCount > 1 && (
                 <S.Pager>
                   <Button

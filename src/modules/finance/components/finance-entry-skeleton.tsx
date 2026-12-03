@@ -10,13 +10,13 @@ function EntryContent() {
   return <FinanceSkeleton screen={segment === null ? "Visão geral" : undefined} />;
 }
 
-export function FinanceEntrySkeleton() {
+export function FinanceEntrySkeleton({ screen }: { screen?: "Visão geral" } = {}) {
   return (
     <div className={styles.entry} data-finance-entry>
       <div className={styles.entrySidebar} aria-hidden="true"><i /><i /><i /><i /></div>
       <div className={styles.entryHeader} aria-hidden="true"><i /><i /></div>
       <div className={styles.entryContent}>
-        <Suspense fallback={<FinanceSkeleton />}><EntryContent /></Suspense>
+        {screen ? <FinanceSkeleton screen={screen} /> : <Suspense fallback={<FinanceSkeleton />}><EntryContent /></Suspense>}
       </div>
       <div className={styles.entryFooter} aria-hidden="true"><i /><i /><i /><i /></div>
     </div>

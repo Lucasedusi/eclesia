@@ -155,7 +155,7 @@ export const NavItem = styled(Link)<{ $active: boolean; $collapsed: boolean }>`
   background: ${({ $active, theme }) =>
     $active ? theme.colors.sidebar.hoverBackground : "transparent"};
   font-size: calc(15px + var(--eclesia-font-size-adjustment, 0px));
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1;
   text-decoration: none;
   transition:
@@ -205,7 +205,7 @@ export const Tooltip = styled.span`
   background: ${({ theme }) => theme.colors.sidebar.background};
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
   font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px));
-  font-weight: 600;
+  font-weight: inherit;
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;

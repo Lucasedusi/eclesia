@@ -1,58 +1,89 @@
 "use client";
 
-import { Activity, useEffect, useState } from "react";
+import { Activity, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { FileText, IdCard, Pencil, UserRound } from "lucide-react";
+import { Ellipsis, FileText, IdCard, Pencil, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { MemberDataSkeleton } from "./member-data-skeleton";
+import { MemberDetailIdentity } from "./member-detail-identity";
 import { getMemberDetailsAction } from "../actions/member.actions";
-import type { MemberCapabilities, MemberFilters } from "../types/member.types";
-import { DetailsModal, FooterActions } from "./member-details-dialog.styles";
+import type { MemberCapabilities, MemberFilters, MemberListItem } from "../types/member.types";
+import { MemberPanel, FooterActions } from "./member-details-dialog.styles";
 
-export function prepareMemberDetails(memberId: string) {
-  const ready = Promise.all([getMemberDetailsAction(memberId), import("./member-details-modal")])
-    .then(([result, module]) => result.success
-      ? { success: true as const, details: result.data, views: module }
+function loadMemberDetails(memberId: string, filters: Promise<MemberFilters | null>) {
+  return Promise.all([getMemberDetailsAction(memberId), import("./member-details-modal"), filters])
+    .then(([result, module, options]) => result.success
+      ? { success: true as const, details: result.data, views: module, filters: options ?? { regions: [], congregations: [], roles: [] } }
       : { success: false as const, message: result.message })
     .catch(() => ({ success: false as const, message: "Não foi possível carregar a ficha. Tente novamente." }));
-  return { memberId, ready };
 }
 
-type Selection = ReturnType<typeof prepareMemberDetails>;
+const mobileQuery = "(max-width: 850px)";
+function subscribeViewport(notify: () => void) {
+  const media = window.matchMedia(mobileQuery);
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
+const isMobile = () => window.matchMedia(mobileQuery).matches;
+const serverViewport = () => false;
 
-export function MemberDetailsModal({ selection, capabilities, filters, onClose, onChanged }: {
-  selection: Selection; capabilities: MemberCapabilities; filters: MemberFilters; onClose: () => void; onChanged: () => void;
+export function MemberDetailsModal({ member, filters, capabilities, onClose, onChanged }: {
+  member: MemberListItem; filters: Promise<MemberFilters | null>; capabilities: MemberCapabilities; onClose: () => void; onChanged: () => void;
 }) {
-  const [result, setResult] = useState<Awaited<Selection["ready"]> | null>(null);
+  const mobile = useSyncExternalStore(subscribeViewport, isMobile, serverViewport);
+  const memberId = member.id;
+  const [result, setResult] = useState<Awaited<ReturnType<typeof loadMemberDetails>> | null>(null);
+  const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [credential, setCredential] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void selection.ready.then(value => { if (active) setResult(value); });
-    return () => { active = false; };
-  }, [selection]);
+    let task: number | undefined;
+    // Give the shell a paint before the server action and detail bundle compete for the main thread.
+    const frame = requestAnimationFrame(() => {
+      task = window.setTimeout(() => {
+        void loadMemberDetails(memberId, filters).then(value => { if (active) setResult(value); });
+      }, 0);
+    });
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+      window.clearTimeout(task);
+    };
+  }, [memberId, filters]);
 
-  const { memberId } = selection;
-  const exportSheet = result?.success && capabilities.exportSheet && !result.details.archived;
-  const footer = result?.success && (exportSheet || capabilities.issueCredential || capabilities.update) && (
+  const exportSheet = !mobile && result?.success && capabilities.exportSheet && !result.details.archived;
+  const hasSections = capabilities.viewHistory || capabilities.viewEvents || capabilities.viewFinance;
+  const issueCredential = !mobile && result?.success && capabilities.issueCredential;
+  const edit = capabilities.update && (result?.success || (mobile && !result));
+  const footer = (exportSheet || issueCredential || edit) && (
     <FooterActions>
       {exportSheet && <Button variant="secondary" onClick={() => setSheet(true)}><FileText size={16} /> Baixar ficha em PDF</Button>}
-      {capabilities.issueCredential && <Button variant="secondary" onClick={() => setCredential(true)}><IdCard size={16} /> Gerar credencial</Button>}
-      {capabilities.update && <Link href={`/membros/${memberId}/editar`} className="app-button-primary"><Pencil size={16} /> Editar cadastro</Link>}
+      {issueCredential && <Button variant="secondary" onClick={() => setCredential(true)}><IdCard size={16} /> Gerar credencial</Button>}
+      {edit && <Link href={`/membros/${memberId}/editar`} className="app-button-primary"><Pencil size={16} /> Editar cadastro</Link>}
     </FooterActions>
   );
 
   return <>
     <Activity mode={sheet || credential ? "hidden" : "visible"}>
-      <DetailsModal title="Ficha do membro" description="Consulta cadastral, eclesiástica, de eventos, financeira e documental."
-        icon={<UserRound />} size="xl" onClose={onClose} busy={busy} footer={footer}>
-        {!result ? <PageSkeleton variant="details" label="Carregando ficha do membro" /> : result.success
-          ? <result.views.MemberDetailsContent initial={result.details} memberId={memberId} capabilities={capabilities} filters={filters}
+      <MemberPanel title="Ficha do membro" description={mobile ? undefined : "Consulta cadastral, eclesiástica, de eventos, financeira e documental."}
+        icon={mobile ? undefined : <UserRound />}
+        headerActions={mobile && <div className="member-section-menu" ref={setMenuHost}>
+          {hasSections && !result?.success && <button type="button" disabled aria-label="Seções da ficha"><Ellipsis size={20} /></button>}
+        </div>}
+        size="xl" onClose={onClose} busy={busy} footer={footer}>
+        {(mobile || result?.success) && <MemberDetailIdentity member={result?.success ? result.details : member} />}
+        {!result && (mobile
+          ? <MemberDataSkeleton />
+          : <PageSkeleton variant="details" label="Carregando ficha do membro" />)}
+        {result && (result.success
+          ? <result.views.MemberDetailsContent mobile={mobile} menuHost={menuHost} initial={result.details} memberId={memberId} capabilities={capabilities} filters={result.filters}
               busy={busy} setBusy={setBusy} onClose={onClose} onChanged={onChanged} />
-          : <p role="alert">{result.message}</p>}
-      </DetailsModal>
+          : <p role="alert">{result.message}</p>)}
+      </MemberPanel>
     </Activity>
     {sheet && result?.success && <result.views.MemberSheetModal memberId={memberId} memberName={result.details.fullName}
       canHistory={capabilities.viewHistory} canEvents={capabilities.viewEvents} onClose={() => setSheet(false)} />}

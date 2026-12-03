@@ -52,10 +52,11 @@ export async function getMemberHistoryAction(memberId: string, page = 1) {
   }
 }
 
-export async function getMemberFinanceAction(memberId: string, page = 1, filters: unknown = {}) {
+export async function getMemberFinanceAction(memberId: string, page = 1, filters: unknown = {}, incomeOnly = false) {
   const context = await requireAccessContext(PERMISSIONS.financeView);
   try {
-    return { success: true as const, data: await getMemberFinance(context, memberId, page, filters) };
+    if (typeof incomeOnly !== "boolean") return { success: false as const, message: "Filtro de lançamentos inválido." };
+    return { success: true as const, data: await getMemberFinance(context, memberId, page, filters, incomeOnly) };
   } catch (error) {
     return { success: false as const, message: error instanceof Error && error.message === "TOO_LARGE" ? "Selecione um período menor ou uma categoria para consultar até 10.000 lançamentos." : "Não foi possível carregar os lançamentos financeiros. Revise os filtros e tente novamente." };
   }

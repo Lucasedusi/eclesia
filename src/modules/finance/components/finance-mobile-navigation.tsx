@@ -70,6 +70,7 @@ export function FinanceMobileNavigation({
         <FinancePwaInstall />
         {!financeOnly && <Link
           href="/"
+          prefetch={moreOpen}
           onNavigate={(event) => {
             event.preventDefault();
             setMoreOpen(false);

@@ -17,6 +17,7 @@ if (
   [
     ...ids.churches,
     ...ids.members,
+    ...(ids.memberVisualEvent ? [ids.memberVisualEvent] : []),
     ...Object.values(ids.financeCategories ?? {}),
   ].some((id) => !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))
 )
@@ -63,6 +64,7 @@ if (process.argv[2] === "setup") {
   );
   if (old.error?.code !== "PGRST201")
     throw new Error("Expected ambiguous category relationship");
+  ids.memberVisualEvent = randomUUID();
   ids.financeCategories = {
     mission: randomUUID(),
     other: randomUUID(),
@@ -72,6 +74,10 @@ if (process.argv[2] === "setup") {
     mode: 0o600,
   });
   sql(`begin;
+ insert into public.events(id,church_id,name,starts_at,status,registration_status) values
+ ('${ids.memberVisualEvent}','${ids.churches[0]}','Encontro de teste da ficha','2026-11-02T01:30:00Z','PUBLISHED','OPEN');
+ insert into public.event_registrations(church_id,event_id,member_id,participant_name,participant_gender,congregation_id,participant_phone,payment_status,preferred_payment_method)
+ values ('${ids.churches[0]}','${ids.memberVisualEvent}','${ids.members[0]}','Participante fictícia','FEMALE','${ids.congregations[0]}','11999990000','NOT_REQUIRED','NOT_APPLICABLE');
  update public.members set member_type='CONGREGATED' where id='${ids.members[30]}';
  update public.members set member_status='INACTIVE' where id='${ids.members[31]}';
  insert into public.member_history(church_id,member_id,congregation_id,history_type,title,description,old_value,new_value,metadata,event_date) values
@@ -99,6 +105,10 @@ if (process.argv[2] === "setup") {
     "Local finance and history fixtures created (24 confirmed, one cancelled).",
   );
 } else if (process.argv[2] === "cleanup") {
+  if (ids.memberVisualEvent) {
+    sql(`begin; delete from public.event_registrations where church_id='${ids.churches[0]}' and event_id='${ids.memberVisualEvent}';
+      delete from public.events where church_id='${ids.churches[0]}' and id='${ids.memberVisualEvent}'; commit;`);
+  }
   sql(
     `begin;delete from public.financial_transactions where church_id='${ids.churches[0]}';delete from public.financial_categories where church_id in ('${ids.churches[0]}','${ids.churches[1]}') and name in ('Categoria fictícia do membro','Ofertas missionárias','Categoria de outra igreja');commit;`,
   );

@@ -76,7 +76,7 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
   const [cpfMessage, setCpfMessage] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  useVisibleMemberField(formRef, mode === "create");
+  useVisibleMemberField(formRef);
   const cepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cepRequest = useRef<AbortController | null>(null);
   const cpfTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -325,7 +325,6 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
     <>
       <S.FormLayout>
         <MemberFormProgress
-          showBackLink={mode === "create"}
           steps={memberFormSteps}
           currentStepIndex={stepIndex}
           onStepChange={goToStep}
@@ -410,7 +409,7 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
 
             {currentStep.id === "bond" && (
               <S.FieldsGrid>
-                <S.FieldFull><S.ChurchContextBox><Info />Igreja atual: <strong>{options.churchName}</strong>.</S.ChurchContextBox></S.FieldFull>
+                <S.FieldFull><S.ChurchContextBox><Info aria-hidden="true" /><span>Igreja atual: <strong>{options.churchName}</strong></span></S.ChurchContextBox></S.FieldFull>
                 {select("congregation_id", "Congregação *", options.congregations)}
                 {select("member_type", "Tipo de cadastro *", memberTypeOptions.filter((item) => ["MEMBER", "CHILD"].includes(item.value) || (mode === "edit" && item.value === initialData?.member_type)))}
                 {options.canManageRoles && mode === "create" && select("main_role_id", "Cargo", options.roles, "Sem Cargo")}

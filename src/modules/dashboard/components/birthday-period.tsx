@@ -2,6 +2,7 @@
 
 import { PickerSelect } from "@/components/form/pickers/picker-select";
 import { Cake } from "lucide-react";
+import skeletonStyles from "@/components/ui/administrative-skeleton.module.css";
 import { ResultsSkeleton } from "@/components/ui/results-skeleton";
 import { type ReactNode, useOptimistic, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -27,6 +28,6 @@ export function BirthdayPeriod({ period, label, columns, children }: { period: D
         <option value="today">Dia</option><option value="week">Semana</option><option value="month">Mês</option>
       </PickerSelect>
     </div>
-    {pending ? <ResultsSkeleton label="Carregando aniversariantes" columns={columns} /> : children}
+    {pending ? <div className={skeletonStyles.birthdayRecords}><ResultsSkeleton label="Carregando aniversariantes" columns={columns} rows={3} /></div> : children}
   </section>;
 }

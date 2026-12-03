@@ -55,7 +55,11 @@
   .page .footer > div > button { min-height: 46px; }
   .page .footer button[data-step-action] { flex: 1; }
   .page .footer button[aria-label="Voltar"] { flex: 0 0 18%; min-width: 44px; padding: 0; }
-  .page .footer > button { display: none; }
+  .page .footer { scroll-margin-bottom: calc(var(--mobile-nav-height) + 12px); }
+  .page .footer > button {
+    bottom: calc(max(var(--mobile-nav-height), var(--keyboard-space, 0px)) + 12px);
+    z-index: 25;
+  }
 }
 
 @media (max-width: 360px) {

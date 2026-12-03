@@ -93,20 +93,31 @@
 }
 @media (max-width: 1023px) {
   .dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .dashboardHeading, .birthdays { display: none; }
-  .kpi, .ranking { box-shadow: var(--dashboard-shadow); }
+  .dashboardHeading, .birthdays .tableHeading { display: none; }
+  .panel.birthdays { gap: 18px; padding: 18px; margin-bottom: 32px; }
+  .birthdays .actions .control { width: 5.5rem; height: 36px; }
+  .birthdayRecords :global(.app-results-skeleton) { gap: 10px; }
+  .birthdayRecords :global(.app-results-skeleton) > div {
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center;
+    gap: 10px; min-height: 74px; padding: 14px 12px; border: 1px solid #e1e7ef; border-radius: 12px; background: white;
+  }
+  .birthdayRecords :global(.app-results-skeleton) > div > span:first-child { width: 40px; height: 40px; border-radius: 50%; }
+  .birthdayRecords :global(.app-results-skeleton) > div > span:nth-child(3) { width: 36px; height: 36px; border-radius: 50%; }
+  .birthdayRecords :global(.app-results-skeleton) > div > span:nth-child(n+4) { display: none; }
+  .ranking, .birthdays { box-shadow: var(--dashboard-congregations-shadow); }
   .kpi { padding: 36px; }
   .kpi[data-card="members"] {
     grid-column: 1 / -1;
     grid-template-rows: 18px 1fr auto;
     row-gap: 4px;
     height: 200px;
-    background: var(--dashboard-members-gradient);
+    background: var(--eclesia-primary-soft);
+    box-shadow: none;
   }
-  .kpi[data-card="members"] :global(.app-skeleton-block) { background-color: rgb(255 255 255 / 28%); }
+  .kpi[data-card="members"] :global(.app-skeleton-block) { background-color: #ced8ea; }
   .kpi[data-card="members"] .icon { grid-area: 1 / 2 / 3; width: 42px; height: 42px; border-radius: 12px; }
   .kpi[data-card="members"] .number { grid-area: 2 / 1; height: 40px; }
-  .kpi[data-card="members"] .footerMark { border-top: 1px solid rgb(255 255 255 / 22%); padding-top: 10px; }
+  .kpi[data-card="members"] .footerMark { border-top: 1px solid var(--border); padding-top: 10px; }
   .kpi:not([data-card="members"]) { height: auto; min-height: 136px; padding: 36px; }
   .mobileRankingTabs { display: block; grid-column: 1 / -1; margin-top: 16px; }
   .mobileRankingTabs .tabs { width: 100%; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMobileTransition } from "@/components/navigation/mobile-transition";
 import { ResultsSkeleton } from "@/components/ui/results-skeleton";
 
 import { DateField } from "@/components/form/pickers/date-field";
@@ -65,7 +66,7 @@ import {
   memberStatusLabels,
 } from "../utils/member-formatters";
 import { MemberIdentity, MemberSearchField } from "./member-list-fields";
-import { MemberDetailsModal, prepareMemberDetails } from "./member-details-dialog";
+import { MemberDetailsModal } from "./member-details-dialog";
 import styles from "./member-mobile.module.css";
 import { getMemberFilterChips, MemberFilterSheet } from "./member-mobile-filters";
 import * as S from "./members.styles";
@@ -106,10 +107,6 @@ function MemberFilterSelect(props: FilterSelectProps) {
   return <Suspense fallback={<S.Select aria-label={props["aria-label"]} disabled><option>Carregando opções…</option></S.Select>}>
     <MemberFilterOptions {...props} />
   </Suspense>;
-}
-
-function DetailsWithFilters({ filters, ...props }: Omit<ComponentProps<typeof MemberDetailsModal>, "filters"> & { filters: Props["filters"] }) {
-  return <MemberDetailsModal {...props} filters={use(filters) ?? { regions: [], congregations: [], roles: [] }} />;
 }
 
 export function MemberStatsCards({ stats }: { stats: MemberStats | null }) {
@@ -162,6 +159,7 @@ export function MemberManagement({
   filters,
   capabilities,
 }: Props) {
+  const mobile = useMobileTransition();
   const [requestedList, setRequestedList] = useState<MemberListData | null>(null);
   const list = requestedList ?? initial;
   const [params, setParams] = useState(initialParams);
@@ -175,7 +173,7 @@ export function MemberManagement({
     ),
   );
   const [pending, setPending] = useState(false);
-  const [selection, setSelection] = useState<ReturnType<typeof prepareMemberDetails> | null>(null);
+  const [selection, setSelection] = useState<MemberListItem | null>(null);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [menuMember, setMenuMember] = useState<MemberListItem | null>(null);
@@ -553,7 +551,7 @@ export function MemberManagement({
           ) : (
             <Suspense fallback={<ResultsSkeleton label="Carregando membros" columns={6} />}>
               <MemberRows rows={list.rows} capabilities={capabilities}
-                onDetails={(member) => setSelection(prepareMemberDetails(member.id))} onMenu={setMenuMember} />
+                onDetails={setSelection} onMenu={setMenuMember} />
             </Suspense>
           )}
 
@@ -597,7 +595,12 @@ export function MemberManagement({
         </S.Panel>
       </S.Module>
 
-      {capabilities.create && <Link href="/membros/novo" className={styles.createButton} aria-label="Novo membro">
+      {capabilities.create && <Link href="/membros/novo" className={styles.createButton} aria-label="Novo membro"
+        onNavigate={event => {
+          if (!mobile) return;
+          event.preventDefault();
+          mobile.navigate("/membros/novo");
+        }}>
         <Plus size={24} aria-hidden />
       </Link>}
       {filterSheetOpen && <MemberFilterSheet params={params} filters={filters} onClose={() => setFilterSheetOpen(false)}
@@ -605,16 +608,14 @@ export function MemberManagement({
       {reportOpen && <MemberReportModal params={params} capabilities={capabilities} onClose={() => setReportOpen(false)} />}
 
       {selection && (
-        <Suspense fallback={<ModalLoading title="Preparando ficha do membro" description="Carregando as opções da ficha." />}>
-          <DetailsWithFilters
-            key={selection.memberId}
-            selection={selection}
-            capabilities={capabilities}
-            filters={filters}
-            onClose={() => setSelection(null)}
-            onChanged={() => void refresh()}
-          />
-        </Suspense>
+        <MemberDetailsModal
+          key={selection.id}
+          member={selection}
+          filters={filters}
+          capabilities={capabilities}
+          onClose={() => setSelection(null)}
+          onChanged={() => void refresh()}
+        />
       )}
 
       {menuMember && (
