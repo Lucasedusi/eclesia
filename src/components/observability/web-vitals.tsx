@@ -1,5 +1,6 @@
 "use client";
 
+import { telemetryRoute } from "@/lib/performance/telemetry-route";
 import { useReportWebVitals } from "next/web-vitals";
 
 type ReportWebVitalsCallback = Parameters<typeof useReportWebVitals>[0];
@@ -22,7 +23,7 @@ const reportWebVitals: ReportWebVitalsCallback = (metric) => {
     delta: metric.delta,
     rating: metric.rating,
     navigationType: metric.navigationType,
-    route: pathname,
+    route: telemetryRoute(pathname),
     entryKind,
   });
 

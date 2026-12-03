@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { telemetryRoute } from "@/lib/performance/telemetry-route";
 import { updateSession } from "@/lib/supabase/proxy";
 import { getSafeRedirect } from "@/modules/auth/utils/safe-redirect";
 
@@ -51,13 +52,15 @@ function finalizeResponse(
   startedAt: number,
 ) {
   const isDigitalReceipt = pathname === "/comprovante" || pathname.startsWith("/comprovante/");
+  const sensitiveLink = isDigitalReceipt || pathname.startsWith("/convite/") || pathname === "/auth/callback";
   response.headers.set("X-Content-Type-Options", "nosniff");
   if (
     pathname === "/financeiro" ||
     pathname.startsWith("/financeiro/") ||
     pathname === "/api/finance" ||
     pathname.startsWith("/api/finance/") ||
-    isDigitalReceipt ||
+    sensitiveLink ||
+    pathname === "/redefinir-senha" ||
     pathname === "/login"
   ) {
     response.headers.set("Cache-Control", "private, no-store, max-age=0");
@@ -67,8 +70,8 @@ function finalizeResponse(
     response.headers.set("Cache-Control", "no-store");
     response.headers.set("Pragma", "no-cache");
   }
-  response.headers.set("Referrer-Policy", isDigitalReceipt ? "no-referrer" : "strict-origin-when-cross-origin");
-  if (isDigitalReceipt) response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
+  response.headers.set("Referrer-Policy", sensitiveLink ? "no-referrer" : "strict-origin-when-cross-origin");
+  if (sensitiveLink) response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
   response.headers.set(
     "Permissions-Policy",
     /^\/eventos\/[^/]+\/check-in(?:\/|$)/.test(pathname)
@@ -78,7 +81,7 @@ function finalizeResponse(
   const duration = performance.now() - startedAt;
   response.headers.set("Server-Timing", `proxy;dur=${duration.toFixed(1)}`);
   if (process.env.NODE_ENV === "development") {
-    console.info(`[performance] proxy ${isDigitalReceipt ? "/comprovante/[token]" : pathname}: ${duration.toFixed(1)}ms`);
+    console.info(`[performance] proxy ${telemetryRoute(pathname)}: ${duration.toFixed(1)}ms`);
   }
   return response;
 }
@@ -109,8 +112,7 @@ export async function proxy(request: NextRequest) {
 
   const isAuthEntry =
     pathname === "/login" ||
-    pathname === "/cadastro" ||
-    pathname === "/recuperar-senha";
+    pathname === "/cadastro";
 
   if (authenticated && isAuthEntry) {
     const requested = getSafeRedirect(request.nextUrl.searchParams.get("next"));

@@ -1,3 +1,4 @@
+import { telemetryRoute } from "@/lib/performance/telemetry-route";
 import { NextResponse } from "next/server";
 
 const ALLOWED_METRICS = new Set(["LCP", "INP", "CLS", "TTFB", "FCP", "FID"]);
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
     delta: typeof value.delta === "number" ? Number(value.delta.toFixed(3)) : undefined,
     rating: value.rating,
     navigationType: typeof value.navigationType === "string" ? value.navigationType : undefined,
-    route: value.route,
+    route: telemetryRoute(value.route),
     entryKind: value.entryKind,
   });
 

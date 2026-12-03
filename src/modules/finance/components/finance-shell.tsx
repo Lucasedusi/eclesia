@@ -21,6 +21,7 @@ import {
   Wallet,
   ReceiptText,
   ListChecks,
+  KeyRound,
   SlidersHorizontal,
   Landmark,
   BookOpenCheck,
@@ -300,6 +301,12 @@ export function FinanceShell({
                   <strong>Servir com transparência.</strong>
                 </p>
               </div>
+              {context.financeOnly && (
+                <Link href="/redefinir-senha" title="Alterar minha senha" aria-label="Alterar minha senha">
+                  <KeyRound size={16} />
+                  <span className="finance-nav-label">Alterar minha senha</span>
+                </Link>
+              )}
               {!context.financeOnly && <Link
                 title="Voltar ao sistema"
                 aria-label="Voltar ao sistema"

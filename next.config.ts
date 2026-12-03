@@ -5,7 +5,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
-  logging: { incomingRequests: { ignore: [/^\/comprovante(?:\/|$)/] } },
+  logging: {
+    // Auth actions receive passwords and invitation tokens in FormData.
+    serverFunctions: false,
+    incomingRequests: { ignore: [/^\/(?:comprovante|convite|auth\/callback)(?:[/?]|$)/] },
+  },
   compiler: {
     styledComponents: true,
   },

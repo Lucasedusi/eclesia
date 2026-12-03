@@ -206,7 +206,7 @@ export const resolveAccessContext = cache(async (): Promise<AccessResolution> =>
   rows = rows.filter(row => ACCESS_ROLES.includes(row.role) && ACCESS_SCOPES.includes(row.access_scope));
 
   if (rows.length === 0) {
-    const { count } = await supabase
+    const { count, error } = await supabase
       .from("church_invitations")
       .select("id", { count: "exact", head: true })
       .eq("email_normalized", identity.email.trim().toLowerCase())
@@ -216,6 +216,7 @@ export const resolveAccessContext = cache(async (): Promise<AccessResolution> =>
       .gt("expires_at", new Date().toISOString())
       .is("deleted_at", null);
 
+    if (error) return { status: "profile-unavailable" };
     if (count && count > 0) return { status: "pending-invite" };
 
     try {

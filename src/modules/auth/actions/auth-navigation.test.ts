@@ -4,6 +4,7 @@ import { loginAction, logoutAction, signUpAction, updatePasswordAction } from ".
 
 const mocks = vi.hoisted(() => ({
   signIn: vi.fn(),
+  getUser: vi.fn(),
   updateUser: vi.fn(),
   signOut: vi.fn(),
   deleteCookie: vi.fn(),
@@ -14,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { signInWithPassword: mocks.signIn, updateUser: mocks.updateUser, signOut: mocks.signOut } }),
+  createClient: async () => ({ auth: { getUser: mocks.getUser, signInWithPassword: mocks.signIn, updateUser: mocks.updateUser, signOut: mocks.signOut } }),
 }));
 vi.mock("../services/access-context.service", () => ({
   getAuthenticatedDestination: mocks.destination,
@@ -33,6 +34,8 @@ vi.mock("next/navigation", () => ({ redirect: mocks.redirect, RedirectType: { re
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.signIn.mockResolvedValue({ error: null });
+  mocks.getUser.mockResolvedValue({ data: { user: { id: "test-user" } }, error: null });
+  mocks.destination.mockResolvedValue("/");
   mocks.updateUser.mockResolvedValue({ error: null });
 });
 
@@ -61,12 +64,30 @@ it("mantém o formulário disponível se a autenticação falhar", async () => {
   expect(mocks.redirect).not.toHaveBeenCalled();
 });
 
-it("encerra a redefinição bem-sucedida no servidor", async () => {
+function passwordFields() {
   const form = new FormData();
   form.set("password", "Exemplo123");
   form.set("passwordConfirmation", "Exemplo123");
-  await expect(updatePasswordAction(INITIAL_ACTION_STATE, form)).rejects.toThrow("navigation");
-  expect(mocks.redirect).toHaveBeenCalledExactlyOnceWith("/", "replace");
+  return form;
+}
+
+it("confirma a alteração e permite ao contador voltar ao Financeiro", async () => {
+  mocks.destination.mockResolvedValue("/financeiro");
+  const state = await updatePasswordAction(INITIAL_ACTION_STATE, passwordFields());
+  expect(state).toMatchObject({ status: "success", redirectTo: "/financeiro" });
+});
+
+it("não tenta alterar a senha quando a sessão já terminou", async () => {
+  mocks.getUser.mockResolvedValue({ data: { user: null }, error: null });
+  const state = await updatePasswordAction(INITIAL_ACTION_STATE, passwordFields());
+  expect(mocks.updateUser).not.toHaveBeenCalled();
+  expect(state).toMatchObject({ status: "error", redirectTo: "/recuperar-senha" });
+});
+
+it("explica quando a senha escolhida já é a atual", async () => {
+  mocks.updateUser.mockResolvedValue({ error: { code: "same_password" } });
+  const state = await updatePasswordAction(INITIAL_ACTION_STATE, passwordFields());
+  expect(state.fieldErrors?.password?.[0]).toContain("diferente");
 });
 
 it("leva a primeira conta criada para o onboarding", async () => {

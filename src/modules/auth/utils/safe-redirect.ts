@@ -12,10 +12,12 @@ export function getSafeRedirect(
     !candidate.startsWith("/") ||
     candidate.startsWith("//") ||
     candidate.includes("\\") ||
-    candidate.includes("\0")
+    Array.from(candidate).some(char => char.charCodeAt(0) < 32)
   ) {
     return fallback;
   }
 
-  return candidate;
+  const url = new URL(candidate, "https://app.invalid");
+  if (url.pathname.startsWith("//")) return fallback;
+  return url.pathname + url.search + url.hash;
 }

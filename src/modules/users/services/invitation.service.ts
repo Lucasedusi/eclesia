@@ -24,11 +24,6 @@ type InvitationRow = {
   churches: ChurchRelation;
 };
 
-type ProfileRow = {
-  id: string;
-  status: "PENDING" | "ACTIVE" | "INACTIVE" | "BLOCKED";
-};
-
 export type InvitationDetails = {
   id: string;
   churchId: string;
@@ -42,11 +37,7 @@ export type InvitationDetails = {
 
 export type InvitationAccount =
   | { mode: "CREATE" }
-  | {
-      mode: "RECOVER_INVITATION";
-      userId: string;
-      userMetadata: Record<string, unknown>;
-    }
+  | { mode: "UNAVAILABLE" }
   | { mode: "SIGN_IN"; userId: string };
 
 function first<T>(value: T | T[] | null): T | null {
@@ -102,42 +93,15 @@ export async function resolveInvitationAccount(
   invitation: InvitationDetails,
 ): Promise<InvitationAccount> {
   const admin = createAdminClient();
-  const { data: profileData } = await admin
+  const { data: profile, error } = await admin
     .from("profiles")
     .select("id, status")
     .eq("email", invitation.email)
     .is("deleted_at", null)
     .maybeSingle();
 
-  const profile = profileData as ProfileRow | null;
-  if (!profile) return { mode: "CREATE" };
-
-  const [{ data: authData, error: authError }, { count: activeAccessCount }] =
-    await Promise.all([
-      admin.auth.admin.getUserById(profile.id),
-      admin
-        .from("user_church_access")
-        .select("id", { count: "exact", head: true })
-        .eq("profile_id", profile.id)
-        .eq("status", "ACTIVE")
-        .is("deleted_at", null),
-    ]);
-
-  if (authError || !authData.user) return { mode: "SIGN_IN", userId: profile.id };
-
-  const metadata = authData.user.user_metadata ?? {};
-  const unfinishedLegacyInvitation =
-    metadata.account_origin === "INVITATION" &&
-    !metadata.credentials_configured_at &&
-    (activeAccessCount ?? 0) === 0;
-
-  if (unfinishedLegacyInvitation) {
-    return {
-      mode: "RECOVER_INVITATION",
-      userId: profile.id,
-      userMetadata: metadata,
-    };
+  if (error || profile?.status === "BLOCKED" || profile?.status === "INACTIVE") {
+    return { mode: "UNAVAILABLE" };
   }
-
-  return { mode: "SIGN_IN", userId: profile.id };
+  return profile ? { mode: "SIGN_IN", userId: profile.id } : { mode: "CREATE" };
 }

@@ -1,8 +1,9 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { CHURCH_CONTEXT_COOKIE } from "@/modules/auth/services/access-context.service";
+import { CHURCH_CONTEXT_COOKIE, getAuthenticatedDestination } from "@/modules/auth/services/access-context.service";
 import type { ActionState } from "@/modules/auth/types/auth.types";
 import { onboardingSchema } from "../validations/onboarding.schema";
 
@@ -21,15 +22,10 @@ export async function completeOnboardingAction(
     };
   }
 
+  const destination = await getAuthenticatedDestination();
+  if (destination !== "/onboarding") redirect(destination);
+
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { status: "error", message: "Sua sessão expirou. Entre novamente." };
-  }
-
   const { data, error } = await supabase.rpc("complete_church_onboarding", {
     p_payload: parsed.data,
   });

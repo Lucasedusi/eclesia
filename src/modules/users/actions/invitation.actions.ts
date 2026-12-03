@@ -6,32 +6,16 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { CHURCH_CONTEXT_COOKIE } from "@/modules/auth/services/access-context.service";
+import { updatePasswordSchema } from "@/modules/auth/validations/auth.schemas";
 import type { ActionState } from "@/modules/auth/types/auth.types";
 import {
   getInvitationByToken,
   resolveInvitationAccount,
 } from "../services/invitation.service";
 
-const invitationActivationSchema = z
-  .object({
-    token: z
-      .string()
-      .trim()
-      .regex(/^[a-f0-9]{64}$/i, "Convite inválido."),
-    password: z.string().min(1, "Informe sua senha."),
-    passwordConfirmation: z.string(),
-  })
-  .refine((data) => data.password === data.passwordConfirmation, {
-    path: ["passwordConfirmation"],
-    message: "As senhas não coincidem.",
-  });
-
-const newInvitationPasswordSchema = z.object({
-  password: z
-    .string()
-    .min(8, "A senha deve ter no mínimo 8 caracteres.")
-    .regex(/[A-Za-zÀ-ÿ]/, "Inclua pelo menos uma letra.")
-    .regex(/[0-9]/, "Inclua pelo menos um número."),
+const invitationActivationSchema = z.object({
+  token: z.string().trim().regex(/^[a-f0-9]{64}$/i, "Convite inválido."),
+  password: z.string().min(1, "Informe sua senha."),
 });
 
 export async function acceptInvitationAction(
@@ -41,7 +25,6 @@ export async function acceptInvitationAction(
   const parsed = invitationActivationSchema.safeParse({
     token: formData.get("token"),
     password: formData.get("password"),
-    passwordConfirmation: formData.get("passwordConfirmation"),
   });
   if (!parsed.success) {
     return {
@@ -59,25 +42,24 @@ export async function acceptInvitationAction(
     };
   }
 
-  const admin = createAdminClient();
   const account = await resolveInvitationAccount(invitation);
-  if (account.mode !== "SIGN_IN") {
-    const strongPassword = newInvitationPasswordSchema.safeParse({
+  if (account.mode === "UNAVAILABLE") {
+    return { status: "error", message: "Não foi possível ativar o acesso. Procure o administrador da igreja." };
+  }
+
+  let userId: string;
+  if (account.mode === "CREATE") {
+    const strongPassword = updatePasswordSchema.safeParse({
       password: parsed.data.password,
+      passwordConfirmation: formData.get("passwordConfirmation"),
     });
     if (!strongPassword.success) {
       return {
-        status: "error",
-        message: "Crie uma senha segura para continuar.",
+        status: "error", message: "Confira sua nova senha e a confirmação.",
         fieldErrors: strongPassword.error.flatten().fieldErrors,
       };
     }
-  }
-  const configuredAt = new Date().toISOString();
-  let userId: string;
-  let createdNow = false;
-
-  if (account.mode === "CREATE") {
+    const admin = createAdminClient();
     const { data, error } = await admin.auth.admin.createUser({
       email: invitation.email,
       password: parsed.data.password,
@@ -85,7 +67,7 @@ export async function acceptInvitationAction(
       user_metadata: {
         full_name: invitation.invitedName,
         account_origin: "INVITATION",
-        credentials_configured_at: configuredAt,
+        credentials_configured_at: new Date().toISOString(),
       },
     });
 
@@ -93,27 +75,6 @@ export async function acceptInvitationAction(
       return {
         status: "error",
         message: "Não foi possível criar sua conta. Solicite um novo convite ao Administrador.",
-      };
-    }
-
-    userId = data.user.id;
-    createdNow = true;
-  } else if (account.mode === "RECOVER_INVITATION") {
-    const { data, error } = await admin.auth.admin.updateUserById(account.userId, {
-      password: parsed.data.password,
-      email_confirm: true,
-      user_metadata: {
-        ...account.userMetadata,
-        full_name: invitation.invitedName,
-        account_origin: "INVITATION",
-        credentials_configured_at: configuredAt,
-      },
-    });
-
-    if (error || !data.user) {
-      return {
-        status: "error",
-        message: "Não foi possível concluir a configuração desta conta.",
       };
     }
 
@@ -130,7 +91,6 @@ export async function acceptInvitationAction(
     });
 
   if (signInError || !signInData.user || signInData.user.id !== userId) {
-    if (createdNow) await admin.auth.admin.deleteUser(userId);
     return {
       status: "error",
       message:
@@ -146,7 +106,6 @@ export async function acceptInvitationAction(
 
   if (error) {
     await supabase.auth.signOut({ scope: "local" });
-    if (createdNow) await admin.auth.admin.deleteUser(userId);
 
     const belongsToAnotherEmail = error.message.includes("outro e-mail");
     const unavailableInvitation = error.message.includes(

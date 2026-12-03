@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Ellipsis, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Ellipsis, KeyRound, type LucideIcon } from "lucide-react";
 import { FinancePwaInstall } from "./finance-pwa-install";
 import { financeLocation } from "../utils/finance-navigation";
 
@@ -68,6 +68,12 @@ export function FinanceMobileNavigation({
       <div id="finance-mobile-more" className="finance-mobile-more" role="group" aria-label="Mais opções" hidden={!moreOpen}>
         {secondary.map((item) => link(item, false))}
         <FinancePwaInstall />
+        {financeOnly && (
+          <Link href="/redefinir-senha" onClick={() => setMoreOpen(false)}>
+            <KeyRound size={20} aria-hidden="true" />
+            <span>Alterar minha senha</span>
+          </Link>
+        )}
         {!financeOnly && <Link
           href="/"
           prefetch={moreOpen}

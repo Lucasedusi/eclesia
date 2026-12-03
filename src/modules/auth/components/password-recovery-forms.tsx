@@ -9,7 +9,7 @@ import { AuthFormCard } from "./auth-shell/auth-shell";
 import { PasswordField } from "./password-field";
 import * as S from "./auth-shell/auth-shell.styles";
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ notice }: { notice?: string }) {
   const [state, action, pending] = useActionState(forgotPasswordAction, INITIAL_ACTION_STATE);
   if (state.status === "success") {
     return (
@@ -22,6 +22,7 @@ export function ForgotPasswordForm() {
   return (
     <AuthFormCard title="Esqueceu a senha?" description="Informe seu e-mail para solicitar um link de recuperação.">
       <S.Form action={action} noValidate>
+        {notice && <S.Alert role="status">{notice}</S.Alert>}
         {state.status === "error" && <S.Alert role="alert">{state.message}</S.Alert>}
         <S.Field>
           <S.Label htmlFor="recovery-email">E-mail</S.Label>
@@ -49,10 +50,19 @@ export function ForgotPasswordForm() {
 
 export function ResetPasswordForm() {
   const [state, action, pending] = useActionState(updatePasswordAction, INITIAL_ACTION_STATE);
+  if (state.status === "success") {
+    return (
+      <AuthFormCard title="Senha alterada">
+        <S.Alert role="status" $success>{state.message}</S.Alert>
+        <S.SwitchText><Link href={state.redirectTo ?? "/"}>Continuar</Link></S.SwitchText>
+      </AuthFormCard>
+    );
+  }
   return (
     <AuthFormCard title="Defina uma nova senha" description="Use ao menos 8 caracteres, incluindo letras e números.">
       <S.Form action={action} noValidate>
         {state.status === "error" && <S.Alert role="alert">{state.message}</S.Alert>}
+        {state.status === "error" && state.redirectTo && <Link href={state.redirectTo}>Solicitar novo link</Link>}
         <PasswordField name="password" label="Nova senha" autoComplete="new-password" error={state.fieldErrors?.password?.[0]} />
         <PasswordField name="passwordConfirmation" label="Confirmar nova senha" autoComplete="new-password" error={state.fieldErrors?.passwordConfirmation?.[0]} />
         <S.Submit disabled={pending}>

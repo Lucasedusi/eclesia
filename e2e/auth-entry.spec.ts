@@ -9,7 +9,6 @@ for (const width of [1440, 390]) {
     for (const [path, heading] of [
       ["/login?etapa=entrar", "Acesse sua conta"],
       ["/recuperar-senha", "Esqueceu a senha?"],
-      ["/redefinir-senha", "Defina uma nova senha"],
     ]) {
       await page.goto(path);
       await expect(page).toHaveTitle("EKLESIAS");
@@ -168,4 +167,39 @@ test("a entrada mobile ocupa a área visível sem rolagem vazia", async ({ page 
   await expect(page.getByRole("textbox", { name: "E-mail" })).toBeVisible();
   await checkSurface();
   await expect(page.locator('head meta[name="theme-color"]')).toHaveAttribute("content", "#ffffff");
+});
+
+
+test("redefinição sem sessão permite recuperar o acesso antes de digitar a nova senha", async ({ page }) => {
+  await page.goto("/redefinir-senha");
+  await expect(page.getByLabel("Nova senha", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Enviar instruções" })).toBeVisible();
+});
+
+test("a primeira conta configura a igreja e sai do assistente ao retornar", async ({ page, baseURL }) => {
+  test.skip(process.env.E2E_FIRST_CHURCH !== "1", "Requer uma instância local vazia.");
+  expect(new URL(baseURL!).hostname).toBe("127.0.0.1");
+  await page.goto("/cadastro");
+  const form = page.locator("form:visible");
+  const password = crypto.randomUUID() + "Az1";
+  await form.getByLabel("Nome completo").fill("Responsável de teste");
+  await form.getByLabel("E-mail", { exact: true }).fill(`primeira-${crypto.randomUUID()}@example.invalid`);
+  await form.getByLabel("Senha", { exact: true }).fill(password);
+  await form.getByLabel("Confirmar senha", { exact: true }).fill(password);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Criar minha conta" }).click();
+  const next = page.getByRole("button", { name: "Continuar" });
+  await page.locator('input:visible[name="church_name"]').fill("Igreja de teste");
+  await next.click();
+  for (const [name, value] of Object.entries({ address: "Rua de teste", district: "Centro", city: "Goiânia", state: "GO" })) {
+    await page.locator(`input:visible[name="${name}"]`).fill(value);
+  }
+  await next.click();
+  await page.locator('input:visible[name="senior_pastor_name"]').fill("Responsável de teste");
+  await next.click();
+  await next.click();
+  await page.getByRole("button", { name: "Concluir configuração" }).click();
+  await expect(page.getByRole("heading", { name: "Visão geral", exact: true })).toBeVisible();
+  await page.goto("/onboarding");
+  await expect(page).toHaveURL(new URL("/", baseURL).href);
 });

@@ -203,19 +203,32 @@ export async function updatePasswordAction(
   if (!parsed.success) return validationFailure(parsed.error);
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({
-    password: parsed.data.password,
-  });
+  const sessionEnded: ActionState = {
+    status: "error",
+    message: "Sua sessão terminou. Solicite um novo link de recuperação.",
+    redirectTo: "/recuperar-senha",
+  };
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return sessionEnded;
 
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) {
-    return {
-      status: "error",
-      message:
-        "O link pode ter expirado. Solicite uma nova recuperação de senha.",
-    };
+    if (error.status === 401 || error.code === "session_not_found") return sessionEnded;
+    if (error.code === "same_password" || error.code === "weak_password") {
+      return {
+        status: "error", message: "Escolha outra senha.",
+        fieldErrors: { password: [error.code === "same_password"
+          ? "A nova senha precisa ser diferente da atual."
+          : "Use uma senha mais forte."] },
+      };
+    }
+    if (error.code === "reauthentication_needed" || error.code === "reauthentication_not_valid") {
+      return { status: "error", message: "Confirme sua identidade com um novo link de recuperação.", redirectTo: "/recuperar-senha" };
+    }
+    return { status: "error", message: "Não foi possível salvar a nova senha. Tente novamente." };
   }
 
-  redirect("/", RedirectType.replace);
+  return { status: "success", message: "Sua senha foi alterada.", redirectTo: await getAuthenticatedDestination() };
 }
 
 export async function logoutAction() {

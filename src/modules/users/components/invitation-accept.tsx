@@ -109,13 +109,13 @@ export function InvitationAccept({ token, preview }: Props) {
               </S.PasswordControl>
               {state.fieldErrors?.password?.[0] ? <S.FieldError>{state.fieldErrors.password[0]}</S.FieldError> : null}
             </S.Field>
-            <S.Field>
-              <span>Confirmar {passwordLabel.toLowerCase()}</span>
+            {!existingAccount && <S.Field>
+              <span>Confirmar nova senha</span>
               <S.PasswordControl $invalid={Boolean(state.fieldErrors?.passwordConfirmation)}>
                 <input
                   name="passwordConfirmation"
                   type={confirmationVisible ? "text" : "password"}
-                  autoComplete={existingAccount ? "current-password" : "new-password"}
+                  autoComplete="new-password"
                   placeholder="Digite novamente"
                   required
                 />
@@ -128,8 +128,13 @@ export function InvitationAccept({ token, preview }: Props) {
                 </button>
               </S.PasswordControl>
               {state.fieldErrors?.passwordConfirmation?.[0] ? <S.FieldError>{state.fieldErrors.passwordConfirmation[0]}</S.FieldError> : null}
-            </S.Field>
+            </S.Field>}
           </S.Fields>
+          {existingAccount && (
+            <S.RecoveryHelp>
+              <Link href="/recuperar-senha">Esqueci minha senha</Link>. Depois de recuperar a senha, abra este convite novamente.
+            </S.RecoveryHelp>
+          )}
 
           <S.Details>
             <div><span>Papel de acesso</span><strong>{ROLE_LABELS[preview.role]}</strong></div>

@@ -38,3 +38,13 @@ describe("web vitals telemetry", () => {
     expect(response.status).toBe(400);
   });
 });
+
+it("oculta o segredo do convite mesmo quando um cliente envia o caminho completo", async () => {
+  const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+  const result = await POST(new Request("http://localhost/api/telemetry/web-vitals", {
+    method: "POST",
+    body: JSON.stringify({ name: "LCP", value: 1, rating: "good", route: "/convite/segredo-do-teste" }),
+  }));
+  expect(result.status).toBe(204);
+  expect(info).toHaveBeenCalledWith("[web-vitals]", expect.objectContaining({ route: "/convite/[token]" }));
+});

@@ -15,7 +15,7 @@ async function InvitationContent({
   const account = invitation
     ? await resolveInvitationAccount(invitation)
     : null;
-  const preview = invitation
+  const preview = invitation && account && account.mode !== "UNAVAILABLE"
     ? {
         invitedName: invitation.invitedName,
         email: invitation.email,
@@ -24,7 +24,7 @@ async function InvitationContent({
         scope: invitation.scope,
         expiresAt: invitation.expiresAt,
         accountMode:
-          account?.mode === "SIGN_IN"
+          account.mode === "SIGN_IN"
             ? ("SIGN_IN" as const)
             : ("SET_PASSWORD" as const),
       }

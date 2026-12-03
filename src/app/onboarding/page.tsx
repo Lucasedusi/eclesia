@@ -1,25 +1,13 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getAuthenticatedDestination, requireAuthenticatedUser } from "@/modules/auth/services/access-context.service";
 import { OnboardingWizard } from "@/modules/onboarding/components/onboarding-wizard";
 
 async function OnboardingContent() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const destination = await getAuthenticatedDestination();
+  if (destination !== "/onboarding") redirect(destination);
 
-  if (!user) redirect("/login");
-
-  const { count } = await supabase
-    .from("user_church_access")
-    .select("id", { count: "exact", head: true })
-    .eq("profile_id", user.id)
-    .eq("status", "ACTIVE")
-    .is("deleted_at", null);
-
-  if (count && count > 0) redirect("/");
-
+  const user = await requireAuthenticatedUser();
   const administratorName =
     String(user.user_metadata.full_name ?? "").trim() ||
     user.email?.split("@")[0] ||
