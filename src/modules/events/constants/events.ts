@@ -25,11 +25,6 @@ export const REGISTRATION_MODES = [
   ["INDIVIDUAL", "Somente individual"], ["MIXED", "Individual e caravana"],
 ] as const;
 
-export const PARTICIPANT_TYPES = [
-  ["MEMBER", "Membro"], ["CONGREGATED", "Congregado"], ["VISITOR", "Visitante"],
-  ["EXTERNAL", "Externo"], ["CHILD", "Criança"], ["WORKER", "Obreiro"], ["PASTOR", "Pastor"],
-] as const;
-
 export const PAYMENT_METHODS = [
   ["PIX", "PIX"], ["CASH", "Dinheiro"], ["CREDIT_CARD", "Cartão de crédito"],
   ["DEBIT_CARD", "Cartão de débito"],
@@ -65,9 +60,6 @@ export const CHECKIN_STATUSES = [
 ] as const;
 
 export const EVENT_DOCUMENT_ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx";
-export const EVENT_DOCUMENT_MAX_SIZE = 10 * 1024 * 1024;
-export const EVENT_BANNER_MAX_SIZE = 5 * 1024 * 1024;
-
 export function options<T extends readonly (readonly [string, string])[]>(values: T) {
   return values.map(([value, label]) => ({ value, label }));
 }

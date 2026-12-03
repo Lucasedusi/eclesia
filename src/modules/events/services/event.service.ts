@@ -31,7 +31,6 @@ import type {
   itemSchema,
   paymentSchema,
   expenseSchema,
-  publicRegistrationSchema,
   publicCaravanSchema,
   publicCaravanDraftSchema,
   quotaSchema,
@@ -50,7 +49,6 @@ import { createPublicMemberAttemptHash } from "./public-member-link";
 type RecordValue = Record<string, unknown>;
 type EventForm = z.infer<typeof eventFormSchema>;
 type RegistrationForm = z.infer<typeof registrationSchema>;
-type PublicRegistrationForm = z.infer<typeof publicRegistrationSchema>;
 type GroupForm = z.infer<typeof groupSchema>;
 type CaravanPaymentForm = z.infer<typeof caravanPaymentSchema>;
 type PublicCaravanForm = z.infer<typeof publicCaravanSchema>;
@@ -771,16 +769,6 @@ export async function getPublicEvent(publicCode: string, slug: string) {
     fields: ((fields.data ?? []) as RecordValue[]).map(toRegistrationField),
     isRegistrationOpen: event.registrationStatus === "OPEN" && ["PUBLISHED", "IN_PROGRESS"].includes(event.status),
   };
-}
-
-export async function createPublicRegistration(publicCode: string, slug: string, input: PublicRegistrationForm, idempotencyKey: string) { const publicEvent = await getPublicEvent(publicCode, slug); if (!publicEvent || publicEvent.event.id !== input.eventId) throw new EventServiceError("Evento público indisponível."); const role = await resolveEventRoleSnapshot(publicEvent.event.churchId, input.participantRoleId, input.participantGender); const admin = createAdminClient(); const { data, error } = await admin.rpc("create_event_registration_v3", { p_event_id: input.eventId, p_payload: { ...input, participantType: "VISITOR", registrationSource: "PUBLIC", consentAccepted: true, metadata: role ? { participantRoleId: role.id, participantRoleName: role.name } : {} }, p_idempotency_key: idempotencyKey }); if (error) fail(error, "Não foi possível concluir a inscrição."); return data as RecordValue; }
-export async function createPublicGroup(publicCode: string, slug: string, input: GroupForm, idempotencyKey: string) {
-  const publicEvent = await getPublicEvent(publicCode, slug);
-  if (!publicEvent || publicEvent.event.id !== input.eventId) throw new EventServiceError("Evento público indisponível.");
-  const admin = createAdminClient();
-  const {data,error}=await admin.rpc("create_event_caravan",{p_event_id:input.eventId,p_payload:{...input,metadata:{publicCode,slug}},p_items:input.items,p_idempotency_key:idempotencyKey});
-  if(error)fail(error,"Não foi possível concluir a inscrição da caravana.");
-  return data as RecordValue;
 }
 
 const caravanListTypes=new Set(["application/pdf","image/jpeg","image/png","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.wordprocessingml.document"]);
