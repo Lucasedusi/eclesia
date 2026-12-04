@@ -1,0 +1,7 @@
+export const config = process.env.VERCEL_TARGET_ENV === "staging"
+  ? {
+      functions: {
+        "src/app/(authenticated)/membros/(lista)/page.tsx": { regions: ["gru1"] },
+      },
+    }
+  : {};
