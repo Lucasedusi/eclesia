@@ -31,8 +31,8 @@ function sidebar(props: Partial<Parameters<typeof AppSidebar>[0]> = {}) {
   ));
 }
 
-it.each([{}, { collapsed: true }])("exibe a igreja e os atalhos disponíveis na sidebar (%j)", (props) => {
-  const html = sidebar(props);
+it("exibe a igreja e os atalhos disponíveis na sidebar", () => {
+  const html = sidebar();
   const footer = html.slice(html.indexOf("<footer"), html.indexOf("</footer>"));
   expect(footer).toContain(context.church.name);
   expect(footer).toContain('aria-label="Sair do sistema"');

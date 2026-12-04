@@ -25,15 +25,12 @@ export const DesktopSidebarSlot = styled.div`
   }
 `;
 
-export const Content = styled.div<{ $collapsed: boolean }>`
+export const Content = styled.div`
   min-height: 100vh;
   transition: padding-left ${({ theme }) => theme.transitions.default};
 
   @media (min-width: 1024px) {
-    padding-left: ${({ $collapsed, theme }) =>
-      $collapsed
-        ? theme.layout.sidebarCollapsed
-        : theme.layout.sidebarExpanded};
+    padding-left: var(--admin-sidebar-width);
   }
 `;
 

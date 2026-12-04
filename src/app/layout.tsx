@@ -5,6 +5,7 @@ import { AppProviders } from "@/providers/app-providers";
 import { WebVitals } from "@/components/observability/web-vitals";
 import { Suspense } from "react";
 import { BrowserTheme } from "@/components/layout/browser-theme";
+import { sidebarPreferenceScript } from "@/components/layout/sidebar-preference";
 import { MobileTransitionProvider } from "@/components/navigation/mobile-transition";
 import "./globals.css";
 
@@ -30,6 +31,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body className={appFont.variable} suppressHydrationWarning>
+        <script dangerouslySetInnerHTML={{ __html: sidebarPreferenceScript }} />
         <WebVitals />
         <MobileTransitionProvider>
           <AppProviders>

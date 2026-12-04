@@ -7,18 +7,18 @@ import { APP_CONFIG } from "@/constants/app";
 import { LinkPendingIndicator } from "@/components/navigation/navigation-feedback";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { useFormStatus } from "react-dom";
+import { useSyncExternalStore } from "react";
+import { isSidebarCollapsed, subscribeToSidebarPreference, toggleSidebar } from "./sidebar-preference";
 import { logoutAction } from "@/modules/auth/actions/auth.actions";
 import * as S from "./app-sidebar.styles";
 
 type AppSidebarProps = {
-  collapsed?: boolean;
-  onToggleCollapse?: () => void;
   authContext: AuthContext;
 };
 
-function EclesiaLogo({ collapsed = false }: { collapsed?: boolean }) {
+function EclesiaLogo() {
   return (
-    <S.LogoWrapper $collapsed={collapsed} aria-hidden="true">
+    <S.LogoWrapper aria-hidden="true">
       <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path
           d="M24 44C35.0457 44 44 35.0457 44 24C44 12.9543 35.0457 4 24 4C12.9543 4 4 12.9543 4 24C4 35.0457 12.9543 44 24 44Z"
@@ -52,12 +52,9 @@ function SidebarLogout() {
   </S.FooterLogout>;
 }
 
-export function AppSidebar({
-  collapsed = false,
-  onToggleCollapse,
-  authContext,
-}: AppSidebarProps) {
+export function AppSidebar({ authContext }: AppSidebarProps) {
   const pathname = usePathname();
+  const collapsed = useSyncExternalStore(subscribeToSidebarPreference, isSidebarCollapsed, () => null);
 
   function isActive(href: string) {
     if (href === "/") {
@@ -75,17 +72,17 @@ export function AppSidebar({
       <S.NavItem
         key={item.href}
         href={item.href}
+        aria-label={item.label}
         title={collapsed ? item.label : undefined}
         $active={active}
-        $collapsed={collapsed}
       >
         <S.IconSlot>
           <Icon size={20} strokeWidth={1.55} />
         </S.IconSlot>
 
-        {!collapsed && <S.NavLabel>{item.label}</S.NavLabel>}
-        {!collapsed && <LinkPendingIndicator />}
-        {collapsed && <S.Tooltip>{item.label}</S.Tooltip>}
+        <S.NavLabel>{item.label}</S.NavLabel>
+        <LinkPendingIndicator />
+        {collapsed && <S.Tooltip aria-hidden="true">{item.label}</S.Tooltip>}
       </S.NavItem>
     );
   }
@@ -94,18 +91,19 @@ export function AppSidebar({
   const secondaryItems = secondaryNavigation.filter(item => canAccessNavigationItem(authContext, item));
 
   return (
-    <S.SidebarRoot $collapsed={collapsed}>
-      <S.SidebarHeader $collapsed={collapsed}>
+    <S.SidebarRoot>
+      <S.SidebarHeader>
         <S.Brand>
-          <EclesiaLogo collapsed={collapsed} />
+          <EclesiaLogo />
 
-          {!collapsed && <S.BrandName>{APP_CONFIG.name}</S.BrandName>}
+          <S.BrandName>{APP_CONFIG.name}</S.BrandName>
         </S.Brand>
 
-        {onToggleCollapse && (
+        {collapsed !== null && (
           <S.CollapseButton
             type="button"
-            onClick={onToggleCollapse}
+            onClick={toggleSidebar}
+            aria-expanded={!collapsed}
             aria-label={collapsed ? "Expandir sidebar" : "Recolher sidebar"}
           >
             {collapsed ? (
@@ -119,7 +117,7 @@ export function AppSidebar({
 
       <S.SidebarScrollArea>
         {mainItems.length > 0 && (
-          <S.NavList $collapsed={collapsed} aria-label="Menu principal">
+          <S.NavList aria-label="Menu principal">
             {mainItems.map(renderNavItem)}
           </S.NavList>
         )}
@@ -127,15 +125,15 @@ export function AppSidebar({
         {mainItems.length > 0 && secondaryItems.length > 0 && <S.NavDivider />}
 
         {secondaryItems.length > 0 && (
-          <S.NavList $collapsed={collapsed} $secondary aria-label="Menu do sistema">
+          <S.NavList $secondary aria-label="Menu do sistema">
             {secondaryItems.map(renderNavItem)}
           </S.NavList>
         )}
       </S.SidebarScrollArea>
 
-      <S.SidebarFooter $collapsed={collapsed} title={authContext.church.name}>
+      <S.SidebarFooter title={authContext.church.name}>
         <form action={logoutAction}><SidebarLogout /></form>
-        <span className={collapsed ? "sr-only" : undefined}>{authContext.church.name}</span>
+        <span>{authContext.church.name}</span>
       </S.SidebarFooter>
     </S.SidebarRoot>
   );

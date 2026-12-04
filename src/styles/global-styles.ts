@@ -10,6 +10,7 @@ export const GlobalStyles = createGlobalStyle`
     --eclesia-primary-hover: ${({ theme }) => theme.colors.brand.primaryHover};
     --eclesia-primary-soft: ${({ theme }) => theme.colors.brand.primarySoft};
     --eclesia-sidebar: ${({ theme }) => theme.colors.sidebar.background};
+    --admin-sidebar-width: ${({ theme }) => theme.layout.sidebarExpanded};
     --eclesia-sidebar-muted: ${({ theme }) => theme.colors.sidebar.item};
     --eclesia-sidebar-hover: ${({ theme }) => theme.colors.sidebar.hoverBackground};
 
@@ -321,22 +322,27 @@ export const GlobalStyles = createGlobalStyle`
   .app-skeleton-details { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .app-skeleton-details > span { height: 210px; }
 
+  body[data-admin-sidebar-collapsed] {
+    --admin-sidebar-width: ${({ theme }) => theme.layout.sidebarCollapsed};
+  }
+
   .app-shell-skeleton {
     min-height: 100vh;
     display: grid;
-    grid-template-columns: ${({ theme }) => theme.layout.sidebarExpanded} minmax(0, 1fr);
+    grid-template-columns: var(--admin-sidebar-width) minmax(0, 1fr);
     background: ${({ theme }) => theme.colors.surface.background};
   }
 
   .app-shell-skeleton > aside {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 13px;
     background: ${({ theme }) => theme.colors.sidebar.background};
     padding: 30px 24px;
   }
 
-  .app-shell-skeleton-logo { width: 126px; height: 42px; margin-bottom: 28px; background: rgba(255, 255, 255, .14); }
+  .app-shell-skeleton-logo { width: 126px; max-width: 100%; height: 42px; margin-bottom: 28px; background: rgba(255, 255, 255, .14); }
   .app-shell-skeleton-link { height: 43px; background: rgba(255, 255, 255, .08); }
   .app-shell-skeleton > div > header { height: 78px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #eaecf0; background: #fff; padding: 0 28px; }
   .app-shell-skeleton-greeting { width: 190px; height: 16px; }

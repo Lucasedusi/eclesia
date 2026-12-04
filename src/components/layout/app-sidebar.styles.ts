@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import styled, { css } from "styled-components";
+import styled from "styled-components";
 
-export const SidebarRoot = styled.aside<{ $collapsed: boolean }>`
-  width: ${({ $collapsed, theme }) =>
-    $collapsed ? theme.layout.sidebarCollapsed : theme.layout.sidebarExpanded};
+export const SidebarRoot = styled.aside`
+  width: var(--admin-sidebar-width);
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -16,7 +15,7 @@ export const SidebarRoot = styled.aside<{ $collapsed: boolean }>`
   transition: width ${({ theme }) => theme.transitions.default};
 `;
 
-export const SidebarHeader = styled.div<{ $collapsed: boolean }>`
+export const SidebarHeader = styled.div`
   position: relative;
   min-height: 104px;
   display: flex;
@@ -24,12 +23,10 @@ export const SidebarHeader = styled.div<{ $collapsed: boolean }>`
   gap: 12px;
   padding: 0 24px;
 
-  ${({ $collapsed }) =>
-    $collapsed &&
-    css`
-      justify-content: center;
-      padding: 0;
-    `}
+  [data-admin-sidebar-collapsed] & {
+    justify-content: center;
+    padding: 0;
+  }
 `;
 
 export const Brand = styled.div`
@@ -50,11 +47,13 @@ export const BrandName = styled.h1`
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
+  [data-admin-sidebar-collapsed] & { display: none; }
 `;
 
-export const LogoWrapper = styled.div<{ $collapsed: boolean }>`
-  width: ${({ $collapsed }) => ($collapsed ? "44px" : "40px")};
-  height: ${({ $collapsed }) => ($collapsed ? "44px" : "40px")};
+export const LogoWrapper = styled.div`
+  width: 40px;
+  height: 40px;
+  [data-admin-sidebar-collapsed] & { width: 44px; height: 44px; }
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -114,20 +113,12 @@ export const SidebarScrollArea = styled.div`
   }
 `;
 
-export const NavList = styled.nav<{
-  $collapsed: boolean;
-  $secondary?: boolean;
-}>`
+export const NavList = styled.nav<{ $secondary?: boolean }>`
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: ${({ $collapsed }) => ($collapsed ? "16px 0 0" : "0 24px")};
-
-  ${({ $secondary, $collapsed }) =>
-    $secondary &&
-    css`
-      padding: ${$collapsed ? "0" : "0 24px"};
-    `}
+  padding: 0 24px;
+  [data-admin-sidebar-collapsed] & { padding: ${({ $secondary }) => $secondary ? "0" : "16px 0 0"}; }
 `;
 
 export const NavDivider = styled.div`
@@ -137,18 +128,24 @@ export const NavDivider = styled.div`
   background: ${({ theme }) => theme.colors.sidebar.divider};
 `;
 
-export const NavItem = styled(Link)<{ $active: boolean; $collapsed: boolean }>`
+export const NavItem = styled(Link)<{ $active: boolean }>`
   position: relative;
   min-width: 0;
-  height: ${({ $collapsed }) => ($collapsed ? "52px" : "44px")};
-  width: ${({ $collapsed }) => ($collapsed ? "52px" : "100%")};
-  margin: ${({ $collapsed }) => ($collapsed ? "0 auto" : "0")};
+  height: 44px;
+  width: 100%;
   display: flex;
   align-items: center;
-  justify-content: ${({ $collapsed }) =>
-    $collapsed ? "center" : "flex-start"};
+  justify-content: flex-start;
   gap: 16px;
-  padding: ${({ $collapsed }) => ($collapsed ? "0" : "0 16px")};
+  padding: 0 16px;
+  [data-admin-sidebar-collapsed] & {
+    height: 52px;
+    width: 52px;
+    margin: 0 auto;
+    padding: 0;
+    justify-content: center;
+  }
+  [data-admin-sidebar-collapsed] & .app-link-pending { display: none; }
   border-radius: 6px;
   color: ${({ $active, theme }) =>
     $active ? theme.colors.sidebar.itemHover : theme.colors.sidebar.item};
@@ -193,6 +190,7 @@ export const NavLabel = styled.span`
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  [data-admin-sidebar-collapsed] & { display: none; }
 `;
 
 export const Tooltip = styled.span`
@@ -221,7 +219,7 @@ export const Tooltip = styled.span`
   }
 `;
 
-export const SidebarFooter = styled.footer<{ $collapsed: boolean }>`
+export const SidebarFooter = styled.footer`
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -234,10 +232,18 @@ export const SidebarFooter = styled.footer<{ $collapsed: boolean }>`
   line-height: 1.2;
   overflow-wrap: anywhere;
 
-  ${({ $collapsed }) => $collapsed && css`
+  [data-admin-sidebar-collapsed] & {
     padding-inline: 8px;
     justify-content: center;
-  `}
+  }
+  [data-admin-sidebar-collapsed] & > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 `;
 
 export const FooterLogout = styled.button`

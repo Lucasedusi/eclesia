@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, useEffect, useLayoutEffect, useState } from "react";
+import { Activity, useLayoutEffect } from "react";
 import { usePathname } from "next/navigation";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { AppSidebar } from "./app-sidebar";
@@ -18,8 +18,6 @@ type FrameProps = {
   sidebarContext?: AuthContext;
 };
 
-const SIDEBAR_STORAGE_KEY = "eclesias-sidebar-collapsed";
-
 export function AdminShellFrame({ children, header, navigationHrefs, sidebarContext }: FrameProps) {
   const pathname = usePathname();
   const transition = useMobileTransition();
@@ -31,28 +29,6 @@ export function AdminShellFrame({ children, header, navigationHrefs, sidebarCont
   const target = transition?.destination;
   const activePath = target ?? pathname;
   const pending = Boolean(target && target !== pathname);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      try {
-        setSidebarCollapsed(localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true");
-      } catch {
-        setSidebarCollapsed(false);
-      }
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, []);
-
-  function handleToggleSidebar() {
-    const next = !sidebarCollapsed;
-    setSidebarCollapsed(next);
-    try {
-      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
-    } catch {
-      // Browsers that block storage still retain the preference for this session.
-    }
-  }
 
   if (!transition) throw new Error("AppShell requer MobileTransitionProvider.");
   if (target === "/financeiro") return <FinanceEntrySkeleton screen="Visão geral" />;
@@ -60,14 +36,10 @@ export function AdminShellFrame({ children, header, navigationHrefs, sidebarCont
   return (
     <S.ShellRoot data-app-shell data-admin-shell data-members-list={activePath === "/membros" || undefined}>
       {sidebarContext && <S.DesktopSidebarSlot>
-        <AppSidebar
-          collapsed={sidebarCollapsed === true}
-          onToggleCollapse={sidebarCollapsed === null ? undefined : handleToggleSidebar}
-          authContext={sidebarContext}
-        />
+        <AppSidebar authContext={sidebarContext} />
       </S.DesktopSidebarSlot>}
 
-      <S.Content $collapsed={sidebarCollapsed === true}>
+      <S.Content>
         {header}
 
         <S.Main>
