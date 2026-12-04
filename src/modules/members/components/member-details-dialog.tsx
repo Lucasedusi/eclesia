@@ -11,10 +11,10 @@ import { getMemberDetailsAction } from "../actions/member.actions";
 import type { MemberCapabilities, MemberFilters, MemberListItem } from "../types/member.types";
 import { MemberPanel, FooterActions } from "./member-details-dialog.styles";
 
-function loadMemberDetails(memberId: string, filters: Promise<MemberFilters | null>) {
-  return Promise.all([getMemberDetailsAction(memberId), import("./member-details-modal"), filters])
-    .then(([result, module, options]) => result.success
-      ? { success: true as const, details: result.data, views: module, filters: options ?? { regions: [], congregations: [], roles: [] } }
+function loadMemberDetails(memberId: string) {
+  return Promise.all([getMemberDetailsAction(memberId), import("./member-details-modal")])
+    .then(([result, module]) => result.success
+      ? { success: true as const, details: result.data, views: module }
       : { success: false as const, message: result.message })
     .catch(() => ({ success: false as const, message: "Não foi possível carregar a ficha. Tente novamente." }));
 }
@@ -45,7 +45,7 @@ export function MemberDetailsModal({ member, filters, capabilities, onClose, onC
     // Give the shell a paint before the server action and detail bundle compete for the main thread.
     const frame = requestAnimationFrame(() => {
       task = window.setTimeout(() => {
-        void loadMemberDetails(memberId, filters).then(value => { if (active) setResult(value); });
+        void loadMemberDetails(memberId).then(value => { if (active) setResult(value); });
       }, 0);
     });
     return () => {
@@ -53,7 +53,7 @@ export function MemberDetailsModal({ member, filters, capabilities, onClose, onC
       cancelAnimationFrame(frame);
       window.clearTimeout(task);
     };
-  }, [memberId, filters]);
+  }, [memberId]);
 
   const exportSheet = !mobile && result?.success && capabilities.exportSheet && !result.details.archived;
   const hasSections = capabilities.viewHistory || capabilities.viewEvents || capabilities.viewFinance;
@@ -80,7 +80,7 @@ export function MemberDetailsModal({ member, filters, capabilities, onClose, onC
           ? <MemberDataSkeleton />
           : <PageSkeleton variant="details" label="Carregando ficha do membro" />)}
         {result && (result.success
-          ? <result.views.MemberDetailsContent mobile={mobile} menuHost={menuHost} initial={result.details} memberId={memberId} capabilities={capabilities} filters={result.filters}
+          ? <result.views.MemberDetailsContent mobile={mobile} menuHost={menuHost} initial={result.details} memberId={memberId} capabilities={capabilities} filters={filters}
               busy={busy} setBusy={setBusy} onClose={onClose} onChanged={onChanged} />
           : <p role="alert">{result.message}</p>)}
       </MemberPanel>

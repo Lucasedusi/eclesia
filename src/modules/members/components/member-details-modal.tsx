@@ -3,7 +3,7 @@ import { DateField } from "@/components/form/pickers/date-field";
 import { MemberFinanceTab } from "./member-finance-tab";
 import { ChevronDown } from "lucide-react";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, type ReactNode, Suspense, use, useEffect, useRef, useState } from "react";
 import { MemberTabSkeleton } from "./member-tab-skeleton";
 import { ResultsSkeleton } from "@/components/ui/results-skeleton";
 import {
@@ -196,10 +196,33 @@ type Props = {
   setBusy: (value: boolean) => void;
   memberId: string;
   capabilities: MemberCapabilities;
-  filters: MemberFilters;
+  filters: Promise<MemberFilters | null>;
   onClose: () => void;
   onChanged: () => void;
 };
+
+function RoleEditorFields({ filters, roleId, onSelect, children }: {
+  filters: Props["filters"];
+  roleId: string;
+  onSelect: (roleId: string) => void;
+  children: ReactNode;
+}) {
+  const options = use(filters);
+  if (!options) return <p role="alert">Não foi possível carregar os cargos. Atualize a página para tentar novamente.</p>;
+  return <>
+    <S.RoleNotice>
+      Ao trocar o Cargo, o vínculo atual será encerrado e permanecerá disponível no Histórico Eclesiástico.
+    </S.RoleNotice>
+    <S.FormField>
+      <span>Cargo</span>
+      <S.SelectControl value={roleId} onChange={event => onSelect(event.target.value)}>
+        <option value="">Sem Cargo</option>
+        {options.roles.map(role => <option key={role.value} value={role.value}>{role.label}</option>)}
+      </S.SelectControl>
+    </S.FormField>
+    {children}
+  </>;
+}
 
 export function MemberDetailsContent({
   initial, busy, setBusy, menuHost, mobile,
@@ -1199,58 +1222,42 @@ export function MemberDetailsContent({
                 </S.FormActions>
               </>
             ) : (
-              <>
-                <S.RoleNotice>
-                  Ao trocar o Cargo, o vínculo atual será encerrado e
-                  permanecerá disponível no Histórico Eclesiástico.
-                </S.RoleNotice>
-                <S.FormField>
-                  <span>Cargo</span>
-                  <S.SelectControl
-                    value={roleId}
-                    onChange={(event) => changeSelectedRole(event.target.value)}
-                  >
-                    <option value="">Sem Cargo</option>
-                    {filters.roles.map((role) => (
-                      <option key={role.value} value={role.value}>
-                        {role.label}
-                      </option>
-                    ))}
-                  </S.SelectControl>
-                </S.FormField>
-                {roleId && (
+              <Suspense fallback={<p role="status">Carregando cargos…</p>}>
+                <RoleEditorFields filters={filters} roleId={roleId} onSelect={changeSelectedRole}>
+                  {roleId && (
+                    <S.FormField>
+                      <span>Data de início</span>
+                      <DateField
+                        label="Data de início" hideLabel
+                        value={roleStartDate}
+                        max={new Date().toISOString().slice(0, 10)}
+                        onChange={(value) => setRoleStartDate(value)}
+                      />
+                    </S.FormField>
+                  )}
                   <S.FormField>
-                    <span>Data de início</span>
-                    <DateField
-                      label="Data de início" hideLabel
-                      value={roleStartDate}
-                      max={new Date().toISOString().slice(0, 10)}
-                      onChange={(value) => setRoleStartDate(value)}
+                    <span>Observação</span>
+                    <S.FormControl
+                      value={roleNotes}
+                      onChange={(event) => setRoleNotes(event.target.value)}
+                      placeholder="Observação opcional"
                     />
                   </S.FormField>
-                )}
-                <S.FormField>
-                  <span>Observação</span>
-                  <S.FormControl
-                    value={roleNotes}
-                    onChange={(event) => setRoleNotes(event.target.value)}
-                    placeholder="Observação opcional"
-                  />
-                </S.FormField>
-                <S.FormActions>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setShowRoleEditor(false)}
-                    disabled={busy}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button type="submit" loading={busy}>
-                    Salvar Cargo
-                  </Button>
-                </S.FormActions>
-              </>
+                  <S.FormActions>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setShowRoleEditor(false)}
+                      disabled={busy}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button type="submit" loading={busy}>
+                      Salvar Cargo
+                    </Button>
+                  </S.FormActions>
+                </RoleEditorFields>
+              </Suspense>
             )}
           </S.RoleForm>
         </Modal>
