@@ -12,15 +12,18 @@ export type SelectOption = {
   description?: string;
 };
 
-export type MemberFormOptions = {
-  churchName: string;
+export type MemberFormCatalog = {
   congregations: SelectOption[];
   roles: SelectOption[];
+  loadErrorMessage?: string;
+};
+
+export type MemberFormOptions = {
+  churchName: string;
   canManageSensitiveIdentity: boolean;
   canEditPastoralNotes: boolean;
   canManageRoles: boolean;
-  hasLoadError: boolean;
-  loadErrorMessage?: string;
+  catalog: Promise<MemberFormCatalog>;
 };
 
 export type MemberFormData = {

@@ -2,13 +2,22 @@
 import { existsSync } from "node:fs";
 import { setTimeout } from "node:timers/promises";
 
-const gate = process.env.E2E_MEMBER_FILTER_GATE;
+const filterGate = process.env.E2E_MEMBER_FILTER_GATE;
+const formGate = process.env.E2E_MEMBER_FORM_GATE;
 const originalFetch = globalThis.fetch;
-if (gate) {
+if (filterGate || formGate) {
   globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    if (url.hostname === "127.0.0.1" && url.pathname === "/rest/v1/regions" && url.searchParams.get("select") === "id,name") {
-      while (existsSync(gate)) await setTimeout(50);
+    if (url.hostname === "127.0.0.1") {
+      const columns = url.searchParams.get("select");
+      if (url.pathname === "/rest/v1/regions" && columns === "id,name") {
+        while (filterGate && existsSync(filterGate)) await setTimeout(50);
+      }
+      const formOptions = (url.pathname === "/rest/v1/congregations" && columns === "id,name,city,state") ||
+        (url.pathname === "/rest/v1/roles" && columns === "id,name,female_name,category");
+      if (formOptions) {
+        while (formGate && existsSync(formGate)) await setTimeout(50);
+      }
     }
     return originalFetch(input, init);
   };

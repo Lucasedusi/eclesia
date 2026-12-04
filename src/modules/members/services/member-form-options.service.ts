@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { measureServerOperation } from "@/lib/performance/server-performance";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
-import type { MemberFormOptions, SelectOption } from "../types/member-form.types";
+import type { MemberFormCatalog, MemberFormOptions, SelectOption } from "../types/member-form.types";
 
 type CongregationRow = { id: string; name: string; city: string | null; state: string | null };
 type RoleRow = { id: string; name: string; female_name: string | null; category: string };
@@ -25,7 +25,21 @@ function roleOption(row: RoleRow): SelectOption {
   };
 }
 
-export async function getMemberFormOptions(context: AuthContext): Promise<MemberFormOptions> {
+const catalogErrorMessage = "Algumas opções não puderam ser carregadas. Tente atualizar a página.";
+
+export function getMemberFormOptions(context: AuthContext): MemberFormOptions {
+  return {
+    churchName: context.church.name,
+    canManageSensitiveIdentity: hasPermission(context.permissions, PERMISSIONS.membersManageSensitiveIdentity),
+    canEditPastoralNotes: hasPermission(context.permissions, PERMISSIONS.membersEditPastoralNotes),
+    canManageRoles: hasPermission(context.permissions, PERMISSIONS.memberRolesManage),
+    catalog: loadMemberFormCatalog(context).catch(() => ({
+      congregations: [], roles: [], loadErrorMessage: catalogErrorMessage,
+    })),
+  };
+}
+
+async function loadMemberFormCatalog(context: AuthContext): Promise<MemberFormCatalog> {
   const supabase = await createClient();
   let congregationsQuery = supabase
     .from("congregations")
@@ -63,15 +77,8 @@ export async function getMemberFormOptions(context: AuthContext): Promise<Member
   }
 
   return {
-    churchName: context.church.name,
     congregations: ((congregationsResult.data ?? []) as CongregationRow[]).map(congregationOption),
     roles: ((rolesResult.data ?? []) as RoleRow[]).map(roleOption),
-    canManageSensitiveIdentity: hasPermission(context.permissions, PERMISSIONS.membersManageSensitiveIdentity),
-    canEditPastoralNotes: hasPermission(context.permissions, PERMISSIONS.membersEditPastoralNotes),
-    canManageRoles: hasPermission(context.permissions, PERMISSIONS.memberRolesManage),
-    hasLoadError: errors.length > 0,
-    loadErrorMessage: errors.length
-      ? "Algumas opções não puderam ser carregadas. Tente atualizar a página."
-      : undefined,
+    loadErrorMessage: errors.length ? catalogErrorMessage : undefined,
   };
 }

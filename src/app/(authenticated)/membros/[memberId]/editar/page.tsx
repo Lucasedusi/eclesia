@@ -9,7 +9,8 @@ import { getMemberEditData } from "@/modules/members/services/member.service";
 export default async function EditMemberPage({ params }: { params: Promise<{ memberId: string }> }) {
   const { memberId } = await params;
   const context = await requireAccessContext(PERMISSIONS.membersUpdate);
-  const [options, initialData] = await Promise.all([getMemberFormOptions(context), getMemberEditData(context, memberId)]);
+  const options = getMemberFormOptions(context);
+  const [initialData] = await Promise.all([getMemberEditData(context, memberId), options.catalog]);
   if (!initialData) notFound();
   return (
     <MemberFormPage title={`Editar ${initialData.full_name}`} subtitle="A versão do cadastro será verificada ao salvar para evitar sobrescritas.">

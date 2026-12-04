@@ -6,7 +6,7 @@ import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 
 export default async function NewMemberPage() {
   const context = await requireAccessContext(PERMISSIONS.membersCreate);
-  const options = await getMemberFormOptions(context);
+  const options = getMemberFormOptions(context);
 
   return (
     <MemberFormPage title="Cadastrar Membro" subtitle="Preencha a ficha por etapas sem perder os dados ao avançar ou voltar.">
