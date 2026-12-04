@@ -19,11 +19,12 @@ export type MemberFormCatalog = {
 };
 
 export type MemberFormOptions = {
+  accessId: string;
   churchName: string;
   canManageSensitiveIdentity: boolean;
   canEditPastoralNotes: boolean;
   canManageRoles: boolean;
-  catalog: Promise<MemberFormCatalog>;
+  catalog: MemberFormCatalog | null;
 };
 
 export type MemberFormData = {

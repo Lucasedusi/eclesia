@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { measureServerOperation } from "@/lib/performance/server-performance";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
-import type { MemberFormCatalog, MemberFormOptions, SelectOption } from "../types/member-form.types";
+import type { MemberFormCatalog, SelectOption } from "../types/member-form.types";
 
 type CongregationRow = { id: string; name: string; city: string | null; state: string | null };
 type RoleRow = { id: string; name: string; female_name: string | null; category: string };
@@ -27,16 +27,10 @@ function roleOption(row: RoleRow): SelectOption {
 
 const catalogErrorMessage = "Algumas opções não puderam ser carregadas. Tente atualizar a página.";
 
-export function getMemberFormOptions(context: AuthContext): MemberFormOptions {
-  return {
-    churchName: context.church.name,
-    canManageSensitiveIdentity: hasPermission(context.permissions, PERMISSIONS.membersManageSensitiveIdentity),
-    canEditPastoralNotes: hasPermission(context.permissions, PERMISSIONS.membersEditPastoralNotes),
-    canManageRoles: hasPermission(context.permissions, PERMISSIONS.memberRolesManage),
-    catalog: loadMemberFormCatalog(context).catch(() => ({
-      congregations: [], roles: [], loadErrorMessage: catalogErrorMessage,
-    })),
-  };
+export function getMemberFormCatalog(context: AuthContext): Promise<MemberFormCatalog> {
+  return loadMemberFormCatalog(context).catch(() => ({
+    congregations: [], roles: [], loadErrorMessage: catalogErrorMessage,
+  }));
 }
 
 async function loadMemberFormCatalog(context: AuthContext): Promise<MemberFormCatalog> {
@@ -55,20 +49,21 @@ async function loadMemberFormCatalog(context: AuthContext): Promise<MemberFormCa
     congregationsQuery = congregationsQuery.eq("id", context.access.congregationId);
   }
 
+  const includeRoles = hasPermission(context.permissions, PERMISSIONS.memberRolesManage);
   const [congregationsResult, rolesResult] = await measureServerOperation(
     "members.form-options",
     () => Promise.all([
       congregationsQuery.order("name"),
-      supabase
+      includeRoles ? supabase
         .from("roles")
         .select("id, name, female_name, category")
         .eq("church_id", context.church.id)
         .eq("status", "ACTIVE")
         .is("deleted_at", null)
         .order("display_order")
-        .order("name"),
+        .order("name") : { data: [], error: null },
     ]),
-    { supabaseCalls: 2, route: "/membros/novo" },
+    { supabaseCalls: includeRoles ? 2 : 1, route: "/membros/novo" },
   );
 
   const errors = [congregationsResult.error, rolesResult.error].filter(Boolean);

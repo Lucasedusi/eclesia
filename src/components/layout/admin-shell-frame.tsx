@@ -4,6 +4,7 @@ import { Activity, useLayoutEffect } from "react";
 import { usePathname } from "next/navigation";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { AppSidebar } from "./app-sidebar";
+import { AdminAccessContext } from "./admin-access-context";
 import { MobileNavigation } from "./mobile-navigation";
 import { AdministrativeSkeleton } from "@/components/ui/administrative-skeleton";
 import { ProfileSkeleton } from "@/modules/auth/components/profile/profile-skeleton";
@@ -45,7 +46,9 @@ export function AdminShellFrame({ children, header, navigationHrefs, sidebarCont
         <S.Main>
           <S.MainInner>
             {pending && target && <MobileDestinationSkeleton href={target} />}
-            <Activity mode={pending ? "hidden" : "visible"}>{children}</Activity>
+            <Activity mode={pending ? "hidden" : "visible"}>
+              <AdminAccessContext value={sidebarContext ?? null}>{children}</AdminAccessContext>
+            </Activity>
           </S.MainInner>
         </S.Main>
       </S.Content>

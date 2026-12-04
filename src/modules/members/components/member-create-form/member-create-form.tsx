@@ -1,7 +1,7 @@
 "use client";
 
 import { DateField } from "@/components/form/pickers/date-field";
-import { ChangeEvent, type ReactNode, Suspense, use, useEffect, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Info, Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -21,7 +21,6 @@ import {
 } from "../../constants/member-form-options";
 import type {
   MemberFormData,
-  MemberFormCatalog,
   MemberFormErrors,
   MemberFormInitialData,
   MemberFormMode,
@@ -64,14 +63,8 @@ function ReviewItem({ label, value }: { label: string; value?: string }) {
   );
 }
 
-function CatalogContent({ catalog, children }: {
-  catalog: Promise<MemberFormCatalog>;
-  children: (options: MemberFormCatalog) => ReactNode;
-}) {
-  return children(use(catalog));
-}
-
 export function MemberCreateForm({ options, mode = "create", initialData }: Props) {
+  const { catalog } = options;
   const router = useRouter();
   const { startNavigation } = useNavigationFeedback();
   const [data, setData] = useState<MemberFormData>(initialData ?? initialMemberFormData);
@@ -159,7 +152,7 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
     const requestId = ++cpfRequest.current;
     setCpfChecking(true);
     setCpfMessage("");
-    const result = await checkMemberCpfAvailabilityAction(cpf, mode === "edit" ? initialData?.id : undefined);
+    const result = await checkMemberCpfAvailabilityAction(cpf, mode === "edit" ? initialData?.id : undefined, options.accessId);
     if (requestId !== cpfRequest.current) return;
     setCpfChecking(false);
     if (!result.success) {
@@ -285,7 +278,7 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
     setSaving(true);
     const result = mode === "edit" && initialData
       ? await updateMemberAction(initialData.id, initialData.updated_at, data)
-      : await createMemberAction(data);
+      : await createMemberAction(data, options.accessId);
     if (!result.success) {
       setSaving(false);
       setErrors(result.fieldErrors ?? {});
@@ -343,11 +336,7 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
               <S.StepDescription>{currentStep.description}</S.StepDescription>
             </S.StepHeader>
 
-            <Suspense fallback={null}>
-              <CatalogContent catalog={options.catalog}>{({ loadErrorMessage }) =>
-                loadErrorMessage && <S.WarningBox role="alert"><CircleAlert />{loadErrorMessage}</S.WarningBox>
-              }</CatalogContent>
-            </Suspense>
+            {catalog?.loadErrorMessage && <S.WarningBox role="alert"><CircleAlert />{catalog.loadErrorMessage}</S.WarningBox>}
 
             {currentStep.id === "personal" && (
               <S.FieldsGrid>
@@ -419,14 +408,12 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
             {currentStep.id === "bond" && (
               <S.FieldsGrid>
                 <S.FieldFull><S.ChurchContextBox><Info aria-hidden="true" /><span>Igreja atual: <strong>{options.churchName}</strong></span></S.ChurchContextBox></S.FieldFull>
-                <Suspense fallback={<S.FieldFull role="status">Carregando opções de vínculo…</S.FieldFull>}>
-                  <CatalogContent catalog={options.catalog}>{({ congregations, roles }) => <>
-                    {select("congregation_id", "Congregação *", congregations)}
-                    {select("member_type", "Tipo de cadastro *", memberTypeOptions.filter((item) => ["MEMBER", "CHILD"].includes(item.value) || (mode === "edit" && item.value === initialData?.member_type)))}
-                    {options.canManageRoles && mode === "create" && select("main_role_id", "Cargo", roles, "Sem Cargo")}
-                    {options.canManageRoles && mode === "create" && input("role_start_date", "Início no Cargo", "date")}
-                  </>}</CatalogContent>
-                </Suspense>
+                {catalog ? <>
+                  {select("congregation_id", "Congregação *", catalog.congregations)}
+                  {select("member_type", "Tipo de cadastro *", memberTypeOptions.filter((item) => ["MEMBER", "CHILD"].includes(item.value) || (mode === "edit" && item.value === initialData?.member_type)))}
+                  {options.canManageRoles && mode === "create" && select("main_role_id", "Cargo", catalog.roles, "Sem Cargo")}
+                  {options.canManageRoles && mode === "create" && input("role_start_date", "Início no Cargo", "date")}
+                </> : <S.FieldFull role="status">Carregando opções de vínculo…</S.FieldFull>}
               </S.FieldsGrid>
             )}
 
@@ -473,12 +460,10 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
                 <S.ReviewSection>
                   <h3>Vínculo e cargo</h3>
                   <ReviewItem label="Tipo" value={memberTypeOptions.find((item) => item.value === data.member_type)?.label} />
-                  <Suspense fallback={<span role="status">Carregando vínculo…</span>}>
-                    <CatalogContent catalog={options.catalog}>{({ congregations, roles }) => <>
-                      <ReviewItem label="Congregação" value={congregations.find((item) => item.value === data.congregation_id)?.label} />
-                      {mode === "create" && <><ReviewItem label="Cargo" value={roles.find((item) => item.value === data.main_role_id)?.label} /><ReviewItem label="Início no cargo" value={formatDateOnly(data.role_start_date)} /></>}
-                    </>}</CatalogContent>
-                  </Suspense>
+                  {catalog ? <>
+                    <ReviewItem label="Congregação" value={catalog.congregations.find((item) => item.value === data.congregation_id)?.label} />
+                    {mode === "create" && <><ReviewItem label="Cargo" value={catalog.roles.find((item) => item.value === data.main_role_id)?.label} /><ReviewItem label="Início no cargo" value={formatDateOnly(data.role_start_date)} /></>}
+                  </> : <span role="status">Carregando vínculo…</span>}
                 </S.ReviewSection>
                 <S.ReviewSection>
                   <h3>Histórico eclesiástico</h3>

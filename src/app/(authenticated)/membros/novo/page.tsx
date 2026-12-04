@@ -1,16 +1,10 @@
 import { MemberFormPage } from "@/modules/members/components/member-create-form/member-form-page";
-import { MemberCreateForm } from "@/modules/members/components/member-create-form/member-create-form";
-import { getMemberFormOptions } from "@/modules/members/services/member-form-options.service";
-import { requireAccessContext } from "@/modules/auth/services/access-context.service";
-import { PERMISSIONS } from "@/modules/auth/constants/permissions";
+import { NewMemberForm } from "@/modules/members/components/member-create-form/new-member-form";
 
-export default async function NewMemberPage() {
-  const context = await requireAccessContext(PERMISSIONS.membersCreate);
-  const options = getMemberFormOptions(context);
-
+export default function NewMemberPage() {
   return (
     <MemberFormPage title="Cadastrar Membro" subtitle="Preencha a ficha por etapas sem perder os dados ao avançar ou voltar.">
-      <MemberCreateForm options={options} />
+      <NewMemberForm />
     </MemberFormPage>
   );
 }

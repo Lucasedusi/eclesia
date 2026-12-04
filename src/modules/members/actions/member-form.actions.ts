@@ -8,6 +8,8 @@ import { isValidCpf, normalizeBrazilPhone } from "@/utils/input-masks";
 import { memberFormSteps } from "../constants/member-form-options";
 import type { MemberFormData, MemberFormErrors, MemberFormStepId } from "../types/member-form.types";
 import { hasValidationErrors, validateAllMemberFormSteps } from "../utils/member-form-validation";
+import { getMemberFormCatalog } from "../services/member-form-options.service";
+import type { MemberFormCatalog } from "../types/member-form.types";
 
 export type MemberFormActionResult = {
   success: boolean;
@@ -58,8 +60,21 @@ function securePayload(data: MemberFormData, permissions: readonly string[], inc
   return payload;
 }
 
-export async function checkMemberCpfAvailabilityAction(cpf: string, memberId?: string) {
+const accessChanged = "Seu vínculo de acesso mudou. Reabra o cadastro para continuar.";
+
+export async function getNewMemberCatalogAction(expectedAccessId: string): Promise<MemberFormCatalog> {
+  const context = await requireAccessContext(PERMISSIONS.membersCreate);
+  if (context.access.id !== expectedAccessId) {
+    return { congregations: [], roles: [], loadErrorMessage: accessChanged };
+  }
+  return getMemberFormCatalog(context);
+}
+
+export async function checkMemberCpfAvailabilityAction(cpf: string, memberId?: string, expectedAccessId?: string) {
   const context = await requireAccessContext(PERMISSIONS.membersManageSensitiveIdentity);
+  if (!memberId && (context.access.id !== expectedAccessId || !hasPermission(context.permissions, PERMISSIONS.membersCreate))) {
+    return { success: false as const, message: accessChanged };
+  }
   const normalizedCpf = cpf.replace(/\D/g, "");
   if (!isValidCpf(normalizedCpf)) {
     return { success: false as const, message: "Informe um CPF válido." };
@@ -79,8 +94,9 @@ export async function checkMemberCpfAvailabilityAction(cpf: string, memberId?: s
   return { success: true as const, available: (data ?? []).length === 0 };
 }
 
-export async function createMemberAction(data: MemberFormData): Promise<MemberFormActionResult> {
+export async function createMemberAction(data: MemberFormData, expectedAccessId: string): Promise<MemberFormActionResult> {
   const context = await requireAccessContext(PERMISSIONS.membersCreate);
+  if (context.access.id !== expectedAccessId) return { success: false, message: accessChanged };
   const fieldErrors = validate(data);
   if (hasValidationErrors(fieldErrors)) {
     return { success: false, message: "Revise os campos destacados antes de salvar.", fieldErrors };

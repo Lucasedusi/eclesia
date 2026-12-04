@@ -1,6 +1,32 @@
 import { expect, test } from "@playwright/test";
 import { rm, writeFile } from "node:fs/promises";
 
+test("o nome fica editável enquanto a permissão do catálogo é confirmada", async ({ page, baseURL }) => {
+  const gate = process.env.E2E_MEMBER_ACCESS_GATE;
+  test.skip(!gate || !baseURL || !["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname) ||
+    !process.env.E2E_MEMBER_REPORT_FIXTURE || !process.env.E2E_STORAGE_STATE, "Requer uma sessão fictícia e o controle de acesso local.");
+  if (!gate) return;
+
+  await page.goto("/membros");
+  const add = page.getByRole("link", { name: "Novo membro", exact: true });
+  await expect(add).toBeVisible();
+  await writeFile(gate, "", { flag: "wx" });
+  const name = page.getByRole("textbox", { name: "Nome completo *", exact: true });
+  try {
+    await add.click();
+    await expect(name).toBeEditable();
+    await name.fill("Rascunho local");
+    await page.getByRole("button", { name: /Etapa 4: Vínculo/ }).click();
+    await expect(page.getByText("Carregando opções de vínculo…")).toBeVisible();
+    await expect(page.locator("#congregation_id")).toHaveCount(0);
+  } finally {
+    await rm(gate, { force: true });
+  }
+  await expect(page.locator("#congregation_id")).toBeVisible();
+  await page.getByRole("button", { name: /Etapa 1:/ }).click();
+  await expect(name).toHaveValue("Rascunho local");
+});
+
 test("permite preencher o nome e navegar enquanto as opções de vínculo carregam", async ({ page, baseURL }) => {
   const gate = process.env.E2E_MEMBER_FORM_GATE;
   test.skip(!gate || !baseURL || !["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname) ||
