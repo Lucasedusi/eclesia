@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { createClient } from "@/lib/supabase/server";
+import { MEMBER_SEARCH_MIN_LENGTH, normalizeMemberSearch } from "../utils/member-list-search";
 
 export function memberSearchQuery(
   client: Awaited<ReturnType<typeof createClient>>,
@@ -10,15 +11,14 @@ export function memberSearchQuery(
   columns: string,
   options?: { count?: "exact"; head?: boolean },
 ) {
-  // PostgREST treats an asterisk as a wildcard even inside a quoted ILIKE term.
-  const term = search.replaceAll("*", "").trim();
+  const term = normalizeMemberSearch(search);
   const digits = term.replace(/\D/g, "");
-  const matchCpf = canSearchCpf && digits.length >= 3;
+  const matchCpf = canSearchCpf && digits.length >= MEMBER_SEARCH_MIN_LENGTH;
   const projection = matchCpf
     ? `${columns},cpf_match:member_sensitive_identity!member_sensitive_identity_member_id_fkey()`
     : columns;
   let query = client.from("members").select(projection, options).eq("church_id", churchId);
-  if (term.length < 3) return query;
+  if (!term) return query;
 
   // Escape the LIKE pattern first, then quote the value for PostgREST's OR syntax.
   const literal = term.replace(/[\\%_]/g, "\\$&");

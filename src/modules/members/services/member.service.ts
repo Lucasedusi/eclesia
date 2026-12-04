@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadMemberFinancialData } from "./member-financial-data.service";
 import type { MemberFinancialPage } from "../types/member-finance.types";
 import { measureServerOperation } from "@/lib/performance/server-performance";
+import { normalizeMemberSearch } from "../utils/member-list-search";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { formatBrazilPhone, formatCpf } from "@/utils/input-masks";
@@ -106,7 +107,7 @@ export function normalizeMemberListParams(value: Partial<MemberListParams>): Mem
     status: value.status ?? (value.archived ? "" : "ACTIVE"),
     page: Math.max(1, Number(value.page) || 1),
     pageSize,
-    search: String(value.search ?? "").slice(0, 80),
+    search: normalizeMemberSearch(String(value.search ?? "")),
     sort: sorts.includes(String(value.sort)) ? value.sort as MemberListParams["sort"] : "name_asc",
     archived: Boolean(value.archived),
   };

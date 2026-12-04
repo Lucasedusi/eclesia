@@ -36,7 +36,7 @@ function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" |
 
         const digits = text.replace(/\D/g, "");
         data = data.filter((row) => [row.full_name, row.member_code].some((v) => String(v).toLowerCase().includes(text))
-          || (expression.includes("cpf_match.not.is.null") && digits.length >= 3 && String(get(row, "identity.cpf")).includes(digits)));
+          || (expression.includes("cpf_match.not.is.null") && digits.length >= 2 && String(get(row, "identity.cpf")).includes(digits)));
       }
       if (mode === "changed" && call.range?.[0]) data.pop();
       for (const [key, op, expected] of call.filters) {
@@ -115,7 +115,9 @@ describe("member report data", () => {
     expect((await loadMemberReportDocument(context, options)).rows).toHaveLength(120);
     const noIdentity = { ...context, permissions: context.permissions.filter((p) => p !== PERMISSIONS.membersViewSensitiveIdentity) };
     expect((await loadMemberReportDocument(noIdentity, options)).rows).toHaveLength(0);
-    expect((await loadMemberReportDocument(context, { ...simple, filters: { ...simple.filters, search: "Ana" } })).rows).toHaveLength(120);
+    const shortSearch = await loadMemberReportDocument(context, { ...simple, filters: { ...simple.filters, search: "An" } });
+    expect(shortSearch.rows).toHaveLength(120);
+    expect(shortSearch.filters).toContain("Busca aplicada");
   });
   it("applies the export limit to matching members and keeps search-only CPF off the wire", async () => {
     const unrelated = Array.from({ length: 10_001 }, (_, i) => ({ ...member, id: `m${i}`, full_name: "Outra pessoa" }));

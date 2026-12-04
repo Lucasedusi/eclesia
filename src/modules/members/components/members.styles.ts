@@ -359,7 +359,7 @@ export const Control = styled.input<{
     box-shadow: ${({ theme }) => theme.shadows.focus};
   }
 
-  form & {
+  form:not([role="search"]) & {
     ${administrativeControl}
     padding-right: ${({ $withInlineStatus, $withClear }) =>
       $withInlineStatus ? "190px" : $withClear ? "45px" : "14px"};
@@ -393,6 +393,14 @@ export const ClearSearchButton = styled.button`
     outline: 0;
     box-shadow: ${({ theme }) => theme.shadows.focus};
   }
+`;
+export const SubmitSearchButton = styled(ClearSearchButton)`
+  right: 4px;
+  width: 36px;
+  height: 36px;
+  color: ${({ theme }) => theme.colors.brand.primary};
+  svg { width: 18px; height: 18px; }
+  &:disabled { opacity: 0.45; cursor: default; }
 `;
 export const Select = styled(PickerSelect)`
   width: 100%;

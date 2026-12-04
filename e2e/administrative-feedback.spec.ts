@@ -73,9 +73,11 @@ for (const [path, field, label] of [
     const loading = page.getByRole("status", { name: label, exact: true });
     try {
       await input.fill("teste");
+      if (path === "/membros") await input.press("Enter");
       await expect(loading).toBeVisible();
       await expect(input).toBeFocused();
       await input.fill("Ana");
+      if (path === "/membros") await input.press("Enter");
     } finally { release(); }
     await expect(loading).toHaveCount(0);
     await expect(input).toHaveValue("Ana");

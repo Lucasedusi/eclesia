@@ -5,9 +5,7 @@ import { ResultsSkeleton } from "@/components/ui/results-skeleton";
 
 import { DateField } from "@/components/form/pickers/date-field";
 import {
-  ChangeEvent,
   FormEvent,
-  KeyboardEvent,
   type ComponentProps,
   Suspense,
   use,
@@ -66,6 +64,7 @@ import {
   memberStatusLabels,
 } from "../utils/member-formatters";
 import { MemberIdentity, MemberSearchField } from "./member-list-fields";
+import { normalizeMemberSearch } from "../utils/member-list-search";
 import { MemberDetailsModal } from "./member-details-dialog";
 import styles from "./member-mobile.module.css";
 import { getMemberFilterChips, MemberFilterSheet } from "./member-mobile-filters";
@@ -181,13 +180,11 @@ export function MemberManagement({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestId = useRef(0);
   const lifecycleFormId = useId();
 
   useEffect(
     () => () => {
-      if (searchTimer.current) clearTimeout(searchTimer.current);
       requestId.current += 1;
     },
     [],
@@ -197,7 +194,7 @@ export function MemberManagement({
     const query = new URLSearchParams();
     if (next.page > 1) query.set("page", String(next.page));
     if (next.pageSize !== 20) query.set("pageSize", String(next.pageSize));
-    if (next.search.trim().length >= 3) query.set("search", next.search.trim());
+    if (next.search) query.set("search", next.search);
     if (next.congregationId) query.set("congregation", next.congregationId);
     if (next.regionId) query.set("region", next.regionId);
     if (next.roleId) query.set("role", next.roleId);
@@ -222,15 +219,10 @@ export function MemberManagement({
 
   function load(next: MemberListParams) {
     rememberResultsHeight();
-    if (searchTimer.current) clearTimeout(searchTimer.current);
-    const normalized = {
-      ...next,
-      search: next.search.trim().length >= 3 ? next.search.trim() : "",
-    };
     const currentRequest = ++requestId.current;
-    setParams(normalized);
-    writeUrl(normalized);
-    const response = listMembersAction(normalized);
+    setParams(next);
+    writeUrl(next);
+    const response = listMembersAction(next);
     const rows = response.then((result) => result.rows).catch(() => null);
     setPending(true);
     setRequestedList({ rows, total: response.then((result) => result.total).catch(() => null) });
@@ -243,46 +235,21 @@ export function MemberManagement({
     field: keyof MemberListParams,
     value: string | boolean | number,
   ) {
-    load({ ...params, search: searchInput, [field]: value, page: 1 });
+    load({ ...params, [field]: value, page: 1 });
   }
 
-  function search(event: ChangeEvent<HTMLInputElement>) {
-    const value = event.target.value;
-    const length = value.trim().length;
-    if (length >= 3) rememberResultsHeight();
-    setSearchInput(value);
-    if (searchTimer.current) clearTimeout(searchTimer.current);
-    if (length === 0) {
-      load({ ...params, search: "", page: 1 });
-      return;
-    }
-    if (length < 3) {
-      if (params.search) load({ ...params, search: "", page: 1 });
-      return;
-    }
-    searchTimer.current = setTimeout(
-      () => load({ ...params, search: value, page: 1 }),
-      400,
-    );
-  }
-
-  function submitSearch(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    if (searchTimer.current) clearTimeout(searchTimer.current);
-    if (searchInput.trim().length >= 3 || searchInput.trim().length === 0) {
-      load({ ...params, search: searchInput, page: 1 });
-    }
+  function submitSearch() {
+    const term = normalizeMemberSearch(searchInput);
+    if (term && !(pending && params.search === term)) load({ ...params, search: term, page: 1 });
   }
 
   function clearSearch() {
-    if (searchTimer.current) clearTimeout(searchTimer.current);
     setSearchInput("");
-    load({ ...params, search: "", page: 1 });
+    if (params.search) load({ ...params, search: "", page: 1 });
   }
 
   function refresh() {
-    load({ ...params, search: searchInput });
+    load(params);
   }
 
   function beginLifecycle(
@@ -390,7 +357,6 @@ export function MemberManagement({
     : "";
 
   const filterChips = getMemberFilterChips(params, filters);
-  const editingSearch = searchInput.trim().length >= 3 && searchInput.trim() !== params.search;
   const hasActiveFilters = Boolean(
     searchInput.trim() ||
     params.regionId ||
@@ -404,11 +370,6 @@ export function MemberManagement({
   );
 
   function resetFilters() {
-    if (searchTimer.current) {
-      clearTimeout(searchTimer.current);
-      searchTimer.current = null;
-    }
-
     setSearchInput("");
     setAdvancedFiltersOpen(false);
 
@@ -467,7 +428,8 @@ export function MemberManagement({
 
           <S.Toolbar className={styles.toolbar}>
             <MemberSearchField label="Pesquisar membros" placeholder={capabilities.viewSensitiveIdentity ? "Nome, código ou CPF" : "Nome ou código"}
-              value={searchInput} maxLength={80} pending={pending} onChange={search} onKeyDown={submitSearch} onClear={clearSearch} />
+              value={searchInput} maxLength={80} pending={pending} onChange={event => setSearchInput(event.target.value)}
+              appliedSearch={params.search} onSubmit={submitSearch} onClear={clearSearch} />
             <button type="button" className={styles.filterTrigger} data-active={filterChips.length > 0} aria-expanded={filterSheetOpen} aria-haspopup="dialog" aria-label="Abrir filtros de membros" onClick={() => setFilterSheetOpen(true)}>
               <SlidersHorizontal aria-hidden size={20} />
             </button>
@@ -529,7 +491,7 @@ export function MemberManagement({
                 <S.Select
                   value={params.archived ? "archived" : "current"}
                   onChange={(event) =>
-                    load({ ...params, search: searchInput, page: 1, archived: event.target.value === "archived", status: event.target.value === "archived" ? "" : "ACTIVE" })
+                    load({ ...params, page: 1, archived: event.target.value === "archived", status: event.target.value === "archived" ? "" : "ACTIVE" })
                   }
                 >
                   <option value="current">Cadastros atuais</option>
@@ -550,21 +512,17 @@ export function MemberManagement({
             </div>
           </S.Toolbar>
           {filterChips.length > 0 && <div className={styles.chips} aria-label="Filtros aplicados">
-            {filterChips.map(chip => <button key={chip.key} type="button" onClick={() => load({ ...params, ...chip.remove, search: searchInput, page: 1 })}>
+            {filterChips.map(chip => <button key={chip.key} type="button" onClick={() => load({ ...params, ...chip.remove, page: 1 })}>
               <span className="sr-only">Remover filtro </span>{chip.label}<X aria-hidden size={14} />
             </button>)}
           </div>}
           <h2 className="sr-only">Lista de membros</h2>
 
           <div ref={resultsRef} className={styles.results}>
-            {editingSearch ? (
-              <ResultsSkeleton label="Carregando membros" columns={6} />
-            ) : (
-              <Suspense fallback={<ResultsSkeleton label="Carregando membros" columns={6} />}>
-                <MemberRows rows={list.rows} capabilities={capabilities}
-                  onDetails={setSelection} onMenu={setMenuMember} />
-              </Suspense>
-            )}
+            <Suspense fallback={<ResultsSkeleton label="Carregando membros" columns={6} />}>
+              <MemberRows rows={list.rows} capabilities={capabilities}
+                onDetails={setSelection} onMenu={setMenuMember} />
+            </Suspense>
 
             <S.Pagination className={styles.pagination}>
               <span className={styles.mobileOnly}>
@@ -590,8 +548,8 @@ export function MemberManagement({
                   size="sm"
                   variant="secondary"
                   aria-label="Anterior"
-                  disabled={params.page <= 1 || pending || editingSearch}
-                  onClick={() => load({ ...params, search: searchInput, page: params.page - 1 })}
+                  disabled={params.page <= 1 || pending}
+                  onClick={() => load({ ...params, page: params.page - 1 })}
                 >
                   <ArrowLeft size={16} aria-hidden /><span className={styles.desktopOnly}>Anterior</span>
                 </Button>
@@ -599,7 +557,7 @@ export function MemberManagement({
                   <span className="sr-only">Página </span>{params.page}<Suspense fallback=""><MemberTotal total={list.total} pageSize={params.pageSize} format="pages" /></Suspense>
                 </span>
                 <Suspense fallback={<Button size="sm" variant="secondary" aria-label="Próxima" disabled><span className={styles.desktopOnly}>Próxima</span><ArrowRight size={16} aria-hidden /></Button>}>
-                  <NextPage rows={list.rows} disabled={editingSearch} onNext={() => load({ ...params, search: searchInput, page: params.page + 1 })} />
+                  <NextPage rows={list.rows} disabled={pending} onNext={() => load({ ...params, page: params.page + 1 })} />
                 </Suspense>
               </div>
             </S.Pagination>
@@ -616,7 +574,7 @@ export function MemberManagement({
         <Plus size={24} aria-hidden />
       </Link>}
       {filterSheetOpen && <MemberFilterSheet params={params} filters={filters} onClose={() => setFilterSheetOpen(false)}
-        onApply={changes => load({ ...params, ...changes, search: searchInput, page: 1 })} />}
+        onApply={changes => load({ ...params, ...changes, page: 1 })} />}
       {reportOpen && <MemberReportModal params={params} capabilities={capabilities} onClose={() => setReportOpen(false)} />}
 
       {selection && (

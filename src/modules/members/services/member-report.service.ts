@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizeMemberSearch } from "../utils/member-list-search";
 
 import { measureServerOperation } from "@/lib/performance/server-performance";
 import { memberSearchQuery } from "./member-search-query";
@@ -76,7 +77,7 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
   const columns = getMemberReportColumns(options, access);
   if (options.kind === "custom" && columns.some((field) => !canUseMemberReportField(field, access))) deny();
   const keys = new Set<MemberReportFieldKey>(columns.map((f) => f.key));
-  const search = filters.search.trim();
+  const search = normalizeMemberSearch(filters.search);
   const identityKeys = ["cpf", "rg", "issuing_agency"].filter((key) => keys.has(key as MemberReportFieldKey));
   const withRoles = access.viewRoles && (keys.has("role") || keys.has("role_start_date") || Boolean(filters.roleId));
   const fields = new Set(["id", "church_id", "congregation_id", "deleted_at", "member_code", "full_name"]);
@@ -159,7 +160,7 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
       return { id: value(row, "id"), values };
     });
     const labels = [filters.archived ? "Membros arquivados" : "Membros não arquivados"];
-    if (search.length >= 3) labels.push("Busca aplicada");
+    if (search) labels.push("Busca aplicada");
     if (filters.regionId) labels.push("Regional selecionada");
     if (filters.congregationId) labels.push("Congregação selecionada");
     if (filters.roleId) labels.push("Cargo selecionado");

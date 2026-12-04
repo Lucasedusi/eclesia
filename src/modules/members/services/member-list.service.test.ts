@@ -35,7 +35,7 @@ describe("listagem de membros", () => {
   it.each([true, false])("aplica os mesmos filtros de busca nas linhas e no total com permissão de CPF %s", async (sensitive) => {
     const fetch = database([], 114);
     const access = { ...context, permissions: sensitive ? [...context.permissions, PERMISSIONS.membersViewSensitiveIdentity] : context.permissions };
-    const params = { search: "123", regionId: "r", roleId: "role", archived: true, memberType: "MEMBER" };
+    const params = { search: " 12 ", regionId: "r", roleId: "role", archived: true, memberType: "MEMBER" };
     const page = await listMembers(access, params);
     const count = await countMembers(access, params);
     expect(page.hasNextPage).toBe(false);
@@ -45,13 +45,13 @@ describe("listagem de membros", () => {
       const request = new URL(String(url));
       expect(request.pathname).toBe("/rest/v1/members");
       const select = request.searchParams.get("select");
-      const nameOrCode = 'full_name.ilike."%123%",member_code.ilike."%123%"';
+      const nameOrCode = 'full_name.ilike."%12%",member_code.ilike."%12%"';
       expect(request.searchParams.get("or")).toBe(`(${nameOrCode}${sensitive ? ",cpf_match.not.is.null" : ""})`);
       if (sensitive) {
         expect(select).toContain("cpf_match:member_sensitive_identity!member_sensitive_identity_member_id_fkey()");
         expect(request.searchParams.get("cpf_match.church_id")).toBe("eq.church");
         expect(request.searchParams.get("cpf_match.deleted_at")).toBe("is.null");
-        expect(request.searchParams.get("cpf_match.cpf")).toBe("ilike.%123%");
+        expect(request.searchParams.get("cpf_match.cpf")).toBe("ilike.%12%");
       } else {
         expect(select).not.toContain("member_sensitive_identity");
         expect(request.searchParams.has("cpf_match.cpf")).toBe(false);

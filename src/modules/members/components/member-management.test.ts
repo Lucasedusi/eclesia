@@ -20,6 +20,8 @@ it("renderiza a busca, a situação e os filtros avançados com linhas, opções
   };
   const html = renderToStaticMarkup(createElement(ThemeProvider, { theme }, createElement(MemberManagement, props)));
   expect(html).toMatch(/aria-label="Pesquisar membros"[^>]*value="Souza"/);
+  expect(html).toMatch(/<form[^>]+role="search"/);
+  expect(html).toMatch(/<button[^>]+type="submit"[^>]+aria-label="Buscar membros"/);
   expect(html).toContain('aria-label="Situação dos membros"');
   expect(html).toContain("Filtros avançados");
   expect(html).toContain('aria-label="Carregando membros"');

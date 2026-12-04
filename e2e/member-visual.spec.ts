@@ -102,9 +102,27 @@ test.describe("ajustes de membros", () => {
     await page.reload();
     await expect(search).toHaveValue("Ana de Teste");
     await expect(page.locator("tbody tr")).toHaveCount(1);
-    await search.fill("An");
-    await expect(search).toBeFocused();
+    const requests: string[] = [];
+    page.on("request", request => {
+      const url = new URL(request.url());
+      if (request.method() === "POST" && url.pathname === "/membros") requests.push(url.searchParams.get("search") ?? "");
+    });
+    const submit = page.getByRole("button", { name: "Buscar membros", exact: true });
+    await search.fill(" A ");
+    await expect(submit).toBeDisabled();
+    await search.press("Enter");
+    await search.fill("Membro");
+    await page.waitForTimeout(550); // Supera o debounce anterior.
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    expect(requests).toEqual([]);
+    await search.fill(" An ");
+    await submit.click();
+    await expect(page).toHaveURL(/search=An(?:&|$)/);
+    await expect(page.locator("tbody tr")).toContainText("Ana de Teste");
+    await search.fill("");
+    await page.getByRole("button", { name: "Limpar pesquisa" }).click();
     await expect(page.getByText("Página 1 de 2 · 31 registro(s)")).toBeVisible();
+    expect(requests).toEqual(["An", ""]);
     await page.getByRole("button", { name: "Próxima", exact: true }).click();
     await expect(page.locator("tbody tr")).toHaveCount(11);
     await expect(page.getByText("Página 2 de 2 · 31 registro(s)")).toBeVisible();
@@ -719,8 +737,8 @@ test("busca mobile mantém a dica e o indicador de carregamento dentro do campo"
   await page.setViewportSize({ width: 320, height: 380 });
   await page.goto("/membros");
   const search = page.getByRole("textbox", { name: "Pesquisar membros" });
-  await search.fill("An");
-  const hint = page.getByText("Mínimo de 3 caracteres");
+  await search.fill("A");
+  const hint = page.getByText("Mínimo de 2 caracteres");
   await expect(hint).toBeVisible();
   const field = (await search.boundingBox())!;
   const message = (await hint.boundingBox())!;

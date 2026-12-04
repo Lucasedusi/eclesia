@@ -1,6 +1,11 @@
 .createButton, .mobileOnly, .filterTrigger, .chips { display: none; }
 .desktopControls { display: contents; }
 .listLayout { display: grid; gap: 18px; }
+.toolbar form[role="search"] input { padding-left: 13px; padding-right: 44px; }
+.toolbar form:has(button[type="button"]) input { padding-right: 78px; }
+.toolbar form:has(small[role="status"]) input { padding-right: 184px; }
+.toolbar form button[type="button"] { right: 43px; }
+.toolbar form small[role="status"] { right: 77px; pointer-events: none; }
 
 @media (width > 850px) {
   .results:has(> :global(.app-results-skeleton)) {
@@ -29,9 +34,8 @@
   .toolbar.toolbar { grid-template-columns: minmax(0, 1fr) 46px; gap: 8px; background: transparent; border: 0; padding: 0; }
   .toolbar.toolbar input { min-width: 0; height: 46px; font-size: 16px; background: #f6f8fb; }
   .toolbar input::placeholder { font-size: 13px; font-weight: 400; color: #667085; }
-  .toolbar label:has(> small[role="status"]) input { padding-right: 146px; }
-  .toolbar label:has(> small svg) input { padding-right: 64px; }
-  .toolbar small[role="status"] { right: 39px; pointer-events: none; font-size: 10px; }
+  .toolbar form:has(small svg) input { padding-right: 96px; }
+  .toolbar small[role="status"] { font-size: 10px; }
   .toolbar small[role="status"] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .filterTrigger { width: 46px; height: 46px; color: var(--eclesia-primary); border: 1px solid #dfe5ee; background: #f6f8fb; border-radius: 10px; }
   .filterTrigger[data-active="true"] { color: white; background: var(--eclesia-primary); border-color: var(--eclesia-primary); }
