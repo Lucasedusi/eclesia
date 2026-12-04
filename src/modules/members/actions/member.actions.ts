@@ -38,8 +38,7 @@ export async function listMembersAction(params: Partial<MemberListParams>) {
 }
 
 export async function getMemberDetailsAction(memberId: string) {
-  const context = await requireAccessContext(PERMISSIONS.membersViewBasic);
-  const data = await getMemberCoreDetails(context, memberId);
+  const data = await getMemberCoreDetails(memberId);
   return data ? { success: true as const, data } : { success: false as const, message: "Membro não encontrado." };
 }
 

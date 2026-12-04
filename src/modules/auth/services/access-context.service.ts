@@ -64,6 +64,9 @@ type AuthIdentity = {
 };
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
+// A server-side resource RPC may return the output of get_my_access_context
+// together with its authorized data, using the same database snapshot.
+type ReadContextWithResource = (client: SupabaseServerClient, preferredChurchId: string | null) => Promise<unknown>;
 
 export type AccessResolution =
   | { status: "anonymous" }
@@ -139,7 +142,7 @@ async function loadLegacyContext(
   };
 }
 
-export const resolveAccessContext = cache(async (): Promise<AccessResolution> => {
+async function loadAccessContext(readWithResource?: ReadContextWithResource): Promise<AccessResolution> {
   // getClaims() verifica a validade temporal do JWT internamente. No Next 16
   // com Cache Components, essa leitura deve acontecer depois do limite de I/O
   // para não ser capturada durante o prerender da interface autenticada.
@@ -158,14 +161,17 @@ export const resolveAccessContext = cache(async (): Promise<AccessResolution> =>
 
   const cookieStore = await cookies();
   const preferredChurchId = cookieStore.get(CHURCH_CONTEXT_COOKIE)?.value;
-  const { data: payloadData, error: contextError } = await measureServerOperation(
-    "access-context.rpc",
-    () => supabase.rpc(
-      "get_my_access_context",
-      { p_preferred_church_id: preferredChurchId ?? null },
-    ),
-    { supabaseCalls: 1 },
-  );
+  const { data: payloadData, error: contextError } = readWithResource
+    ? { data: await readWithResource(supabase, preferredChurchId ?? null), error: null }
+    : await measureServerOperation(
+        "access-context.rpc",
+        () => supabase.rpc(
+          "get_my_access_context",
+          { p_preferred_church_id: preferredChurchId ?? null },
+        ),
+        { supabaseCalls: 1 },
+      );
+  if (readWithResource && !payloadData) return { status: "profile-unavailable" };
 
   let profile: ProfileRow | null;
   let rows: AccessRow[];
@@ -195,7 +201,7 @@ export const resolveAccessContext = cache(async (): Promise<AccessResolution> =>
   }
 
   if (
-    !profile ||
+    !profile || profile.id !== identity.id ||
     profile.deleted_at ||
     profile.status === "BLOCKED" ||
     profile.status === "INACTIVE"
@@ -284,7 +290,9 @@ export const resolveAccessContext = cache(async (): Promise<AccessResolution> =>
       permissions,
     },
   };
-});
+}
+
+export const resolveAccessContext = cache(() => loadAccessContext());
 
 export async function getAuthenticatedDestination() {
   const result = await resolveAccessContext();
@@ -305,8 +313,9 @@ export async function getAuthenticatedDestination() {
 
 export async function requireAccessContext(
   permission?: string,
+  readWithResource?: ReadContextWithResource,
 ): Promise<AuthContext> {
-  const result = await resolveAccessContext();
+  const result = readWithResource ? await loadAccessContext(readWithResource) : await resolveAccessContext();
 
   if (result.status === "anonymous") redirect("/login");
   if (result.status === "profile-unavailable") redirect("/acesso-indisponivel");

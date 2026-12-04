@@ -1,6 +1,8 @@
 import "server-only";
 import { formatMemberHistoryValue, translateMemberHistoryText } from "../utils/member-formatters";
 
+import { z } from "zod";
+import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { cacheLife, cacheTag } from "next/cache";
 import { cacheTags } from "@/lib/cache-tags";
 import { createClient } from "@/lib/supabase/server";
@@ -23,7 +25,6 @@ import type {
   MemberListItem,
   MemberListParams,
   MemberListResult,
-  MemberRoleItem,
   MemberStats,
   PaginatedTab,
 } from "../types/member.types";
@@ -57,11 +58,6 @@ const MEMBER_EDIT_SELECT = [
   "congregation_id", "member_type", "conversion_date", "baptism_date",
   "baptism_church", "has_holy_spirit_baptism", "holy_spirit_baptism_date",
   "previous_church", "received_by", "received_date", "letter_origin_church", "notes",
-].join(", ");
-
-const MEMBER_CORE_SELECT = [
-  MEMBER_EDIT_SELECT, "landline", "legacy_registration_date", "member_code", "member_status", "created_at", "deleted_at",
-  "congregations!inner(name, regions(name))",
 ].join(", ");
 
 function first<T>(value: T | T[] | null | undefined): T | null {
@@ -293,52 +289,32 @@ export async function getMemberEditData(context: AuthContext, memberId: string):
   };
 }
 
-export async function getMemberCoreDetails(context: AuthContext, memberId: string): Promise<MemberCoreDetails | null> {
-  const supabase = await createClient();
-  const capabilities = getMemberCapabilities(context);
-  const { data } = await supabase
-    .from("members")
-    .select(MEMBER_CORE_SELECT)
-    .eq("id", memberId).eq("church_id", context.church.id).maybeSingle();
-  if (!data) return null;
-  const [identity, pastoral, roles] = await Promise.all([
-    capabilities.viewSensitiveIdentity ? supabase.from("member_sensitive_identity").select("cpf, rg, issuing_agency").eq("member_id", memberId).is("deleted_at", null).maybeSingle() : Promise.resolve({ data: null }),
-    capabilities.viewPastoralNotes ? supabase.from("member_pastoral_notes").select("notes").eq("member_id", memberId).is("deleted_at", null).maybeSingle() : Promise.resolve({ data: null }),
-    capabilities.viewRoles ? supabase.from("member_roles").select("id, role_id, status, start_date, end_date, notes, title_variant, role:roles!member_roles_role_id_fkey(name, female_name)").eq("member_id", memberId).is("deleted_at", null).order("status", { ascending: true }).order("start_date", { ascending: false }) : Promise.resolve({ data: [] }),
-  ]);
-  const row = data as unknown as AnyRow;
-  const congregation = first<AnyRow>(row.congregations) ?? {};
-  const region = first<AnyRow>(congregation.regions);
-  const roleItems: MemberRoleItem[] = ((roles.data ?? []) as unknown as AnyRow[]).map((link) => {
-    const role = first<AnyRow>(link.role);
-    const useFemaleTitle = link.title_variant === "FEMALE"
-      || (link.title_variant === "AUTO" && row.gender === "FEMALE");
-    return {
-      id: link.id,
-      roleId: link.role_id,
-      name: useFemaleTitle && role?.female_name ? role.female_name : role?.name ?? "Cargo",
-      status: link.status,
-      startDate: link.start_date,
-      endDate: link.end_date,
-      notes: link.notes,
-    };
+export async function getMemberCoreDetails(memberId: string): Promise<MemberCoreDetails | null> {
+  if (!z.uuid().safeParse(memberId).success) return null;
+
+  let member: MemberCoreDetails | null = null;
+  await requireAccessContext(PERMISSIONS.membersViewBasic, async (supabase, preferredChurchId) => {
+    const payload = await measureServerOperation("members.details", async () => {
+      const { data, error } = await supabase.rpc("get_member_details_with_access_context", {
+        p_member_id: memberId,
+        p_preferred_church_id: preferredChurchId,
+      });
+      if (error || !data) throw new Error("Não foi possível carregar a ficha.");
+      return data as { member: MemberCoreDetails | null; access_context: unknown };
+    }, { supabaseCalls: 1, route: "/membros" });
+    member = payload.member;
+    return payload.access_context;
   });
-  const address = [row.address, row.number, row.complement, row.district, row.city, row.state, row.zip_code, row.country].filter(Boolean).join(", ");
+  return formatMemberDetails(member);
+}
+
+function formatMemberDetails(member: MemberCoreDetails | null): MemberCoreDetails | null {
+  if (!member) return null;
   return {
-    id: row.id, memberCode: row.member_code, fullName: row.full_name, gender: row.gender,
-    birthDate: row.birth_date, maritalStatus: row.marital_status, nationality: row.nationality, naturalCity: row.natural_city,
-    naturalState: row.natural_state, profession: row.profession, educationLevel: row.education_level,
-    landline: capabilities.viewFull && row.landline ? formatBrazilPhone(row.landline) : null,
-    legacyRegistrationDate: capabilities.viewFull ? row.legacy_registration_date : null,
-    whatsapp: capabilities.viewFull ? formatBrazilPhone(row.whatsapp ?? "") : null, email: capabilities.viewFull ? row.email : null, address: capabilities.viewFull ? address : "Informação restrita",
-    fatherName: capabilities.viewFull ? row.father_name : null, motherName: capabilities.viewFull ? row.mother_name : null,
-    spouseName: capabilities.viewFull ? row.spouse_name : null, congregationName: congregation.name ?? "Congregação", regionName: region?.name ?? null,
-    memberStatus: row.member_status, memberType: row.member_type, conversionDate: row.conversion_date, baptismDate: row.baptism_date,
-    baptismChurch: row.baptism_church, hasHolySpiritBaptism: row.has_holy_spirit_baptism, holySpiritBaptismDate: row.holy_spirit_baptism_date,
-    previousChurch: row.previous_church, receivedBy: row.received_by, receivedDate: row.received_date, letterOriginChurch: row.letter_origin_church,
-    notes: row.notes, pastoralNotes: (pastoral.data as AnyRow | null)?.notes ?? null, cpf: formatCpf(String((identity.data as AnyRow | null)?.cpf ?? "")) || null,
-    rg: (identity.data as AnyRow | null)?.rg ?? null, issuingAgency: (identity.data as AnyRow | null)?.issuing_agency ?? null,
-    roles: roleItems, createdAt: row.created_at, updatedAt: row.updated_at, archived: Boolean(row.deleted_at),
+    ...member,
+    landline: member.landline ? formatBrazilPhone(member.landline) : null,
+    whatsapp: member.whatsapp === null ? null : formatBrazilPhone(member.whatsapp),
+    cpf: member.cpf ? formatCpf(member.cpf) : null,
   };
 }
 

@@ -9374,6 +9374,10 @@ export type Database = {
         Args: { p_church_id: string; p_version_id: string }
         Returns: Json
       }
+      get_member_details_with_access_context: {
+        Args: { p_member_id: string; p_preferred_church_id: string }
+        Returns: Json
+      }
       get_member_import_duplicate_candidates: {
         Args: { p_candidates: Json; p_church_id: string }
         Returns: {
