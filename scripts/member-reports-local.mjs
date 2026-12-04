@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
-const root = 'tmp/member-reports';
+const memberSave = process.env.E2E_MEMBER_SAVE_FIXTURE === '1';
+const root = memberSave ? 'tmp/member-save' : 'tmp/member-reports';
 mkdirSync(root, { recursive: true });
 const workdir = process.env.E2E_MEMBER_REPORT_SUPABASE_WORKDIR ?? '.';
 const project = /^project_id\s*=\s*"([\w-]+)"/m.exec(readFileSync(join(workdir, 'supabase/config.toml'), 'utf8'))?.[1];
@@ -43,6 +44,7 @@ if (command === 'setup') {
   query += `insert into public.regions(id,church_id,name) values ('${ids.regions[0]}','${ids.churches[0]}','Regional de Teste A'),('${ids.regions[1]}','${ids.churches[0]}','Regional de Teste B');`;
   ids.congregations.forEach((id,i) => { query += `insert into public.congregations(id,church_id,region_id,name,is_headquarters) values ('${id}','${ids.churches[i===3?1:0]}',${i===3?'null':`'${ids.regions[i===2?1:0]}'`},'Congregação de Teste ${i+1}',${i===3?'true':'false'});`; });
   query += `insert into public.ministries(id,church_id,name,is_global) values ('${ids.ministry}','${ids.churches[0]}','Ministério de Teste',true); insert into public.roles(id,church_id,name,female_name) values ('${ids.role}','${ids.churches[0]}','Diácono','Diaconisa');`;
+  if (memberSave) query += `insert into public.app_settings(church_id,member_code_next_number) values ('${ids.churches[0]}',100);`;
   if (dashboard) query += `insert into public.congregations(church_id,region_id,name) select '${ids.churches[0]}','${ids.regions[0]}','Congregação de Teste Extra ' || i from generate_series(1,10) i;`;
   if (ids.cpfSearch) {
     const { prefix, region, unit, sibling } = ids.cpfSearch;
@@ -148,7 +150,8 @@ if (command === 'setup') {
   writeFileSync(`${root}/fixture.json`, JSON.stringify({ ...ids, cleanedUp: true }), { mode: 0o600 });
   console.log('Local fictional report fixtures removed.');
 } else {
-  const args = command==='build'?['run','build']:command==='start'?['run','start','--','-H','127.0.0.1','-p','3222']:command==='e2e'?['run','test:e2e','--','e2e/member-reports.spec.ts',...process.argv.slice(3)]:null;
+  const spec = memberSave ? 'e2e/member-save-feedback.spec.ts' : 'e2e/member-reports.spec.ts';
+  const args = command==='build'?['run','build']:command==='start'?['run','start','--','-H','127.0.0.1','-p','3222']:command==='e2e'?['run','test:e2e','--',spec,...process.argv.slice(3)]:null;
   if(!args) throw new Error('Expected setup, build, start, e2e or cleanup');
   const child=spawn('npm',args,{env,stdio:'inherit'}); child.on('exit',code=>process.exitCode=code??1);
 }

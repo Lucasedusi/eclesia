@@ -7,6 +7,7 @@ import { DateField } from "@/components/form/pickers/date-field";
 import {
   FormEvent,
   type ComponentProps,
+  startTransition,
   Suspense,
   use,
   useEffect,
@@ -65,6 +66,7 @@ import {
 } from "../utils/member-formatters";
 import { MemberIdentity, MemberSearchField } from "./member-list-fields";
 import { normalizeMemberSearch } from "../utils/member-list-search";
+import { takeMemberSaveNotice } from "../utils/member-save-notice";
 import { MemberDetailsModal } from "./member-details-dialog";
 import styles from "./member-mobile.module.css";
 import { getMemberFilterChips, MemberFilterSheet } from "./member-mobile-filters";
@@ -182,6 +184,11 @@ export function MemberManagement({
   const resultsRef = useRef<HTMLDivElement>(null);
   const requestId = useRef(0);
   const lifecycleFormId = useId();
+
+  useEffect(() => {
+    const saved = takeMemberSaveNotice();
+    if (saved) startTransition(() => setNotice(saved));
+  }, []);
 
   useEffect(
     () => () => {

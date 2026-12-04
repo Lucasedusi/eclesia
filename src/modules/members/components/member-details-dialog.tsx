@@ -75,7 +75,7 @@ export function MemberDetailsModal({ member, filters, capabilities, onClose, onC
           {hasSections && !result?.success && <button type="button" disabled aria-label="Seções da ficha"><Ellipsis size={20} /></button>}
         </div>}
         size="xl" onClose={onClose} busy={busy} footer={footer}>
-        {(mobile || result?.success) && <MemberDetailIdentity member={result?.success ? result.details : member} />}
+        {(mobile || !result || result.success) && <MemberDetailIdentity member={result?.success ? result.details : member} />}
         {!result && (mobile
           ? <MemberDataSkeleton />
           : <PageSkeleton variant="details" label="Carregando ficha do membro" />)}

@@ -31,6 +31,7 @@ import {
   validateMemberFormStep,
 } from "../../utils/member-form-validation";
 import { formatDateOnly, formatGender, formatMaritalStatus, receivedByLabels } from "../../utils/member-formatters";
+import { rememberMemberSave } from "../../utils/member-save-notice";
 import { MemberFormFooter } from "./member-form-footer";
 import { MemberFormProgress } from "./member-form-progress";
 import { useVisibleMemberField } from "./use-visible-member-field";
@@ -277,18 +278,16 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
     const result = mode === "edit" && initialData
       ? await updateMemberAction(initialData.id, initialData.updated_at, data)
       : await createMemberAction(data);
-    setSaving(false);
     if (!result.success) {
+      setSaving(false);
       setErrors(result.fieldErrors ?? {});
       setNotice({ title: "Não foi possível salvar", description: result.message, variant: "danger" });
       return;
     }
     setDirty(false);
-    setNotice({ title: mode === "edit" ? "Cadastro atualizado" : "Membro cadastrado", description: result.message, variant: "success" });
-    window.setTimeout(() => {
-      startNavigation();
-      router.push("/membros");
-    }, 650);
+    rememberMemberSave(mode, result.message);
+    startNavigation();
+    router.replace("/membros");
   }
 
   const input = (field: keyof MemberFormData, label: string, type = "text", placeholder?: string) => (
