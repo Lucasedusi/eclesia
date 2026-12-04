@@ -110,6 +110,44 @@ test.describe("ajustes de membros", () => {
     await expect(page.getByText("Página 2 de 2 · 31 registro(s)")).toBeVisible();
   });
 
+  test("a paginação desktop aparece junto com o resultado da busca", async ({ page }) => {
+    await page.goto("/membros");
+    const pagination = page.locator('main footer:has(button[aria-label="Próxima"])');
+    const results = pagination.locator("..");
+    await expect(page.locator("tbody tr")).toHaveCount(20);
+    await expect(pagination).toBeVisible();
+    const resultsHeight = () => results.evaluate(element => Math.round(element.getBoundingClientRect().height));
+    const initialHeight = await resultsHeight();
+
+    let request = Promise.withResolvers<void>();
+    await page.route("**/membros*", async route => {
+      if (route.request().method() === "POST") await request.promise;
+      await route.continue();
+    });
+    const search = page.getByRole("textbox", { name: "Pesquisar membros" });
+    async function searchWithDelayedResults(term: string) {
+      const previousHeight = await resultsHeight();
+      request = Promise.withResolvers<void>();
+      try {
+        await search.fill(term);
+        await search.press("Enter");
+        await expect(page.getByRole("status", { name: "Carregando membros" })).toBeVisible();
+        await expect(pagination).toBeHidden();
+        expect(await resultsHeight()).toBe(previousHeight);
+      } finally {
+        request.resolve();
+      }
+    }
+    await searchWithDelayedResults("Ana de Teste");
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await expect(pagination).toBeVisible();
+    expect(await resultsHeight()).toBeLessThan(initialHeight);
+    await searchWithDelayedResults("Sem resultado de teste");
+    await expect(page.getByText("Nenhum membro encontrado")).toBeVisible();
+    await expect(pagination).toBeVisible();
+    await expect(search).toBeFocused();
+  });
+
   test("libera a rolagem ao sair de Membros com a ficha e o editor de cargo abertos", async ({ page }) => {
     await page.goto("/membros/aniversariantes");
     await page.getByRole("link", { name: "Listagem", exact: true }).click();

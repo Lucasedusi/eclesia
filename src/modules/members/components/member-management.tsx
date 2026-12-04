@@ -180,6 +180,7 @@ export function MemberManagement({
   const [lifecycle, setLifecycle] = useState<MemberLifecycleInput | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestId = useRef(0);
   const lifecycleFormId = useId();
@@ -212,7 +213,15 @@ export function MemberManagement({
     );
   }
 
+  function rememberResultsHeight() {
+    const results = resultsRef.current;
+    if (!results || !window.matchMedia("(width > 850px)").matches) return;
+    if (results.querySelector(".app-results-skeleton")) return;
+    results.style.setProperty("--members-results-height", `${results.offsetHeight}px`);
+  }
+
   function load(next: MemberListParams) {
+    rememberResultsHeight();
     if (searchTimer.current) clearTimeout(searchTimer.current);
     const normalized = {
       ...next,
@@ -239,9 +248,10 @@ export function MemberManagement({
 
   function search(event: ChangeEvent<HTMLInputElement>) {
     const value = event.target.value;
+    const length = value.trim().length;
+    if (length >= 3) rememberResultsHeight();
     setSearchInput(value);
     if (searchTimer.current) clearTimeout(searchTimer.current);
-    const length = value.trim().length;
     if (length === 0) {
       load({ ...params, search: "", page: 1 });
       return;
@@ -546,52 +556,54 @@ export function MemberManagement({
           </div>}
           <h2 className="sr-only">Lista de membros</h2>
 
-          {editingSearch ? (
-            <ResultsSkeleton label="Carregando membros" columns={6} />
-          ) : (
-            <Suspense fallback={<ResultsSkeleton label="Carregando membros" columns={6} />}>
-              <MemberRows rows={list.rows} capabilities={capabilities}
-                onDetails={setSelection} onMenu={setMenuMember} />
-            </Suspense>
-          )}
-
-          <S.Pagination className={styles.pagination}>
-            <span className={styles.mobileOnly}>
-              <Suspense fallback="Contando…"><MemberTotal total={list.total} pageSize={params.pageSize} format="records" /></Suspense>
-            </span>
-            <span className={styles.desktopOnly}>
-              Página {params.page}
-              <Suspense fallback=" · Calculando total…"><MemberTotal total={list.total} pageSize={params.pageSize} /></Suspense>
-            </span>
-            <div>
-              <S.Select
-                fieldClassName={styles.desktopOnly}
-                value={params.pageSize}
-                onChange={(event) =>
-                  changeFilter("pageSize", Number(event.target.value))
-                }
-              >
-                <option value={20}>20 por página</option>
-                <option value={50}>50 por página</option>
-                <option value={100}>100 por página</option>
-              </S.Select>
-              <Button
-                size="sm"
-                variant="secondary"
-                aria-label="Anterior"
-                disabled={params.page <= 1 || pending || editingSearch}
-                onClick={() => load({ ...params, search: searchInput, page: params.page - 1 })}
-              >
-                <ArrowLeft size={16} aria-hidden /><span className={styles.desktopOnly}>Anterior</span>
-              </Button>
-              <span className={styles.mobileOnly}>
-                <span className="sr-only">Página </span>{params.page}<Suspense fallback=""><MemberTotal total={list.total} pageSize={params.pageSize} format="pages" /></Suspense>
-              </span>
-              <Suspense fallback={<Button size="sm" variant="secondary" aria-label="Próxima" disabled><span className={styles.desktopOnly}>Próxima</span><ArrowRight size={16} aria-hidden /></Button>}>
-                <NextPage rows={list.rows} disabled={editingSearch} onNext={() => load({ ...params, search: searchInput, page: params.page + 1 })} />
+          <div ref={resultsRef} className={styles.results}>
+            {editingSearch ? (
+              <ResultsSkeleton label="Carregando membros" columns={6} />
+            ) : (
+              <Suspense fallback={<ResultsSkeleton label="Carregando membros" columns={6} />}>
+                <MemberRows rows={list.rows} capabilities={capabilities}
+                  onDetails={setSelection} onMenu={setMenuMember} />
               </Suspense>
-            </div>
-          </S.Pagination>
+            )}
+
+            <S.Pagination className={styles.pagination}>
+              <span className={styles.mobileOnly}>
+                <Suspense fallback="Contando…"><MemberTotal total={list.total} pageSize={params.pageSize} format="records" /></Suspense>
+              </span>
+              <span className={styles.desktopOnly}>
+                Página {params.page}
+                <Suspense fallback=" · Calculando total…"><MemberTotal total={list.total} pageSize={params.pageSize} /></Suspense>
+              </span>
+              <div>
+                <S.Select
+                  fieldClassName={styles.desktopOnly}
+                  value={params.pageSize}
+                  onChange={(event) =>
+                    changeFilter("pageSize", Number(event.target.value))
+                  }
+                >
+                  <option value={20}>20 por página</option>
+                  <option value={50}>50 por página</option>
+                  <option value={100}>100 por página</option>
+                </S.Select>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-label="Anterior"
+                  disabled={params.page <= 1 || pending || editingSearch}
+                  onClick={() => load({ ...params, search: searchInput, page: params.page - 1 })}
+                >
+                  <ArrowLeft size={16} aria-hidden /><span className={styles.desktopOnly}>Anterior</span>
+                </Button>
+                <span className={styles.mobileOnly}>
+                  <span className="sr-only">Página </span>{params.page}<Suspense fallback=""><MemberTotal total={list.total} pageSize={params.pageSize} format="pages" /></Suspense>
+                </span>
+                <Suspense fallback={<Button size="sm" variant="secondary" aria-label="Próxima" disabled><span className={styles.desktopOnly}>Próxima</span><ArrowRight size={16} aria-hidden /></Button>}>
+                  <NextPage rows={list.rows} disabled={editingSearch} onNext={() => load({ ...params, search: searchInput, page: params.page + 1 })} />
+                </Suspense>
+              </div>
+            </S.Pagination>
+          </div>
         </S.Panel>
       </S.Module>
 
