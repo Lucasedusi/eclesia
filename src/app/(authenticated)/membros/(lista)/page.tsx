@@ -4,6 +4,7 @@ import styles from "@/modules/members/components/member-mobile.module.css";
 import { PageHeader } from "@/components/ui/page-header";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
+import { memberListScopeKey } from "@/modules/members/services/authorized-member-list.service";
 import { MemberListTabs } from "@/modules/members/components/member-list-tabs";
 import { MemberManagement, MemberStatsCards } from "@/modules/members/components/member-management";
 import {
@@ -31,6 +32,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
     importBatchId: value(query.importBatch),
     archived: value(query.archived) === "true", sort: value(query.sort) as never,
   });
+  const scopeKey = memberListScopeKey(context);
   const capabilities = getMemberCapabilities(context);
   const statsPromise = getMemberStats(context).catch(() => null);
   const list = getMemberListData(context, params);
@@ -41,7 +43,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
     <MemberListTabs active="list" /></div>
     <div className={styles.listLayout}>
       <Suspense fallback={<AdministrativeStatsSkeleton screen="members" />}><MemberStatsContent promise={statsPromise} /></Suspense>
-      <MemberManagement key={context.access.id} initial={list} params={params} filters={filters} capabilities={capabilities} />
+      <MemberManagement key={scopeKey} accessId={context.access.id} scopeKey={scopeKey} initial={list} params={params} filters={filters} capabilities={capabilities} />
     </div>
   </>;
 }

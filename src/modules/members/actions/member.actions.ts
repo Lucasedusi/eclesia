@@ -1,5 +1,8 @@
 "use server";
 
+import { getAuthorizedMemberList } from "../services/authorized-member-list.service";
+import { memberListActionSchema, memberListRequestSchema } from "../validations/member-list.schemas";
+import { normalizeMemberSearch } from "../utils/member-list-search";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
@@ -10,7 +13,6 @@ import {
   getMemberEvents,
   getMemberFinance,
   getMemberHistory,
-  getMemberListData,
 } from "../services/member.service";
 import type {
   MemberActionResponse,
@@ -32,9 +34,9 @@ function friendlyError(message: string) {
   return "Não foi possível concluir a operação agora.";
 }
 
-export async function listMembersAction(params: Partial<MemberListParams>) {
-  const context = await requireAccessContext(PERMISSIONS.membersViewBasic);
-  return getMemberListData(context, params);
+export async function listMembersAction(params: MemberListParams, request: { accessId: string; scopeKey: string; recount: boolean }) {
+  const filters = memberListActionSchema.parse(params);
+  return getAuthorizedMemberList({ ...filters, search: normalizeMemberSearch(filters.search) }, memberListRequestSchema.parse(request));
 }
 
 export async function getMemberDetailsAction(memberId: string) {

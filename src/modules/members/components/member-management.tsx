@@ -65,7 +65,7 @@ import {
   memberStatusLabels,
 } from "../utils/member-formatters";
 import { MemberIdentity, MemberSearchField } from "./member-list-fields";
-import { normalizeMemberSearch } from "../utils/member-list-search";
+import { normalizeMemberSearch, sameMemberListFilters } from "../utils/member-list-search";
 import { takeMemberSaveNotice } from "../utils/member-save-notice";
 import { MemberDetailsModal } from "./member-details-dialog";
 import styles from "./member-mobile.module.css";
@@ -78,6 +78,8 @@ const MemberReportModal = dynamic(
 );
 
 type Props = {
+  accessId: string;
+  scopeKey: string;
   initial: MemberListData;
   params: MemberListParams;
   filters: Promise<MemberFilters | null>;
@@ -155,6 +157,8 @@ export function MemberStatsCards({ stats }: { stats: MemberStats | null }) {
 }
 
 export function MemberManagement({
+  accessId,
+  scopeKey,
   initial,
   params: initialParams,
   filters,
@@ -183,6 +187,11 @@ export function MemberManagement({
   const [busy, setBusy] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
   const requestId = useRef(0);
+  const unavailableTotal = useRef<MemberListData["total"] | null>(null);
+  useEffect(() => {
+    const total = list.total;
+    void total.then(value => { if (value === null) unavailableTotal.current = total; });
+  }, [list.total]);
   const lifecycleFormId = useId();
 
   useEffect(() => {
@@ -224,15 +233,16 @@ export function MemberManagement({
     results.style.setProperty("--members-results-height", `${results.offsetHeight}px`);
   }
 
-  function load(next: MemberListParams) {
+  function load(next: MemberListParams, forceRecount = false) {
     rememberResultsHeight();
     const currentRequest = ++requestId.current;
     setParams(next);
     writeUrl(next);
-    const response = listMembersAction(next);
+    const recount = forceRecount || unavailableTotal.current === list.total || !sameMemberListFilters(params, next);
+    const response = listMembersAction(next, { accessId, scopeKey, recount });
     const rows = response.then((result) => result.rows).catch(() => null);
     setPending(true);
-    setRequestedList({ rows, total: response.then((result) => result.total).catch(() => null) });
+    setRequestedList({ rows, total: recount ? response.then((result) => result.total).catch(() => null) : list.total });
     void rows.then(() => {
       if (currentRequest === requestId.current) setPending(false);
     });
@@ -256,7 +266,7 @@ export function MemberManagement({
   }
 
   function refresh() {
-    load(params);
+    load(params, true);
   }
 
   function beginLifecycle(

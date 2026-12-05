@@ -14,6 +14,7 @@ vi.mock("../actions/member.actions", () => ({}));
 it("renderiza a busca, a situação e os filtros avançados com linhas, opções e contagem pendentes", () => {
   const pending = new Promise<never>(() => {});
   const props: ComponentProps<typeof MemberManagement> = {
+    accessId: "access", scopeKey: "scope",
     initial: { rows: pending, total: pending }, filters: pending,
     params: normalizeMemberListParams({ search: "Souza" }),
     capabilities: getMemberCapabilities({ permissions: [] } as unknown as AuthContext),
@@ -39,6 +40,7 @@ it("exibe as linhas e a próxima página enquanto o total exato ainda está em a
   const filters = Promise.resolve({ regions: [], congregations: [], roles: [] });
   const member = { id: "1", fullName: "Ana de Teste", memberStatus: "ACTIVE" } as MemberListItem;
   const props: ComponentProps<typeof MemberManagement> = {
+    accessId: "access", scopeKey: "scope",
     initial: { rows: Promise.resolve({ items: [member], page: 1, hasNextPage: true }), total: total.promise },
     params: normalizeMemberListParams({}), filters,
     capabilities: getMemberCapabilities({ permissions: [] } as unknown as AuthContext),

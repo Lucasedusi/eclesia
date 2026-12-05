@@ -9393,6 +9393,15 @@ export type Database = {
         Args: { p_church_id: string }
         Returns: Json
       }
+      get_member_list_with_access_context: {
+        Args: {
+          p_count_only: boolean
+          p_expected_access_id: string
+          p_params: Json
+          p_preferred_church_id: string
+        }
+        Returns: Json
+      }
       get_member_stats: { Args: { p_church_id: string }; Returns: Json }
       get_my_access_context: {
         Args: { p_preferred_church_id?: string }
