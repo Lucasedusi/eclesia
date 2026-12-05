@@ -136,14 +136,22 @@ test.describe("navegação autenticada instantânea", () => {
 
   test("Estrutura → Regionais", async ({ page }) => {
     await page.goto("/");
+    const organizationLink = page.getByRole("link", { name: "Organização", exact: true });
+    await expect(organizationLink).toHaveAttribute("href", "/estrutura-eclesiastica/regionais");
     await expectInstantLinkNavigation({
       page,
-      link: page.locator('a[href="/estrutura-eclesiastica"]').filter({ visible: true }).first(),
+      link: organizationLink,
       pathname: "/estrutura-eclesiastica/regionais",
       heading: "Estrutura eclesiástica",
       loadingLabel: "Carregando estrutura eclesiástica",
     });
     await expect(page.locator('a[href="/estrutura-eclesiastica/regionais"][aria-current="page"]')).toBeVisible();
+  });
+
+  test("endereço antigo da Estrutura → Regionais", async ({ page }) => {
+    await page.goto("/estrutura-eclesiastica");
+    await expect(page).toHaveURL(/\/estrutura-eclesiastica\/regionais$/);
+    await expect(page.getByRole("heading", { name: "Regionais", exact: true })).toBeVisible();
   });
 
   test("Regionais → Congregações", async ({ page }) => {

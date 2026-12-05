@@ -42,6 +42,7 @@ it("exibe a igreja e os atalhos disponíveis na sidebar", () => {
     expect(html).not.toContain(`href="${path}"`);
   }
   expect(html).toContain('href="/membros"');
+  expect(html).toContain('href="/estrutura-eclesiastica/regionais"');
   expect(html).toContain('href="/configuracoes"');
 });
 

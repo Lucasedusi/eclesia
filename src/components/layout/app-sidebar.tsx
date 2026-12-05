@@ -66,7 +66,7 @@ export function AppSidebar({ authContext }: AppSidebarProps) {
 
   function renderNavItem(item: NavigationItem) {
     const Icon = item.icon;
-    const active = isActive(item.href);
+    const active = isActive(item.activePath ?? item.href);
 
     return (
       <S.NavItem

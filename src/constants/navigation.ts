@@ -19,6 +19,7 @@ import type { AuthContext } from "@/modules/auth/types/auth.types";
 export type NavigationItem = {
   label: string;
   href: string;
+  activePath?: string;
   icon: LucideIcon;
   requiredPermission?: string;
   churchAdminOnly?: boolean;
@@ -38,7 +39,8 @@ export const mainNavigation = [
   },
   {
     label: "Organização",
-    href: "/estrutura-eclesiastica",
+    href: "/estrutura-eclesiastica/regionais",
+    activePath: "/estrutura-eclesiastica",
     icon: Network,
     requiredPermission: PERMISSIONS.organizationView,
   },
