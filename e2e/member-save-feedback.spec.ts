@@ -36,6 +36,7 @@ test("confirma cadastro e edição na lista uma única vez após salvar", async 
   await page.getByRole("button", { name: "Salvar cadastro" }).click();
   await expect(page).toHaveURL(/\/membros$/);
   await expect(page.getByRole("status").filter({ hasText: "Membro cadastrado" })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Editar ${name}`, exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("link", { name: `Editar ${name}`, exact: true })).toBeVisible();
   await expect(page.getByText("Membro cadastrado", { exact: true })).toHaveCount(0);
