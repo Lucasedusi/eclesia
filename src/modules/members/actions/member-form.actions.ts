@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh, revalidatePath } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
@@ -110,8 +110,7 @@ export async function createMemberAction(data: MemberFormData, expectedAccessId:
   if (error) return { success: false, message: errorMessage(error) };
 
   const row = Array.isArray(result) ? result[0] : result;
-  // A lista e o total são dinâmicos. Preserve a estrutura pré-carregada da rota.
-  refresh();
+  // A navegação para a lista já consulta os membros e os totais atualizados.
   return {
     success: true,
     message: "Membro cadastrado com sucesso.",

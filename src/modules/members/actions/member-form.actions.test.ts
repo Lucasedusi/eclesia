@@ -15,10 +15,10 @@ const member = { ...initialMemberFormData, full_name: "Cadastro de teste", congr
 
 beforeEach(() => vi.clearAllMocks());
 
-it("atualiza os dados dinâmicos sem invalidar toda a rota depois de cadastrar", async () => {
+it("deixa a navegação carregar a lista após salvar sem atualizar a rota do formulário", async () => {
   rpc.mockResolvedValue({ data: [{ member_id: "member" }], error: null });
   expect(await createMemberAction(member, "access")).toMatchObject({ success: true, memberId: "member" });
-  expect(refresh).toHaveBeenCalledOnce();
+  expect(refresh).not.toHaveBeenCalled();
   expect(revalidatePath).not.toHaveBeenCalled();
 });
 
