@@ -37,7 +37,7 @@ import {
 import type {
   CongregationDocumentCategory,
   CongregationDocumentItem,
-  CongregationItem,
+  OrganizationOption,
   OrganizationActionState,
 } from "../types/organization.types";
 import { INITIAL_ORGANIZATION_ACTION_STATE } from "../types/organization.types";
@@ -49,7 +49,7 @@ type BusyAction = {
 } | null;
 
 type Props = {
-  congregation: CongregationItem;
+  congregation: OrganizationOption;
   canManage: boolean;
   onClose: () => void;
   onResult: (state: OrganizationActionState) => void;

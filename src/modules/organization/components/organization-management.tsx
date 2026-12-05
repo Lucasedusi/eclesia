@@ -27,11 +27,13 @@ import { Modal, ModalLoading } from "@/components/ui/modal";
 import { Toast, ToastViewport } from "@/components/ui/toast";
 import {
   changeCongregationStatusAction,
+  getCongregationForEditAction,
   changePositionStatusAction,
   changeRegionStatusAction,
 } from "../actions/organization.actions";
 import type {
-  CongregationItem,
+  CongregationListItem,
+  OrganizationOption,
   OrganizationActionState,
   OrganizationData,
   OrganizationStatus,
@@ -39,6 +41,8 @@ import type {
   PositionItem,
   RegionItem,
 } from "../types/organization.types";
+import type { CongregationFormTarget } from "./congregation-form";
+import { reportRegionListReady } from "../utils/organization-timings";
 import type { OrganizationDetailsTarget } from "./organization-details-modal";
 import { getOrganizationActionLayout } from "../utils/organization-action-policy";
 import * as S from "./organization.styles";
@@ -162,8 +166,8 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [regionForm, setRegionForm] = useState<RegionItem | "new" | null>(null);
-  const [congregationForm, setCongregationForm] = useState<CongregationItem | "new" | null>(null);
-  const [congregationDocuments, setCongregationDocuments] = useState<CongregationItem | null>(null);
+  const [congregationForm, setCongregationForm] = useState<CongregationFormTarget | null>(null);
+  const [congregationDocuments, setCongregationDocuments] = useState<OrganizationOption | null>(null);
   const [regionDetails, setRegionDetails] = useState<OrganizationDetailsTarget | null>(null);
   const [congregationReport, setCongregationReport] = useState(false);
   const [regionReport, setRegionReport] = useState(false);
@@ -241,6 +245,19 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
     setBusyId(null);
     notify(state);
   }
+
+  function editCongregation(item: CongregationListItem) {
+    setCongregationForm({
+      startedAt: performance.now(),
+      result: getCongregationForEditAction(item.id).catch(() => ({
+        status: "error" as const, message: "Não foi possível carregar a Congregação para edição.",
+      })),
+    });
+  }
+
+  useLayoutEffect(() => {
+    if (activeTab === "regions") reportRegionListReady();
+  }, [activeTab]);
 
   function openCreate() {
     if (activeTab === "regions") setRegionForm("new");
@@ -321,7 +338,7 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
         ) : (
           <>
             {activeTab === "regions" && <RegionTable items={pagedItems as RegionItem[]} canManage={canManage} busyId={busyId} onEdit={setRegionForm} onStatus={(item) => changeStatus("region", item.id, item.status)} onDelete={setDeleteTarget} onDetails={(item) => setRegionDetails({ id: item.id, name: item.name })} />}
-            {activeTab === "congregations" && <CongregationTable items={pagedItems as CongregationItem[]} canManage={canManage} canViewDocuments={data.management.congregationDocumentsView} busyId={busyId} onEdit={setCongregationForm} onStatus={(item) => changeStatus("congregation", item.id, item.status)} onDelete={setDeleteTarget} onDocuments={setCongregationDocuments} onDetails={(item) => setCongregationDetails({ id: item.id, name: item.name })} />}
+            {activeTab === "congregations" && <CongregationTable items={pagedItems as CongregationListItem[]} canManage={canManage} canViewDocuments={data.management.congregationDocumentsView} busyId={busyId} onEdit={editCongregation} onStatus={(item) => changeStatus("congregation", item.id, item.status)} onDelete={setDeleteTarget} onDocuments={setCongregationDocuments} onDetails={(item) => setCongregationDetails({ id: item.id, name: item.name })} />}
             {activeTab === "positions" && <PositionTable items={pagedItems as PositionItem[]} canManage={canManage} busyId={busyId} onEdit={setPositionForm} onStatus={(item) => changeStatus("position", item.id, item.status)} onDelete={setDeleteTarget} onDetails={setPositionDetails} />}
             <S.Pagination>
               <span>{visibleItems.length} registro{visibleItems.length === 1 ? "" : "s"} · Página {safePage} de {totalPages}</span>
@@ -337,7 +354,7 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
       {congregationDetails ? <CongregationDetailsModal canExport={data.management.congregationReports} target={congregationDetails} canManage={data.management.congregations} canViewDocuments={data.management.congregationDocumentsView} onClose={() => setCongregationDetails(null)} onEdit={(item) => { setCongregationDetails(null); setCongregationForm(item); }} onOpenDocuments={(item) => { setCongregationDetails(null); setCongregationDocuments(item); }} /> : null}
       {positionDetails ? <Modal open size="sm" title="Detalhes do Cargo" description="Informações cadastradas no catálogo eclesiástico." icon={<BadgeCheck />} onClose={() => setPositionDetails(null)} footer={<S.DetailFooter><Button variant="outline" onClick={() => setPositionDetails(null)}>Fechar</Button>{canManage ? <Button onClick={() => { setPositionDetails(null); setPositionForm(positionDetails); }}><Pencil size={15} />Editar Cargo</Button> : null}</S.DetailFooter>}><S.PositionDetailsGrid><div><small>Nome do Cargo</small><strong>{positionDetails.name}</strong></div><div><small>Forma feminina</small><strong>{positionDetails.femaleName || "Não informada"}</strong></div><div><small>Abreviação</small><strong>{positionDetails.abbreviation || "Não informada"}</strong></div><div><small>Abreviação feminina</small><strong>{positionDetails.femaleAbbreviation || "Não informada"}</strong></div><div><small>Ordem de exibição</small><strong>{positionDetails.displayOrder}</strong></div><div><small>Situação</small><Status value={positionDetails.status} /></div><div data-wide><small>Descrição</small><strong>{positionDetails.description || "Sem descrição"}</strong></div><div><small>Criação</small><strong>{formatDate(positionDetails.createdAt)}</strong></div><div><small>Última atualização</small><strong>{formatDate(positionDetails.updatedAt)}</strong></div></S.PositionDetailsGrid></Modal> : null}
       {regionForm ? <RegionForm region={regionForm === "new" ? null : regionForm} onClose={() => setRegionForm(null)} onSuccess={regionSuccess} onError={formError} /> : null}
-      {congregationForm ? <CongregationForm congregation={congregationForm === "new" ? null : congregationForm} regions={data.activeRegionOptions} onClose={() => setCongregationForm(null)} onSuccess={congregationSuccess} onError={formError} /> : null}
+      {congregationForm ? <CongregationForm target={congregationForm} regions={data.activeRegionOptions} onClose={() => setCongregationForm(null)} onSuccess={congregationSuccess} onError={formError} /> : null}
       {congregationDocuments ? <CongregationDocumentsModal congregation={congregationDocuments} canManage={data.management.congregationDocumentsManage} onClose={() => setCongregationDocuments(null)} onResult={notify} /> : null}
       {positionForm ? <PositionForm position={positionForm === "new" ? null : positionForm} onClose={() => setPositionForm(null)} onSuccess={positionSuccess} onError={formError} /> : null}
       {deleteTarget ? <DeleteConfirmationModal kind={deleteTarget.kind} id={deleteTarget.id} name={deleteTarget.name} onClose={() => setDeleteTarget(null)} onResult={(state) => { if (state.status === "success") setDeleteTarget(null); notify(state); }} /> : null}
@@ -348,7 +365,7 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
 
 type CommonTableProps<T> = { items: T[]; canManage: boolean; busyId: string | null; onEdit: (item: T) => void; onStatus: (item: T) => void; onDelete: (target: DeleteTarget) => void; onDetails?: (item: T) => void };
 
-function Actions({ item, canManage, busy, protectedItem = false, onDetails, onEdit, onStatus, onDelete, onDocuments }: { item: RegionItem | CongregationItem | PositionItem; kind?: DeleteTarget["kind"]; canManage: boolean; busy: boolean; protectedItem?: boolean; onDetails?: () => void; onEdit: () => void; onStatus: () => void; onDelete: () => void; onDocuments?: () => void }) {
+function Actions({ item, canManage, busy, protectedItem = false, onDetails, onEdit, onStatus, onDelete, onDocuments }: { item: RegionItem | CongregationListItem | PositionItem; kind?: DeleteTarget["kind"]; canManage: boolean; busy: boolean; protectedItem?: boolean; onDetails?: () => void; onEdit: () => void; onStatus: () => void; onDelete: () => void; onDocuments?: () => void }) {
   const [menu, setMenu] = useState<ActionMenuState | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -418,7 +435,7 @@ function RegionTable({ items, canManage, busyId, onEdit, onStatus, onDelete, onD
   return <><S.TableWrap><S.Table><thead><tr><th>Regional</th><th>Coordenação</th><th>Congregações</th><th>Status</th><th>Ações</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><S.PrimaryCell><strong><Network size={14} />{item.name}</strong><small>{item.description || "Sem descrição"}</small></S.PrimaryCell></td><td>{item.coordinatorName || "Não informado"}<br /><small>{item.coordinatorPhone || ""}</small></td><td>{item.congregationCount} total · {item.activeCongregationCount} ativa{item.activeCongregationCount === 1 ? "" : "s"}</td><td><Status value={item.status} /></td><td><Actions item={item} kind="region" canManage={canManage} busy={busyId === item.id} onDetails={() => onDetails(item)} onEdit={() => onEdit(item)} onStatus={() => onStatus(item)} onDelete={() => onDelete({ kind: "region", id: item.id, name: item.name, details: "A regional só pode ser arquivada quando não houver congregações vinculadas." })} /></td></tr>)}</tbody></S.Table></S.TableWrap><MobileRows items={items} canManage={canManage} busyId={busyId} kind="region" onEdit={onEdit} onStatus={onStatus} onDelete={onDelete} onDetails={onDetails} /></>;
 }
 
-function CongregationTable({ items, canManage, canViewDocuments, busyId, onEdit, onStatus, onDelete, onDocuments, onDetails }: CommonTableProps<CongregationItem> & { canViewDocuments: boolean; onDocuments: (item: CongregationItem) => void; onDetails: (item: CongregationItem) => void }) {
+function CongregationTable({ items, canManage, canViewDocuments, busyId, onEdit, onStatus, onDelete, onDocuments, onDetails }: CommonTableProps<CongregationListItem> & { canViewDocuments: boolean; onDocuments: (item: CongregationListItem) => void; onDetails: (item: CongregationListItem) => void }) {
   return <><S.TableWrap><S.Table><thead><tr><th>Congregação</th><th>Dirigente</th><th>Localidade</th><th>Status</th><th>Ações</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><S.PrimaryCell><strong><Church size={14} />{item.name}{item.isHeadquarters && <S.HeadquartersBadge>Sede</S.HeadquartersBadge>}</strong><small>{item.regionName || "Sem regional"}</small></S.PrimaryCell></td><td><S.PrimaryCell><span>{item.pastorName || "Não informado"}</span>{item.pastorSpouseName && <small>{item.pastorSpouseName}</small>}</S.PrimaryCell></td><td>{[item.city, item.state].filter(Boolean).join(" / ") || "Não informada"}</td><td><Status value={item.status} /></td><td><Actions item={item} kind="congregation" canManage={canManage} busy={busyId === item.id} protectedItem={item.isHeadquarters} onDetails={() => onDetails(item)} onEdit={() => onEdit(item)} onStatus={() => onStatus(item)} onDelete={() => onDelete({ kind: "congregation", id: item.id, name: item.name, details: "O arquivamento é bloqueado quando existem membros, usuários, documentos ou outros vínculos dependentes." })} onDocuments={canViewDocuments ? () => onDocuments(item) : undefined} /></td></tr>)}</tbody></S.Table></S.TableWrap><MobileRows items={items} canManage={canManage} canViewDocuments={canViewDocuments} busyId={busyId} kind="congregation" onEdit={onEdit} onStatus={onStatus} onDelete={onDelete} onDocuments={onDocuments} onDetails={onDetails} /></>;
 }
 
@@ -426,12 +443,12 @@ function PositionTable({ items, canManage, busyId, onEdit, onStatus, onDelete, o
   return <><S.TableWrap><S.Table><thead><tr><th>Cargo</th><th>Forma feminina</th><th>Siglas</th><th>Ordem</th><th>Status</th><th>Atualização</th><th>Ações</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><S.PrimaryCell><strong><ShieldCheck size={14} />{item.name}</strong><small>{item.description || "Sem descrição"}</small></S.PrimaryCell></td><td>{item.femaleName || "—"}</td><td>{[item.abbreviation, item.femaleAbbreviation].filter(Boolean).join(" / ") || "—"}</td><td>{item.displayOrder}</td><td><Status value={item.status} /></td><td>{formatDate(item.updatedAt)}</td><td><Actions item={item} kind="position" canManage={canManage} busy={busyId === item.id} onDetails={() => onDetails(item)} onEdit={() => onEdit(item)} onStatus={() => onStatus(item)} onDelete={() => onDelete({ kind: "position", id: item.id, name: item.name, details: "O cargo só pode ser arquivado quando não estiver atribuído a nenhum membro." })} /></td></tr>)}</tbody></S.Table></S.TableWrap><MobileRows items={items} canManage={canManage} busyId={busyId} kind="position" onEdit={onEdit} onStatus={onStatus} onDelete={onDelete} onDetails={onDetails} /></>;
 }
 
-function MobileRows<T extends RegionItem | CongregationItem | PositionItem>({ items, canManage, canViewDocuments = false, busyId, kind, onEdit, onStatus, onDelete, onDocuments, onDetails }: CommonTableProps<T> & { kind: DeleteTarget["kind"]; canViewDocuments?: boolean; onDocuments?: (item: CongregationItem) => void }) {
+function MobileRows<T extends RegionItem | CongregationListItem | PositionItem>({ items, canManage, canViewDocuments = false, busyId, kind, onEdit, onStatus, onDelete, onDocuments, onDetails }: CommonTableProps<T> & { kind: DeleteTarget["kind"]; canViewDocuments?: boolean; onDocuments?: (item: CongregationListItem) => void }) {
   return <S.MobileList>{items.map((item) => {
     const isRegion = kind === "region";
     const isCongregation = kind === "congregation";
     const regionItem = item as RegionItem;
-    const congregation = item as CongregationItem;
+    const congregation = item as CongregationListItem;
     const position = item as PositionItem;
     const protectedItem = isCongregation && congregation.isHeadquarters;
     const showActions = canManage || isRegion || isCongregation;

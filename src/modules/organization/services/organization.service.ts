@@ -10,6 +10,7 @@ import { requireAccessContext } from "@/modules/auth/services/access-context.ser
 import type {
   CongregationDetails,
   CongregationItem,
+  CongregationListItem,
   OrganizationData,
   PositionItem,
   RegionCongregationSummary,
@@ -31,13 +32,23 @@ type RegionRow = {
   updated_at: string;
 };
 
-type CongregationRow = {
+type CongregationListRow = {
   id: string;
   region_id: string | null;
   name: string;
   code: string | null;
   pastor_name: string | null;
   pastor_spouse_name: string | null;
+  city: string | null;
+  state: string | null;
+  is_headquarters: boolean;
+  display_order: number;
+  status: "ACTIVE" | "INACTIVE";
+  created_at: string;
+  regions: NamedRelation;
+};
+
+type CongregationRow = CongregationListRow & {
   phone: string | null;
   whatsapp: string | null;
   email: string | null;
@@ -46,17 +57,10 @@ type CongregationRow = {
   number: string | null;
   complement: string | null;
   district: string | null;
-  city: string | null;
-  state: string | null;
   country: string;
   congregation_utility_accounts: { energy_unit: string | null; water_account: string | null } | null;
   notes: string | null;
-  is_headquarters: boolean;
-  display_order: number;
-  status: "ACTIVE" | "INACTIVE";
-  created_at: string;
   updated_at: string;
-  regions: NamedRelation;
 };
 
 type PositionRow = {
@@ -111,7 +115,7 @@ async function loadOrganizationRows(churchId: string) {
         .order("id"),
       supabase
         .from("congregations")
-        .select("id, region_id, name, code, pastor_name, pastor_spouse_name, phone, whatsapp, email, zip_code, address, number, complement, district, city, state, country, notes, congregation_utility_accounts(energy_unit, water_account), is_headquarters, display_order, status, created_at, updated_at, regions(name)")
+        .select("id, region_id, name, code, pastor_name, pastor_spouse_name, city, state, is_headquarters, display_order, status, created_at, regions(name)")
         .eq("church_id", churchId)
         .is("deleted_at", null)
         .order("display_order")
@@ -149,12 +153,12 @@ async function loadOrganizationRows(churchId: string) {
 
   return {
     regionRows: (regionsResult.data ?? []) as RegionRow[],
-    congregationRows: (congregationsResult.data ?? []) as unknown as CongregationRow[],
+    congregationRows: (congregationsResult.data ?? []) satisfies CongregationListRow[],
     positionRows: (positionsResult.data ?? []) as PositionRow[],
   };
 }
 
-function mapCongregation(row: CongregationRow): CongregationItem {
+function mapCongregationListItem(row: CongregationListRow): CongregationListItem {
   const region = first(row.regions);
   return {
     id: row.id,
@@ -164,6 +168,18 @@ function mapCongregation(row: CongregationRow): CongregationItem {
     code: row.code,
     pastorName: row.pastor_name,
     pastorSpouseName: row.pastor_spouse_name,
+    city: row.city,
+    state: row.state,
+    isHeadquarters: row.is_headquarters,
+    displayOrder: row.display_order,
+    status: row.status,
+    createdAt: row.created_at,
+  };
+}
+
+function mapCongregation(row: CongregationRow): CongregationItem {
+  return {
+    ...mapCongregationListItem(row),
     phone: row.phone,
     whatsapp: row.whatsapp,
     email: row.email,
@@ -172,16 +188,10 @@ function mapCongregation(row: CongregationRow): CongregationItem {
     number: row.number,
     complement: row.complement,
     district: row.district,
-    city: row.city,
-    state: row.state,
     country: row.country,
     energy: row.congregation_utility_accounts?.energy_unit ?? null,
     water: row.congregation_utility_accounts?.water_account ?? null,
     notes: row.notes,
-    isHeadquarters: row.is_headquarters,
-    displayOrder: row.display_order,
-    status: row.status,
-    createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
@@ -277,18 +287,18 @@ export async function getRegionDetails(regionId: string): Promise<RegionDetails 
   };
 }
 
-export async function getCongregationDetails(
+export async function readCongregation(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  churchId: string,
   congregationId: string,
-): Promise<CongregationDetails | null> {
-  const context = await requireAccessContext(PERMISSIONS.organizationView);
-  const supabase = await createClient();
+): Promise<CongregationItem | null> {
   const { data, error } = await supabase
     .from("congregations")
     .select(
       "id, region_id, name, code, pastor_name, pastor_spouse_name, phone, whatsapp, email, zip_code, address, number, complement, district, city, state, country, notes, congregation_utility_accounts(energy_unit, water_account), is_headquarters, display_order, status, created_at, updated_at, regions(name)",
     )
     .eq("id", congregationId)
-    .eq("church_id", context.church.id)
+    .eq("church_id", churchId)
     .is("deleted_at", null)
     .maybeSingle();
 
@@ -301,7 +311,16 @@ export async function getCongregationDetails(
   }
 
   const row = data as unknown as CongregationRow | null;
-  if (!row) return null;
+  return row ? mapCongregation(row) : null;
+}
+
+export async function getCongregationDetails(
+  congregationId: string,
+): Promise<CongregationDetails | null> {
+  const context = await requireAccessContext(PERMISSIONS.organizationView);
+  const supabase = await createClient();
+  const congregation = await readCongregation(supabase, context.church.id, congregationId);
+  if (!congregation) return null;
 
   const canViewDocuments =
     context.access.role === "ADMIN" &&
@@ -328,13 +347,13 @@ export async function getCongregationDetails(
     }
   }
 
-  return { ...mapCongregation(row), documentCount };
+  return { ...congregation, documentCount };
 }
 
 async function loadOrganizationData(): Promise<OrganizationData> {
   const context = await requireAccessContext(PERMISSIONS.organizationView);
   const { regionRows, congregationRows, positionRows } = await loadOrganizationRows(context.church.id);
-  const congregations = congregationRows.map(mapCongregation);
+  const congregations = congregationRows.map(mapCongregationListItem);
   const positions = positionRows.map(mapPosition);
 
   const regions: RegionItem[] = regionRows.map((row) => {
@@ -356,7 +375,7 @@ async function loadOrganizationData(): Promise<OrganizationData> {
 
   const isAdministrator = context.access.role === "ADMIN" && context.access.scope === "CHURCH";
 
-  return {
+  const catalog: OrganizationData = {
     regions,
     congregations,
     positions,
@@ -387,6 +406,14 @@ async function loadOrganizationData(): Promise<OrganizationData> {
       positions: isAdministrator && context.permissions.includes(PERMISSIONS.positionsManage),
     },
   };
+  if (process.env.VERCEL_TARGET_ENV === "staging" && process.env.PERFORMANCE_TELEMETRY_ENABLED !== "false") {
+    console.info("[organization-performance]", {
+      operation: "organization.catalog.size",
+      catalogBytes: Buffer.byteLength(JSON.stringify(catalog)),
+      congregationCount: congregations.length,
+    });
+  }
+  return catalog;
 }
 
 // Deduplica consumidores do catálogo na mesma renderização sem compartilhar

@@ -167,6 +167,19 @@ test.describe("navegação autenticada instantânea", () => {
     await expect(page.getByRole("heading", { name: "Congregações", exact: true })).toBeVisible();
   });
 
+  test("abrir edição pela lista de Congregações preenche o cadastro selecionado", async ({ page }) => {
+    await page.goto("/estrutura-eclesiastica/congregacoes");
+    await expect(page.getByRole("heading", { name: "Congregações", exact: true })).toBeVisible();
+    const edit = page.getByRole("button", { name: /^Editar / }).first();
+    await requireVisibleLink(edit, "Este cenário requer uma congregação editável.");
+    const name = (await edit.getAttribute("aria-label"))!.slice("Editar ".length);
+    await edit.click();
+    const form = page.getByRole("dialog", { name: "Editar Congregação" });
+    await expect(form.getByRole("textbox", { name: /Nome da Congregação/ })).toHaveValue(name);
+    await form.getByRole("button", { name: "Cancelar" }).click();
+    await expect(form).toHaveCount(0);
+  });
+
   test("Congregações → Cargos", async ({ page }) => {
     await page.goto("/estrutura-eclesiastica/congregacoes");
     await expect(page.getByRole("navigation", { name: "Seções da estrutura eclesiástica" })).toBeVisible();

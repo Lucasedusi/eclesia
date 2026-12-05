@@ -3,6 +3,9 @@
 import { congregationUtilities } from "../constants/congregation-utilities";
 import {
   type ChangeEvent,
+  Suspense,
+  use,
+  useCallback,
   useActionState,
   useEffect,
   useId,
@@ -22,6 +25,8 @@ import {
   Save,
   UserRound,
 } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { reportCongregationEditReady } from "../utils/organization-timings";
 import { Button } from "@/components/ui/button";
 import { formatBrazilPhone, formatBrazilZipCode } from "@/utils/input-masks";
 import {
@@ -31,13 +36,16 @@ import {
 import type {
   CongregationItem,
   OrganizationOption,
+  OrganizationDetailsState,
 } from "../types/organization.types";
 import { INITIAL_ORGANIZATION_ACTION_STATE } from "../types/organization.types";
 import { congregationSchema } from "../validations/organization.schemas";
 import * as S from "./organization.styles";
 
+type EditRequest = { startedAt: number; result: Promise<OrganizationDetailsState<CongregationItem>> };
+export type CongregationFormTarget = "new" | CongregationItem | EditRequest;
+
 type CongregationFormProps = {
-  congregation: CongregationItem | null;
   regions: OrganizationOption[];
   onClose: () => void;
   onSuccess: (message: string) => void;
@@ -46,13 +54,40 @@ type CongregationFormProps = {
 
 const steps = ["Identificação", "Liderança e contato", "Endereço", "Revisão"];
 
-export function CongregationForm({
+export function CongregationForm({ target, ...props }: CongregationFormProps & { target: CongregationFormTarget }) {
+  if (target === "new") return <CongregationFields {...props} congregation={null} />;
+  if (!("result" in target)) return <CongregationFields {...props} congregation={target} />;
+
+  return (
+    <Suspense fallback={<Modal title="Editar Congregação" onClose={props.onClose}><p role="status">Carregando cadastro…</p></Modal>}>
+      <RequestedCongregationForm {...props} request={target} />
+    </Suspense>
+  );
+}
+
+function RequestedCongregationForm({ request, ...props }: CongregationFormProps & { request: EditRequest }) {
+  const state = use(request.result);
+  if (state.status === "error") {
+    return <Modal title="Editar Congregação" onClose={props.onClose}><p role="alert">{state.message}</p></Modal>;
+  }
+  return <CongregationFields {...props} congregation={state.data} startedAt={request.startedAt} />;
+}
+
+function CongregationFields({
   congregation,
+  startedAt,
   regions,
   onClose,
   onSuccess,
   onError,
-}: CongregationFormProps) {
+}: CongregationFormProps & { congregation: CongregationItem | null; startedAt?: number }) {
+  const reported = useRef(false);
+  const onNameField = useCallback((input: HTMLInputElement | null) => {
+    if (input && startedAt !== undefined && !reported.current) {
+      reported.current = true;
+      reportCongregationEditReady(startedAt);
+    }
+  }, [startedAt]);
   const formId = useId();
   const action = congregation
     ? updateCongregationAction
@@ -335,6 +370,7 @@ export function CongregationForm({
                 <span>Nome da Congregação *</span>
                 <S.Control
                   data-autofocus
+                  ref={onNameField}
                   value={values.name}
                   onChange={(event) => update("name", event.target.value)}
                   placeholder="Ex.: Congregação Vila Planaltina"

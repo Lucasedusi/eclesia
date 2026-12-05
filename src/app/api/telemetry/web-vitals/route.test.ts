@@ -3,6 +3,7 @@ import { POST } from "./route";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("web vitals telemetry", () => {
@@ -47,4 +48,18 @@ it("oculta o segredo do convite mesmo quando um cliente envia o caminho completo
   }));
   expect(result.status).toBe(204);
   expect(info).toHaveBeenCalledWith("[web-vitals]", expect.objectContaining({ route: "/convite/[token]" }));
+});
+
+it.each(["organization.regions.ready", "organization.congregation.edit.ready"])("registra apenas o tempo da interação %s em staging", async (name) => {
+  vi.stubEnv("VERCEL_TARGET_ENV", "staging");
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+  const post = (durationMs: number) => POST(new Request("http://localhost/api/telemetry/web-vitals", {
+    method: "POST", body: JSON.stringify({ name, durationMs, notes: "campo fictício" }),
+  }));
+  expect((await post(-1)).status).toBe(400);
+  expect((await post(246)).status).toBe(204);
+  expect(info.mock.calls).toEqual([["[organization-performance]", { operation: name, durationMs: 246 }]]);
+  vi.stubEnv("VERCEL_TARGET_ENV", "production");
+  await post(525);
+  expect(info).toHaveBeenCalledTimes(1);
 });

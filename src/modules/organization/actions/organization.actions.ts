@@ -7,6 +7,8 @@ import { cacheTags } from "@/lib/cache-tags";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import type {
+  CongregationItem,
+  OrganizationDetailsState,
   OrganizationActionState,
   OrganizationStatus,
 } from "../types/organization.types";
@@ -17,6 +19,7 @@ import {
   regionSchema,
 } from "../validations/organization.schemas";
 import { databaseActionError } from "../utils/organization-errors";
+import { readCongregation } from "../services/organization.service";
 
 const statusSchema = z.enum(["ACTIVE", "INACTIVE"]);
 
@@ -251,6 +254,18 @@ function registrationArgs(churchId: string, input: z.infer<typeof congregationSc
       status: input.status,
     },
   };
+}
+
+export async function getCongregationForEditAction(idValue: string): Promise<OrganizationDetailsState<CongregationItem>> {
+  const id = entityIdSchema.safeParse(idValue);
+  if (!id.success) return { status: "error", message: "Congregação inválida." };
+
+  const { context, authorized } = await getAdminContext(PERMISSIONS.congregationsManage);
+  if (!authorized) return { status: "error", message: "Sem permissão para editar esta Congregação." };
+
+  const congregation = await readCongregation(await createClient(), context.church.id, id.data);
+  if (!congregation) return { status: "error", message: "Congregação não encontrada." };
+  return { status: "success", data: congregation };
 }
 
 export async function createCongregationAction(

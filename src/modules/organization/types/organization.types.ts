@@ -34,7 +34,7 @@ export type RegionItem = {
   updatedAt: string;
 };
 
-export type CongregationItem = {
+export type CongregationListItem = {
   id: string;
   regionId: string | null;
   regionName: string | null;
@@ -42,6 +42,15 @@ export type CongregationItem = {
   code: string | null;
   pastorName: string | null;
   pastorSpouseName: string | null;
+  city: string | null;
+  state: string | null;
+  isHeadquarters: boolean;
+  displayOrder: number;
+  status: OrganizationStatus;
+  createdAt: string;
+};
+
+export type CongregationItem = CongregationListItem & {
   phone: string | null;
   whatsapp: string | null;
   email: string | null;
@@ -50,16 +59,10 @@ export type CongregationItem = {
   number: string | null;
   complement: string | null;
   district: string | null;
-  city: string | null;
-  state: string | null;
   country: string;
   energy: string | null;
   water: string | null;
   notes: string | null;
-  isHeadquarters: boolean;
-  displayOrder: number;
-  status: OrganizationStatus;
-  createdAt: string;
   updatedAt: string;
 };
 
@@ -120,7 +123,7 @@ export type OrganizationManagement = {
 
 export type OrganizationData = {
   regions: RegionItem[];
-  congregations: CongregationItem[];
+  congregations: CongregationListItem[];
   positions: PositionItem[];
   activeRegionOptions: OrganizationOption[];
   stats: OrganizationStats;

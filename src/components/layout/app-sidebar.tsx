@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
 import { canAccessNavigationItem, mainNavigation, secondaryNavigation, type NavigationItem } from "@/constants/navigation";
 import { APP_CONFIG } from "@/constants/app";
+import { startRegionListTiming } from "@/modules/organization/utils/organization-timings";
 import { LinkPendingIndicator } from "@/components/navigation/navigation-feedback";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { useFormStatus } from "react-dom";
@@ -72,6 +73,7 @@ export function AppSidebar({ authContext }: AppSidebarProps) {
       <S.NavItem
         key={item.href}
         href={item.href}
+        onNavigate={pathname === "/" && item.href === "/estrutura-eclesiastica/regionais" ? startRegionListTiming : undefined}
         aria-label={item.label}
         title={collapsed ? item.label : undefined}
         $active={active}
