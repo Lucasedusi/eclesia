@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
@@ -138,7 +137,5 @@ export async function updateMemberAction(
   });
   if (error) return { success: false, message: errorMessage(error) };
 
-  revalidatePath("/membros");
-  revalidatePath(`/membros/${memberId}/editar`);
   return { success: true, message: "Cadastro atualizado com sucesso.", memberId, updatedAt };
 }

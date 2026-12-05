@@ -47,5 +47,10 @@ test("confirma cadastro e edição na lista uma única vez após salvar", async 
   await page.getByRole("button", { name: "Salvar cadastro" }).click();
   await expect(page).toHaveURL(/\/membros$/);
   await expect(page.getByRole("status").filter({ hasText: "Cadastro atualizado" })).toBeVisible();
-  await expect(page.getByRole("link", { name: `Editar ${name} editado`, exact: true })).toBeVisible();
+  await page.getByRole("link", { name: `Editar ${name} editado`, exact: true }).click();
+  await expect(page.locator("#full_name")).toHaveValue(`${name} editado`);
+  await page.locator("#full_name").fill(`${name} revisado`);
+  await page.getByRole("button", { name: /Etapa 6: Observações/ }).click();
+  await page.getByRole("button", { name: "Salvar cadastro" }).click();
+  await expect(page.getByRole("link", { name: `Editar ${name} revisado`, exact: true })).toBeVisible();
 });
