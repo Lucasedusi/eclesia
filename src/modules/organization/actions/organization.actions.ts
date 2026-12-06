@@ -350,39 +350,22 @@ export async function updateCongregationAction(
   if (!authorized) return denied();
 
   const supabase = await createClient();
-  const { data: current, error: currentError } = await supabase
-    .from("congregations")
-    .select("id, is_headquarters")
-    .eq("id", parsed.data.id)
-    .eq("church_id", context.church.id)
-    .is("deleted_at", null)
-    .maybeSingle();
-
-  if (currentError || !current) {
-    return { status: "error", message: "Congregação não encontrada." };
-  }
-
-  if (!current.is_headquarters && !parsed.data.regionId) {
-    return {
-      status: "error",
-      message: "Selecione uma Regional ativa.",
-      fieldErrors: { regionId: ["Selecione uma Regional ativa."] },
-    };
-  }
-
-  if (current.is_headquarters && parsed.data.status !== "ACTIVE") {
-    return {
-      status: "error",
-      message: "A Congregação Sede não pode ser inativada.",
-    };
-  }
-
   const { data: updated, error } = await supabase.rpc("save_congregation_registration", {
     ...registrationArgs(context.church.id, parsed.data),
     p_id: parsed.data.id,
   });
 
   if (error) {
+    if (error.code === "P0001" && error.message === "Selecione uma Regional para a Congregação") {
+      return {
+        status: "error",
+        message: "Selecione uma Regional ativa.",
+        fieldErrors: { regionId: ["Selecione uma Regional ativa."] },
+      };
+    }
+    if (error.code === "P0001" && error.message === "A Congregação Sede não pode ser inativada ou excluída") {
+      return { status: "error", message: "A Congregação Sede não pode ser inativada." };
+    }
     logMutationError("update congregation", error);
     return databaseActionError(
       error,

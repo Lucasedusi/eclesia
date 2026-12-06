@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getCongregationForEditAction } from "../actions/organization.actions";
+import { getCongregationForEditAction, updateCongregationAction } from "../actions/organization.actions";
+import { INITIAL_ORGANIZATION_ACTION_STATE } from "../types/organization.types";
+import { cacheTags } from "@/lib/cache-tags";
 import { getCongregationDetails, getOrganizationData } from "./organization.service";
 
-const mocks = vi.hoisted(() => ({ client: vi.fn(), access: vi.fn() }));
-vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
+const mocks = vi.hoisted(() => ({ client: vi.fn(), access: vi.fn(), updateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn(), updateTag: mocks.updateTag }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.client }));
 vi.mock("@/modules/auth/services/access-context.service", () => ({ requireAccessContext: mocks.access }));
@@ -43,6 +45,51 @@ function database({ edit = false } = {}) {
 afterEach(() => { vi.unstubAllEnvs(); });
 
 beforeEach(() => { vi.clearAllMocks(); mocks.access.mockResolvedValue(context); });
+
+describe("salvamento da Congregação", () => {
+  const rpc = vi.fn();
+
+  beforeEach(() => {
+    mocks.access.mockResolvedValue({ ...context, permissions: ["organization.view", "congregations.manage"] });
+    mocks.client.mockResolvedValue({ rpc });
+  });
+
+  function save(status = "ACTIVE") {
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ id: editId, name: "Nome atualizado", country: "Brasil", status })) {
+      form.set(key, value);
+    }
+    return updateCongregationAction(INITIAL_ORGANIZATION_ACTION_STATE, form);
+  }
+
+  it("salva a Sede sem Regional em uma chamada e atualiza o catálogo", async () => {
+    rpc.mockResolvedValue({ data: editId, error: null });
+    expect((await save()).status).toBe("success");
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("save_congregation_registration", expect.objectContaining({
+      p_church_id: context.church.id, p_id: editId, p_details: expect.objectContaining({ region_id: null }),
+    }));
+    expect(mocks.updateTag).toHaveBeenCalledExactlyOnceWith(cacheTags.congregations(context.church.id));
+  });
+
+  it.each([
+    ["ACTIVE", "Selecione uma Regional para a Congregação", {
+      message: "Selecione uma Regional ativa.", fieldErrors: { regionId: ["Selecione uma Regional ativa."] },
+    }],
+    ["INACTIVE", "A Congregação Sede não pode ser inativada ou excluída", {
+      message: "A Congregação Sede não pode ser inativada.",
+    }],
+  ] as const)("preserva a validação na edição: %s – %s", async (status, message, expected) => {
+    rpc.mockResolvedValue({ data: null, error: { code: "P0001", message } });
+    expect(await save(status)).toEqual({ status: "error", ...expected });
+    expect(mocks.updateTag).not.toHaveBeenCalled();
+  });
+
+  it("mantém a resposta de cadastro não encontrado", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    expect(await save()).toEqual({ status: "error", message: "Congregação não encontrada." });
+    expect(mocks.updateTag).not.toHaveBeenCalled();
+  });
+});
 
 describe("detalhes da Congregação", () => {
   it.each([
