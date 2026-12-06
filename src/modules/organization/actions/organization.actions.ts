@@ -4,8 +4,8 @@ import { updateTag } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { cacheTags } from "@/lib/cache-tags";
-import { PERMISSIONS } from "@/modules/auth/constants/permissions";
-import { requireAccessContext } from "@/modules/auth/services/access-context.service";
+import { PERMISSIONS, type PermissionKey } from "@/modules/auth/constants/permissions";
+import { requireOrganizationAccess } from "../services/organization-access.service";
 import type {
   CongregationItem,
   OrganizationDetailsState,
@@ -35,14 +35,9 @@ function validationError(error: z.ZodError): OrganizationActionState {
   };
 }
 
-async function getAdminContext(permission: string) {
-  const context = await requireAccessContext(PERMISSIONS.organizationView);
-  const authorized =
-    context.access.role === "ADMIN" &&
-    context.access.scope === "CHURCH" &&
-    context.permissions.includes(permission);
-
-  return { context, authorized };
+async function getAdminContext(permission: PermissionKey) {
+  const { context, canManage } = await requireOrganizationAccess();
+  return { context, authorized: canManage(permission) };
 }
 
 function denied(): OrganizationActionState {

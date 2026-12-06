@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getCongregationForEditAction, updateCongregationAction } from "../actions/organization.actions";
+import { getCongregationForEditAction, updateCongregationAction, updateRegionAction } from "../actions/organization.actions";
 import { INITIAL_ORGANIZATION_ACTION_STATE } from "../types/organization.types";
 import { cacheTags } from "@/lib/cache-tags";
-import { getCongregationDetails, getOrganizationData } from "./organization.service";
+import { getCongregationDetails, getOrganizationData, getRegionDetails } from "./organization.service";
 
 const mocks = vi.hoisted(() => ({ client: vi.fn(), access: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn(), updateTag: mocks.updateTag }));
@@ -45,6 +45,45 @@ function database({ edit = false } = {}) {
 afterEach(() => { vi.unstubAllEnvs(); });
 
 beforeEach(() => { vi.clearAllMocks(); mocks.access.mockResolvedValue(context); });
+
+describe("acesso às Regionais e Congregações", () => {
+  it.each([
+    ["ADMIN", "CHURCH", ["regions.manage"], true, false],
+    ["ADMIN", "CHURCH", ["congregations.manage"], false, true],
+    ["ADMIN", "CONGREGATION", ["regions.manage", "congregations.manage"], false, false],
+    ["SECRETARY", "CHURCH", ["regions.manage", "congregations.manage"], false, false],
+  ] as const)("aplica as permissões de edição no catálogo de %s/%s com %j", async (role, scope, permissions, regions, congregations) => {
+    mocks.access.mockResolvedValue({ ...context, access: { role, scope }, permissions: ["organization.view", ...permissions] });
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid");
+    database();
+    expect((await getOrganizationData()).management).toMatchObject({ regions, congregations });
+    expect(mocks.access).toHaveBeenCalledExactlyOnceWith("organization.view");
+  });
+
+  it("revalida o acesso para cada ficha e para a edição após a listagem", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid");
+    database({ edit: true });
+    mocks.access.mockResolvedValue({
+      ...context, permissions: ["organization.view", "regions.manage", "congregations.manage"],
+    });
+    expect((await getOrganizationData()).management).toMatchObject({ regions: true, congregations: true });
+    mocks.client.mockClear();
+    mocks.access.mockResolvedValue(context);
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ id: editId, name: "Edição de teste", country: "Brasil", status: "ACTIVE" })) {
+      form.set(key, value);
+    }
+    expect((await updateRegionAction(INITIAL_ORGANIZATION_ACTION_STATE, form)).status).toBe("error");
+    expect((await updateCongregationAction(INITIAL_ORGANIZATION_ACTION_STATE, form)).status).toBe("error");
+    expect((await getCongregationForEditAction(editId)).status).toBe("error");
+    mocks.access.mockRejectedValue(new Error("acesso negado"));
+    await expect(getRegionDetails(editId)).rejects.toThrow("acesso negado");
+    await expect(getCongregationDetails(editId)).rejects.toThrow("acesso negado");
+    await expect(getOrganizationData()).rejects.toThrow("acesso negado");
+    expect(mocks.client).not.toHaveBeenCalled();
+    expect(mocks.updateTag).not.toHaveBeenCalled();
+  });
+});
 
 describe("salvamento da Congregação", () => {
   const rpc = vi.fn();

@@ -7,7 +7,7 @@ import { cacheTags } from "@/lib/cache-tags";
 import { createClient } from "@/lib/supabase/server";
 import { measureServerOperation } from "@/lib/performance/server-performance";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
-import { requireAccessContext } from "@/modules/auth/services/access-context.service";
+import { requireOrganizationAccess } from "./organization-access.service";
 import type {
   CongregationItem,
   CongregationListItem,
@@ -223,7 +223,7 @@ function mapRegionCongregation(row: RegionCongregationRow): RegionCongregationSu
 }
 
 export async function getRegionDetails(regionId: string): Promise<RegionDetails | null> {
-  const context = await requireAccessContext(PERMISSIONS.organizationView);
+  const { context } = await requireOrganizationAccess();
   const supabase = await createClient();
 
   const [regionResult, congregationsResult] = await Promise.all([
@@ -315,7 +315,7 @@ export async function readCongregation(
 export async function getCongregationDetails(
   congregationId: string,
 ): Promise<CongregationItem | null> {
-  const context = await requireAccessContext(PERMISSIONS.organizationView);
+  const { context } = await requireOrganizationAccess();
   const supabase = await createClient();
   return readCongregation(supabase, context.church.id, congregationId);
 }
@@ -341,8 +341,7 @@ async function getCatalogRegionNames(churchId: string, regions: RegionRow[], con
 }
 
 async function loadOrganizationData(): Promise<OrganizationData> {
-  const context = await requireAccessContext(PERMISSIONS.organizationView);
-  const isAdministrator = context.access.role === "ADMIN" && context.access.scope === "CHURCH";
+  const { context, isAdministrator, canManage } = await requireOrganizationAccess();
   const { regionRows, congregationRows, positionRows } = await loadOrganizationRows(context.church.id, isAdministrator);
   const regionNames = await getCatalogRegionNames(context.church.id, regionRows, congregationRows);
   const congregations = congregationRows.map((row) =>
@@ -392,11 +391,10 @@ async function loadOrganizationData(): Promise<OrganizationData> {
       activePositions: positions.filter((position) => position.status === "ACTIVE").length,
     },
     management: {
-      regions: isAdministrator && context.permissions.includes(PERMISSIONS.regionsManage),
+      regions: canManage(PERMISSIONS.regionsManage),
       congregationReports: context.access.scope !== "MINISTRY" && context.permissions.includes(PERMISSIONS.congregationsReportsExport),
       regionReports: context.access.scope !== "MINISTRY" && context.permissions.includes(PERMISSIONS.regionsReportsExport),
-      congregations:
-        isAdministrator && context.permissions.includes(PERMISSIONS.congregationsManage),
+      congregations: canManage(PERMISSIONS.congregationsManage),
       congregationDocumentsView:
         isAdministrator &&
         context.permissions.includes(PERMISSIONS.congregationDocumentsView),
