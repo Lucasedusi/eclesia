@@ -34,7 +34,6 @@ import {
 import type {
   CongregationItem,
   CongregationListItem,
-  RegionDetails,
   OrganizationOption,
   OrganizationActionState,
   OrganizationData,
@@ -45,15 +44,20 @@ import type {
 } from "../types/organization.types";
 import { getRegionDetailsAction, getCongregationDetailsAction } from "../actions/organization-details.actions";
 import { loadOrganizationDialog } from "./load-organization-dialog";
+import { OrganizationDialogFrame } from "./organization-dialog-frame";
 import type { CongregationFormTarget } from "./congregation-form";
 import { reportRegionListReady } from "../utils/organization-timings";
-import type { OrganizationDetailsTarget, OrganizationDetailsRequest } from "./organization-details-modal";
+import type { OrganizationDetailsTarget, OrganizationDetailsRequest, RegionDetailsRequest } from "./organization-details-modal";
 import { getOrganizationActionLayout } from "../utils/organization-action-policy";
 import * as S from "./organization.styles";
 
 const { Dialog: CongregationForm, preload: prepareCongregationForm } = loadOrganizationDialog(
   "Cadastro de Congregação",
   () => import("./congregation-form").then((module) => module.CongregationForm),
+  ({ target, onClose }, view, retry) => (
+    <OrganizationDialogFrame kind="congregationForm" onClose={onClose} creating={target === "new"}
+      headquarters={target !== "new" && target.isHeadquarters} retry={retry}>{view}</OrganizationDialogFrame>
+  ),
 );
 const CongregationDocumentsModal = dynamic(
   () => import("./congregation-documents-modal").then((module) => module.CongregationDocumentsModal),
@@ -73,10 +77,18 @@ const DeleteConfirmationModal = dynamic(
 const { Dialog: CongregationDetailsModal, preload: prepareCongregationDetailsModal } = loadOrganizationDialog(
   "Detalhes da Congregação",
   () => import("./organization-details-modal").then((module) => module.CongregationDetailsModal),
+  ({ target, onClose, canManage, canExport, canViewDocuments }, view, retry) => (
+    <OrganizationDialogFrame kind="congregationDetails" onClose={onClose} recordName={target.name}
+      canManage={canManage} canExport={canExport} canViewDocuments={canViewDocuments} retry={retry}>{view}</OrganizationDialogFrame>
+  ),
 );
 const { Dialog: RegionDetailsModal, preload: prepareRegionDetailsModal } = loadOrganizationDialog(
   "Detalhes da Regional",
   () => import("./organization-details-modal").then((module) => module.RegionDetailsModal),
+  ({ target, onClose, canManage, canExport }, view, retry) => (
+    <OrganizationDialogFrame kind="regionDetails" onClose={onClose} recordName={target.name}
+      canManage={canManage} canExport={canExport} count={target.congregationCount} retry={retry}>{view}</OrganizationDialogFrame>
+  ),
 );
 const CongregationReportModal = dynamic(
   () => import("./congregation-report-modal").then((module) => module.CongregationReportModal),
@@ -93,6 +105,9 @@ const { Dialog: PositionForm, preload: preparePositionForm } = loadOrganizationD
 const { Dialog: RegionForm, preload: prepareRegionForm } = loadOrganizationDialog(
   "Cadastro de Regional",
   () => import("./region-form").then((module) => module.RegionForm),
+  ({ region, onClose }, view, retry) => (
+    <OrganizationDialogFrame kind="regionForm" onClose={onClose} creating={!region} retry={retry}>{view}</OrganizationDialogFrame>
+  ),
 );
 
 const prepareEditor = {
@@ -183,7 +198,7 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
   const [regionForm, setRegionForm] = useState<RegionItem | "new" | null>(null);
   const [congregationForm, setCongregationForm] = useState<CongregationFormTarget | null>(null);
   const [congregationDocuments, setCongregationDocuments] = useState<OrganizationOption | null>(null);
-  const [regionDetails, setRegionDetails] = useState<OrganizationDetailsRequest<RegionDetails> | null>(null);
+  const [regionDetails, setRegionDetails] = useState<RegionDetailsRequest | null>(null);
   const [congregationReport, setCongregationReport] = useState(false);
   const [regionReport, setRegionReport] = useState(false);
   const [congregationDetails, setCongregationDetails] = useState<OrganizationDetailsRequest<CongregationItem> | null>(null);
@@ -261,13 +276,13 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
     notify(state);
   }
 
-  function openRegionDetails({ id, name }: OrganizationDetailsTarget) {
+  function openRegionDetails({ id, name, congregationCount }: OrganizationDetailsTarget & { congregationCount?: number }) {
     prepareRegionDetailsModal();
     const result = getRegionDetailsAction(id).catch(() => ({
       status: "error" as const,
       message: "Não foi possível carregar a Regional. Tente novamente.",
     }));
-    setRegionDetails({ id, name, result });
+    setRegionDetails({ id, name, congregationCount, result });
   }
 
   function openCongregationDetails({ id, name }: OrganizationDetailsTarget) {
@@ -283,6 +298,7 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
     prepareCongregationForm();
     setCongregationForm({
       startedAt: performance.now(),
+      isHeadquarters: item.isHeadquarters,
       result: getCongregationForEditAction(item.id).catch(() => ({
         status: "error" as const, message: "Não foi possível carregar a Congregação para edição.",
       })),

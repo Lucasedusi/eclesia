@@ -1,0 +1,22 @@
+.large.large, .regionForm.regionForm {
+  height: min(860px, calc(100dvh - 40px));
+  animation: none;
+}
+
+.regionForm.regionForm {
+  height: min(620px, calc(100dvh - 40px));
+}
+
+.large [data-modal-body], .regionForm [data-modal-body] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: none;
+}

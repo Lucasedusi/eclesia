@@ -5,8 +5,6 @@ import { administrativeControl, administrativeSelect, administrativeTextarea } f
 import styled, { keyframes } from "styled-components";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
-import { Body } from "@/components/ui/modal.styles";
 import {
   LIST_PANEL_SUBTITLE_STYLE,
   TABLE_CONTENT_GUTTER,
@@ -17,12 +15,6 @@ import {
 const enter = keyframes`
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
-`;
-
-export const CongregationModal = styled(Modal)`
-  height: min(860px, calc(100dvh - 40px));
-  ${Body} { flex: 1; }
-  @media (max-width: 640px) { height: calc(100dvh - 24px); }
 `;
 
 export const Module = styled.div`

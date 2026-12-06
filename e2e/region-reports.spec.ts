@@ -149,8 +149,8 @@ test.describe("relatórios de regionais", () => {
           await page.getByRole("textbox", { name: "Buscar em Regionais" }).fill(regionName!);
           await page.getByRole("button", { name: `Ver detalhes de ${regionName}`, exact: true }).first().click();
           const details = page.getByRole("dialog", { name: "Detalhes da Regional", exact: true });
-          await expect(details.getByText("Cadastrada em", { exact: true })).toBeVisible();
-          const labels = await Promise.all(["Nome", "Coordenador", "Telefone do coordenador", "Cadastrada em"].map((label) => details.getByText(label, { exact: true }).boundingBox()));
+          await expect(details.getByText("Cadastrada em", { exact: true })).toHaveCount(0);
+          const labels = await Promise.all(["Nome", "Coordenador", "Telefone do coordenador"].map((label) => details.getByText(label, { exact: true }).boundingBox()));
           expect(new Set(labels.map((box) => box!.y)).size).toBe(1);
           await page.setViewportSize({ width: 390, height: 844 });
           await expect(details).toHaveCSS("opacity", "1");

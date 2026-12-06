@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useId, useMemo, useState } from "react";
-import { MapPinned, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { OrganizationDialogContents } from "./organization-dialog-frame";
 import { formatBrazilPhone } from "@/utils/input-masks";
 import { createRegionAction, updateRegionAction } from "../actions/organization.actions";
 import type { RegionItem } from "../types/organization.types";
@@ -60,14 +60,8 @@ export function RegionForm({ region, onClose, onSuccess, onError }: RegionFormPr
   }
 
   return (
-    <Modal
-      open
-      title={region ? "Editar Regional" : "Nova Regional"}
-      description="Organize as Congregações por área administrativa."
-      icon={<MapPinned size={22} />}
-      onClose={onClose}
+    <OrganizationDialogContents
       busy={pending}
-      size="lg"
       footer={
         <S.ModalFooter>
           <span />
@@ -171,6 +165,6 @@ export function RegionForm({ region, onClose, onSuccess, onError }: RegionFormPr
 
         </S.FieldGrid>
       </S.Form>
-    </Modal>
+    </OrganizationDialogContents>
   );
 }

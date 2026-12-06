@@ -1,17 +1,8 @@
 "use client";
 
-import styled, { keyframes } from "styled-components";
+import styled from "styled-components";
 
 type SummaryTone = "primary" | "success" | "neutral" | "warning";
-
-const spin = keyframes`
-  to { transform: rotate(360deg); }
-`;
-
-const skeleton = keyframes`
-  0% { background-position: 100% 0; }
-  100% { background-position: -100% 0; }
-`;
 
 const toneColor = {
   primary: "#415ba5",
@@ -426,49 +417,6 @@ export const EmptyState = styled.div`
     margin: 0;
     font-size: calc(9px + var(--eclesia-font-size-adjustment, 0px));
     font-weight: 500;
-  }
-`;
-
-export const LoadingState = styled.div`
-  display: grid;
-  min-height: 330px;
-  place-items: center;
-  align-content: center;
-  gap: 13px;
-  color: ${({ theme }) => theme.colors.text.soft};
-  text-align: center;
-
-  svg {
-    width: 25px;
-    height: 25px;
-    color: ${({ theme }) => theme.colors.brand.primary};
-    animation: ${spin} 800ms linear infinite;
-  }
-
-  strong {
-    color: ${({ theme }) => theme.colors.text.body};
-    font-size: calc(11px + var(--eclesia-font-size-adjustment, 0px));
-    font-weight: 700;
-  }
-
-  span {
-    font-size: calc(9px + var(--eclesia-font-size-adjustment, 0px));
-    font-weight: 500;
-  }
-`;
-
-export const SkeletonGrid = styled.div`
-  display: grid;
-  width: min(100%, 570px);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-
-  i {
-    height: 58px;
-    border-radius: ${({ theme }) => theme.radius.md};
-    background: linear-gradient(90deg, #f2f4f7 20%, #e8ebf0 50%, #f2f4f7 80%);
-    background-size: 200% 100%;
-    animation: ${skeleton} 1.3s ease-in-out infinite;
   }
 `;
 

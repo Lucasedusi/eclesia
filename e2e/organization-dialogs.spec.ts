@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 
 test.skip(!process.env.E2E_STORAGE_STATE, "Requer uma sessão administrativa de teste.");
 
@@ -7,6 +8,65 @@ const sections = [
   { path: "congregacoes", entity: "Congregação", field: "Nome da Congregação *", detail: "Liderança e contato", readsDetail: true, readsEdit: true },
   { path: "cargos", entity: "Cargo", field: "Nome do Cargo *", detail: "Nome do Cargo", readsDetail: false, readsEdit: false },
 ];
+
+async function modalGeometry(dialog: Locator) {
+  return Promise.all([
+    dialog.boundingBox(),
+    dialog.getByRole("heading", { level: 2 }).boundingBox(),
+    dialog.getByRole("button", { name: "Fechar modal" }).boundingBox(),
+    dialog.getByRole("button").last().boundingBox(),
+  ]);
+}
+
+for (const section of sections.filter(({ path }) => path !== "cargos")) {
+  for (const mode of ["details", "edit"] as const) {
+    test(`mantém as dimensões no desktop ao carregar ${mode} de ${section.entity}`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const path = `/estrutura-eclesiastica/${section.path}`;
+      await page.goto(path);
+      const action = page.getByRole("table").getByRole("button", { name: mode === "details" ? /^Ver detalhes de / : /^Editar / }).first();
+      await expect(action).toBeVisible();
+      const code = Promise.withResolvers<void>();
+      const data = Promise.withResolvers<void>();
+      await page.route("**/_next/static/chunks/*.js*", async route => { await code.promise; await route.continue(); });
+      await page.route(`**${path}`, async route => {
+        if (route.request().headers()["next-action"]) await data.promise;
+        await route.continue();
+      });
+      const name = mode === "details" ? `Detalhes da ${section.entity}` : `Editar ${section.entity}`;
+      const dialog = page.getByRole("dialog", { name, exact: true });
+      const skeleton = dialog.getByRole("status", { name: "Carregando conteúdo" });
+      try {
+        await action.click();
+        await expect(skeleton).toBeVisible();
+        await expect(skeleton).toHaveAttribute("data-loading-phase", "code");
+        const frame = await dialog.elementHandle();
+        const initial = await modalGeometry(dialog);
+        expect(initial[0]!.width).toBe(mode === "edit" && section.path === "regionais" ? 760 : 980);
+        await dialog.screenshot({ path: testInfo.outputPath("carregando.png"), animations: "disabled" });
+        code.resolve();
+        if (mode === "details" || section.readsEdit) {
+          await expect(skeleton).toHaveAttribute("data-loading-phase", "data");
+          expect(await modalGeometry(dialog)).toEqual(initial);
+        }
+        data.resolve();
+        await expect(skeleton).toHaveCount(0);
+        if (mode === "details") {
+          await expect(dialog.getByRole("heading", { name: section.detail, exact: true })).toBeVisible();
+          await expect(dialog.getByText("Cadastrada em", { exact: true })).toHaveCount(0);
+        } else {
+          await expect(dialog.getByRole("textbox", { name: section.field, exact: true })).not.toHaveValue("");
+        }
+        expect(await modalGeometry(dialog)).toEqual(initial);
+        expect(await frame!.evaluate(element => element.isConnected)).toBe(true);
+        await dialog.screenshot({ path: testInfo.outputPath("preenchido.png"), animations: "disabled" });
+      } finally {
+        code.resolve();
+        data.resolve();
+      }
+    });
+  }
+}
 
 for (const section of sections) {
   test(`abre e reabre ficha e editor de ${section.entity} com as leituras necessárias`, async ({ page }) => {

@@ -16,15 +16,14 @@ import {
   ArrowLeft,
   ArrowRight,
   Building2,
-  Check,
-  Church,
   Loader2,
   MapPin,
   Network,
   Save,
   UserRound,
 } from "lucide-react";
-import { Modal } from "@/components/ui/modal";
+import { OrganizationDialogContents, PendingOrganizationDialog } from "./organization-dialog-frame";
+import { CongregationFormSteps, congregationFormSteps as steps } from "./congregation-form-steps";
 import { reportCongregationEditReady } from "../utils/organization-timings";
 import { Button } from "@/components/ui/button";
 import { formatBrazilPhone, formatBrazilZipCode } from "@/utils/input-masks";
@@ -41,7 +40,7 @@ import { INITIAL_ORGANIZATION_ACTION_STATE } from "../types/organization.types";
 import { congregationSchema } from "../validations/organization.schemas";
 import * as S from "./organization.styles";
 
-type EditRequest = { startedAt: number; result: Promise<OrganizationDetailsState<CongregationItem>> };
+type EditRequest = { isHeadquarters: boolean; startedAt: number; result: Promise<OrganizationDetailsState<CongregationItem>> };
 export type CongregationFormTarget = "new" | CongregationItem | EditRequest;
 
 type CongregationFormProps = {
@@ -50,8 +49,6 @@ type CongregationFormProps = {
   onSuccess: (message: string) => void;
   onError: (message: string) => void;
 };
-
-const steps = ["Identificação", "Liderança e contato", "Endereço", "Revisão"];
 
 export function CongregationForm({ target, ...props }: CongregationFormProps & { target: CongregationFormTarget }) {
   if (target === "new") return <CongregationFields {...props} congregation={null} />;
@@ -62,11 +59,8 @@ export function CongregationForm({ target, ...props }: CongregationFormProps & {
 
 function RequestedCongregationForm({ request, ...props }: CongregationFormProps & { request: EditRequest }) {
   const state = useOrganizationResult(request.result);
-  if (state.status === "loading") {
-    return <Modal title="Editar Congregação" onClose={props.onClose}><p role="status">Carregando cadastro…</p></Modal>;
-  }
-  if (state.status === "error") {
-    return <Modal title="Editar Congregação" onClose={props.onClose}><p role="alert">{state.message}</p></Modal>;
+  if (state.status !== "success") {
+    return <PendingOrganizationDialog error={state.status === "error" ? state.message : undefined} />;
   }
   return <CongregationFields {...props} congregation={state.data} startedAt={request.startedAt} />;
 }
@@ -277,18 +271,8 @@ function CongregationFields({
   const isReviewStep = currentStep === steps.length - 1;
 
   return (
-    <S.CongregationModal
-      open
-      title={congregation ? "Editar Congregação" : "Nova Congregação"}
-      description={
-        isHeadquarters
-          ? "Atualize os dados institucionais da Congregação Sede."
-          : "Cadastre a identificação, liderança, contato e endereço."
-      }
-      icon={<Church size={22} />}
-      onClose={onClose}
+    <OrganizationDialogContents
       busy={pending}
-      size="xl"
       footer={
         <S.ModalFooter>
           <Button
@@ -334,22 +318,7 @@ function CongregationFields({
           <input key={name} type="hidden" name={name} value={value} />
         ))}
 
-        <S.StepHeader>
-          <S.StepProgress>
-            {steps.map((step, index) => (
-              <S.Step
-                key={step}
-                $active={currentStep === index}
-                $complete={currentStep > index}
-              >
-                <span>
-                  {currentStep > index ? <Check size={13} /> : index + 1}
-                </span>
-                {step}
-              </S.Step>
-            ))}
-          </S.StepProgress>
-        </S.StepHeader>
+        <CongregationFormSteps currentStep={currentStep} />
 
         {state.status === "error" && (
           <S.FormAlert role="alert">{state.message}</S.FormAlert>
@@ -673,6 +642,6 @@ function CongregationFields({
           </>
         )}
       </S.Form>
-    </S.CongregationModal>
+    </OrganizationDialogContents>
   );
 }

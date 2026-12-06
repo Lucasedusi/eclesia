@@ -8,7 +8,6 @@ import {
   Church,
   Eye,
   FileText,
-  Loader2,
   MapPin,
   Network,
   Paperclip,
@@ -19,7 +18,8 @@ import {
   UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { OrganizationDialogContents } from "./organization-dialog-frame";
+import { OrganizationDialogSkeleton } from "./organization-dialog-skeleton";
 import { useOrganizationResult } from "../hooks/use-organization-result";
 import type {
   CongregationItem,
@@ -40,8 +40,10 @@ export type OrganizationDetailsRequest<T> = OrganizationDetailsTarget & {
   result: Promise<OrganizationDetailsState<T>>;
 };
 
+export type RegionDetailsRequest = OrganizationDetailsRequest<RegionDetails> & { congregationCount?: number };
+
 type RegionDetailsModalProps = {
-  target: OrganizationDetailsRequest<RegionDetails>;
+  target: RegionDetailsRequest;
   onRetry: () => void;
   onPrepareEdit: () => void;
   canManage: boolean;
@@ -70,13 +72,6 @@ function normalize(value: string | null | undefined) {
     .toLowerCase();
 }
 
-function formatDateTime(value: string) {
-  return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
-
 function formatLocation(city: string | null, state: string | null) {
   return [city, state].filter(Boolean).join(" / ") || "Não informada";
 }
@@ -93,21 +88,6 @@ function Status({ value }: { value: OrganizationStatus }) {
     <S.StatusBadge $active={value === "ACTIVE"}>
       {value === "ACTIVE" ? "Ativa" : "Inativa"}
     </S.StatusBadge>
-  );
-}
-
-function LoadingDetails({ entity }: { entity: "Regional" | "Congregação" }) {
-  return (
-    <S.LoadingState role="status" aria-live="polite">
-      <Loader2 aria-hidden="true" />
-      <strong>Carregando detalhes</strong>
-      <span>Buscando as informações mais recentes da {entity}.</span>
-      <S.SkeletonGrid aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </S.SkeletonGrid>
-    </S.LoadingState>
   );
 }
 
@@ -202,29 +182,23 @@ export function RegionDetailsModal({
     : 0;
 
   return (
-    <Modal
-      open
+    <OrganizationDialogContents
       busy={report.busy}
-      title="Detalhes da Regional"
-      description={target.name}
-      icon={<Network size={22} />}
-      onClose={onClose}
-      size="xl"
-      footer={
+      footer={details ? (
         <div style={{ width: "100%" }}>
           {report.feedback && <ReportFeedback $error={report.feedback.error} role={report.feedback.error ? "alert" : "status"}>{report.feedback.message}</ReportFeedback>}
           <S.FooterActions>
-            {canExport ? <Button variant="outline" disabled={!details || report.busy} loading={report.busy} onClick={() => void report.download({ kind: "individual", format: "pdf", regionId: target.id, congregationStatus: "ALL" })}><Printer size={15} /> Imprimir / PDF</Button> : <Button variant="outline" onClick={onClose}>Fechar</Button>}
-            {canManage && details ? (
+            {canExport ? <Button variant="outline" disabled={report.busy} loading={report.busy} onClick={() => void report.download({ kind: "individual", format: "pdf", regionId: target.id, congregationStatus: "ALL" })}><Printer size={15} /> Imprimir / PDF</Button> : <Button variant="outline" onClick={onClose}>Fechar</Button>}
+            {canManage ? (
               <Button disabled={report.busy} onPointerEnter={onPrepareEdit} onFocus={onPrepareEdit} onClick={() => onEdit(details)}>
                 <Pencil size={15} /> Editar Regional
               </Button>
             ) : null}
           </S.FooterActions>
         </div>
-      }
+      ) : undefined}
     >
-      {state.status === "loading" ? <LoadingDetails entity="Regional" /> : null}
+      {state.status === "loading" ? <OrganizationDialogSkeleton kind="regionDetails" count={target.congregationCount} /> : null}
       {state.status === "error" ? (
         <DetailsError message={state.message} onRetry={onRetry} />
       ) : null}
@@ -256,7 +230,7 @@ export function RegionDetailsModal({
               </S.SectionHeading>
               <Status value={details.status} />
             </S.SectionHeader>
-            <S.InfoGrid $columns={4}>
+            <S.InfoGrid $columns={3}>
               <Info label="Nome" value={details.name} />
               <Info label="Coordenador" value={details.coordinatorName} />
               <Info
@@ -270,10 +244,6 @@ export function RegionDetailsModal({
                     </S.Link>
                   ) : null
                 }
-              />
-              <Info
-                label="Cadastrada em"
-                value={formatDateTime(details.createdAt)}
               />
 
               <Info label="Descrição" value={details.description} wide />
@@ -363,7 +333,7 @@ export function RegionDetailsModal({
           </S.Section>
         </S.Content>
       ) : null}
-    </Modal>
+    </OrganizationDialogContents>
   );
 }
 
@@ -484,40 +454,34 @@ export function CongregationDetailsModal({
   const details = state.status === "success" ? state.data : null;
 
   return (
-    <Modal
-      open
-      title="Detalhes da Congregação"
-      description={target.name}
-      icon={<Church size={22} />}
-      onClose={onClose}
-      size="xl"
+    <OrganizationDialogContents
       busy={report.busy}
-      footer={
+      footer={details ? (
         <div style={{ width: "100%" }}>
         {report.feedback && <ReportFeedback $error={report.feedback.error} role={report.feedback.error ? "alert" : "status"}>{report.feedback.message}</ReportFeedback>}
         <S.FooterActions>
-          {canExport ? <Button variant="outline" disabled={!details || report.busy} loading={report.busy} onClick={() => void report.download({ kind: "individual", format: "pdf", congregationId: target.id })}><Printer size={15} /> Imprimir / PDF</Button> : <Button variant="outline" onClick={onClose}>Fechar</Button>}
-          {canViewDocuments && details ? (
+          {canExport ? <Button variant="outline" disabled={report.busy} loading={report.busy} onClick={() => void report.download({ kind: "individual", format: "pdf", congregationId: target.id })}><Printer size={15} /> Imprimir / PDF</Button> : <Button variant="outline" onClick={onClose}>Fechar</Button>}
+          {canViewDocuments ? (
             <Button variant="outline" disabled={report.busy} onClick={() => onOpenDocuments(details)}>
               <Paperclip size={15} /> Documentos
             </Button>
           ) : null}
-          {canManage && details ? (
+          {canManage ? (
             <Button disabled={report.busy} onPointerEnter={onPrepareEdit} onFocus={onPrepareEdit} onClick={() => onEdit(details)}>
               <Pencil size={15} /> Editar Congregação
             </Button>
           ) : null}
         </S.FooterActions>
         </div>
-      }
+      ) : undefined}
     >
       {state.status === "loading" ? (
-        <LoadingDetails entity="Congregação" />
+        <OrganizationDialogSkeleton kind="congregationDetails" />
       ) : null}
       {state.status === "error" ? (
         <DetailsError message={state.message} onRetry={onRetry} />
       ) : null}
       {details ? <CongregationDetailsContent details={details} /> : null}
-    </Modal>
+    </OrganizationDialogContents>
   );
 }
