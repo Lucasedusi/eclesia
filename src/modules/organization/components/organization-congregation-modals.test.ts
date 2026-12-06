@@ -1,18 +1,13 @@
 import { createElement, type ComponentType } from "react";
 import { renderToString } from "react-dom/server";
 import { ServerStyleSheet, ThemeProvider } from "styled-components";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { theme } from "@/styles/theme";
-import type { CongregationDetails } from "../types/organization.types";
+import type { CongregationItem } from "../types/organization.types";
 import * as DetailsModal from "./organization-details-modal";
 import * as S from "./organization.styles";
 
-vi.mock("../actions/organization-details.actions", () => ({
-  getCongregationDetailsAction: vi.fn(),
-  getRegionDetailsAction: vi.fn(),
-}));
-
-const congregation: CongregationDetails = {
+const congregation: CongregationItem = {
   id: "congregation-1",
   regionId: "region-1",
   regionName: "Regional Centro",
@@ -39,15 +34,14 @@ const congregation: CongregationDetails = {
   status: "ACTIVE",
   createdAt: "2026-01-10T12:00:00.000Z",
   updatedAt: "2026-02-10T12:00:00.000Z",
-  documentCount: 2,
 };
 
 describe("congregation modals presentation", () => {
-  it("simplifies details while retaining contact, address and document count", () => {
+  it("shows contact, address and utility accounts without a document counter", () => {
     const Content = (
       DetailsModal as unknown as {
         CongregationDetailsContent?: ComponentType<{
-          details: CongregationDetails;
+          details: CongregationItem;
         }>;
       }
     ).CongregationDetailsContent;
@@ -63,8 +57,8 @@ describe("congregation modals presentation", () => {
       ),
     );
 
-    for (const label of ["Ordem de exibição", "Situação atual", "Código", "Tipo", "País", "Telefone", congregation.phone!]) expect(markup).not.toContain(label);
-    for (const label of ["Documentos anexados", congregation.energy!, congregation.water!, congregation.whatsapp!, congregation.address!, congregation.notes!]) expect(markup).toContain(label);
+    for (const label of ["Documentos anexados", "Ordem de exibição", "Situação atual", "Código", "Tipo", "País", "Telefone", congregation.phone!]) expect(markup).not.toContain(label);
+    for (const label of [congregation.energy!, congregation.water!, congregation.whatsapp!, congregation.address!, congregation.notes!]) expect(markup).toContain(label);
     expect(markup).not.toContain("Histórico do cadastro");
     expect(markup).not.toContain("Cadastrada em");
     expect(markup).not.toContain("Última atualização");

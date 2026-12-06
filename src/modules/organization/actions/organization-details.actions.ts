@@ -1,7 +1,7 @@
 "use server";
 
 import type {
-  CongregationDetails,
+  CongregationItem,
   OrganizationDetailsState,
   RegionDetails,
 } from "../types/organization.types";
@@ -29,7 +29,7 @@ export async function getRegionDetailsAction(
 
 export async function getCongregationDetailsAction(
   idValue: string,
-): Promise<OrganizationDetailsState<CongregationDetails>> {
+): Promise<OrganizationDetailsState<CongregationItem>> {
   const id = entityIdSchema.safeParse(idValue);
   if (!id.success) {
     return { status: "error", message: "Congregação inválida." };

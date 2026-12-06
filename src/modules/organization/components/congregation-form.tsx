@@ -1,10 +1,9 @@
 "use client";
 
+import { useOrganizationResult } from "../hooks/use-organization-result";
 import { congregationUtilities } from "../constants/congregation-utilities";
 import {
   type ChangeEvent,
-  Suspense,
-  use,
   useCallback,
   useActionState,
   useEffect,
@@ -58,15 +57,14 @@ export function CongregationForm({ target, ...props }: CongregationFormProps & {
   if (target === "new") return <CongregationFields {...props} congregation={null} />;
   if (!("result" in target)) return <CongregationFields {...props} congregation={target} />;
 
-  return (
-    <Suspense fallback={<Modal title="Editar Congregação" onClose={props.onClose}><p role="status">Carregando cadastro…</p></Modal>}>
-      <RequestedCongregationForm {...props} request={target} />
-    </Suspense>
-  );
+  return <RequestedCongregationForm {...props} request={target} />;
 }
 
 function RequestedCongregationForm({ request, ...props }: CongregationFormProps & { request: EditRequest }) {
-  const state = use(request.result);
+  const state = useOrganizationResult(request.result);
+  if (state.status === "loading") {
+    return <Modal title="Editar Congregação" onClose={props.onClose}><p role="status">Carregando cadastro…</p></Modal>;
+  }
   if (state.status === "error") {
     return <Modal title="Editar Congregação" onClose={props.onClose}><p role="alert">{state.message}</p></Modal>;
   }

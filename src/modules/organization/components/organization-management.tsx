@@ -32,7 +32,9 @@ import {
   changeRegionStatusAction,
 } from "../actions/organization.actions";
 import type {
+  CongregationItem,
   CongregationListItem,
+  RegionDetails,
   OrganizationOption,
   OrganizationActionState,
   OrganizationData,
@@ -41,15 +43,17 @@ import type {
   PositionItem,
   RegionItem,
 } from "../types/organization.types";
+import { getRegionDetailsAction, getCongregationDetailsAction } from "../actions/organization-details.actions";
+import { loadOrganizationDialog } from "./load-organization-dialog";
 import type { CongregationFormTarget } from "./congregation-form";
 import { reportRegionListReady } from "../utils/organization-timings";
-import type { OrganizationDetailsTarget } from "./organization-details-modal";
+import type { OrganizationDetailsTarget, OrganizationDetailsRequest } from "./organization-details-modal";
 import { getOrganizationActionLayout } from "../utils/organization-action-policy";
 import * as S from "./organization.styles";
 
-const CongregationForm = dynamic(
+const { Dialog: CongregationForm, preload: prepareCongregationForm } = loadOrganizationDialog(
+  "Cadastro de Congregação",
   () => import("./congregation-form").then((module) => module.CongregationForm),
-  { loading: () => <ModalLoading title="Preparando cadastro de Congregação" /> },
 );
 const CongregationDocumentsModal = dynamic(
   () => import("./congregation-documents-modal").then((module) => module.CongregationDocumentsModal),
@@ -66,13 +70,13 @@ const DeleteConfirmationModal = dynamic(
   () => import("./delete-confirmation-modal").then((module) => module.DeleteConfirmationModal),
   { loading: () => <ModalLoading title="Preparando confirmação" /> },
 );
-const CongregationDetailsModal = dynamic(
+const { Dialog: CongregationDetailsModal, preload: prepareCongregationDetailsModal } = loadOrganizationDialog(
+  "Detalhes da Congregação",
   () => import("./organization-details-modal").then((module) => module.CongregationDetailsModal),
-  { loading: () => <ModalLoading title="Preparando Congregação" /> },
 );
-const RegionDetailsModal = dynamic(
+const { Dialog: RegionDetailsModal, preload: prepareRegionDetailsModal } = loadOrganizationDialog(
+  "Detalhes da Regional",
   () => import("./organization-details-modal").then((module) => module.RegionDetailsModal),
-  { loading: () => <ModalLoading title="Preparando Regional" /> },
 );
 const CongregationReportModal = dynamic(
   () => import("./congregation-report-modal").then((module) => module.CongregationReportModal),
@@ -82,14 +86,25 @@ const RegionReportModal = dynamic(
   () => import("./region-report-modal").then((module) => module.RegionReportModal),
   { loading: () => <ModalLoading title="Preparando relatórios" /> },
 );
-const PositionForm = dynamic(
+const { Dialog: PositionForm, preload: preparePositionForm } = loadOrganizationDialog(
+  "Cadastro de Cargo",
   () => import("./position-form").then((module) => module.PositionForm),
-  { loading: () => <ModalLoading title="Preparando cadastro de Cargo" /> },
 );
-const RegionForm = dynamic(
+const { Dialog: RegionForm, preload: prepareRegionForm } = loadOrganizationDialog(
+  "Cadastro de Regional",
   () => import("./region-form").then((module) => module.RegionForm),
-  { loading: () => <ModalLoading title="Preparando cadastro de Regional" /> },
 );
+
+const prepareEditor = {
+  region: prepareRegionForm,
+  congregation: prepareCongregationForm,
+  position: preparePositionForm,
+};
+const prepareDetails = {
+  region: prepareRegionDetailsModal,
+  congregation: prepareCongregationDetailsModal,
+  position: undefined,
+};
 
 type ToastState = { title: string; description?: string; variant: "success" | "danger" };
 type ActionMenuState = {
@@ -168,10 +183,10 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
   const [regionForm, setRegionForm] = useState<RegionItem | "new" | null>(null);
   const [congregationForm, setCongregationForm] = useState<CongregationFormTarget | null>(null);
   const [congregationDocuments, setCongregationDocuments] = useState<OrganizationOption | null>(null);
-  const [regionDetails, setRegionDetails] = useState<OrganizationDetailsTarget | null>(null);
+  const [regionDetails, setRegionDetails] = useState<OrganizationDetailsRequest<RegionDetails> | null>(null);
   const [congregationReport, setCongregationReport] = useState(false);
   const [regionReport, setRegionReport] = useState(false);
-  const [congregationDetails, setCongregationDetails] = useState<OrganizationDetailsTarget | null>(null);
+  const [congregationDetails, setCongregationDetails] = useState<OrganizationDetailsRequest<CongregationItem> | null>(null);
   const [positionDetails, setPositionDetails] = useState<PositionItem | null>(null);
   const [positionForm, setPositionForm] = useState<PositionItem | "new" | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
@@ -246,7 +261,26 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
     notify(state);
   }
 
+  function openRegionDetails({ id, name }: OrganizationDetailsTarget) {
+    prepareRegionDetailsModal();
+    const result = getRegionDetailsAction(id).catch(() => ({
+      status: "error" as const,
+      message: "Não foi possível carregar a Regional. Tente novamente.",
+    }));
+    setRegionDetails({ id, name, result });
+  }
+
+  function openCongregationDetails({ id, name }: OrganizationDetailsTarget) {
+    prepareCongregationDetailsModal();
+    const result = getCongregationDetailsAction(id).catch(() => ({
+      status: "error" as const,
+      message: "Não foi possível carregar a Congregação. Tente novamente.",
+    }));
+    setCongregationDetails({ id, name, result });
+  }
+
   function editCongregation(item: CongregationListItem) {
+    prepareCongregationForm();
     setCongregationForm({
       startedAt: performance.now(),
       result: getCongregationForEditAction(item.id).catch(() => ({
@@ -337,8 +371,8 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
           </S.Empty>
         ) : (
           <>
-            {activeTab === "regions" && <RegionTable items={pagedItems as RegionItem[]} canManage={canManage} busyId={busyId} onEdit={setRegionForm} onStatus={(item) => changeStatus("region", item.id, item.status)} onDelete={setDeleteTarget} onDetails={(item) => setRegionDetails({ id: item.id, name: item.name })} />}
-            {activeTab === "congregations" && <CongregationTable items={pagedItems as CongregationListItem[]} canManage={canManage} canViewDocuments={data.management.congregationDocumentsView} busyId={busyId} onEdit={editCongregation} onStatus={(item) => changeStatus("congregation", item.id, item.status)} onDelete={setDeleteTarget} onDocuments={setCongregationDocuments} onDetails={(item) => setCongregationDetails({ id: item.id, name: item.name })} />}
+            {activeTab === "regions" && <RegionTable items={pagedItems as RegionItem[]} canManage={canManage} busyId={busyId} onEdit={setRegionForm} onStatus={(item) => changeStatus("region", item.id, item.status)} onDelete={setDeleteTarget} onDetails={openRegionDetails} />}
+            {activeTab === "congregations" && <CongregationTable items={pagedItems as CongregationListItem[]} canManage={canManage} canViewDocuments={data.management.congregationDocumentsView} busyId={busyId} onEdit={editCongregation} onStatus={(item) => changeStatus("congregation", item.id, item.status)} onDelete={setDeleteTarget} onDocuments={setCongregationDocuments} onDetails={openCongregationDetails} />}
             {activeTab === "positions" && <PositionTable items={pagedItems as PositionItem[]} canManage={canManage} busyId={busyId} onEdit={setPositionForm} onStatus={(item) => changeStatus("position", item.id, item.status)} onDelete={setDeleteTarget} onDetails={setPositionDetails} />}
             <S.Pagination>
               <span>{visibleItems.length} registro{visibleItems.length === 1 ? "" : "s"} · Página {safePage} de {totalPages}</span>
@@ -348,11 +382,11 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
         )}
       </S.Panel>
 
-      {regionDetails ? <RegionDetailsModal target={regionDetails} canManage={data.management.regions} canExport={data.management.regionReports} onClose={() => setRegionDetails(null)} onEdit={(item) => { setRegionDetails(null); setRegionForm(item); }} onOpenCongregation={(target) => { setRegionDetails(null); setCongregationDetails(target); }} /> : null}
+      {regionDetails ? <RegionDetailsModal key={regionDetails.id} target={regionDetails} onPrepareEdit={prepareRegionForm} onRetry={() => openRegionDetails(regionDetails)} canManage={data.management.regions} canExport={data.management.regionReports} onClose={() => setRegionDetails(null)} onEdit={(item) => { setRegionDetails(null); setRegionForm(item); }} onOpenCongregation={(target) => { setRegionDetails(null); openCongregationDetails(target); }} /> : null}
       {regionReport ? <RegionReportModal regions={data.regions} filters={{ search, status, sort }} onClose={() => setRegionReport(false)} /> : null}
       {congregationReport ? <CongregationReportModal filters={{ search, status, sort, region, congregationType }} onClose={() => setCongregationReport(false)} /> : null}
-      {congregationDetails ? <CongregationDetailsModal canExport={data.management.congregationReports} target={congregationDetails} canManage={data.management.congregations} canViewDocuments={data.management.congregationDocumentsView} onClose={() => setCongregationDetails(null)} onEdit={(item) => { setCongregationDetails(null); setCongregationForm(item); }} onOpenDocuments={(item) => { setCongregationDetails(null); setCongregationDocuments(item); }} /> : null}
-      {positionDetails ? <Modal open size="sm" title="Detalhes do Cargo" description="Informações cadastradas no catálogo eclesiástico." icon={<BadgeCheck />} onClose={() => setPositionDetails(null)} footer={<S.DetailFooter><Button variant="outline" onClick={() => setPositionDetails(null)}>Fechar</Button>{canManage ? <Button onClick={() => { setPositionDetails(null); setPositionForm(positionDetails); }}><Pencil size={15} />Editar Cargo</Button> : null}</S.DetailFooter>}><S.PositionDetailsGrid><div><small>Nome do Cargo</small><strong>{positionDetails.name}</strong></div><div><small>Forma feminina</small><strong>{positionDetails.femaleName || "Não informada"}</strong></div><div><small>Abreviação</small><strong>{positionDetails.abbreviation || "Não informada"}</strong></div><div><small>Abreviação feminina</small><strong>{positionDetails.femaleAbbreviation || "Não informada"}</strong></div><div><small>Ordem de exibição</small><strong>{positionDetails.displayOrder}</strong></div><div><small>Situação</small><Status value={positionDetails.status} /></div><div data-wide><small>Descrição</small><strong>{positionDetails.description || "Sem descrição"}</strong></div><div><small>Criação</small><strong>{formatDate(positionDetails.createdAt)}</strong></div><div><small>Última atualização</small><strong>{formatDate(positionDetails.updatedAt)}</strong></div></S.PositionDetailsGrid></Modal> : null}
+      {congregationDetails ? <CongregationDetailsModal key={congregationDetails.id} onPrepareEdit={prepareCongregationForm} onRetry={() => openCongregationDetails(congregationDetails)} canExport={data.management.congregationReports} target={congregationDetails} canManage={data.management.congregations} canViewDocuments={data.management.congregationDocumentsView} onClose={() => setCongregationDetails(null)} onEdit={(item) => { setCongregationDetails(null); setCongregationForm(item); }} onOpenDocuments={(item) => { setCongregationDetails(null); setCongregationDocuments(item); }} /> : null}
+      {positionDetails ? <Modal open size="sm" title="Detalhes do Cargo" description="Informações cadastradas no catálogo eclesiástico." icon={<BadgeCheck />} onClose={() => setPositionDetails(null)} footer={<S.DetailFooter><Button variant="outline" onClick={() => setPositionDetails(null)}>Fechar</Button>{canManage ? <Button onPointerEnter={preparePositionForm} onFocus={preparePositionForm} onClick={() => { setPositionDetails(null); setPositionForm(positionDetails); }}><Pencil size={15} />Editar Cargo</Button> : null}</S.DetailFooter>}><S.PositionDetailsGrid><div><small>Nome do Cargo</small><strong>{positionDetails.name}</strong></div><div><small>Forma feminina</small><strong>{positionDetails.femaleName || "Não informada"}</strong></div><div><small>Abreviação</small><strong>{positionDetails.abbreviation || "Não informada"}</strong></div><div><small>Abreviação feminina</small><strong>{positionDetails.femaleAbbreviation || "Não informada"}</strong></div><div><small>Ordem de exibição</small><strong>{positionDetails.displayOrder}</strong></div><div><small>Situação</small><Status value={positionDetails.status} /></div><div data-wide><small>Descrição</small><strong>{positionDetails.description || "Sem descrição"}</strong></div><div><small>Criação</small><strong>{formatDate(positionDetails.createdAt)}</strong></div><div><small>Última atualização</small><strong>{formatDate(positionDetails.updatedAt)}</strong></div></S.PositionDetailsGrid></Modal> : null}
       {regionForm ? <RegionForm region={regionForm === "new" ? null : regionForm} onClose={() => setRegionForm(null)} onSuccess={regionSuccess} onError={formError} /> : null}
       {congregationForm ? <CongregationForm target={congregationForm} regions={data.activeRegionOptions} onClose={() => setCongregationForm(null)} onSuccess={congregationSuccess} onError={formError} /> : null}
       {congregationDocuments ? <CongregationDocumentsModal congregation={congregationDocuments} canManage={data.management.congregationDocumentsManage} onClose={() => setCongregationDocuments(null)} onResult={notify} /> : null}
@@ -365,7 +399,7 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
 
 type CommonTableProps<T> = { items: T[]; canManage: boolean; busyId: string | null; onEdit: (item: T) => void; onStatus: (item: T) => void; onDelete: (target: DeleteTarget) => void; onDetails?: (item: T) => void };
 
-function Actions({ item, canManage, busy, protectedItem = false, onDetails, onEdit, onStatus, onDelete, onDocuments }: { item: RegionItem | CongregationListItem | PositionItem; kind?: DeleteTarget["kind"]; canManage: boolean; busy: boolean; protectedItem?: boolean; onDetails?: () => void; onEdit: () => void; onStatus: () => void; onDelete: () => void; onDocuments?: () => void }) {
+function Actions({ item, kind, canManage, busy, protectedItem = false, onDetails, onEdit, onStatus, onDelete, onDocuments }: { item: RegionItem | CongregationListItem | PositionItem; kind: DeleteTarget["kind"]; canManage: boolean; busy: boolean; protectedItem?: boolean; onDetails?: () => void; onEdit: () => void; onStatus: () => void; onDelete: () => void; onDocuments?: () => void }) {
   const [menu, setMenu] = useState<ActionMenuState | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -419,8 +453,8 @@ function Actions({ item, canManage, busy, protectedItem = false, onDetails, onEd
 
   return <>
     <S.RowActions>
-      {layout.showDetails && onDetails ? <S.IconButton type="button" title="Ver detalhes" aria-label={`Ver detalhes de ${item.name}`} onClick={onDetails} disabled={busy}><Eye /></S.IconButton> : null}
-      {layout.showEdit ? <S.IconButton type="button" title="Editar" aria-label={`Editar ${item.name}`} onClick={onEdit} disabled={busy}><Pencil /></S.IconButton> : null}
+      {layout.showDetails && onDetails ? <S.IconButton type="button" title="Ver detalhes" aria-label={`Ver detalhes de ${item.name}`} onPointerEnter={prepareDetails[kind]} onFocus={prepareDetails[kind]} onClick={onDetails} disabled={busy}><Eye /></S.IconButton> : null}
+      {layout.showEdit ? <S.IconButton type="button" title="Editar" aria-label={`Editar ${item.name}`} onPointerEnter={prepareEditor[kind]} onFocus={prepareEditor[kind]} onClick={onEdit} disabled={busy}><Pencil /></S.IconButton> : null}
       {layout.showOverflow ? <S.IconButton ref={menuButtonRef} type="button" title="Outras ações" aria-label={`Outras ações de ${item.name}`} aria-haspopup="menu" aria-expanded={Boolean(menu)} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setMenu((current) => current ? null : { anchorLeft: rect.left, anchorRight: rect.right, anchorTop: rect.top, anchorBottom: rect.bottom }); }} disabled={busy}>{busy ? <S.InlineSpinner /> : <EllipsisVertical />}</S.IconButton> : null}
     </S.RowActions>
     {menu && typeof document !== "undefined" ? createPortal(<S.ActionMenu ref={menuRef} role="menu" style={{ left: menu.left ?? menu.anchorLeft, top: menu.top ?? menu.anchorBottom + 4, visibility: menu.left === undefined ? "hidden" : "visible" }}>

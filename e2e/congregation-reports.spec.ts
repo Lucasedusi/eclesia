@@ -91,7 +91,7 @@ test.describe("relatórios de congregações", () => {
     await expect(report).toHaveCSS("color", "rgb(71, 84, 103)");
     await page.screenshot({ path: testInfo.outputPath("congregacoes-desktop.png"), animations: "disabled" });
   });
-  test("conta anexos concluídos e preserva telefone e descrição históricos ao editar", async ({ browser }, testInfo) => {
+  test("acessa anexos pela ficha e preserva telefone e descrição históricos ao editar", async ({ browser }, testInfo) => {
     const ctx = await browser.newContext({ storageState: path.join(path.dirname(process.env.E2E_REPORT_FIXTURE!), "admin-session.json") });
     try {
       const page = await ctx.newPage();
@@ -99,10 +99,12 @@ test.describe("relatórios de congregações", () => {
       await page.getByRole("textbox", { name: "Buscar em Congregações" }).fill(name);
       await page.getByRole("button", { name: `Ver detalhes de ${name}`, exact: true }).first().click();
       let modal = page.getByRole("dialog", { name: "Detalhes da Congregação", exact: true });
-      await expect(modal.getByText("Documentos anexados", { exact: true }).locator(".." )).toContainText("2");
       for (const label of ["Situação atual", "Código", "Tipo", "Ordem de exibição", "País", "Telefone"]) await expect(modal.getByText(label, { exact: true })).toHaveCount(0);
       await expect(modal.getByText("Cônjuge de Teste", { exact: true })).toBeVisible();
+      await expect(modal.getByText("Documentos anexados", { exact: true })).toHaveCount(0);
       await modal.screenshot({ path: testInfo.outputPath("detalhes-congregacao.png"), animations: "disabled" });
+      await modal.getByRole("button", { name: "Documentos", exact: true }).click();
+      await expect(page.getByRole("dialog").getByText("Documento fictício 1", { exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: `Editar ${name}`, exact: true }).first().click();
       modal = page.getByRole("dialog", { name: "Editar Congregação", exact: true });

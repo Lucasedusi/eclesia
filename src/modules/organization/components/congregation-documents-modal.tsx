@@ -455,9 +455,6 @@ export function CongregationDocumentsModal({
                   Congregação.
                 </p>
               </div>
-              {!loading ? (
-                <D.CountBadge>{documents.length}</D.CountBadge>
-              ) : null}
             </D.SectionHeading>
 
             {loading ? (

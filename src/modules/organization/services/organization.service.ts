@@ -8,7 +8,6 @@ import { measureServerOperation } from "@/lib/performance/server-performance";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import type {
-  CongregationDetails,
   CongregationItem,
   CongregationListItem,
   OrganizationData,
@@ -316,38 +315,10 @@ export async function readCongregation(
 
 export async function getCongregationDetails(
   congregationId: string,
-): Promise<CongregationDetails | null> {
+): Promise<CongregationItem | null> {
   const context = await requireAccessContext(PERMISSIONS.organizationView);
   const supabase = await createClient();
-  const congregation = await readCongregation(supabase, context.church.id, congregationId);
-  if (!congregation) return null;
-
-  const canViewDocuments =
-    context.access.role === "ADMIN" &&
-    context.access.scope === "CHURCH" &&
-    context.permissions.includes(PERMISSIONS.congregationDocumentsView);
-  let documentCount: number | null = null;
-
-  if (canViewDocuments) {
-    const documentsResult = await supabase
-      .from("congregation_documents")
-      .select("id", { count: "exact", head: true })
-      .eq("church_id", context.church.id)
-      .eq("congregation_id", congregationId)
-      .eq("upload_status", "ACTIVE")
-      .is("deleted_at", null);
-
-    if (documentsResult.error) {
-      console.error("[organization] Failed to count Congregation documents", {
-        code: documentsResult.error.code,
-        message: documentsResult.error.message,
-      });
-    } else {
-      documentCount = documentsResult.count ?? 0;
-    }
-  }
-
-  return { ...congregation, documentCount };
+  return readCongregation(supabase, context.church.id, congregationId);
 }
 
 async function loadOrganizationData(): Promise<OrganizationData> {

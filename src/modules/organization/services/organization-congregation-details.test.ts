@@ -11,19 +11,20 @@ vi.mock("@/modules/auth/services/access-context.service", () => ({ requireAccess
 const context = { church: { id: "church" }, access: { role: "ADMIN", scope: "CHURCH" }, permissions: ["organization.view", "congregation_documents.view"] };
 const editId = "f6490c7f-1d68-4a80-8a36-4a47ed633af0";
 const congregation = { id: "congregation", church_id: "church", deleted_at: null, regions: null, name: "Congregação teste", region_id: "region", pastor_spouse_name: "Dirigente de teste", created_at: "2026-12-04", notes: "Observação de teste", congregation_utility_accounts: { energy_unit: "123", water_account: "456" } };
-const active = { church_id: "church", congregation_id: "congregation", upload_status: "ACTIVE", deleted_at: null };
-
-function database({ missing = false, failed = false, edit = false } = {}) {
+function database({ edit = false } = {}) {
   const records: Record<string, Record<string, unknown>[]> = {
     regions: [], roles: [],
-    congregations: missing ? [] : [{ ...congregation, id: edit ? editId : congregation.id }],
-    congregation_documents: [active, active, { ...active, upload_status: "PENDING" }, { ...active, deleted_at: "yesterday" }, { ...active, church_id: "other" }, { ...active, congregation_id: "other" }],
+    congregations: [
+      { ...congregation, id: edit ? editId : congregation.id },
+      { ...congregation, id: "arquivada", deleted_at: "2026-12-01" },
+      { ...congregation, id: "outra-igreja", church_id: "other" },
+    ],
   };
   const from = vi.fn((table: string) => {
     const filters: [string, unknown][] = [];
     const result = () => {
       const data = records[table].filter((row) => filters.every(([key, value]) => row[key] === value));
-      return { data, count: data.length, error: failed && table === "congregation_documents" ? { code: "ERROR", message: "Unavailable" } : null };
+      return { data, error: null };
     };
     const query = {
       select: vi.fn(() => query),
@@ -41,33 +42,23 @@ function database({ missing = false, failed = false, edit = false } = {}) {
 
 beforeEach(() => { vi.clearAllMocks(); mocks.access.mockResolvedValue(context); });
 
-describe("congregation document count", () => {
-  it("counts only completed, non-archived documents of this congregation and church", async () => {
-    database();
-    expect((await getCongregationDetails("congregation"))?.documentCount).toBe(2);
-    expect(mocks.access).toHaveBeenCalledWith("organization.view");
-  });
+describe("detalhes da Congregação", () => {
   it.each([
-    { ...context, permissions: ["organization.view"] },
-    { ...context, access: { role: "SECRETARY", scope: "CHURCH" } },
-    { ...context, access: { role: "ADMIN", scope: "REGION" } },
-  ])("does not query documents without church administrator access and permission", async (restricted) => {
-    mocks.access.mockResolvedValue(restricted);
+    { permissions: ["organization.view", "congregation_documents.view"] },
+    { permissions: ["organization.view"] },
+  ])("lê somente a ficha com as permissões $permissions", async ({ permissions }) => {
+    mocks.access.mockResolvedValue({ ...context, permissions });
     const from = database();
-    expect((await getCongregationDetails("congregation"))?.documentCount).toBeNull();
-    expect(from).not.toHaveBeenCalledWith("congregation_documents");
+    expect(await getCongregationDetails(congregation.id)).toMatchObject({
+      id: congregation.id, notes: congregation.notes, energy: "123", water: "456",
+    });
+    expect(mocks.access).toHaveBeenCalledWith("organization.view");
+    expect(from.mock.calls).toEqual([["congregations"]]);
   });
-  it("does not count documents for an unavailable congregation", async () => {
-    const from = database({ missing: true });
-    expect(await getCongregationDetails("congregation")).toBeNull();
-    expect(from).not.toHaveBeenCalledWith("congregation_documents");
-  });
-  it("does not show a misleading zero if counting fails", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      database({ failed: true });
-      expect((await getCongregationDetails("congregation"))?.documentCount).toBeNull();
-    } finally { log.mockRestore(); }
+
+  it.each(["arquivada", "outra-igreja", "inexistente"])("omite a Congregação %s", async (id) => {
+    database();
+    expect(await getCongregationDetails(id)).toBeNull();
   });
 });
 

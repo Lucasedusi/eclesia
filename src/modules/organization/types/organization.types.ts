@@ -81,10 +81,6 @@ export type RegionDetails = RegionItem & {
   congregations: RegionCongregationSummary[];
 };
 
-export type CongregationDetails = CongregationItem & {
-  documentCount: number | null;
-};
-
 export type PositionItem = {
   id: string;
   name: string;

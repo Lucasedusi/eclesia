@@ -1,7 +1,7 @@
 "use client";
 
 import { congregationUtilities } from "../constants/congregation-utilities";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   AlertCircle,
   Building2,
@@ -20,14 +20,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import {
-  getCongregationDetailsAction,
-  getRegionDetailsAction,
-} from "../actions/organization-details.actions";
+import { useOrganizationResult } from "../hooks/use-organization-result";
 import type {
-  CongregationDetails,
   CongregationItem,
   OrganizationStatus,
+  OrganizationDetailsState,
   RegionDetails,
   RegionItem,
 } from "../types/organization.types";
@@ -39,13 +36,14 @@ import * as S from "./organization-details.styles";
 
 export type OrganizationDetailsTarget = { id: string; name: string };
 
-type LoadState<T> =
-  | { status: "loading" }
-  | { status: "success"; data: T }
-  | { status: "error"; message: string };
+export type OrganizationDetailsRequest<T> = OrganizationDetailsTarget & {
+  result: Promise<OrganizationDetailsState<T>>;
+};
 
 type RegionDetailsModalProps = {
-  target: OrganizationDetailsTarget;
+  target: OrganizationDetailsRequest<RegionDetails>;
+  onRetry: () => void;
+  onPrepareEdit: () => void;
   canManage: boolean;
   canExport: boolean;
   onClose: () => void;
@@ -55,7 +53,9 @@ type RegionDetailsModalProps = {
 
 type CongregationDetailsModalProps = {
   canExport: boolean;
-  target: OrganizationDetailsTarget;
+  target: OrganizationDetailsRequest<CongregationItem>;
+  onRetry: () => void;
+  onPrepareEdit: () => void;
   canManage: boolean;
   canViewDocuments: boolean;
   onClose: () => void;
@@ -81,7 +81,7 @@ function formatLocation(city: string | null, state: string | null) {
   return [city, state].filter(Boolean).join(" / ") || "Não informada";
 }
 
-function formatAddress(congregation: CongregationDetails) {
+function formatAddress(congregation: CongregationItem) {
   return (
     [congregation.address, congregation.number].filter(Boolean).join(", ") ||
     "Não informado"
@@ -173,6 +173,8 @@ function Info({
 
 export function RegionDetailsModal({
   target,
+  onRetry,
+  onPrepareEdit,
   canManage,
   canExport,
   onClose,
@@ -180,43 +182,8 @@ export function RegionDetailsModal({
   onOpenCongregation,
 }: RegionDetailsModalProps) {
   const report = useRegionReport();
-  const [state, setState] = useState<LoadState<RegionDetails>>({
-    status: "loading",
-  });
-  const [retry, setRetry] = useState(0);
+  const state = useOrganizationResult(target.result);
   const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    let active = true;
-
-    void getRegionDetailsAction(target.id)
-      .then((result) => {
-        if (!active) return;
-        setState(
-          result.status === "success"
-            ? { status: "success", data: result.data }
-            : { status: "error", message: result.message },
-        );
-      })
-      .catch(() => {
-        if (active) {
-          setState({
-            status: "error",
-            message:
-              "Ocorreu uma falha ao consultar a Regional. Tente novamente.",
-          });
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [retry, target.id]);
-
-  function retryLoad() {
-    setState({ status: "loading" });
-    setRetry((value) => value + 1);
-  }
 
   const filteredCongregations = useMemo(() => {
     if (state.status !== "success") return [];
@@ -249,7 +216,7 @@ export function RegionDetailsModal({
           <S.FooterActions>
             {canExport ? <Button variant="outline" disabled={!details || report.busy} loading={report.busy} onClick={() => void report.download({ kind: "individual", format: "pdf", regionId: target.id, congregationStatus: "ALL" })}><Printer size={15} /> Imprimir / PDF</Button> : <Button variant="outline" onClick={onClose}>Fechar</Button>}
             {canManage && details ? (
-              <Button disabled={report.busy} onClick={() => onEdit(details)}>
+              <Button disabled={report.busy} onPointerEnter={onPrepareEdit} onFocus={onPrepareEdit} onClick={() => onEdit(details)}>
                 <Pencil size={15} /> Editar Regional
               </Button>
             ) : null}
@@ -259,7 +226,7 @@ export function RegionDetailsModal({
     >
       {state.status === "loading" ? <LoadingDetails entity="Regional" /> : null}
       {state.status === "error" ? (
-        <DetailsError message={state.message} onRetry={retryLoad} />
+        <DetailsError message={state.message} onRetry={onRetry} />
       ) : null}
       {details ? (
         <S.Content>
@@ -403,7 +370,7 @@ export function RegionDetailsModal({
 export function CongregationDetailsContent({
   details,
 }: {
-  details: CongregationDetails;
+  details: CongregationItem;
 }) {
   return (
     <S.Content>
@@ -414,14 +381,6 @@ export function CongregationDetailsContent({
           label="Regional"
           tone="primary"
         />
-        {details.documentCount !== null ? (
-          <SummaryCard
-            icon={<FileText />}
-            value={details.documentCount}
-            label="Documentos anexados"
-            tone="warning"
-          />
-        ) : null}
       </S.SummaryGrid>
 
       <S.Section>
@@ -510,6 +469,8 @@ export function CongregationDetailsContent({
 
 export function CongregationDetailsModal({
   target,
+  onRetry,
+  onPrepareEdit,
   canManage,
   canExport,
   canViewDocuments,
@@ -518,42 +479,7 @@ export function CongregationDetailsModal({
   onOpenDocuments,
 }: CongregationDetailsModalProps) {
   const report = useCongregationReport();
-  const [state, setState] = useState<LoadState<CongregationDetails>>({
-    status: "loading",
-  });
-  const [retry, setRetry] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-
-    void getCongregationDetailsAction(target.id)
-      .then((result) => {
-        if (!active) return;
-        setState(
-          result.status === "success"
-            ? { status: "success", data: result.data }
-            : { status: "error", message: result.message },
-        );
-      })
-      .catch(() => {
-        if (active) {
-          setState({
-            status: "error",
-            message:
-              "Ocorreu uma falha ao consultar a Congregação. Tente novamente.",
-          });
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [retry, target.id]);
-
-  function retryLoad() {
-    setState({ status: "loading" });
-    setRetry((value) => value + 1);
-  }
+  const state = useOrganizationResult(target.result);
 
   const details = state.status === "success" ? state.data : null;
 
@@ -577,7 +503,7 @@ export function CongregationDetailsModal({
             </Button>
           ) : null}
           {canManage && details ? (
-            <Button disabled={report.busy} onClick={() => onEdit(details)}>
+            <Button disabled={report.busy} onPointerEnter={onPrepareEdit} onFocus={onPrepareEdit} onClick={() => onEdit(details)}>
               <Pencil size={15} /> Editar Congregação
             </Button>
           ) : null}
@@ -589,7 +515,7 @@ export function CongregationDetailsModal({
         <LoadingDetails entity="Congregação" />
       ) : null}
       {state.status === "error" ? (
-        <DetailsError message={state.message} onRetry={retryLoad} />
+        <DetailsError message={state.message} onRetry={onRetry} />
       ) : null}
       {details ? <CongregationDetailsContent details={details} /> : null}
     </Modal>
