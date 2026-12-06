@@ -2,6 +2,7 @@ import "server-only";
 
 type PerformanceMeta = {
   supabaseCalls?: number;
+  cachedFetches?: number;
   route?: string;
 };
 
@@ -33,7 +34,9 @@ export async function measureServerOperation<T>(
     console.info("[server-performance]", {
       operation: label,
       durationMs: Number(duration.toFixed(1)),
-      supabaseCalls: meta.supabaseCalls ?? 0,
+      ...(meta.cachedFetches === undefined
+        ? { supabaseCalls: meta.supabaseCalls ?? 0 }
+        : { cachedFetches: meta.cachedFetches }),
       route: meta.route,
       status,
       cacheState,

@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import type {
   CongregationDocumentListState,
   CongregationDocumentUploadState,
@@ -33,10 +32,6 @@ function actionError(
 
   console.error("[congregation-documents] unexpected action failure", error);
   return { status: "error", message: fallback };
-}
-
-function refreshOrganization() {
-  revalidatePath("/estrutura-eclesiastica", "layout");
 }
 
 export async function listCongregationDocumentsAction(
@@ -116,7 +111,6 @@ export async function finalizeCongregationDocumentUploadAction(input: {
       parsed.data.id,
       parsed.data.congregationId,
     );
-    refreshOrganization();
     return { status: "success", message: "Documento anexado com sucesso." };
   } catch (error) {
     return actionError(error, "Não foi possível confirmar o documento.");
@@ -151,7 +145,6 @@ export async function updateCongregationDocumentAction(input: {
 
   try {
     await updateCongregationDocument(parsed.data);
-    refreshOrganization();
     return { status: "success", message: "Documento atualizado com sucesso." };
   } catch (error) {
     return actionError(error, "Não foi possível atualizar o documento.");
@@ -169,7 +162,6 @@ export async function archiveCongregationDocumentAction(input: {
 
   try {
     await archiveCongregationDocument(parsed.data.id, parsed.data.congregationId);
-    refreshOrganization();
     return { status: "success", message: "Documento excluído com sucesso." };
   } catch (error) {
     return actionError(error, "Não foi possível excluir o documento.");
