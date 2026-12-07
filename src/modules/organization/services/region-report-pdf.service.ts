@@ -7,7 +7,7 @@ import type { RegionReportDocument } from "../types/region-report.types";
 
 export async function createRegionReportPdf(data: RegionReportDocument): Promise<Uint8Array> {
   const document = await PDFDocument.create();
-  const assets = await createChurchPdfAssets(document, data.church.logoDataUri);
+  const assets = await createChurchPdfAssets(document, data.church.logoDataUri, data.church.pdfLogoPng);
   const { regular, bold } = assets;
   const title = data.kind === "simplified" ? "Lista de Regionais" : data.region?.name ?? "Regional";
   const presidents = (data.church.pastorNames ?? []).map((name) => formatPersonName(name.trim())).filter(Boolean);

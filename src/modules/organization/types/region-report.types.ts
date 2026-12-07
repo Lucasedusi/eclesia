@@ -3,6 +3,7 @@ export type { RegionReportOptions } from "../validations/region-report.schemas";
 export type ReportChurchIdentity = {
   name: string;
   logoDataUri: string | null;
+  pdfLogoPng?: Uint8Array;
   address: string;
   phone: string;
   document: string;

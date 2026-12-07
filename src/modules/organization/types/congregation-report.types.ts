@@ -10,7 +10,7 @@ export type ReportCongregation = {
   whatsapp?: string; notes?: string;
 };
 export type CongregationReportDocument = {
-  kind: "simplified" | "individual"; issuedAt: string; church: ChurchDocumentIdentity;
+  kind: "simplified" | "individual"; issuedAt: string; church: ChurchDocumentIdentity & { pdfLogoPng?: Uint8Array };
   scopeLabel: string; filters: string[]; fields: CongregationReportFields;
   congregations: ReportCongregation[];
 };

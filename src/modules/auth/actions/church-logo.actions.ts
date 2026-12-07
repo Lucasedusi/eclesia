@@ -47,5 +47,9 @@ export async function uploadChurchCredentialLogoAction(_previous: ActionState, f
 
   updateTag(cacheTags.appSettings(context.church.id));
   revalidatePath("/configuracoes");
+  try {
+    const { primeOrganizationReportLogo } = await import("@/modules/organization/services/organization-report-logo.service");
+    await primeOrganizationReportLogo(context.church.id, objectPath, validated.bytes);
+  } catch { /* The first PDF export can prepare the logo if priming fails. */ }
   return { status: "success", message: "Logo da carteirinha atualizada." };
 }

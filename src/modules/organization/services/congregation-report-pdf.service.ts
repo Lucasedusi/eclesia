@@ -8,7 +8,7 @@ import type { CongregationReportDocument, ReportCongregation } from "../types/co
 
 export async function createCongregationReportPdf(data: CongregationReportDocument): Promise<Uint8Array> {
   const document = await PDFDocument.create();
-  const assets = await createChurchPdfAssets(document, data.church.logoDataUri);
+  const assets = await createChurchPdfAssets(document, data.church.logoDataUri, data.church.pdfLogoPng);
   const { regular, bold } = assets;
   const landscape = data.kind === "simplified" && (data.fields.address || data.fields.energy || data.fields.water);
   const width = landscape ? PAGE_HEIGHT : PAGE_WIDTH, height = landscape ? PAGE_WIDTH : PAGE_HEIGHT;

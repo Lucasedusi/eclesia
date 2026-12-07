@@ -6,10 +6,12 @@ const mocks = vi.hoisted(() => ({
   requireAccessContext: vi.fn(),
   revalidatePath: vi.fn(),
   updateTag: vi.fn(),
+  primeLogo: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("../services/access-context.service", () => ({ requireAccessContext: mocks.requireAccessContext }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath, updateTag: mocks.updateTag }));
+vi.mock("@/modules/organization/services/organization-report-logo.service", () => ({ primeOrganizationReportLogo: mocks.primeLogo }));
 
 import { uploadChurchCredentialLogoAction } from "./church-logo.actions";
 
@@ -70,6 +72,7 @@ describe("uploadChurchCredentialLogoAction", () => {
     expect(upload).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${churchId}/[0-9a-f-]+\\.png$`)), expect.any(Uint8Array), expect.objectContaining({ contentType: "image/png", upsert: false }));
     expect(settings.update).toHaveBeenCalledWith({ logo_url: expect.stringMatching(new RegExp(`^church-logos/${churchId}/[0-9a-f-]+\\.png$`)) });
     expect(settings.eq.mock.calls).toContainEqual(["church_id", churchId]);
+    expect(mocks.primeLogo).toHaveBeenCalledWith(churchId, upload.mock.calls[0][0], png);
   });
 
   it("remove o arquivo recém-enviado se a atualização do banco falhar", async () => {
@@ -78,5 +81,6 @@ describe("uploadChurchCredentialLogoAction", () => {
     const result = await uploadChurchCredentialLogoAction({ status: "idle", message: "" }, form(new File([png], "logo.png", { type: "image/png" })));
     expect(result.status).toBe("error");
     expect(remove).toHaveBeenCalledWith([expect.stringMatching(new RegExp(`^${churchId}/`))]);
+    expect(mocks.primeLogo).not.toHaveBeenCalled();
   });
 });

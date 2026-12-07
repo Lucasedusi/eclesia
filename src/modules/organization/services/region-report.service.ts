@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
-import { loadChurchLogoDataUri } from "@/modules/auth/services/church-logo.service";
+import { loadOrganizationReportLogo } from "./organization-report-logo.service";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { formatBrazilPhone, formatCnpj } from "@/utils/input-masks";
 import { RegionReportError, type RegionReportDocument, type RegionReportOptions, type ReportRegion } from "../types/region-report.types";
@@ -99,7 +99,7 @@ export async function loadRegionReportDocument(context: AuthContext, options: Re
       church: {
         name: settings?.display_church_name?.trim() || church.name || context.church.name,
         pastorNames: [church.senior_pastor_name, church.senior_pastor_spouse_name].map((name) => name?.trim() || "").filter(Boolean),
-        logoDataUri: await loadChurchLogoDataUri(settings?.logo_url || church.logo_url || context.church.logoUrl, churchId, client),
+        ...await loadOrganizationReportLogo(settings?.logo_url || church.logo_url || context.church.logoUrl, churchId, client, options.format),
         address: [church.address, church.number, church.district, church.city, church.state].filter(Boolean).join(", "),
         phone: formatBrazilPhone(church.phone ?? ""), document: formatCnpj(church.document ?? ""),
       },

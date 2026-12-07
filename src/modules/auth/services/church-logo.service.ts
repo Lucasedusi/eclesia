@@ -8,6 +8,11 @@ export const CHURCH_LOGO_BUCKET = "church-logos";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const PRIVATE_PATH = new RegExp(`^church-logos/(${UUID})/(${UUID}\\.(?:png|jpg|webp))$`, "i");
 
+export function privateChurchLogoPath(value: string, churchId: string): string | null {
+  const match = PRIVATE_PATH.exec(value);
+  return match && match[1].toLowerCase() === churchId.toLowerCase() ? `${match[1]}/${match[2]}` : null;
+}
+
 const LOGO_TYPES = {
   "image/png": "png",
   "image/jpeg": "jpg",
@@ -42,14 +47,12 @@ export async function validateChurchLogoFile(file: File): Promise<{ bytes: Uint8
 
 export async function loadChurchLogoDataUri(value: string | null, churchId: string, client: Client): Promise<string | null> {
   if (!value) return null;
-  const privateMatch = PRIVATE_PATH.exec(value);
-  if (privateMatch) {
-    if (privateMatch[1].toLowerCase() !== churchId.toLowerCase()) return null;
-    const objectPath = `${privateMatch[1]}/${privateMatch[2]}`;
+  const objectPath = privateChurchLogoPath(value, churchId);
+  if (objectPath) {
     try {
       const { data, error } = await client.storage.from(CHURCH_LOGO_BUCKET).download(objectPath);
       if (error || !data || data.size > MAX_BYTES) return null;
-      const mimeType = privateMatch[2].endsWith(".png") ? "image/png" : privateMatch[2].endsWith(".jpg") ? "image/jpeg" : "image/webp";
+      const mimeType = objectPath.endsWith(".png") ? "image/png" : objectPath.endsWith(".jpg") ? "image/jpeg" : "image/webp";
       const bytes = new Uint8Array(await data.arrayBuffer());
       return hasImageSignature(bytes, mimeType) ? dataUri(bytes, mimeType) : null;
     } catch { return null; }

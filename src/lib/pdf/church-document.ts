@@ -45,7 +45,7 @@ export function wrapPdfText(text: string, font: PDFFont, size: number, width: nu
   return lines.length ? lines : [""];
 }
 
-export async function createChurchPdfAssets(document: PDFDocument, logoDataUri: string | null): Promise<ChurchPdfAssets> {
+export async function createChurchPdfAssets(document: PDFDocument, logoDataUri: string | null, preparedPng?: Uint8Array): Promise<ChurchPdfAssets> {
   document.registerFontkit(fontkit);
   fontBytes ??= Promise.all([
     readFile(path.join(process.cwd(), "public/fonts/credential/Rubik-400.ttf")),
@@ -54,6 +54,7 @@ export async function createChurchPdfAssets(document: PDFDocument, logoDataUri: 
   const [regularBytes, boldBytes] = await fontBytes;
   const regular = await document.embedFont(regularBytes, { subset: true });
   const bold = await document.embedFont(boldBytes, { subset: true });
+  if (preparedPng) return { regular, bold, logo: await document.embedPng(preparedPng) };
   let logo: PDFImage | null = null;
   const match = logoDataUri && /^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(logoDataUri);
   if (match) {
