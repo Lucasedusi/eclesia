@@ -14,12 +14,8 @@ export async function createCongregationReportPdf(data: CongregationReportDocume
   const width = landscape ? PAGE_HEIGHT : PAGE_WIDTH, height = landscape ? PAGE_WIDTH : PAGE_HEIGHT;
   const contentWidth = width - PAGE_MARGIN * 2, bottom = height - 57;
   const title = data.kind === "simplified" ? "Lista de Congregações" : data.congregations[0]?.name || "Congregação";
-  const congregation = data.kind === "individual" ? data.congregations[0] : undefined;
   const presidents = (data.church.pastorNames ?? []).map((name) => formatPersonName(name.trim())).filter(Boolean);
-  const detailLines = [
-    ...(presidents.length ? [`Presidentes: ${presidents.join(" e ")}`] : []),
-    ...(congregation ? [`Dirigente: ${formatPersonName(congregation.pastorName)} · Cônjuge: ${formatPersonName(congregation.spouseName || "Não informado")} · WhatsApp: ${congregation.whatsapp || "Não informado"}`] : []),
-  ];
+  const detailLines = presidents.length ? [`Presidentes: ${presidents.join(" e ")}`] : [];
   let page: PDFPage, cursor = 0;
   function draw(text: string, x: number, top: number, size = 10, font = regular, color = PDF_COLORS.navy) {
     if (text) page.drawText(text, { x, y: height - top - size, size, font, color });
@@ -29,7 +25,7 @@ export async function createCongregationReportPdf(data: CongregationReportDocume
     drawChurchWatermark(page, assets);
     cursor = drawChurchHeader(page, data.church, assets, {
       detailLines,
-      verticalAlign: data.kind === "simplified" ? "center" : undefined,
+      verticalAlign: "center",
     }) + 28;
   }
   function paragraph(text: string, size = 10, font = regular, color = PDF_COLORS.navy, gapAfter = 8) {
@@ -128,6 +124,11 @@ export async function createCongregationReportPdf(data: CongregationReportDocume
     paragraph(title.toLocaleUpperCase("pt-BR"), 18, bold, PDF_COLORS.navy, 0);
     paragraph(row?.regionName || "Sem regional", 10, regular, PDF_COLORS.muted, 24);
     if (data.scopeLabel) paragraph(data.scopeLabel, 9, regular, PDF_COLORS.muted);
+    fields("Liderança e contato", [
+      ["Dirigente", formatPersonName(row?.pastorName || "")],
+      ["Cônjuge", formatPersonName(row?.spouseName || "")],
+      ["WhatsApp", row?.whatsapp],
+    ]);
     const utilities: [string, string][] = [];
     for (const { key, label } of congregationUtilities) {
       if (row?.[key]) utilities.push([label, row[key]]);

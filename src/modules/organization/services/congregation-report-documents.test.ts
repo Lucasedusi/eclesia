@@ -60,7 +60,7 @@ describe("congregation report documents", () => {
       expect((row.values as string[]).includes(id)).toBe(selected);
     }
   });
-  it("groups the sheet title and regional below the leadership header, retaining address and notes", async () => {
+  it("centers the institutional header and places local leadership before the address", async () => {
     const drawn = vi.spyOn(PDFPage.prototype, "drawText");
     const data = congregationReportFixture("individual");
     data.congregations[0].water = "00012-8";
@@ -69,11 +69,24 @@ describe("congregation report documents", () => {
     expect(text).not.toContain("CONTAS DE CONSUMO");
     expect(text).toContain("00012-8");
     expect(text).not.toContain("UNIDADE CONSUMIDORA");
-    for (const label of ["Presidentes: Paulo e Ana", "Dirigente: João de Souza", "Maria de Souza", "(11) 99999-8888", "ENDEREÇO", "OBSERVAÇÃO", "CONGREGAÇÃO CENTRAL", "Salão 2", data.congregations[0].notes!]) expect(text).toContain(label);
-    for (const label of ["LIDERANÇA E CONTATO", "Pastores:", "E-MAIL", data.church.document!, data.church.phone!]) expect(text).not.toContain(label);
-    const y = (label: string) => drawn.mock.calls.find(([s]) => s === label)![1]!.y!;
-    expect(y("CONGREGAÇÃO CENTRAL") - y("Regional São José")).toBeLessThan(y("Regional São José") - y("ENDEREÇO"));
-    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+    const lines = drawn.mock.calls.map(([value]) => value);
+    const churchName = data.church.name.toLocaleUpperCase("pt-BR");
+    expect(lines.slice(0, 2)).toEqual([churchName, "Presidentes: Paulo e Ana"]);
+    const sections = ["CONGREGAÇÃO CENTRAL", "Regional São José", "LIDERANÇA E CONTATO", "DIRIGENTE",
+      "João de Souza", "CÔNJUGE", "Maria de Souza", "WHATSAPP", "(11) 99999-8888", "ENDEREÇO",
+      "Salão 2", "OBSERVAÇÃO", data.congregations[0].notes!];
+    let previous = 1;
+    for (const value of sections) {
+      expect(lines.indexOf(value), value).toBeGreaterThan(previous);
+      previous = lines.indexOf(value);
+    }
+    for (const label of ["E-MAIL", data.church.document!, data.church.phone!]) expect(text).not.toContain(label);
+    const pdf = await PDFDocument.load(bytes);
+    expect(pdf.getPageCount()).toBe(1);
+    const [church, presidents] = drawn.mock.calls;
+    const top = church[1]!.y! + church[1]!.font!.heightAtSize(church[1]!.size!, { descender: false });
+    const center = (top + presidents[1]!.y!) / 2;
+    expect(center).toBeCloseTo(pdf.getPage(0).getHeight() - 94 / 2);
     await save("ficha.pdf", bytes);
   });
   it("omits empty complement/observation and handles a missing address", async () => {

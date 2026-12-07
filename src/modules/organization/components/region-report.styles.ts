@@ -1,19 +1,9 @@
 "use client";
 
 import styled from "styled-components";
-import { Modal } from "@/components/ui/modal";
 import { SelectControl as SharedSelectControl, SelectBox } from "@/components/ui/select.styles";
 
 export { SelectBox };
-export const ReportModal = styled(Modal)<{ $stableHeight: boolean }>`
-  ${({ $stableHeight }) => $stableHeight && `
-    height: min(700px, calc(100dvh - 40px));
-    > div:nth-of-type(2) { flex: 1; }
-    @media (max-width: 640px) {
-      height: min(740px, calc(100dvh - 24px));
-    }
-  `}
-`;
 export const SelectControl = styled(SharedSelectControl)`
   border-color: #d9deea;
 `;

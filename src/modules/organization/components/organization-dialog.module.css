@@ -7,7 +7,16 @@
   height: min(620px, calc(100dvh - 40px));
 }
 
-.large [data-modal-body], .regionForm [data-modal-body] {
+.report.report {
+  height: min(700px, calc(100dvh - 40px));
+  animation: none;
+}
+
+@media (max-width: 640px) {
+  .report.report { height: min(740px, calc(100dvh - 24px)); }
+}
+
+.large [data-modal-body], .regionForm [data-modal-body], .report [data-modal-body] {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -20,3 +29,8 @@
   overflow-y: auto;
   scrollbar-width: none;
 }
+
+.reportSelect { height: 52px; }
+.reportChoice.reportChoice { cursor: default; }
+.reportIndicator { flex: 0 0 13px; height: 13px; margin-top: 4px; }
+.reportText { width: fit-content; color: transparent; }

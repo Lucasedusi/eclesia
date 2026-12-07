@@ -1,10 +1,12 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Download, FileText } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { RegionReportOptions } from "../types/region-report.types";
 import { useRegionReport } from "../hooks/use-region-report";
+import { regionReportKinds } from "../constants/organization-report-options";
+import { OrganizationDialogContents } from "./organization-dialog-frame";
 import * as S from "./region-report.styles";
 
 type Props = {
@@ -15,7 +17,7 @@ type Props = {
 type Status = "ALL" | "ACTIVE" | "INACTIVE";
 const validStatus = (value: string): Status => value === "ACTIVE" || value === "INACTIVE" ? value : "ALL";
 
-export function RegionReportModal({ regions, filters, onClose }: Props) {
+export function RegionReportModal({ regions, filters }: Props) {
   const id = useId();
   const [kind, setKind] = useState<"simplified" | "individual">("simplified");
   const [regionId, setRegionId] = useState("");
@@ -33,13 +35,17 @@ export function RegionReportModal({ regions, filters, onClose }: Props) {
 
   const selectedFormat = kind === "individual" ? "pdf" : format;
   return (
-    <S.ReportModal $stableHeight open title="Relatórios de regionais" description="Escolha o relatório e o formato do arquivo." icon={<FileText />} size="md" onClose={onClose} busy={busy}
+    <OrganizationDialogContents busy={busy}
       footer={<S.Footer><Button onClick={() => void download()} loading={busy} disabled={busy || (kind === "individual" && !regionId)}><Download size={16} />{busy ? "Gerando relatório…" : selectedFormat === "pdf" ? "Baixar PDF" : "Baixar Excel"}</Button></S.Footer>}
     >
       <S.Content aria-busy={busy}>
         <S.Options disabled={busy}><legend>Tipo de relatório</legend>
-          <S.Choice $selected={kind === "simplified"}><input type="radio" name={`${id}-kind`} checked={kind === "simplified"} onChange={() => { setKind("simplified"); setFeedback(null); }} /><span><strong>Lista simplificada</strong><small>Nome da regional, coordenador e telefone do coordenador.</small></span></S.Choice>
-          <S.Choice $selected={kind === "individual"}><input type="radio" name={`${id}-kind`} checked={kind === "individual"} onChange={() => { setKind("individual"); setFeedback(null); }} /><span><strong>Ficha da regional</strong><small>Dados da regional e lista de congregações, dirigentes e contatos.</small></span></S.Choice>
+          {regionReportKinds.map(option => (
+            <S.Choice key={option.kind} $selected={kind === option.kind}>
+              <input type="radio" name={`${id}-kind`} checked={kind === option.kind} onChange={() => { setKind(option.kind); setFeedback(null); }} />
+              <span><strong>{option.title}</strong><small>{option.description}</small></span>
+            </S.Choice>
+          ))}
         </S.Options>
         <S.Options disabled={busy}>
           {kind === "simplified" ? <>
@@ -52,6 +58,6 @@ export function RegionReportModal({ regions, filters, onClose }: Props) {
         </S.Options>
         {feedback && <S.Feedback $error={feedback.error} role={feedback.error ? "alert" : "status"}>{feedback.message}</S.Feedback>}
       </S.Content>
-    </S.ReportModal>
+    </OrganizationDialogContents>
   );
 }

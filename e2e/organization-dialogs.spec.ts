@@ -19,6 +19,38 @@ async function modalGeometry(dialog: Locator) {
 }
 
 for (const section of sections.filter(({ path }) => path !== "cargos")) {
+  test(`abre o relatório de ${section.entity} no tamanho final com skeleton`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/estrutura-eclesiastica/${section.path}`);
+    const button = page.getByRole("button", { name: "Relatório", exact: true });
+    await expect(button).toBeVisible();
+    const code = Promise.withResolvers<void>();
+    await page.route("**/_next/static/chunks/*.js*", async route => { await code.promise; await route.continue(); });
+    try {
+      await button.click();
+      const dialog = page.getByRole("dialog");
+      const skeleton = dialog.getByRole("status", { name: "Carregando opções do relatório" });
+      await expect(skeleton).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Baixar PDF" })).toBeDisabled();
+      const initial = await modalGeometry(dialog);
+      expect(initial[0]).toMatchObject({ width: 640, height: 700 });
+      const frame = await dialog.elementHandle();
+      const regional = section.path === "regionais";
+      const pendingRows = skeleton.locator("fieldset > div");
+      const rows = await pendingRows.evaluateAll(elements => elements.map(el => el.getBoundingClientRect().toJSON()));
+      expect(rows).toHaveLength(regional ? 4 : 7);
+      code.resolve();
+      await expect(skeleton).toHaveCount(0);
+      await expect(dialog.getByRole(regional ? "radio" : "checkbox")).toHaveCount(regional ? 2 : 5);
+      await expect(dialog.getByRole("button", { name: "Baixar PDF" })).toBeEnabled();
+      expect(await modalGeometry(dialog)).toEqual(initial);
+      expect(await dialog.locator("fieldset > label").evaluateAll(elements => elements.map(el => el.getBoundingClientRect().toJSON()))).toEqual(rows);
+      expect(await frame!.evaluate(el => el.isConnected)).toBe(true);
+    } finally {
+      code.resolve();
+    }
+  });
+
   for (const mode of ["details", "edit"] as const) {
     test(`mantém as dimensões no desktop ao carregar ${mode} de ${section.entity}`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1440, height: 900 });

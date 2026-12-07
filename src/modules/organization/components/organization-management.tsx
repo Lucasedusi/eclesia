@@ -44,6 +44,7 @@ import type {
 } from "../types/organization.types";
 import { getRegionDetailsAction, getCongregationDetailsAction } from "../actions/organization-details.actions";
 import { loadOrganizationDialog } from "./load-organization-dialog";
+import { OrganizationReportFrame } from "./organization-report-frame";
 import { OrganizationDialogFrame } from "./organization-dialog-frame";
 import type { CongregationFormTarget } from "./congregation-form";
 import { reportRegionListReady } from "../utils/organization-timings";
@@ -90,13 +91,15 @@ const { Dialog: RegionDetailsModal, preload: prepareRegionDetailsModal } = loadO
       canManage={canManage} canExport={canExport} count={target.congregationCount} retry={retry}>{view}</OrganizationDialogFrame>
   ),
 );
-const CongregationReportModal = dynamic(
+const { Dialog: CongregationReportModal } = loadOrganizationDialog(
+  "Relatórios de congregações",
   () => import("./congregation-report-modal").then((module) => module.CongregationReportModal),
-  { loading: () => <ModalLoading title="Preparando relatórios" /> },
+  ({ onClose }, view, retry) => <OrganizationReportFrame kind="congregations" onClose={onClose} retry={retry}>{view}</OrganizationReportFrame>,
 );
-const RegionReportModal = dynamic(
+const { Dialog: RegionReportModal } = loadOrganizationDialog(
+  "Relatórios de regionais",
   () => import("./region-report-modal").then((module) => module.RegionReportModal),
-  { loading: () => <ModalLoading title="Preparando relatórios" /> },
+  ({ onClose }, view, retry) => <OrganizationReportFrame kind="regions" onClose={onClose} retry={retry}>{view}</OrganizationReportFrame>,
 );
 const { Dialog: PositionForm, preload: preparePositionForm } = loadOrganizationDialog(
   "Cadastro de Cargo",
