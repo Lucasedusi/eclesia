@@ -2,7 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
-  env: { NEXT_PUBLIC_ORGANIZATION_TIMINGS: String(process.env.VERCEL_TARGET_ENV === "staging") },
+  env: {
+    NEXT_PUBLIC_ORGANIZATION_TIMINGS: String(process.env.VERCEL_TARGET_ENV === "staging"),
+    NEXT_PUBLIC_LOGIN_TIMINGS: String(process.env.VERCEL_TARGET_ENV === "staging"),
+  },
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,

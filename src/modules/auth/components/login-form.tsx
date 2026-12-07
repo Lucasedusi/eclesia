@@ -1,37 +1,60 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useId } from "react";
+import { Suspense, use, useActionState, useEffect, useId, useRef } from "react";
 import { APP_CONFIG } from "@/constants/app";
 import { loginAction } from "../actions/auth.actions";
 import { INITIAL_ACTION_STATE } from "../types/auth.types";
 import { AuthFormCard, loginHeading } from "./auth-shell/auth-shell";
 import { PasswordField } from "./password-field";
+import { clearLoginSubmission, reportLoginFormReady, startLoginSubmission } from "../utils/login-timings";
 import * as S from "./auth-shell/auth-shell.styles";
 
 type LoginFormProps = {
   next?: string;
   linkError?: boolean;
-  canCreateInitialAccount: boolean;
+  availability: Promise<boolean | null>;
   registrationStatus?: "closed" | "unavailable";
 };
+
+function RegistrationLink({ availability }: Pick<LoginFormProps, "availability">) {
+  if (!use(availability)) return null;
+  return (
+    <S.SwitchText>
+      <S.DesktopDescription>Primeiro acesso ao {APP_CONFIG.name}? </S.DesktopDescription><Link href="/cadastro">Criar primeira conta</Link>
+    </S.SwitchText>
+  );
+}
 
 export function LoginForm({
   next,
   linkError,
-  canCreateInitialAccount,
+  availability,
   registrationStatus,
 }: LoginFormProps) {
   const emailId = useId();
+  const emailInput = useRef<HTMLInputElement>(null);
   const [state, formAction, pending] = useActionState(
     loginAction,
     INITIAL_ACTION_STATE,
   );
 
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_LOGIN_TIMINGS !== "true") return;
+    const frame = requestAnimationFrame(() => {
+      if (emailInput.current?.getClientRects().length) reportLoginFormReady();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    if (state.status === "error") clearLoginSubmission();
+  }, [state]);
+
   return (
     <AuthFormCard login {...loginHeading}>
 
-      <S.Form action={formAction} noValidate>
+      <S.Form action={formAction} onSubmit={startLoginSubmission} noValidate>
         <input type="hidden" name="next" value={next ?? ""} />
         {linkError ? (
           <S.Alert role="alert">
@@ -57,6 +80,7 @@ export function LoginForm({
           <S.Label htmlFor={emailId}>E-mail</S.Label>
           <S.Input
             data-entry-start
+            ref={emailInput}
             id={emailId}
             name="email"
             type="email"
@@ -84,11 +108,7 @@ export function LoginForm({
         </S.Submit>
       </S.Form>
 
-      {canCreateInitialAccount ? (
-        <S.SwitchText>
-          <S.DesktopDescription>Primeiro acesso ao {APP_CONFIG.name}? </S.DesktopDescription><Link href="/cadastro">Criar primeira conta</Link>
-        </S.SwitchText>
-      ) : null}
+      <Suspense fallback={null}><RegistrationLink availability={availability} /></Suspense>
     </AuthFormCard>
   );
 }

@@ -19,15 +19,14 @@ async function initialAccountAvailable() {
   }
 }
 
-async function LoginContent({ params, availability }: {
-  params: LoginParams;
-  availability: Promise<boolean | null>;
-}) {
-  return (
+async function LoginEntry({ searchParams }: LoginPageProps) {
+  const [params, cookieStore] = await Promise.all([searchParams, cookies()]);
+  const availability = initialAccountAvailable();
+  const form = (
     <LoginForm
       next={params.next}
       linkError={params.erro === "link-invalido"}
-      canCreateInitialAccount={(await availability) === true}
+      availability={availability}
       registrationStatus={
         params.cadastro === "encerrado"
           ? "closed"
@@ -36,16 +35,6 @@ async function LoginContent({ params, availability }: {
             : undefined
       }
     />
-  );
-}
-
-async function LoginEntry({ searchParams }: LoginPageProps) {
-  const [params, cookieStore] = await Promise.all([searchParams, cookies()]);
-  const availability = initialAccountAvailable();
-  const form = (
-    <Suspense fallback={<LoginFormSkeleton />}>
-      <LoginContent params={params} availability={availability} />
-    </Suspense>
   );
   const firstVisit = !cookieStore.has(WELCOME_COOKIE) && params.etapa !== "entrar"
     && !params.erro && !params.cadastro && (!params.next || params.next === "/");

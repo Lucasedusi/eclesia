@@ -169,6 +169,41 @@ test("a entrada mobile ocupa a área visível sem rolagem vazia", async ({ page 
   await expect(page.locator('head meta[name="theme-color"]')).toHaveAttribute("content", "#ffffff");
 });
 
+test("mede o formulário visível e uma única chegada ao painel após o login", async ({ page }) => {
+  const email = process.env.E2E_AUTH_EMAIL;
+  const password = process.env.E2E_AUTH_PASSWORD;
+  test.skip(process.env.VERCEL_TARGET_ENV !== "staging" || !email || !password,
+    "Requer telemetria de staging e uma conta administrativa de teste.");
+  const samples: { name: string; durationMs: number }[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname !== "/api/telemetry/web-vitals") return;
+    const sample = request.postDataJSON();
+    if (sample?.name?.startsWith("login.")) samples.push(sample);
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Bem-vindo ao Eklesias" })).toBeVisible();
+  expect(samples).toEqual([]);
+  await page.getByRole("link", { name: "Entrar", exact: true }).click();
+  await expect.poll(() => samples.map(sample => sample.name)).toEqual(["login.form.ready"]);
+  const enter = page.getByRole("button", { name: "Entrar", exact: true });
+  await enter.click();
+  await expect(page.getByRole("textbox", { name: "E-mail" })).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("textbox", { name: "E-mail" }).fill(email!);
+  await page.getByLabel("Senha", { exact: true }).filter({ visible: true }).fill(password!);
+  await enter.click();
+  const indicator = page.getByRole("article", { name: "Total de membros" });
+  await expect(indicator).toBeVisible();
+  await expect.poll(() => samples.map(sample => sample.name)).toEqual(["login.form.ready", "login.dashboard.ready"]);
+  for (const sample of samples) {
+    expect(Object.keys(sample).sort()).toEqual(["durationMs", "name"]);
+    expect(sample.durationMs).toBeGreaterThanOrEqual(0);
+  }
+  await page.reload();
+  await expect(indicator).toBeVisible();
+  expect(samples).toHaveLength(2);
+});
+
 
 test("redefinição sem sessão permite recuperar o acesso antes de digitar a nova senha", async ({ page }) => {
   await page.goto("/redefinir-senha");
