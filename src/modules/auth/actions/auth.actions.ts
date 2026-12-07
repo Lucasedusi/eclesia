@@ -57,19 +57,19 @@ export async function loginAction(
   if (!parsed.success) return validationFailure(parsed.error);
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data, error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
     password: parsed.data.password,
   });
 
-  if (error) {
+  if (error || !data.user?.id || !data.session) {
     return {
       status: "error",
       message: "Não foi possível entrar. Confira seus dados e tente novamente.",
     };
   }
 
-  const automaticDestination = await getAuthenticatedDestination();
+  const automaticDestination = await getAuthenticatedDestination({ client: supabase, user: data.user });
   const requestedDestination = getSafeRedirect(
     parsed.data.next,
     automaticDestination,

@@ -33,7 +33,7 @@ vi.mock("next/navigation", () => ({ redirect: mocks.redirect, RedirectType: { re
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.signIn.mockResolvedValue({ error: null });
+  mocks.signIn.mockResolvedValue({ data: { user: { id: "test-user" }, session: {} }, error: null });
   mocks.getUser.mockResolvedValue({ data: { user: { id: "test-user" } }, error: null });
   mocks.destination.mockResolvedValue("/");
   mocks.updateUser.mockResolvedValue({ error: null });
@@ -58,9 +58,14 @@ it.each([
   expect(mocks.redirect).toHaveBeenCalledExactlyOnceWith(expected, "replace");
 });
 
-it("mantém o formulário disponível se a autenticação falhar", async () => {
-  mocks.signIn.mockResolvedValue({ error: { message: "invalid credentials" } });
+it.each([
+  { data: { user: null, session: null }, error: { message: "invalid credentials" } },
+  { data: { user: null, session: {} }, error: null },
+  { data: { user: { id: "test-user" }, session: null }, error: null },
+])("mantém o formulário disponível quando o Auth não confirma o login", async response => {
+  mocks.signIn.mockResolvedValue(response);
   await expect(loginAction(INITIAL_ACTION_STATE, loginFields("/"))).resolves.toMatchObject({ status: "error" });
+  expect(mocks.destination).not.toHaveBeenCalled();
   expect(mocks.redirect).not.toHaveBeenCalled();
 });
 

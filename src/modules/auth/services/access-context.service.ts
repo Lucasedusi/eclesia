@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { User } from "@supabase/supabase-js";
 import { ACCESS_ROLES, ACCESS_SCOPES } from "../types/auth.types";
 import { PERMISSIONS } from "../constants/permissions";
 import { cache } from "react";
@@ -60,7 +61,7 @@ type AccessContextPayload = {
 type AuthIdentity = {
   id: string;
   email: string;
-  fullName: string | null;
+  fullName?: string | null;
 };
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -158,7 +159,14 @@ async function loadAccessContext(readWithResource?: ReadContextWithResource): Pr
     : null;
 
   if (!identity) return { status: "anonymous" };
+  return loadAccessForIdentity(supabase, identity, readWithResource);
+}
 
+async function loadAccessForIdentity(
+  supabase: SupabaseServerClient,
+  identity: AuthIdentity,
+  readWithResource?: ReadContextWithResource,
+): Promise<AccessResolution> {
   const cookieStore = await cookies();
   const preferredChurchId = cookieStore.get(CHURCH_CONTEXT_COOKIE)?.value;
   const { data: payloadData, error: contextError } = readWithResource
@@ -294,8 +302,11 @@ async function loadAccessContext(readWithResource?: ReadContextWithResource): Pr
 
 export const resolveAccessContext = cache(() => loadAccessContext());
 
-export async function getAuthenticatedDestination() {
-  const result = await resolveAccessContext();
+// Only password login has a freshly authenticated user on this same client.
+export async function getAuthenticatedDestination(signIn?: { client: SupabaseServerClient; user: User }) {
+  const result = signIn
+    ? await loadAccessForIdentity(signIn.client, { id: signIn.user.id, email: signIn.user.email ?? "" })
+    : await resolveAccessContext();
 
   switch (result.status) {
     case "anonymous":
