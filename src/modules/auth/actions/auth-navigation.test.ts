@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { INITIAL_ACTION_STATE } from "../types/auth.types";
 import { loginAction, logoutAction, signUpAction, updatePasswordAction } from "./auth.actions";
 
@@ -39,6 +39,11 @@ beforeEach(() => {
   mocks.updateUser.mockResolvedValue({ error: null });
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
 function loginFields(next: string) {
   const form = new FormData();
   form.set("email", "teste@example.invalid");
@@ -59,12 +64,41 @@ it.each([
 });
 
 it.each([
+  ["staging", true],
+  ["production", false],
+])("mede a autenticação por senha somente no staging (%s)", async (environment, enabled) => {
+  vi.stubEnv("VERCEL_TARGET_ENV", environment);
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+  let now = 100;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  mocks.signIn.mockImplementationOnce(async () => {
+    now += 342;
+    return { data: { user: { id: "test-user" }, session: {} }, error: null };
+  });
+  mocks.destination.mockImplementationOnce(async () => {
+    now += 90;
+    return "/";
+  });
+  await expect(loginAction(INITIAL_ACTION_STATE, loginFields("/"))).rejects.toThrow("navigation");
+  if (enabled) {
+    expect(info).toHaveBeenCalledExactlyOnceWith("[login-performance]", {
+      operation: "login.signInWithPassword", durationMs: 342,
+    });
+  } else {
+    expect(info).not.toHaveBeenCalled();
+  }
+});
+
+it.each([
   { data: { user: null, session: null }, error: { message: "invalid credentials" } },
   { data: { user: null, session: {} }, error: null },
   { data: { user: { id: "test-user" }, session: null }, error: null },
 ])("mantém o formulário disponível quando o Auth não confirma o login", async response => {
+  vi.stubEnv("VERCEL_TARGET_ENV", "staging");
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
   mocks.signIn.mockResolvedValue(response);
   await expect(loginAction(INITIAL_ACTION_STATE, loginFields("/"))).resolves.toMatchObject({ status: "error" });
+  expect(info).not.toHaveBeenCalled();
   expect(mocks.destination).not.toHaveBeenCalled();
   expect(mocks.redirect).not.toHaveBeenCalled();
 });

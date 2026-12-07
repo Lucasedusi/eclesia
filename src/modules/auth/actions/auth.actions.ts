@@ -57,6 +57,7 @@ export async function loginAction(
   if (!parsed.success) return validationFailure(parsed.error);
 
   const supabase = await createClient();
+  const signInStartedAt = process.env.VERCEL_TARGET_ENV === "staging" ? performance.now() : undefined;
   const { data, error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
     password: parsed.data.password,
@@ -67,6 +68,13 @@ export async function loginAction(
       status: "error",
       message: "Não foi possível entrar. Confira seus dados e tente novamente.",
     };
+  }
+
+  if (signInStartedAt !== undefined) {
+    console.info("[login-performance]", {
+      operation: "login.signInWithPassword",
+      durationMs: Math.round(performance.now() - signInStartedAt),
+    });
   }
 
   const automaticDestination = await getAuthenticatedDestination({ client: supabase, user: data.user });
