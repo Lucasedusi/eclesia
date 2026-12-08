@@ -10236,6 +10236,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      update_church_settings: {
+        Args: { p_access_id: string; p_changes: Json; p_church_id: string }
+        Returns: boolean
+      }
       update_event_caravan: {
         Args: {
           p_event_id: string
