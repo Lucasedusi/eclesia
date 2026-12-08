@@ -50,6 +50,7 @@ import {
   getMemberImportPageAction,
   getMemberImportHistoryAction,
   prepareMemberImportAction,
+  resolveInvalidCpfsAction,
   resolveMemberImportItemAction,
   resolveMemberImportMappingAction,
   rollbackMemberImportAction,
@@ -169,7 +170,7 @@ function IssueActions({
   const loading = (resolution: Resolution) => busy === `item:${item.id}:${resolution}`;
   return (
     <S.RowActions>
-      {(codes.has("CPF_INVALID") || codes.has("CPF_DUPLICATE_FILE")) && (
+      {(codes.has("CPF_INVALID") || codes.has("CPF_DUPLICATE_FILE")) && !codes.has("CPF_ALREADY_EXISTS") && (
         <Button size="sm" variant="outline" loading={loading("IMPORT_WITHOUT_CPF")} onClick={() => onResolve(item, "IMPORT_WITHOUT_CPF")}>
           Sem CPF
         </Button>
@@ -384,8 +385,32 @@ export function MemberImportWorkspace({ initial }: Props) {
       if (request !== reviewRequest.current) return;
       if (response.success) {
         setWorkspace(previous => ({ ...previous, ...response.data }));
+        setFilters(previous => ({ ...previous, page: response.data.items?.page ?? previous.page }));
         if (!["SET_GENDER_MALE", "SET_GENDER_FEMALE", "CLEAR_GENDER"].includes(resolution)) showResult(true, response.message);
       } else showResult(false, response.message);
+    } finally {
+      if (request === reviewRequest.current) setBusy("");
+    }
+  }
+
+  async function resolveInvalidCpfs(itemIds: string[]) {
+    if (!batch || busy) return false;
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    const request = ++reviewRequest.current;
+    setBusy("invalid-cpfs");
+    try {
+      const response = await resolveInvalidCpfsAction({ ...filters, batchId: batch.id, itemIds });
+      if (request !== reviewRequest.current) return false;
+      if (response.success) {
+        setWorkspace(response.data);
+        setFilters(previous => ({ ...previous, page: 1 }));
+        setSearchInput(filters.search);
+      }
+      showResult(response.success, response.message);
+      return response.success;
+    } catch {
+      showResult(false, "Não foi possível atualizar a revisão dos CPFs. Tente novamente.");
+      return false;
     } finally {
       if (request === reviewRequest.current) setBusy("");
     }
@@ -459,7 +484,9 @@ export function MemberImportWorkspace({ initial }: Props) {
   }
 
   function newImport() {
-    setWorkspace({ ...workspace, batch: null, items: null, roleMappings: [], maritalMappings: [] });
+    setWorkspace({ ...workspace, batch: null, items: null, roleMappings: [], maritalMappings: [], invalidCpfReview: { candidates: [], omittedCount: 0 } });
+    setSearchInput("");
+    setFilters({ page: 1, pageSize: 20, search: "", classification: "" });
     setFile(null);
     setCongregationId("");
     setMemberStatus("ACTIVE");
@@ -565,6 +592,11 @@ export function MemberImportWorkspace({ initial }: Props) {
               onSearch={search}
               onLoad={next => void loadReview({ ...next, search: searchInput.trim().length >= 3 ? searchInput.trim() : "" })}
               onMap={mapValue}
+              onResolveCpfs={resolveInvalidCpfs}
+              onViewErrors={() => {
+                setSearchInput("");
+                void loadReview({ ...filters, page: 1, search: "", classification: "ERROR" });
+              }}
               onResolve={resolveItem}
               onBack={() => setStep(2)}
               onContinue={() => setStep(4)}
@@ -737,6 +769,8 @@ function ReviewStep({
   searchInput,
   onSearch,
   onMap,
+  onResolveCpfs,
+  onViewErrors,
   onLoad,
   onResolve,
   onBack,
@@ -747,6 +781,8 @@ function ReviewStep({
   filters: MemberImportReviewParams;
   searchInput: string;
   onMap: ApplyMapping;
+  onResolveCpfs: (ids: string[]) => Promise<boolean>;
+  onViewErrors: () => void;
   onSearch: (event: ChangeEvent<HTMLInputElement>) => void;
   onLoad: (params: MemberImportReviewParams) => void;
   onResolve: (item: MemberImportItem, resolution: Resolution) => void;
@@ -755,12 +791,13 @@ function ReviewStep({
 }) {
   const batch = workspace.batch!;
   const [mapping, setMapping] = useState<PendingMapping | null>(null);
+  const [reviewCpfs, setReviewCpfs] = useState(false);
   const items = workspace.items!;
   const includePhone = importIncludedPhone(batch.settingsSnapshot);
   return (
     <S.Card>
       <S.CardHeader>
-        <div><h2>Revisão dos membros</h2><p>Confira dados normalizados e registre uma decisão para cada pendência.</p></div>
+        <div><h2>Revisão dos membros</h2><p>Linhas com alerta podem seguir. Resolva ou pule as linhas com erro.</p></div>
         <S.Status $status={batch.status}>{MEMBER_IMPORT_STATUS_LABELS[batch.status] ?? batch.status}</S.Status>
       </S.CardHeader>
       <S.Toolbar>
@@ -772,6 +809,14 @@ function ReviewStep({
           {MEMBER_IMPORT_PAGE_SIZES.map((size) => <option key={size} value={size}>{size} por página</option>)}
         </S.Select>
       </S.Toolbar>
+      {batch.errorRows > 0 && <S.Toolbar>
+        <span>{batch.errorRows === 1 ? "1 linha precisa de decisão." : `${batch.errorRows} linhas precisam de decisão.`}</span>
+        <Button size="sm" variant="secondary" disabled={Boolean(busy)} onClick={onViewErrors}>Ver linhas com erro</Button>
+        {workspace.invalidCpfReview.candidates.length > 0 &&
+          <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => setReviewCpfs(true)}>
+            Revisar CPFs inválidos ({workspace.invalidCpfReview.candidates.length})
+          </Button>}
+      </S.Toolbar>}
       {busy === "review" || (searchInput.trim().length >= 3 && searchInput.trim() !== filters.search) ? (
         <ResultsSkeleton label="Carregando revisão dos membros" columns={5} />
       ) : <>
@@ -788,7 +833,7 @@ function ReviewStep({
                     <strong>{item.fullName || "Nome ausente"}</strong>
                     <GenderChoice item={item} busy={busy} onResolve={onResolve} />
                     <small>CPF {maskCpf(item.cpfSuffix)}</small>
-                    <small>{item.maritalStatus ? formatMaritalStatus(item.maritalStatus, item.gender) : item.maritalStatusRaw || "Estado civil não informado"}</small>
+                    <small>{item.maritalStatus ? formatMaritalStatus(item.maritalStatus, item.gender) : "Estado civil não informado"}</small>
                     <S.MemberDetails>
                       <summary>Detalhes da ficha</summary>
                       <small>Endereço: {addressLabel(item)}</small>
@@ -828,6 +873,8 @@ function ReviewStep({
       </>}
       {mapping && <MappingDialog target={mapping} workspace={workspace} busy={Boolean(busy)}
         onClose={() => setMapping(null)} onApply={onMap} />}
+      {reviewCpfs && <InvalidCpfDialog candidates={workspace.invalidCpfReview.candidates} busy={Boolean(busy)}
+        onClose={() => setReviewCpfs(false)} onApply={onResolveCpfs} />}
       {items.total === 0 && <S.Empty><div><Users /><h3>Nenhuma linha encontrada</h3><p>Ajuste os filtros para visualizar os membros deste lote.</p></div></S.Empty>}
       <S.Pagination>
         <span>{items.total} linha(s) · página {items.page} de {items.pageCount}</span>
@@ -839,11 +886,43 @@ function ReviewStep({
       <S.Footer>
         <div><Button variant="ghost" onClick={onBack}><ArrowLeft size={16} /> Validação</Button></div>
         <div>
-          {batch.status !== "READY" && <S.InfoBox $tone="warning">Resolva as pendências ou pule as linhas correspondentes.</S.InfoBox>}
+          {batch.status === "READY" && batch.warningRows > 0 && <span>
+            {batch.warningRows === 1 ? "1 linha com alerta." : `${batch.warningRows} linhas com alertas.`} Você já pode confirmar.
+          </span>}
+          {batch.skippedRows === batch.totalRows && <span>Restaure ao menos uma linha para importar.</span>}
           <Button disabled={Boolean(busy) || batch.status !== "READY"} onClick={onContinue}>Revisar confirmação <ArrowRight size={16} /></Button>
         </div>
       </S.Footer>
     </S.Card>
+  );
+}
+
+function InvalidCpfDialog({ candidates, busy, onClose, onApply }: {
+  candidates: MemberImportWorkspaceData["invalidCpfReview"]["candidates"];
+  busy: boolean;
+  onClose: () => void;
+  onApply: (ids: string[]) => Promise<boolean>;
+}) {
+  const [selected, setSelected] = useState(() => new Set(candidates.map(row => row.id)));
+  return (
+    <Modal size="sm" title="Importar sem CPF" busy={busy} onClose={onClose}
+      description="As linhas selecionadas seguirão com o CPF em branco. As outras pendências continuam em revisão."
+      footer={<><Button variant="secondary" disabled={busy} onClick={onClose}>Cancelar</Button>
+        <Button disabled={busy || !selected.size} loading={busy}
+          onClick={async () => { if (await onApply([...selected])) onClose(); }}>Importar sem CPF</Button></>}>
+      <S.Field as="div">
+        <Checkbox id="select-all-invalid-cpfs" label={`Selecionar todas (${candidates.length})`}
+          checked={selected.size === candidates.length} disabled={busy}
+          onChange={event => setSelected(new Set(event.target.checked ? candidates.map(row => row.id) : []))} />
+        {candidates.map(row => <Checkbox key={row.id} id={`invalid-cpf-${row.id}`} label={`Linha ${row.rowNumber}`}
+          disabled={busy} checked={selected.has(row.id)} onChange={event => {
+            const next = new Set(selected);
+            if (event.target.checked) next.add(row.id);
+            else next.delete(row.id);
+            setSelected(next);
+          }} />)}
+      </S.Field>
+    </Modal>
   );
 }
 
@@ -863,7 +942,8 @@ function IssueList({ item, busy, onMap }: {
           <li key={`${issue.code}-${index}`} data-resolved={issue.resolved || undefined} data-severity={issue.severity}>
             {issue.resolved ? <CheckCircle2 /> : issue.severity === "INFO" ? <Info /> : <AlertTriangle />}
             <div>
-              {raw && issue.resolved ? `Equivalência de ${label} aplicada.` : issue.message}
+              {raw && issue.resolved ? `Equivalência de ${label} aplicada.`
+                : isMarital ? "O estado civil ficará em branco. Você pode escolher uma equivalência." : issue.message}
               {!raw && issue.resolved && ` · Resolvido: ${issue.resolution ?? "decisão registrada"}`}
               {raw && !issue.resolved && item.decision !== "SKIP" && item.classification !== "IMPORTED" && (
                 <Button size="sm" variant="secondary" disabled={Boolean(busy)} aria-label={`Resolver ${label}`}
@@ -938,6 +1018,8 @@ function ConfirmationStep({
           <S.InfoBox $tone="info"><h3>Arquivo de origem</h3><p>{batch.originalFilename}<br />{batch.settingsSnapshot.file_format === "csv" ? "CSV do MEMBROS WEB" : `Aba ${batch.worksheetName}`}</p></S.InfoBox>
         </S.InfoGrid>
         <S.SummaryList>
+          {workspace.invalidCpfReview.omittedCount > 0 &&
+            <div><Info /><span>Linhas que seguirão sem o CPF inválido: <strong>{workspace.invalidCpfReview.omittedCount}</strong>.</span></div>}
           <div><ShieldCheck /><span>A importação revalidará CPF, Cargo e Congregação imediatamente antes de gravar.</span></div>
           <div><Users /><span>Situação dos membros ao concluir o lote: <strong>{IMPORTED_MEMBER_STATUS_LABELS[batch.memberStatus]}</strong>.</span></div>
           <div><History /><span>{batch.settingsSnapshot.workbook_schema === "congregation" ? "A data do cadastro será preservada como data de origem. Conversão e batismo usam as datas da ficha." : batch.settingsSnapshot.file_format === "csv" ? "A data de cadastro no MEMBROS WEB fica no lote de origem. O cargo atual será registrado sem data inicial." : "O cargo atual será registrado sem data inicial. As datas de recebimento, conversão e batismo informadas na planilha serão preservadas no cadastro e na linha do tempo."}</span></div>
@@ -987,6 +1069,8 @@ function ResultStep({
           <p>{rolledBack ? "Os registros criados exclusivamente pelo lote foram removidos." : cancelled ? "Nenhum membro foi criado por este lote." : `${batch.importedRows} membro(s) foram adicionados a ${batch.congregationName}.`}</p>
         </S.ResultHero>
         <BatchStats workspace={workspace} />
+        {!rolledBack && !cancelled && workspace.invalidCpfReview.omittedCount > 0 &&
+          <p>Importados após dispensar CPF inválido: <strong>{workspace.invalidCpfReview.omittedCount}</strong>.</p>}
         <S.InfoGrid>
           <S.InfoBox $tone="info"><h3>Lote</h3><p>{batch.id}<br />Criado por {batch.createdByName} em {formatDate(batch.createdAt, true)}</p></S.InfoBox>
           <S.InfoBox $tone={rolledBack || cancelled ? "warning" : "success"}><h3>Status</h3><p>{MEMBER_IMPORT_STATUS_LABELS[batch.status]}{batch.completedAt ? ` em ${formatDate(batch.completedAt, true)}` : ""}</p></S.InfoBox>

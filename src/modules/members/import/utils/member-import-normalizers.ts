@@ -16,6 +16,10 @@ export function importIncludedPhone(settings: Record<string, unknown>) {
   );
 }
 
+export function omittedInvalidCpf(issues: MemberImportIssue[]) {
+  return issues.some(issue => issue.code === "CPF_INVALID" && issue.resolved && issue.resolution === "IMPORTED_WITHOUT_CPF");
+}
+
 export function normalizeMemberName(value: string) {
   return value.trim().replace(/\s+/g, " ");
 }
@@ -40,7 +44,7 @@ export function normalizeImportPhone(value: string) {
 
 export function normalizeImportCpf(value: string) {
   const digits = value.replace(/\D/g, "");
-  if (!digits) return { value: null, valid: true };
+  if (!digits) return { value: null, valid: !value.trim() };
   return { value: digits, valid: isValidCpf(digits) };
 }
 
@@ -84,7 +88,7 @@ export function normalizeBrazilianState(value: string) {
 
 export function normalizeImportZipCode(value: string) {
   const digits = value.replace(/\D/g, "");
-  if (!digits) return { value: null, valid: true };
+  if (!digits) return { value: null, valid: !value.trim() };
   return { value: digits.length === 8 ? digits : null, valid: digits.length === 8 };
 }
 

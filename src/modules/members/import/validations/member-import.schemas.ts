@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MEMBER_IMPORT_MAX_ROWS } from "../constants/member-import";
 
 export const memberImportReviewSchema = z.object({
   batchId: z.string().uuid(),
@@ -6,6 +7,10 @@ export const memberImportReviewSchema = z.object({
   pageSize: z.union([z.literal(20), z.literal(50), z.literal(100)]).default(20),
   search: z.string().trim().max(80).default(""),
   classification: z.enum(["", "VALID", "WARNING", "ERROR", "SKIPPED", "IMPORTED"]).default(""),
+});
+
+export const memberImportInvalidCpfsSchema = memberImportReviewSchema.extend({
+  itemIds: z.array(z.string().uuid()).min(1).max(MEMBER_IMPORT_MAX_ROWS),
 });
 
 export const memberImportMappingSchema = z.discriminatedUnion("kind", [

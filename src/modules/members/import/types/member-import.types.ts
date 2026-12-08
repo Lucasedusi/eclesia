@@ -219,6 +219,10 @@ export type MemberImportHistory = {
 };
 
 export type MemberImportWorkspaceData = {
+  invalidCpfReview: {
+    candidates: { id: string; rowNumber: number }[];
+    omittedCount: number;
+  };
   congregations: MemberImportCongregationOption[];
   roles: MemberImportRoleOption[];
   batch: MemberImportBatch | null;

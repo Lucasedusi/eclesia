@@ -96,7 +96,7 @@ function classifyBaseRow(
 
   const maritalStatus = normalizeMaritalStatus(sourceData.estadocivil);
   if (sourceData.estadocivil && !maritalStatus) {
-    issues.push(createImportIssue("MARITAL_STATUS_UNKNOWN", "estadocivil", "WARNING", "Selecione a equivalência para este estado civil."));
+    issues.push(createImportIssue("MARITAL_STATUS_UNKNOWN", "estadocivil", "WARNING", "O estado civil ficará em branco. Você pode escolher uma equivalência."));
   }
 
   const gender = normalizeGender(sourceData.sexo);

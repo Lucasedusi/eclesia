@@ -35,6 +35,7 @@ describe("normalizadores da importação de membros", () => {
   it("valida CPF sem pontuação", () => {
     expect(normalizeImportCpf("529.982.247-25")).toEqual({ value: "52998224725", valid: true });
     expect(normalizeImportCpf("111.111.111-11").valid).toBe(false);
+    expect(normalizeImportCpf("ilegível")).toEqual({ value: null, valid: false });
     expect(normalizeImportCpf("")).toEqual({ value: null, valid: true });
   });
 
@@ -49,6 +50,7 @@ describe("normalizadores da importação de membros", () => {
   it("normaliza CEP sem pontuação", () => {
     expect(normalizeImportZipCode("76.550-000")).toEqual({ value: "76550000", valid: true });
     expect(normalizeImportZipCode("7655").valid).toBe(false);
+    expect(normalizeImportZipCode("ilegível")).toEqual({ value: null, valid: false });
     expect(normalizeImportZipCode("")).toEqual({ value: null, valid: true });
   });
 

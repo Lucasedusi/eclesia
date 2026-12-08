@@ -15,6 +15,7 @@ import {
   getExistingCpfMembers,
   getExistingPhoneMembers,
   getImportOptions,
+  getInvalidCpfReview,
   listMemberImportItems,
   getMemberImportHistory,
   getMemberImportBatch,
@@ -36,6 +37,7 @@ import {
 } from "../utils/member-import-normalizers";
 import {
   memberImportItemResolutionSchema,
+  memberImportInvalidCpfsSchema,
   memberImportMappingSchema,
   memberImportReviewSchema,
 } from "../validations/member-import.schemas";
@@ -45,6 +47,8 @@ function friendlyError(message: string) {
     AUTH_REQUIRED: "Sua sessão expirou. Entre novamente para continuar.",
     IMPORT_PERMISSION_DENIED: "Seu acesso não permite importar membros.",
     IMPORT_BATCH_NOT_FOUND: "O lote não foi encontrado ou está fora do seu escopo.",
+    IMPORT_ITEM_NOT_FOUND: "Uma das linhas selecionadas não pertence a este lote. Atualize a revisão.",
+    IMPORT_ITEM_SELECTION_INVALID: "Selecione de 1 a 500 linhas para continuar.",
     IMPORT_BATCH_INVALID_STATUS: "Este lote não pode mais ser alterado neste estado.",
     IMPORT_CONGREGATION_INVALID: "Selecione uma Congregação ativa dentro do seu escopo.",
     IMPORT_FILE_TOO_LARGE: "O arquivo deve possuir no máximo 5 MB.",
@@ -61,13 +65,6 @@ function friendlyError(message: string) {
   };
   const key = Object.keys(errors).find((code) => message.includes(code));
   return key ? errors[key] : "Não foi possível concluir esta operação agora.";
-}
-
-function hasBlockingDecision(issues: MemberImportIssue[]) {
-  return issues.some((issue) => !issue.resolved && (
-    issue.severity === "ERROR"
-    || ["MARITAL_STATUS_UNKNOWN", "POSSIBLE_DUPLICATE_NAME_BIRTH", "POSSIBLE_DUPLICATE_NAME"].includes(issue.code)
-  ));
 }
 
 function classify(issues: MemberImportIssue[]) {
@@ -220,7 +217,7 @@ export async function prepareMemberImportAction(
         });
       } else if (sameFileWeak || externalWeak) {
         issues.push({
-          ...createImportIssue("POSSIBLE_DUPLICATE_NAME", "nome", "WARNING", "Existe um cadastro com o mesmo nome e a data precisa ser conferida."),
+          ...createImportIssue("POSSIBLE_DUPLICATE_NAME", "nome", "ERROR", "Existe um cadastro com o mesmo nome e a data precisa ser conferida."),
           relatedMemberId: externalWeak?.member_id ?? null,
           relatedMemberName: externalWeak?.full_name ?? sameFileWeak?.fullName ?? null,
           relatedMemberArchived: externalWeak?.archived ?? false,
@@ -228,7 +225,7 @@ export async function prepareMemberImportAction(
       }
 
       const classification = classify(issues);
-      const decision = hasBlockingDecision(issues) ? "PENDING" : "IMPORT";
+      const decision = classification === "ERROR" ? "PENDING" : "IMPORT";
       return {
         row_number: row.rowNumber,
         source_data: row.sourceData,
@@ -361,7 +358,7 @@ export async function resolveMemberImportMappingAction(
 
 export async function resolveMemberImportItemAction(
   input: unknown,
-): Promise<MemberImportActionResult<Pick<MemberImportWorkspaceData, "batch" | "items">>> {
+): Promise<MemberImportActionResult<Pick<MemberImportWorkspaceData, "batch" | "items" | "invalidCpfReview">>> {
   const context = await requireAccessContext(PERMISSIONS.membersImport);
   const parsed = memberImportItemResolutionSchema.safeParse(input);
   if (!parsed.success) return { success: false, message: "A decisão informada é inválida." };
@@ -374,11 +371,33 @@ export async function resolveMemberImportItemAction(
   if (error) return { success: false, message: friendlyError(error.message) };
   revalidatePath("/membros/importar");
   const { batchId, page, pageSize, search, classification } = parsed.data;
-  const [batch, items] = await Promise.all([
+  const [batch, items, invalidCpfReview] = await Promise.all([
     getMemberImportBatch(context, batchId),
-    listMemberImportItems(context, batchId, { page, pageSize, search, classification }),
+    listMemberImportItems(context, batchId, { page: classification ? 1 : page, pageSize, search, classification }),
+    getInvalidCpfReview(context, batchId),
   ]);
-  return { success: true, message: "Decisão registrada.", data: { batch, items } };
+  return { success: true, message: "Decisão registrada.", data: { batch, items, invalidCpfReview } };
+}
+
+export async function resolveInvalidCpfsAction(input: unknown): Promise<MemberImportActionResult<MemberImportWorkspaceData>> {
+  const context = await requireAccessContext(PERMISSIONS.membersImport);
+  const parsed = memberImportInvalidCpfsSchema.safeParse(input);
+  if (!parsed.success) return { success: false, message: "Selecione as linhas com CPF inválido." };
+  const { batchId, itemIds, ...review } = parsed.data;
+  const batch = await getMemberImportBatch(context, batchId);
+  if (!batch) return { success: false, message: friendlyError("IMPORT_BATCH_NOT_FOUND") };
+  const supabase = await createClient();
+  const { data: changed, error } = await supabase.rpc("resolve_member_import_invalid_cpfs", {
+    p_batch_id: batchId, p_item_ids: itemIds,
+  });
+  if (error) return { success: false, message: friendlyError(error.message) };
+  revalidatePath("/membros/importar");
+  return {
+    success: true,
+    message: changed === 0 ? "A revisão dos CPFs já está atualizada."
+      : changed === 1 ? "1 linha seguirá sem CPF." : `${changed} linhas seguirão sem CPF.`,
+    data: await getMemberImportWorkspace(context, batchId, { ...review, page: 1 }),
+  };
 }
 
 export async function confirmMemberImportAction(

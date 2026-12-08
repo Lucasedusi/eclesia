@@ -9892,6 +9892,10 @@ export type Database = {
         Args: { p_invitation_id: string }
         Returns: string
       }
+      resolve_member_import_invalid_cpfs: {
+        Args: { p_batch_id: string; p_item_ids: string[] }
+        Returns: number
+      }
       resolve_member_import_item: {
         Args: { p_batch_id: string; p_item_id: string; p_resolution: string }
         Returns: Json

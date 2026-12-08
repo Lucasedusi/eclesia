@@ -2,6 +2,57 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import ExcelJS from "exceljs";
 import { randomUUID } from "node:crypto";
 
+test("confirma alertas e resolve CPFs inválidos de páginas diferentes", async ({ page, request }) => {
+  const destination = process.env.E2E_IMPORT_CONGREGATION;
+  test.skip(!destination || !process.env.E2E_STORAGE_STATE || !/^http:\/\/(localhost|127\.0\.0\.1):/.test(process.env.E2E_BASE_URL ?? ""),
+    "Requer ambiente local e sessão autorizada para o cadastro em lote.");
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet("Revisão");
+  sheet.addRow(["nome", "cpf", "estadocivil", "cep"]);
+  for (let i = 0; i < 21; i++) {
+    sheet.addRow(["Pessoa " + randomUUID(), i === 0 || i === 20 ? "ilegível" : "", "desconhecido", "123"]);
+  }
+  await page.goto("/membros/importar");
+  await page.getByRole("combobox").first().selectOption(destination!);
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "revisao.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: Buffer.from(await book.xlsx.writeBuffer()),
+  });
+  await page.getByRole("button", { name: "Analisar planilha" }).click();
+  await page.getByRole("button", { name: "Revisar membros" }).click();
+  const confirm = page.getByRole("button", { name: "Revisar confirmação" });
+  await expect(confirm).toBeDisabled();
+  await page.getByRole("button", { name: "Ver linhas com erro" }).click();
+  await expect(page.getByRole("combobox", { name: "Filtrar por situação" })).toHaveValue("ERROR");
+  const bulk = page.getByRole("button", { name: /Revisar CPFs inválidos/ });
+  await bulk.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox", { name: "Linha 22", exact: true }).uncheck();
+  await dialog.getByRole("button", { name: "Importar sem CPF" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(confirm).toBeDisabled();
+  await expect(bulk).toContainText("1");
+  await bulk.click();
+  await dialog.getByRole("button", { name: "Importar sem CPF" }).click();
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Confirmar importação" }).click();
+  await expect(page.getByRole("heading", { name: "Importação concluída" })).toBeVisible();
+  const batchId = new URL(page.url()).searchParams.get("batch");
+  const response = await request.get(`/api/members/imports/${batchId}/report`);
+  expect(response.ok()).toBe(true);
+  const report = new ExcelJS.Workbook();
+  await report.xlsx.load(Uint8Array.from(await response.body()).buffer);
+  const imported = report.getWorksheet("Importados")!;
+  expect(imported.actualRowCount).toBe(22);
+  expect(imported.getCell("H2").text).toBe("");
+  expect(imported.getCell("I2").text).toBe("");
+  const summary = report.getWorksheet("Resumo")!;
+  expect(summary.getRows(1, summary.rowCount)?.find(row =>
+    row.getCell(1).text === "Importados após dispensar CPF inválido")?.getCell(2).value).toBe(2);
+});
+
 async function expectSingleLineMetrics(page: Page, count: number) {
   const labels = page.locator("article:has(> span > svg) > div > small");
   await expect(labels).toHaveCount(count);

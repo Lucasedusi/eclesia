@@ -3,10 +3,12 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { MARITAL_STATUS_IMPORT_OPTIONS } from "../constants/member-import";
+import { omittedInvalidCpf } from "../utils/member-import-normalizers";
 import type {
   MemberImportBatch,
   MemberImportHistory,
   MemberImportItem,
+  MemberImportIssue,
   MemberImportItemsResult,
   MemberImportMaritalMapping,
   MemberImportReviewParams,
@@ -278,6 +280,28 @@ export async function getMemberImportHistory(context: AuthContext): Promise<Memb
   };
 }
 
+export async function getInvalidCpfReview(context: AuthContext, batchId: string): Promise<MemberImportWorkspaceData["invalidCpfReview"]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("member_import_items")
+    .select("id, row_number, classification, issues")
+    .eq("church_id", context.church.id).eq("batch_id", batchId)
+    .neq("decision", "SKIP").is("cpf", null)
+    .contains("issues", JSON.stringify([{ code: "CPF_INVALID" }])).order("row_number").limit(500);
+  if (error) throw new Error("Não foi possível carregar a revisão dos CPFs.");
+  const candidates: { id: string; rowNumber: number }[] = [];
+  let omittedCount = 0;
+  for (const row of data ?? []) {
+    const issues = row.issues as MemberImportIssue[];
+    if (omittedInvalidCpf(issues)) omittedCount++;
+    const pending = issues.filter(issue => !issue.resolved);
+    if (row.classification !== "IMPORTED" && pending.some(issue => issue.code === "CPF_INVALID")
+      && !pending.some(issue => issue.code === "CPF_ALREADY_EXISTS" || issue.code === "CPF_DUPLICATE_FILE")) {
+      candidates.push({ id: row.id, rowNumber: row.row_number });
+    }
+  }
+  return { candidates, omittedCount };
+}
+
 export async function getMemberImportWorkspace(
   context: AuthContext,
   batchId?: string,
@@ -288,13 +312,14 @@ export async function getMemberImportWorkspace(
     batchId ? getMemberImportBatch(context, batchId) : Promise.resolve(null),
   ]);
   if (!batch) {
-    return { ...options, batch: null, items: null, roleMappings: [], maritalMappings: [] };
+    return { ...options, batch: null, items: null, roleMappings: [], maritalMappings: [], invalidCpfReview: { candidates: [], omittedCount: 0 } };
   }
-  const [items, mappings] = await Promise.all([
+  const [items, mappings, invalidCpfReview] = await Promise.all([
     listMemberImportItems(context, batch.id, params),
     getMemberImportMappings(context, batch.id),
+    getInvalidCpfReview(context, batch.id),
   ]);
-  return { ...options, batch, items, ...mappings };
+  return { ...options, batch, items, invalidCpfReview, ...mappings };
 }
 
 export async function getExistingCpfMembers(context: AuthContext, cpfs: string[]) {
