@@ -77,3 +77,13 @@ export async function loadChurchLogoDataUri(value: string | null, churchId: stri
     return bytes.length <= MAX_BYTES && hasImageSignature(bytes, mimeType) ? dataUri(bytes, mimeType) : null;
   } catch { return null; }
 }
+
+export async function readSignedChurchLogo(url: string, objectPath: string) {
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
+  if (!response.ok) throw new Error("Logo indisponível");
+  const blob = await response.blob();
+  const type = objectPath.endsWith(".png") ? "image/png" : objectPath.endsWith(".jpg") ? "image/jpeg" : "image/webp";
+  const file = await validateChurchLogoFile(new File([blob], "logo", { type }));
+  if (!file) throw new Error("Logo inválida");
+  return file.bytes;
+}

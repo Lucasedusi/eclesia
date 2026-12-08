@@ -2,7 +2,7 @@
 
 import { Activity, useLayoutEffect } from "react";
 import { usePathname } from "next/navigation";
-import type { AuthContext } from "@/modules/auth/types/auth.types";
+import type { AdministrativeAccessSummary } from "@/modules/auth/types/auth.types";
 import { AppSidebar } from "./app-sidebar";
 import { AdminAccessContext } from "./admin-access-context";
 import { MobileNavigation } from "./mobile-navigation";
@@ -16,7 +16,7 @@ type FrameProps = {
   header: React.ReactNode;
   navigationHrefs: string[];
   children: React.ReactNode;
-  sidebarContext?: AuthContext;
+  sidebarContext?: AdministrativeAccessSummary;
 };
 
 export function AdminShellFrame({ children, header, navigationHrefs, sidebarContext }: FrameProps) {

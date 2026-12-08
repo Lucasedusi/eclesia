@@ -11,7 +11,10 @@ export function AppShell({ authContext, children, mobileOnly = false }: {
 }) {
   const hrefs = mobileNavigation.filter(item => canAccessNavigationItem(authContext, item)).map(item => item.href);
   return <AdminShellFrame header={<AppHeader authContext={authContext} />} navigationHrefs={hrefs}
-    sidebarContext={mobileOnly ? undefined : authContext}>
+    sidebarContext={mobileOnly ? undefined : {
+      access: authContext.access, permissions: authContext.permissions,
+      church: { id: authContext.church.id, name: authContext.church.name },
+    }}>
     {children}
   </AdminShellFrame>;
 }

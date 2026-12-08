@@ -6,7 +6,7 @@ import { canAccessNavigationItem, mainNavigation, secondaryNavigation, type Navi
 import { APP_CONFIG } from "@/constants/app";
 import { startRegionListTiming } from "@/modules/organization/utils/organization-timings";
 import { LinkPendingIndicator } from "@/components/navigation/navigation-feedback";
-import type { AuthContext } from "@/modules/auth/types/auth.types";
+import type { AdministrativeAccessSummary } from "@/modules/auth/types/auth.types";
 import { useFormStatus } from "react-dom";
 import { useSyncExternalStore } from "react";
 import { isSidebarCollapsed, subscribeToSidebarPreference, toggleSidebar } from "./sidebar-preference";
@@ -14,7 +14,7 @@ import { logoutAction } from "@/modules/auth/actions/auth.actions";
 import * as S from "./app-sidebar.styles";
 
 type AppSidebarProps = {
-  authContext: AuthContext;
+  authContext: AdministrativeAccessSummary;
 };
 
 function EclesiaLogo() {

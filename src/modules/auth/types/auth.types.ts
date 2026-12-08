@@ -70,6 +70,10 @@ export type AuthContext = {
   permissions: string[];
 };
 
+export type AdministrativeAccessSummary = Pick<AuthContext, "access" | "permissions"> & {
+  church: Pick<ChurchSummary, "id" | "name">;
+};
+
 export type ActionState = {
   status: "idle" | "success" | "error";
   message: string;

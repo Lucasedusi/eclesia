@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
 import sharp from "sharp";
 import type { createClient } from "@/lib/supabase/server";
-import { CHURCH_LOGO_BUCKET, loadChurchLogoDataUri, privateChurchLogoPath, validateChurchLogoFile } from "@/modules/auth/services/church-logo.service";
+import { CHURCH_LOGO_BUCKET, loadChurchLogoDataUri, privateChurchLogoPath, readSignedChurchLogo } from "@/modules/auth/services/church-logo.service";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 type ReportLogo = { logoDataUri: string | null; pdfLogoPng?: Uint8Array };
@@ -27,16 +27,6 @@ export async function primeOrganizationReportLogo(churchId: string, objectPath: 
   await cachedPng(churchId, objectPath, async () => bytes);
 }
 
-async function readSignedOriginal(url: string, objectPath: string) {
-  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
-  if (!response.ok) throw new Error("Logo indisponível");
-  const blob = await response.blob();
-  const type = objectPath.endsWith(".png") ? "image/png" : objectPath.endsWith(".jpg") ? "image/jpeg" : "image/webp";
-  const file = await validateChurchLogoFile(new File([blob], "logo", { type }));
-  if (!file) throw new Error("Logo inválida");
-  return file.bytes;
-}
-
 export async function loadOrganizationReportLogo(
   value: string | null, churchId: string, client: Client, format: "pdf" | "xlsx",
 ): Promise<ReportLogo> {
@@ -49,7 +39,7 @@ export async function loadOrganizationReportLogo(
       // Storage checks the current user's RLS even when another user primed the cache.
       const { data, error } = await client.storage.from(CHURCH_LOGO_BUCKET).createSignedUrl(objectPath, 60);
       if (!error && data) {
-        const png = await cachedPng(churchId, objectPath, () => readSignedOriginal(data.signedUrl, objectPath));
+        const png = await cachedPng(churchId, objectPath, () => readSignedChurchLogo(data.signedUrl, objectPath));
         return { logoDataUri: null, pdfLogoPng: Buffer.from(png, "base64") };
       }
     } catch { /* Retry through the authenticated original if signing or the cache is unavailable. */ }

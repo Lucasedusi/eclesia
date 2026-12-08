@@ -1,7 +1,7 @@
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
-import type { AuthContext } from "@/modules/auth/types/auth.types";
+import type { AdministrativeAccessSummary } from "@/modules/auth/types/auth.types";
 
-export function getMemberFormDisplayOptions(context: Pick<AuthContext, "access" | "church" | "permissions">) {
+export function getMemberFormDisplayOptions(context: AdministrativeAccessSummary) {
   return {
     accessId: context.access.id,
     churchName: context.church.name,

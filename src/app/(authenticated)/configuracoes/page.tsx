@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import Image from "next/image";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PageHeader } from "@/components/ui/page-header";
 import type { Database } from "@/lib/supabase/database.types";
@@ -5,8 +7,14 @@ import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { ChurchSettingsForm } from "@/modules/auth/components/church-settings/church-settings-form";
-import { ChurchCredentialLogoForm } from "@/modules/auth/components/church-settings/church-credential-logo-form";
-import { loadChurchLogoDataUri } from "@/modules/auth/services/church-logo.service";
+import { loadChurchLogoPreview } from "@/modules/auth/services/church-logo-preview.service";
+
+async function LogoPreview({ value, churchId, client }: { value: string; churchId: string; client: SupabaseClient<Database> }) {
+  const src = await loadChurchLogoPreview(value, churchId, client);
+  return src
+    ? <Image src={src} alt="Logo atual da carteirinha" width={96} height={96} unoptimized className="h-full w-full object-contain" />
+    : <span>Prévia indisponível</span>;
+}
 
 export default async function SettingsPage() {
   const context = await requireAccessContext(PERMISSIONS.settingsView);
@@ -21,9 +29,7 @@ export default async function SettingsPage() {
   const preferences = settings.error ? null : settings.data;
   const canUpdatePreferences = hasPermission(context.permissions, PERMISSIONS.settingsUpdate);
   const logoAvailable = preferences && (preferences.logo_url || institution);
-  const logoDataUri = logoAvailable
-    ? await loadChurchLogoDataUri(preferences.logo_url || institution?.logo_url || null, context.church.id, supabase)
-    : null;
+  const logo = preferences?.logo_url || institution?.logo_url;
   return <>
     <PageHeader title="Configurações da igreja" subtitle="Revise a identidade institucional e as preferências iniciais definidas no onboarding." badge="Administração" />
     <ChurchSettingsForm key={context.access.id} accessId={context.access.id}
@@ -38,7 +44,11 @@ export default async function SettingsPage() {
         member_code_padding: preferences.member_code_padding,
       }}
       canUpdateInstitution={hasPermission(context.permissions, PERMISSIONS.churchUpdate)}
-      canUpdatePreferences={canUpdatePreferences} />
-    {logoAvailable && <ChurchCredentialLogoForm logoDataUri={logoDataUri} canUpdate={canUpdatePreferences} />}
+      canUpdatePreferences={canUpdatePreferences}
+      logoPreview={logoAvailable ? (logo
+        ? <Suspense fallback={<span role="status">Carregando logo…</span>}>
+            <LogoPreview value={logo} churchId={context.church.id} client={supabase} />
+          </Suspense>
+        : <span>Sem logo</span>) : null} />
   </>;
 }

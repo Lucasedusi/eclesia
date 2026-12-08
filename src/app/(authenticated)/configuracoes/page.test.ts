@@ -3,7 +3,7 @@ import SettingsPage from "./page";
 import { ChurchSettingsForm } from "@/modules/auth/components/church-settings/church-settings-form";
 
 const mocks = vi.hoisted(() => ({ single: vi.fn(), logo: vi.fn() }));
-vi.mock("@/modules/auth/services/church-logo.service", () => ({ loadChurchLogoDataUri: mocks.logo }));
+vi.mock("@/modules/auth/services/church-logo-preview.service", () => ({ loadChurchLogoPreview: mocks.logo }));
 vi.mock("@/modules/auth/components/church-settings/church-settings-form", () => ({ ChurchSettingsForm: vi.fn() }));
 vi.mock("@/modules/auth/components/church-settings/church-credential-logo-form", () => ({ ChurchCredentialLogoForm: vi.fn() }));
 vi.mock("@/modules/auth/services/access-context.service", () => ({
