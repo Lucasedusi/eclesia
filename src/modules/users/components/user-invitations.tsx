@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState, useTransition } from "react";
+import { useFormStatus } from "react-dom";
 import { Copy, MailPlus } from "lucide-react";
 import { ACCESS_ROLES, INITIAL_ACTION_STATE, ROLE_LABELS, scopesForRole, SCOPE_LABELS, type AccessRole, type AccessScope } from "@/modules/auth/types/auth.types";
 import { cancelInvitationAction, inviteUserAction, resendInvitationAction } from "../actions/user-management.actions";
@@ -30,8 +31,32 @@ export function InvitationForm({ congregations }: { congregations: ScopeOption[]
   </S.InviteForm>;
 }
 
+function ResendButton({ disabled }: { disabled: boolean }) {
+  const { pending } = useFormStatus();
+  return <button type="submit" disabled={disabled || pending}>{pending ? "Reenviando…" : "Reenviar"}</button>;
+}
+
 function PendingInvitations({ invitations, canInvite }: { invitations: InvitationItem[]; canInvite: boolean }) {
-  return <S.PendingList>{invitations.length ? invitations.map((invitation)=><S.Pending key={invitation.id}><strong>{invitation.name}</strong><small>{invitation.email} · {ROLE_LABELS[invitation.role]} · {invitation.targetName}</small>{canInvite && <div className="actions"><form action={resendInvitationAction}><input type="hidden" name="invitationId" value={invitation.id}/><button type="submit">Reenviar</button></form><form action={cancelInvitationAction}><input type="hidden" name="invitationId" value={invitation.id}/><button type="submit">Cancelar</button></form></div>}</S.Pending>):<S.Empty>Nenhum convite pendente.</S.Empty>}</S.PendingList>;
+  const [state, resend, pending] = useActionState(resendInvitationAction, INITIAL_ACTION_STATE);
+  return <>
+    {state.status !== "idle" && !pending &&
+      <S.Alert role={state.status === "error" ? "alert" : "status"} $success={state.status === "success"}>{state.message}</S.Alert>}
+    <S.PendingList>{invitations.length ? invitations.map(invitation =>
+      <S.Pending key={invitation.id}>
+        <strong>{invitation.name}</strong>
+        <small>{invitation.email} · {ROLE_LABELS[invitation.role]} · {invitation.targetName}</small>
+        {canInvite && <div className="actions">
+          <form action={resend}>
+            <input type="hidden" name="invitationId" value={invitation.id}/>
+            <ResendButton disabled={pending}/>
+          </form>
+          <form action={cancelInvitationAction}>
+            <input type="hidden" name="invitationId" value={invitation.id}/>
+            <button type="submit">Cancelar</button>
+          </form>
+        </div>}
+      </S.Pending>) : <S.Empty>Nenhum convite pendente.</S.Empty>}</S.PendingList>
+  </>;
 }
 
 export function InvitationList({ initial, canInvite }: { initial: InvitationPage; canInvite: boolean }) {

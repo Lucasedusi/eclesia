@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { resendInvitation } from "../services/resend-invitation.service";
 import { sendInvitationEmail } from "@/lib/email/invitation-email";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
@@ -260,28 +261,11 @@ export async function cancelInvitationAction(formData: FormData) {
   revalidatePath("/usuarios");
 }
 
-export async function resendInvitationAction(formData: FormData) {
-  const id = z.uuid().safeParse(formData.get("invitationId"));
-  if (!id.success) return;
+export async function resendInvitationAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
   const context = await requireAccessContext(PERMISSIONS.usersInvite);
-  const supabase = await createClient();
-  const { data: token } = await supabase.rpc("renew_church_invitation", {
-    p_invitation_id: id.data,
-  });
-  const { data: invitation } = await supabase
-    .from("church_invitations")
-    .select("email, invited_name, expires_at")
-    .eq("id", id.data)
-    .eq("church_id", context.church.id)
-    .maybeSingle();
-  if (invitation?.email && typeof token === "string") {
-    await deliverInvitation(
-      invitation.email,
-      token,
-      invitation.invited_name,
-      context.church.name,
-      invitation.expires_at,
-    );
-  }
-  revalidatePath("/usuarios");
+  const id = z.uuid().safeParse(formData.get("invitationId"));
+  if (!id.success) return { status: "error", message: "Convite inválido." };
+  const result = await resendInvitation(context.church, id.data, await getSiteUrl());
+  if (result.status === "success") revalidatePath("/usuarios");
+  return result;
 }

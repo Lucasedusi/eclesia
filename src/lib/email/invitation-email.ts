@@ -6,6 +6,7 @@ type InvitationEmailInput = {
   churchName: string;
   invitationUrl: string;
   expiresAt: string;
+  idempotencyKey?: string;
 };
 
 export type InvitationEmailResult =
@@ -89,8 +90,10 @@ export async function sendInvitationEmail(
         subject: `Convite para acessar ${input.churchName} no Eclésias`,
         htmlContent: renderInvitationHtml(input),
         tags: ["eclesias", "convite-de-acesso"],
+        ...(input.idempotencyKey && { headers: { idempotencyKey: input.idempotencyKey } }),
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) return { ok: false, reason: "DELIVERY_FAILED" };
