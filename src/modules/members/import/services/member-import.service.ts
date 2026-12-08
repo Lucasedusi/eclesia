@@ -302,6 +302,31 @@ export async function getInvalidCpfReview(context: AuthContext, batchId: string)
   return { candidates, omittedCount };
 }
 
+export async function countImportedWithoutInvalidCpf(context: AuthContext, batchId: string) {
+  const supabase = await createClient();
+  const { count, error } = await supabase.from("member_import_items")
+    .select("id", { count: "exact", head: true })
+    .eq("church_id", context.church.id).eq("batch_id", batchId)
+    .eq("classification", "IMPORTED").is("cpf", null)
+    .contains("issues", JSON.stringify([{ code: "CPF_INVALID", resolved: true, resolution: "IMPORTED_WITHOUT_CPF" }]));
+  if (error) throw new Error("Não foi possível contar os membros importados sem CPF.");
+  return count ?? 0;
+}
+
+export async function getMemberImportReviewUpdate(
+  context: AuthContext,
+  batchId: string,
+  params: MemberImportReviewParams,
+  refreshCpfs: boolean,
+) {
+  const [batch, items, invalidCpfReview] = await Promise.all([
+    getMemberImportBatch(context, batchId),
+    listMemberImportItems(context, batchId, { ...params, page: params.classification ? 1 : params.page }),
+    refreshCpfs ? getInvalidCpfReview(context, batchId) : undefined,
+  ]);
+  return { batch, items, ...(invalidCpfReview && { invalidCpfReview }) };
+}
+
 export async function getMemberImportWorkspace(
   context: AuthContext,
   batchId?: string,
@@ -311,8 +336,9 @@ export async function getMemberImportWorkspace(
     getImportOptions(context),
     batchId ? getMemberImportBatch(context, batchId) : Promise.resolve(null),
   ]);
-  if (!batch) {
-    return { ...options, batch: null, items: null, roleMappings: [], maritalMappings: [], invalidCpfReview: { candidates: [], omittedCount: 0 } };
+  if (!batch || ["COMPLETED", "ROLLED_BACK", "CANCELLED"].includes(batch.status)) {
+    const omittedCount = batch?.status === "COMPLETED" ? await countImportedWithoutInvalidCpf(context, batch.id) : 0;
+    return { ...options, batch, items: null, roleMappings: [], maritalMappings: [], invalidCpfReview: { candidates: [], omittedCount } };
   }
   const [items, mappings, invalidCpfReview] = await Promise.all([
     listMemberImportItems(context, batch.id, params),

@@ -11,11 +11,12 @@ import {
   memberImportFileFormat,
 } from "../constants/member-import";
 import {
+  countImportedWithoutInvalidCpf,
   getDuplicateMemberCandidates,
   getExistingCpfMembers,
   getExistingPhoneMembers,
   getImportOptions,
-  getInvalidCpfReview,
+  getMemberImportReviewUpdate,
   listMemberImportItems,
   getMemberImportHistory,
   getMemberImportBatch,
@@ -29,6 +30,7 @@ import type {
   MemberImportActionResult,
   MemberImportIssue,
   MemberImportReviewParams,
+  MemberImportReviewUpdate,
   MemberImportWorkspaceData,
 } from "../types/member-import.types";
 import {
@@ -336,7 +338,7 @@ export async function getMemberImportPageAction(input: unknown) {
 
 export async function resolveMemberImportMappingAction(
   input: unknown,
-): Promise<MemberImportActionResult<MemberImportWorkspaceData>> {
+): Promise<MemberImportActionResult<MemberImportReviewUpdate>> {
   const context = await requireAccessContext(PERMISSIONS.membersImport);
   const parsed = memberImportMappingSchema.safeParse(input);
   if (!parsed.success) return { success: false, message: "Selecione uma equivalência válida." };
@@ -348,17 +350,14 @@ export async function resolveMemberImportMappingAction(
     p_value: parsed.data.value,
   });
   if (error) return { success: false, message: friendlyError(error.message) };
-  revalidatePath("/membros/importar");
   const { batchId, page, pageSize, search, classification } = parsed.data;
-  // A correção pode retirar todas as linhas da página filtrada pela situação.
-  const review = { page: classification ? 1 : page, pageSize, search, classification };
-  const workspace = await getMemberImportWorkspace(context, batchId, review);
-  return { success: true, message: "Equivalência aplicada às linhas do lote.", data: workspace };
+  const data = await getMemberImportReviewUpdate(context, batchId, { page, pageSize, search, classification }, false);
+  return { success: true, message: "Equivalência aplicada às linhas do lote.", data };
 }
 
 export async function resolveMemberImportItemAction(
   input: unknown,
-): Promise<MemberImportActionResult<Pick<MemberImportWorkspaceData, "batch" | "items" | "invalidCpfReview">>> {
+): Promise<MemberImportActionResult<MemberImportReviewUpdate>> {
   const context = await requireAccessContext(PERMISSIONS.membersImport);
   const parsed = memberImportItemResolutionSchema.safeParse(input);
   if (!parsed.success) return { success: false, message: "A decisão informada é inválida." };
@@ -369,17 +368,13 @@ export async function resolveMemberImportItemAction(
     p_resolution: parsed.data.resolution,
   });
   if (error) return { success: false, message: friendlyError(error.message) };
-  revalidatePath("/membros/importar");
-  const { batchId, page, pageSize, search, classification } = parsed.data;
-  const [batch, items, invalidCpfReview] = await Promise.all([
-    getMemberImportBatch(context, batchId),
-    listMemberImportItems(context, batchId, { page: classification ? 1 : page, pageSize, search, classification }),
-    getInvalidCpfReview(context, batchId),
-  ]);
-  return { success: true, message: "Decisão registrada.", data: { batch, items, invalidCpfReview } };
+  const { batchId, resolution, page, pageSize, search, classification } = parsed.data;
+  const refreshCpfs = ["SKIP", "RESTORE", "IMPORT_WITHOUT_CPF"].includes(resolution);
+  const data = await getMemberImportReviewUpdate(context, batchId, { page, pageSize, search, classification }, refreshCpfs);
+  return { success: true, message: "Decisão registrada.", data };
 }
 
-export async function resolveInvalidCpfsAction(input: unknown): Promise<MemberImportActionResult<MemberImportWorkspaceData>> {
+export async function resolveInvalidCpfsAction(input: unknown): Promise<MemberImportActionResult<MemberImportReviewUpdate>> {
   const context = await requireAccessContext(PERMISSIONS.membersImport);
   const parsed = memberImportInvalidCpfsSchema.safeParse(input);
   if (!parsed.success) return { success: false, message: "Selecione as linhas com CPF inválido." };
@@ -391,18 +386,17 @@ export async function resolveInvalidCpfsAction(input: unknown): Promise<MemberIm
     p_batch_id: batchId, p_item_ids: itemIds,
   });
   if (error) return { success: false, message: friendlyError(error.message) };
-  revalidatePath("/membros/importar");
   return {
     success: true,
     message: changed === 0 ? "A revisão dos CPFs já está atualizada."
       : changed === 1 ? "1 linha seguirá sem CPF." : `${changed} linhas seguirão sem CPF.`,
-    data: await getMemberImportWorkspace(context, batchId, { ...review, page: 1 }),
+    data: await getMemberImportReviewUpdate(context, batchId, review, true),
   };
 }
 
 export async function confirmMemberImportAction(
   batchId: string,
-): Promise<MemberImportActionResult<MemberImportWorkspaceData>> {
+): Promise<MemberImportActionResult<Pick<MemberImportWorkspaceData, "batch" | "invalidCpfReview">>> {
   const context = await requireAccessContext(PERMISSIONS.membersImport);
   const parsed = memberImportReviewSchema.shape.batchId.safeParse(batchId);
   if (!parsed.success) return { success: false, message: "O lote informado é inválido." };
@@ -424,7 +418,11 @@ export async function confirmMemberImportAction(
   }
   revalidatePath("/membros");
   revalidatePath("/membros/importar");
-  return { success: true, message: "Importação concluída com sucesso.", data: await getMemberImportWorkspace(context, batchId) };
+  const [batch, omittedCount] = await Promise.all([
+    getMemberImportBatch(context, batchId),
+    countImportedWithoutInvalidCpf(context, batchId),
+  ]);
+  return { success: true, message: "Importação concluída com sucesso.", data: { batch, invalidCpfReview: { candidates: [], omittedCount } } };
 }
 
 export async function rollbackMemberImportAction(

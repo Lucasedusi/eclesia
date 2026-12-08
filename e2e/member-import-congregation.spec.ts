@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import ExcelJS from "exceljs";
 import { randomUUID } from "node:crypto";
 
@@ -19,12 +19,28 @@ test("confirma alertas e resolve CPFs inválidos de páginas diferentes", async 
     buffer: Buffer.from(await book.xlsx.writeBuffer()),
   });
   await page.getByRole("button", { name: "Analisar planilha" }).click();
-  await page.getByRole("button", { name: "Revisar membros" }).click();
+  const review = page.getByRole("button", { name: "Revisar membros" });
+  await expect(review).toBeVisible();
+  let actionRequests = 0;
+  const countAction = (request: Request) => {
+    if (request.headers()["next-action"]) actionRequests++;
+  };
+  page.on("request", countAction);
+  await review.click();
+  await expect(page.getByRole("row")).toHaveCount(21);
+  page.off("request", countAction);
+  expect(actionRequests).toBe(0);
   const confirm = page.getByRole("button", { name: "Revisar confirmação" });
   await expect(confirm).toBeDisabled();
+  const bulk = page.getByRole("button", { name: /Revisar CPFs inválidos/ });
+  await page.getByRole("button", { name: "Próxima" }).click();
+  await expect(page.getByText("21 linha(s) · página 2 de 2")).toBeVisible();
+  await page.getByRole("button", { name: "Pular esta linha" }).click();
+  await expect(bulk).toContainText("(1)");
+  await page.getByRole("button", { name: "Restaurar linha" }).click();
+  await expect(bulk).toContainText("(2)");
   await page.getByRole("button", { name: "Ver linhas com erro" }).click();
   await expect(page.getByRole("combobox", { name: "Filtrar por situação" })).toHaveValue("ERROR");
-  const bulk = page.getByRole("button", { name: /Revisar CPFs inválidos/ });
   await bulk.click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("checkbox", { name: "Linha 22", exact: true }).uncheck();
@@ -39,6 +55,9 @@ test("confirma alertas e resolve CPFs inválidos de páginas diferentes", async 
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Confirmar importação" }).click();
   await expect(page.getByRole("heading", { name: "Importação concluída" })).toBeVisible();
+  await expect(page.getByText("Importados após dispensar CPF inválido: 2.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Importados após dispensar CPF inválido: 2.")).toBeVisible();
   const batchId = new URL(page.url()).searchParams.get("batch");
   const response = await request.get(`/api/members/imports/${batchId}/report`);
   expect(response.ok()).toBe(true);
@@ -167,6 +186,7 @@ test("importa a planilha oficial e permite conferir o resultado no relatório", 
   await expect(missingGender).toHaveValue("FEMALE");
   await page.getByRole("button", { name: "Revisar confirmação" }).click();
   await expect(page.getByText("Inativos", { exact: true })).toBeVisible();
+  await expect(page.locator("article").filter({ has: page.getByText("Cargos", { exact: true }) }).locator("strong")).toHaveText("2");
   await expectSingleLineMetrics(page, 5);
   await page.setViewportSize({ width: 390, height: 844 });
   await expectSingleLineMetrics(page, 5);

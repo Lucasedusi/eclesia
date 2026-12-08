@@ -231,6 +231,12 @@ export type MemberImportWorkspaceData = {
   maritalMappings: MemberImportMaritalMapping[];
 };
 
+export type MemberImportReviewUpdate = {
+  batch: MemberImportBatch | null;
+  items: MemberImportItemsResult;
+  invalidCpfReview?: MemberImportWorkspaceData["invalidCpfReview"];
+};
+
 export type MemberImportActionResult<T = undefined> =
   | { success: true; message: string; data: T }
   | { success: false; message: string; code?: string; existingBatchId?: string };

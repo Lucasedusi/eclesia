@@ -251,6 +251,11 @@ export function MemberImportWorkspace({ initial }: Props) {
     });
   }
 
+  function cancelPendingSearch() {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    setSearchInput(filters.search);
+  }
+
   function applyWorkspace(data: MemberImportWorkspaceData, nextStep?: number) {
     setWorkspace(data);
     setCongregationId(data.batch?.congregationId ?? congregationId);
@@ -303,6 +308,7 @@ export function MemberImportWorkspace({ initial }: Props) {
   }
 
   async function openHistory() {
+    cancelPendingSearch();
     setTab("history");
     setHistory(null);
     try {
@@ -330,12 +336,25 @@ export function MemberImportWorkspace({ initial }: Props) {
 
   async function mapValue({ kind, raw }: PendingMapping, value: string) {
     if (!batch || !value || busy) return false;
+    cancelPendingSearch();
     setBusy("mapping");
     try {
       const response = await resolveMemberImportMappingAction({ kind, batchId: batch.id, rawValue: raw, value, ...filters });
       if (response.success) {
-        setWorkspace(response.data);
-        setFilters(previous => ({ ...previous, page: response.data.items?.page ?? previous.page }));
+        setWorkspace(previous => {
+          const updated = { ...previous, ...response.data };
+          if (kind === "ROLE") {
+            const roleName = previous.roles.find(role => role.id === value)?.name ?? null;
+            updated.roleMappings = previous.roleMappings.map(mapping => mapping.rawValue === raw
+              ? { ...mapping, roleId: value, roleName, status: "RECOGNIZED" } : mapping);
+          } else {
+            const label = MARITAL_STATUS_IMPORT_OPTIONS.find(option => option.value === value)?.label ?? null;
+            updated.maritalMappings = previous.maritalMappings.map(mapping => mapping.rawValue === raw
+              ? { ...mapping, value, label, status: "RECOGNIZED" } : mapping);
+          }
+          return updated;
+        });
+        setFilters(previous => ({ ...previous, page: response.data.items.page }));
       }
       showResult(response.success, response.message);
       return response.success;
@@ -378,6 +397,7 @@ export function MemberImportWorkspace({ initial }: Props) {
 
   async function resolveItem(item: MemberImportItem, resolution: Resolution) {
     if (!batch || busy) return;
+    cancelPendingSearch();
     const request = ++reviewRequest.current;
     setBusy(`item:${item.id}:${resolution}`);
     try {
@@ -385,7 +405,7 @@ export function MemberImportWorkspace({ initial }: Props) {
       if (request !== reviewRequest.current) return;
       if (response.success) {
         setWorkspace(previous => ({ ...previous, ...response.data }));
-        setFilters(previous => ({ ...previous, page: response.data.items?.page ?? previous.page }));
+        setFilters(previous => ({ ...previous, page: response.data.items.page }));
         if (!["SET_GENDER_MALE", "SET_GENDER_FEMALE", "CLEAR_GENDER"].includes(resolution)) showResult(true, response.message);
       } else showResult(false, response.message);
     } finally {
@@ -395,16 +415,15 @@ export function MemberImportWorkspace({ initial }: Props) {
 
   async function resolveInvalidCpfs(itemIds: string[]) {
     if (!batch || busy) return false;
-    if (searchTimer.current) clearTimeout(searchTimer.current);
+    cancelPendingSearch();
     const request = ++reviewRequest.current;
     setBusy("invalid-cpfs");
     try {
       const response = await resolveInvalidCpfsAction({ ...filters, batchId: batch.id, itemIds });
       if (request !== reviewRequest.current) return false;
       if (response.success) {
-        setWorkspace(response.data);
-        setFilters(previous => ({ ...previous, page: 1 }));
-        setSearchInput(filters.search);
+        setWorkspace(previous => ({ ...previous, ...response.data }));
+        setFilters(previous => ({ ...previous, page: response.data.items.page }));
       }
       showResult(response.success, response.message);
       return response.success;
@@ -422,7 +441,8 @@ export function MemberImportWorkspace({ initial }: Props) {
     try {
       const response = await confirmMemberImportAction(batch.id);
       if (response.success) {
-        applyWorkspace(response.data, 5);
+        setWorkspace(previous => ({ ...previous, ...response.data, items: null }));
+        setStep(5);
         showResult(true, response.message);
       } else showResult(false, response.message);
     } finally {
@@ -484,6 +504,8 @@ export function MemberImportWorkspace({ initial }: Props) {
   }
 
   function newImport() {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    reviewRequest.current++;
     setWorkspace({ ...workspace, batch: null, items: null, roleMappings: [], maritalMappings: [], invalidCpfReview: { candidates: [], omittedCount: 0 } });
     setSearchInput("");
     setFilters({ page: 1, pageSize: 20, search: "", classification: "" });
@@ -502,7 +524,7 @@ export function MemberImportWorkspace({ initial }: Props) {
         <S.Tab type="button" $active={tab === "new"} onClick={() => setTab("new")} role="tab" aria-selected={tab === "new"}>
           <FileSpreadsheet size={16} /> Nova importação
         </S.Tab>
-        <S.Tab type="button" $active={tab === "history"} onClick={openHistory} role="tab" aria-selected={tab === "history"}>
+        <S.Tab type="button" disabled={Boolean(busy)} $active={tab === "history"} onClick={openHistory} role="tab" aria-selected={tab === "history"}>
           <History size={16} /> Histórico
         </S.Tab>
       </S.Tabs>
@@ -578,7 +600,7 @@ export function MemberImportWorkspace({ initial }: Props) {
               workspace={workspace}
               busy={busy}
               onBack={newImport}
-              onReview={() => { setStep(3); void loadReview(filters); }}
+              onReview={() => setStep(3)}
               onCancel={cancelBatch}
             />
           )}
@@ -598,7 +620,7 @@ export function MemberImportWorkspace({ initial }: Props) {
                 void loadReview({ ...filters, page: 1, search: "", classification: "ERROR" });
               }}
               onResolve={resolveItem}
-              onBack={() => setStep(2)}
+              onBack={() => { cancelPendingSearch(); setStep(2); }}
               onContinue={() => setStep(4)}
             />
           )}
@@ -794,6 +816,7 @@ function ReviewStep({
   const [reviewCpfs, setReviewCpfs] = useState(false);
   const items = workspace.items!;
   const includePhone = importIncludedPhone(batch.settingsSnapshot);
+  const saving = Boolean(busy) && busy !== "review";
   return (
     <S.Card>
       <S.CardHeader>
@@ -801,11 +824,11 @@ function ReviewStep({
         <S.Status $status={batch.status}>{MEMBER_IMPORT_STATUS_LABELS[batch.status] ?? batch.status}</S.Status>
       </S.CardHeader>
       <S.Toolbar>
-        <S.Search><Search aria-hidden="true" /><input value={searchInput} onChange={onSearch} aria-label="Buscar por nome (mínimo 3 caracteres)" placeholder="Buscar por nome" /></S.Search>
-        <S.Select aria-label="Filtrar por situação" value={filters.classification} onChange={(event) => onLoad({ ...filters, page: 1, classification: event.target.value })}>
+        <S.Search><Search aria-hidden="true" /><input disabled={saving} value={searchInput} onChange={onSearch} aria-label="Buscar por nome (mínimo 3 caracteres)" placeholder="Buscar por nome" /></S.Search>
+        <S.Select aria-label="Filtrar por situação" disabled={saving} value={filters.classification} onChange={(event) => onLoad({ ...filters, page: 1, classification: event.target.value })}>
           {CLASSIFICATION_FILTERS.map((value) => <option key={value || "all"} value={value}>{value ? MEMBER_IMPORT_CLASSIFICATION_LABELS[value] : "Todas as situações"}</option>)}
         </S.Select>
-        <S.Select aria-label="Linhas por página" value={filters.pageSize} onChange={(event) => onLoad({ ...filters, page: 1, pageSize: Number(event.target.value) as 20 | 50 | 100 })}>
+        <S.Select aria-label="Linhas por página" disabled={saving} value={filters.pageSize} onChange={(event) => onLoad({ ...filters, page: 1, pageSize: Number(event.target.value) as 20 | 50 | 100 })}>
           {MEMBER_IMPORT_PAGE_SIZES.map((size) => <option key={size} value={size}>{size} por página</option>)}
         </S.Select>
       </S.Toolbar>
@@ -879,12 +902,12 @@ function ReviewStep({
       <S.Pagination>
         <span>{items.total} linha(s) · página {items.page} de {items.pageCount}</span>
         <div>
-          <Button size="sm" variant="secondary" disabled={items.page <= 1 || busy === "review"} onClick={() => onLoad({ ...filters, page: items.page - 1 })}>Anterior</Button>
-          <Button size="sm" variant="secondary" disabled={items.page >= items.pageCount || busy === "review"} onClick={() => onLoad({ ...filters, page: items.page + 1 })}>Próxima</Button>
+          <Button size="sm" variant="secondary" disabled={items.page <= 1 || Boolean(busy)} onClick={() => onLoad({ ...filters, page: items.page - 1 })}>Anterior</Button>
+          <Button size="sm" variant="secondary" disabled={items.page >= items.pageCount || Boolean(busy)} onClick={() => onLoad({ ...filters, page: items.page + 1 })}>Próxima</Button>
         </div>
       </S.Pagination>
       <S.Footer>
-        <div><Button variant="ghost" onClick={onBack}><ArrowLeft size={16} /> Validação</Button></div>
+        <div><Button variant="ghost" disabled={Boolean(busy)} onClick={onBack}><ArrowLeft size={16} /> Validação</Button></div>
         <div>
           {batch.status === "READY" && batch.warningRows > 0 && <span>
             {batch.warningRows === 1 ? "1 linha com alerta." : `${batch.warningRows} linhas com alertas.`} Você já pode confirmar.
