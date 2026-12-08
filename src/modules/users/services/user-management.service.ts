@@ -1,169 +1,86 @@
 import "server-only";
-
+import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
-import { measureServerOperation } from "@/lib/performance/server-performance";
-import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
-import { ACCESS_ROLES, ACCESS_SCOPES, type AccessRole, type AccessScope, type AccessStatus } from "@/modules/auth/types/auth.types";
+import { ACCESS_ROLES, ACCESS_SCOPES, type AccessRole, type AuthContext } from "@/modules/auth/types/auth.types";
+import { DIRECTORY_PAGE_SIZE, type AccessDetails, type InvitationPage } from "../types/user-management.types";
+import { getUserFinanceAssignment } from "./user-finance.service";
 
-import { getUserFinanceOperations } from "./user-finance.service";
-import type { UserFinanceOperations } from "../types/user-finance.types";
-
-type NamedRelation = { name: string } | { name: string }[] | null;
-type ProfileRelation = {
-  full_name: string | null;
-  display_name: string | null;
-  email: string | null;
-  avatar_url: string | null;
-} | {
-  full_name: string | null;
-  display_name: string | null;
-  email: string | null;
-  avatar_url: string | null;
-}[];
-type OverrideRelation = {
-  effect: "ALLOW" | "DENY";
-  deleted_at: string | null;
-  permissions: { key: string } | { key: string }[] | null;
-}[];
-
-type AccessRow = {
-  id: string; profile_id: string; role: AccessRole; access_scope: AccessScope; status: AccessStatus;
-  congregation_id: string | null;
-  invited_at: string | null; accepted_at: string | null; last_access_at: string | null; notes: string | null;
-  profiles: ProfileRelation; congregations: NamedRelation;
-  overrides: OverrideRelation;
-};
-
-type InvitationRow = {
-  accountant_invitation_units: { congregation_id: string }[];
-  id: string; invited_name: string; email: string; role: AccessRole; access_scope: AccessScope;
-  status: "PENDING" | "ACCEPTED" | "EXPIRED" | "CANCELLED"; invited_at: string; expires_at: string;
-  congregation_id: string | null;
-  congregations: NamedRelation;
-};
-
-function first<T>(value: T | T[] | null): T | null {
-  return Array.isArray(value) ? value[0] ?? null : value;
+type Client = SupabaseClient<Database>;
+async function allOptions<T>(read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+  const items: T[] = [];
+  const size = 200;
+  for (let offset = 0; ; offset += size) {
+    const { data, error } = await read(offset, offset + size - 1);
+    if (error || !data) throw new Error("USER_OPTIONS_UNAVAILABLE");
+    items.push(...data);
+    if (data.length < size) return items;
+  }
 }
 
-export type UserAccessItem = {
-  accessIds: string[];
-  accountantUnits: string[];
-  id: string; profileId: string; name: string; email: string; avatarUrl: string | null;
-  role: AccessRole; scope: AccessScope; status: AccessStatus; targetName: string;
-  congregationId: string | null;
-  invitedAt: string | null; acceptedAt: string | null; lastAccessAt: string | null; notes: string | null;
-  overrides: Record<string, "ALLOW" | "DENY">;
-};
+export const getUserCongregations = cache(async (churchId: string) => {
+  const client: Client = await createClient();
+  return allOptions((from, to) => client.from("congregations").select("id,name")
+    .eq("church_id", churchId).eq("status", "ACTIVE").is("deleted_at", null).order("name").order("id").range(from, to));
+});
 
-export type InvitationItem = {
-  id: string; name: string; email: string; role: AccessRole; scope: AccessScope;
-  status: "PENDING" | "ACCEPTED" | "EXPIRED" | "CANCELLED"; targetName: string;
-  invitedAt: string; expiresAt: string;
-};
+export const getPendingInvitations = cache(async (churchId: string, page: number): Promise<InvitationPage> => {
+  const client: Client = await createClient();
+  const offset = (page - 1) * DIRECTORY_PAGE_SIZE;
+  const { data, error, count } = await client.from("church_invitations").select(
+    "id,invited_name,email,role,access_scope,congregations!church_invitations_congregation_id_fkey(name),accountant_invitation_units(congregations(name,status,deleted_at))",
+    { count: "exact" },
+  ).eq("church_id", churchId).eq("status", "PENDING").is("deleted_at", null)
+    .in("role", ACCESS_ROLES).in("access_scope", ACCESS_SCOPES).gt("expires_at", new Date().toISOString())
+    .order("invited_at", { ascending: false }).order("id").range(offset, offset + DIRECTORY_PAGE_SIZE - 1);
+  if (error?.code === "PGRST103" && page > 1) return getPendingInvitations(churchId, 1);
+  if (error || count === null || !data) throw new Error("INVITATIONS_UNAVAILABLE");
+  return { total: count, page, items: data.map(row => ({
+    id: row.id, name: row.invited_name, email: row.email, role: row.role as AccessRole,
+    targetName: row.role === "ACCOUNTANT" && row.accountant_invitation_units.length
+      ? row.accountant_invitation_units.map(({ congregations: unit }) => unit && !unit.deleted_at && unit.status === "ACTIVE" ? unit.name : "Congregação indisponível").join(", ")
+      : row.access_scope === "CHURCH" ? "Toda a igreja" : row.congregations?.name ?? "Escopo indisponível",
+  })) };
+});
 
-export type ScopeOption = { id: string; name: string };
-export type PermissionOption = { key: string; name: string; module: string; sensitive: boolean };
+export async function getAccessDetails(context: AuthContext, id: string): Promise<AccessDetails> {
+  const canUpdateAccess = context.permissions.includes(PERMISSIONS.usersUpdateAccess);
+  const canManage = context.permissions.includes(PERMISSIONS.usersManagePermissions);
+  const canFinance = context.permissions.includes(PERMISSIONS.financeSettings);
+  if (!canUpdateAccess && !canManage && !canFinance) throw new Error("ACCESS_DETAILS_UNAVAILABLE");
 
-export type UserManagementData = {
-  canInvite: boolean;
-  canUpdateAccess: boolean;
-  canManagePermissions: boolean;
-  financeOperations: UserFinanceOperations | null;
-  accesses: UserAccessItem[];
-  invitations: InvitationItem[];
-  congregations: ScopeOption[];
-  permissions: PermissionOption[];
-};
+  const client: Client = await createClient();
+  const { data: row, error } = await client.from("user_church_access").select("id,profile_id,role,access_scope,status,congregation_id,notes")
+    .eq("church_id", context.church.id).eq("id", id).in("role", ACCESS_ROLES).in("access_scope", ACCESS_SCOPES)
+    .is("deleted_at", null).maybeSingle();
+  if (error || !row) throw new Error("ACCESS_DETAILS_UNAVAILABLE");
+  const canManagePermissions = canManage && row.role !== "ACCOUNTANT";
+  const loadFinance = canFinance && row.role !== "ADMIN" && row.role !== "ACCOUNTANT" && row.access_scope === "CHURCH" && row.status === "ACTIVE";
+  if (!canUpdateAccess && !canManagePermissions && !loadFinance) throw new Error("ACCESS_DETAILS_UNAVAILABLE");
 
-export async function getUserManagementData(): Promise<UserManagementData> {
-  const context = await requireAccessContext(PERMISSIONS.usersView);
-  const supabase = await createClient();
-
-  const [accessResult, invitationsResult, congregationsResult, permissionsResult, financeOperations] = await measureServerOperation(
-    "users.workspace",
-    () => Promise.all([
-      supabase.from("user_church_access").select(
-      "id, profile_id, role, access_scope, status, congregation_id, invited_at, accepted_at, last_access_at, notes, profiles!user_church_access_profile_id_fkey(full_name, display_name, email, avatar_url), congregations(name), overrides:user_permission_overrides!user_permission_overrides_access_id_fkey(effect, deleted_at, permissions!user_permission_overrides_permission_id_fkey(key))",
-    ).eq("church_id", context.church.id).in("role", ACCESS_ROLES).in("access_scope", ACCESS_SCOPES).is("deleted_at", null).order("created_at", { ascending: true }),
-    supabase.from("church_invitations").select(
-      "id, invited_name, email, role, access_scope, status, invited_at, expires_at, congregation_id, congregations!church_invitations_congregation_id_fkey(name), accountant_invitation_units(congregation_id)",
-    ).eq("church_id", context.church.id).in("role", ACCESS_ROLES).in("access_scope", ACCESS_SCOPES).eq("status", "PENDING").is("deleted_at", null).order("invited_at", { ascending: false }),
-    supabase.from("congregations").select("id, name").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("name"),
-      supabase.from("permissions").select("key, name, module, is_sensitive").eq("status", "ACTIVE").is("deleted_at", null).order("module").order("name"),
-      getUserFinanceOperations(context),
-    ]),
-    { route: "/usuarios", supabaseCalls: context.permissions.includes(PERMISSIONS.financeSettings) ? 6 : 4 },
-  );
-
-  const queryErrors = [
-    { query: "accesses", error: accessResult.error },
-    { query: "invitations", error: invitationsResult.error },
-    { query: "congregations", error: congregationsResult.error },
-    { query: "permissions", error: permissionsResult.error },
-  ].filter((entry) => Boolean(entry.error));
-
-  if (queryErrors.length > 0) {
-    console.error(
-      "[user-management] Failed to load data",
-      queryErrors.map(({ query, error }) => ({
-        query,
-        code: error?.code,
-        message: error?.message,
-      })),
-    );
-    throw new Error("USER_MANAGEMENT_DATA_LOAD_FAILED");
-  }
-
-  const rows = (accessResult.data ?? []) as unknown as AccessRow[];
-
-  const accountantGroups = new Map<string, AccessRow[]>();
-  const displayed = rows.filter(row => {
-    if (row.role !== "ACCOUNTANT") return true;
-    const key = row.profile_id + "/" + row.status;
-    const group = accountantGroups.get(key);
-    if (group) { group.push(row); return false; }
-    accountantGroups.set(key, [row]);
-    return true;
-  });
-  const names = new Map((congregationsResult.data ?? []).map(c => [c.id, c.name]));
+  const [group, congregations, permissions, overrides, financial] = await Promise.all([
+    canUpdateAccess && row.role === "ACCOUNTANT" ? allOptions((from, to) => client.from("user_church_access").select("id,congregation_id")
+      .eq("church_id", context.church.id).eq("profile_id", row.profile_id).eq("role", "ACCOUNTANT").eq("status", row.status)
+      .is("deleted_at", null).order("id").range(from, to)) : [row],
+    canUpdateAccess ? getUserCongregations(context.church.id) : [],
+    canManagePermissions ? allOptions((from, to) => client.from("permissions").select("key,name,module")
+      .eq("status", "ACTIVE").is("deleted_at", null).order("module").order("name").order("key").range(from, to)) : [],
+    canManagePermissions ? allOptions((from, to) => client.from("user_permission_overrides")
+      .select("effect,permissions!user_permission_overrides_permission_id_fkey(key),owner:user_church_access!user_permission_overrides_access_id_fkey!inner()")
+      .eq("owner.church_id", context.church.id).is("owner.deleted_at", null)
+      .eq("access_id", id).is("deleted_at", null).order("id").range(from, to)) : [],
+    loadFinance ? getUserFinanceAssignment(context, id).then(finance => ({ finance, financeUnavailable: false }),
+      () => ({ finance: null, financeUnavailable: true })) : { finance: null, financeUnavailable: false },
+  ]);
   return {
-    canInvite: context.permissions.includes(PERMISSIONS.usersInvite),
-    canUpdateAccess: context.permissions.includes(PERMISSIONS.usersUpdateAccess),
-    canManagePermissions: context.permissions.includes(PERMISSIONS.usersManagePermissions),
-    financeOperations: financeOperations ? { ...financeOperations, assignments: financeOperations.assignments.filter(item => rows.some(row => row.id === item.accessId)) } : null,
-    accesses: displayed.map((row) => {
-      const group = row.role === "ACCOUNTANT" ? accountantGroups.get(row.profile_id + "/" + row.status)! : [row];
-      const accountantUnits = group.flatMap(a => a.congregation_id ? [a.congregation_id] : []);
-      const profile = first(row.profiles);
-      const target = first(row.congregations);
-      const overrides = (row.overrides ?? []).filter((override) => !override.deleted_at).reduce<Record<string, "ALLOW" | "DENY">>((current, override) => {
-        const permission = first(override.permissions);
-        if (permission) current[permission.key] = override.effect;
-        return current;
-      }, {});
-      return {
-        accessIds: group.map(a => a.id), accountantUnits,
-        id: row.id, profileId: row.profile_id,
-        name: profile?.full_name ?? profile?.display_name ?? "Usuário",
-        email: profile?.email ?? "", avatarUrl: profile?.avatar_url ?? null,
-        role: row.role, scope: row.access_scope, status: row.status,
-        targetName: row.role === "ACCOUNTANT" ? group.map(a => first(a.congregations)?.name ?? "Congregação indisponível").join(", ") : row.access_scope === "CHURCH" ? "Toda a igreja" : target?.name ?? "Escopo indisponível",
-        congregationId: row.congregation_id,
-        invitedAt: row.invited_at, acceptedAt: row.accepted_at, lastAccessAt: row.last_access_at,
-        notes: row.notes, overrides,
-      };
-    }),
-    invitations: ((invitationsResult.data ?? []) as unknown as InvitationRow[]).map((row) => {
-      const target = first(row.congregations);
-      return {
-        id: row.id, name: row.invited_name, email: row.email, role: row.role, scope: row.access_scope,
-        status: row.status, targetName: row.role === "ACCOUNTANT" && row.accountant_invitation_units?.length ? row.accountant_invitation_units.map(u => names.get(u.congregation_id) ?? "Congregação indisponível").join(", ") : row.access_scope === "CHURCH" ? "Toda a igreja" : target?.name ?? "Escopo indisponível",
-        invitedAt: row.invited_at, expiresAt: row.expires_at,
-      };
-    }),
-    congregations: (congregationsResult.data ?? []) as ScopeOption[],
-    permissions: (permissionsResult.data ?? []).map((row) => ({ key: row.key, name: row.name, module: row.module, sensitive: row.is_sensitive })),
+    id, role: row.role as AccessDetails["role"], scope: row.access_scope as AccessDetails["scope"], status: row.status as AccessDetails["status"],
+    congregationId: row.congregation_id, notes: canUpdateAccess ? row.notes : null,
+    accessIds: canUpdateAccess ? group.map(access => access.id) : [],
+    accountantUnits: canUpdateAccess && row.role === "ACCOUNTANT" ? group.flatMap(access => access.congregation_id ? [access.congregation_id] : []) : [],
+    congregations, canUpdateAccess, canManagePermissions, permissions,
+    overrides: Object.fromEntries(overrides.flatMap(item => item.permissions && (item.effect === "ALLOW" || item.effect === "DENY") ? [[item.permissions.key, item.effect]] : [])),
+    ...financial,
   };
 }

@@ -183,7 +183,11 @@ export async function updateAccessAction(
     return { status: "error", message: "Selecione o alvo do escopo." };
   const context = await requireAccessContext(PERMISSIONS.usersUpdateAccess);
   const supabase = await createClient();
-  const grouped = parsed.data.role === "ACCOUNTANT" || formData.get("previousRole") === "ACCOUNTANT";
+  const { data: target } = await supabase.from("user_church_access").select("role,profile_id,access_scope,status,congregation_id")
+    .eq("church_id", context.church.id).eq("id", parsed.data.accessId).is("deleted_at", null).maybeSingle();
+  if (!target || (formData.has("previousRole") && formData.get("previousRole") !== target.role))
+    return { status: "error", message: "Atualize a página e confira o acesso." };
+  const grouped = parsed.data.role === "ACCOUNTANT" || target.role === "ACCOUNTANT";
   const expected = z.array(z.uuid()).nonempty().safeParse(formData.getAll("expectedAccessIds"));
   if (grouped && !expected.success) return { status: "error", message: "Atualize a página e confira o acesso." };
   const { error } = grouped && expected.success ? await supabase.rpc("update_accountant_scope", {
@@ -205,8 +209,11 @@ export async function updateAccessAction(
         ? "A igreja precisa manter ao menos um Administrador ativo."
         : "Não foi possível alterar este acesso.",
     };
-  revalidatePath("/usuarios");
-  return { status: "success", message: "Acesso atualizado com sucesso." };
+  const recount = target.status !== parsed.data.status || (target.role === "ACCOUNTANT") !== (parsed.data.role === "ACCOUNTANT");
+  const summaryChanged = grouped || target.role !== parsed.data.role || target.status !== parsed.data.status ||
+    target.access_scope !== parsed.data.scope || target.congregation_id !== (parsed.data.targetId || null);
+  if (summaryChanged && target.profile_id === context.profile.id) revalidatePath("/usuarios");
+  return { status: "success", message: "Acesso atualizado com sucesso.", meta: { impact: recount ? "totals" : summaryChanged ? "list" : "details" } };
 }
 
 export async function setPermissionOverrideAction(
@@ -225,8 +232,11 @@ export async function setPermissionOverrideAction(
       effect: formData.get("effect"),
     });
   if (!parsed.success) return validationError(parsed.error);
-  await requireAccessContext(PERMISSIONS.usersManagePermissions);
+  const context = await requireAccessContext(PERMISSIONS.usersManagePermissions);
   const supabase = await createClient();
+  const { data: target } = await supabase.from("user_church_access").select("profile_id")
+    .eq("church_id", context.church.id).eq("id", parsed.data.accessId).is("deleted_at", null).maybeSingle();
+  if (!target) return { status: "error", message: "Acesso indisponível." };
   const { error } = await supabase.rpc("set_access_permission_override", {
     p_access_id: parsed.data.accessId,
     p_permission_key: parsed.data.permission,
@@ -237,7 +247,7 @@ export async function setPermissionOverrideAction(
       status: "error",
       message: "Não foi possível alterar a permissão.",
     };
-  revalidatePath("/usuarios");
+  if (target.profile_id === context.profile.id) revalidatePath("/usuarios");
   return { status: "success", message: "Permissão atualizada." };
 }
 

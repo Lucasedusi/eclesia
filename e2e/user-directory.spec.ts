@@ -1,0 +1,90 @@
+import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+
+test("pagina os acessos, pesquisa além do limite da API e abre a observação apenas no editor", async ({ page }) => {
+  test.skip(!process.env.E2E_STORAGE_STATE || !process.env.E2E_FINANCE_FIXTURE, "Requer a igreja e a sessão do ambiente local.");
+  test.setTimeout(120_000);
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  expect(new URL(url).hostname).toBe("127.0.0.1");
+  expect(new URL(process.env.E2E_BASE_URL!).hostname).toBe("127.0.0.1");
+  const fixture = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
+  const admin = createClient(url, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
+  const suffix = randomUUID();
+  const note = "Observação de teste " + suffix;
+  const users: string[] = [];
+  const invitationIds: string[] = [];
+  const total = page.getByText("acessos cadastrados", { exact: true }).filter({ visible: true }).locator("..").locator("strong");
+  const active = page.getByText("acessos ativos", { exact: true }).filter({ visible: true }).locator("..").locator("strong");
+  const invites = page.getByText("convites pendentes", { exact: true }).filter({ visible: true }).first().locator("..").locator("strong");
+  await page.goto("/usuarios");
+  await expect(total).toHaveText(/^\d+$/);
+  await expect(active).toHaveText(/^\d+$/);
+  const before = Number(await total.textContent());
+  const activeBefore = Number(await active.textContent());
+  await expect(invites).toHaveText(/^\d+$/);
+  const pendingBefore = Number(await invites.textContent());
+
+  try {
+    for (const name of ["AA", "ZZ"]) {
+      const email = name.toLowerCase() + "-" + suffix + "@example.invalid";
+      const result = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name + suffix } });
+      if (result.error) throw new Error("Não foi possível criar o usuário fictício.");
+      users.push(result.data.user.id);
+    }
+    const rows = Array.from({ length: 1001 }, () => ({
+      profile_id: users[0], church_id: fixture.churchId, role: "VIEWER", access_scope: "CHURCH", status: "INACTIVE", notes: note,
+    }));
+    const seeded = await admin.from("user_church_access").insert([
+      ...rows, ...[fixture.unitId, fixture.headquartersId].map(congregation_id => ({
+        profile_id: users[1], church_id: fixture.churchId, role: "ACCOUNTANT", access_scope: "CONGREGATION", congregation_id, status: "ACTIVE", notes: note,
+      })),
+    ]);
+    expect(seeded.error?.code).toBeUndefined();
+    const invitations = Array.from({ length: 23 }, (_, i) => {
+      const id = randomUUID();
+      invitationIds.push(id);
+      const email = id + "@example.invalid";
+      return { id, church_id: fixture.churchId, invited_by: fixture.sessions.admin, invited_name: "Convite de teste " + i, email,
+        email_normalized: email, token_hash: randomUUID(), role: "VIEWER", access_scope: "CHURCH", status: "PENDING",
+        expires_at: new Date(Date.now() + (i === 22 ? -1 : 1) * 86400000).toISOString() };
+    });
+    expect((await admin.from("church_invitations").insert(invitations)).error?.code).toBeUndefined();
+
+    const document = await page.goto("/usuarios");
+    expect(await document!.text()).not.toContain(note);
+    await expect(total).toHaveText(String(before + 1002));
+    await expect(active).toHaveText(String(activeBefore + 1));
+    await expect(invites).toHaveText(String(pendingBefore + 22));
+    const edit = page.getByRole("button", { name: "Editar acesso" });
+    await expect(edit).toHaveCount(20);
+    const nav = page.getByRole("navigation", { name: "Páginas de usuários" });
+    await nav.getByRole("button", { name: "Próxima" }).click();
+    await expect(nav).toContainText("Página 2");
+    await expect(edit).toHaveCount(20);
+    const inviteNav = page.getByRole("navigation", { name: "Páginas de convites" });
+    await inviteNav.getByRole("button", { name: "Próxima" }).click();
+    await expect(inviteNav).toContainText("Página 2");
+    await expect(page.getByRole("button", { name: "Reenviar" })).toHaveCount(2);
+    await expect(page.getByText("Convite de teste 22", { exact: true })).toHaveCount(0);
+
+    const search = page.getByRole("searchbox", { name: "Buscar nome ou e-mail" });
+    await search.fill("zz-" + suffix);
+    await expect(edit).toHaveCount(1);
+    await expect(nav).toHaveCount(0);
+    await expect(total).toHaveText(String(before + 1002));
+    await edit.click();
+    await expect(page.getByLabel("Observação administrativa").filter({ visible: true }).first()).toHaveValue(note);
+    const units = page.getByRole("group", { name: "Congregações autorizadas" });
+    await expect(units.locator("input:checked")).toHaveCount(2);
+    await search.fill('["%,_*');
+    await expect(page.getByText("Nenhum usuário encontrado com estes filtros.")).toBeVisible();
+  } finally {
+    if (invitationIds.length) await admin.from("church_invitations").delete().eq("church_id", fixture.churchId).in("id", invitationIds).throwOnError();
+    for (const id of users) {
+      const cleanup = await admin.auth.admin.deleteUser(id);
+      if (cleanup.error) throw new Error("Não foi possível remover o usuário fictício.");
+    }
+  }
+});

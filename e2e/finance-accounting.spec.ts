@@ -230,7 +230,7 @@ test("contador consulta o painel e gera PDF apenas para a congregação autoriza
   );
   const { data: access, error } = await admin
     .from("user_church_access")
-    .select("id,role,access_scope,region_id")
+    .select("id,role,access_scope,congregation_id")
     .eq("church_id", f.churchId)
     .eq("profile_id", f.sessions.observer)
     .is("deleted_at", null)
@@ -366,7 +366,7 @@ test("contador consulta o painel e gera PDF apenas para a congregação autoriza
           p_role: access!.role,
           p_scope: access!.access_scope,
           p_status: "ACTIVE",
-          p_target: access!.region_id,
+          p_target: access!.congregation_id,
           p_notes: "",
         })
       : { error: null };

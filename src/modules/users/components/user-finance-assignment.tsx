@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Save } from "lucide-react";
 import { assignFinanceOperatorAction } from "@/modules/finance/actions/finance-operator.actions";
 import type { UserFinanceAssignment } from "../types/user-finance.types";
@@ -11,7 +10,7 @@ export function UserFinanceAssignmentEditor({ assignment, authorizationUnitId, a
   authorizationUnitId: string;
   accessChanged: boolean;
 }) {
-  const router = useRouter();
+  const [savedUnit, setSavedUnit] = useState(assignment.unitId);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   return <S.PermissionBox>
@@ -31,16 +30,16 @@ export function UserFinanceAssignmentEditor({ assignment, authorizationUnitId, a
           operatingUnit: form.get("operatingUnit") || null,
         });
         setResult({ ok: response.ok, message: response.ok ? "Congregação de operação atualizada." : response.message });
-        if (response.ok) router.refresh();
+        if (response.ok) setSavedUnit(String(form.get("operatingUnit") || "") || null);
       } catch {
         setResult({ ok: false, message: "Não foi possível atualizar a congregação de operação. Tente novamente." });
       } finally { setBusy(false); }
     }}>
       <S.OperationalControls>
         <S.Field><span>Congregação de operação</span>
-          <S.Select name="operatingUnit" key={assignment.unitId ?? "none"} defaultValue={assignment.unitId ?? ""} disabled={busy || accessChanged}>
+          <S.Select name="operatingUnit" key={savedUnit ?? "none"} defaultValue={savedUnit ?? ""} disabled={busy || accessChanged}>
             <option value="">Sem congregação de operação</option>
-            {assignment.unitId && !assignment.units.some(unit => unit.id === assignment.unitId) && <option value={assignment.unitId} disabled>Congregação indisponível — selecione outra</option>}
+            {savedUnit && !assignment.units.some(unit => unit.id === savedUnit) && <option value={savedUnit} disabled>Congregação indisponível — selecione outra</option>}
             {assignment.units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
           </S.Select>
         </S.Field>

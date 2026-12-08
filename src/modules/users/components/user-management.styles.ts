@@ -64,3 +64,11 @@ export const AccountantUnits = styled.fieldset`
   label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
   input { flex: none; width: 16px; height: 16px; }
 `;
+
+export const Pager = styled.nav`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+`;
