@@ -15,8 +15,7 @@ export type AccessDetails = {
   accessIds: string[]; accountantUnits: string[]; congregations: ScopeOption[];
   overrides: Record<string, "ALLOW" | "DENY">; permissions: PermissionOption[];
   canUpdateAccess: boolean; canManagePermissions: boolean;
-  finance: { authorizationUnitId: string; assignment: UserFinanceAssignment } | null;
-  financeUnavailable: boolean;
+  finance: Promise<{ authorizationUnitId: string; assignment: UserFinanceAssignment } | null | "unavailable"> | null;
 };
 export type InvitationItem = { id: string; name: string; email: string; role: AccessRole; targetName: string };
 export type InvitationPage = { items: InvitationItem[]; total: number; page: number };

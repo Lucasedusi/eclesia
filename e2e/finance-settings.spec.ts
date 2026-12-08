@@ -39,8 +39,11 @@ test("admin assigns an operational congregation within church scope", async ({
   await page.goto("/usuarios");
   const access = page.locator("article").filter({ hasText: "Tesoureiro" }).filter({ hasText: "Toda a igreja" }).filter({ has: page.getByRole("button", { name: "Editar acesso" }) });
   await access.getByRole("button", { name: "Editar acesso" }).click();
+  const notes = access.getByLabel("Observação administrativa");
+  await notes.fill("Rascunho local");
   const unit = access.getByRole("combobox", { name: "Congregação de operação", exact: true });
   await expect(unit).toBeVisible();
+  await expect(notes).toHaveValue("Rascunho local");
   await expect(unit.locator("option")).toHaveCount(3);
   const originalOperation = await unit.inputValue();
   try {

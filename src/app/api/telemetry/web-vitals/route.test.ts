@@ -53,6 +53,8 @@ it("oculta o segredo do convite mesmo quando um cliente envia o caminho completo
 it.each([
   ["organization.regions.ready", "[organization-performance]"],
   ["organization.congregation.edit.ready", "[organization-performance]"],
+  ["users.editor.ready", "[users-performance]"],
+  ["users.editor.finance.ready", "[users-performance]"],
   ["login.form.ready", "[login-performance]"],
   ["login.dashboard.ready", "[login-performance]"],
 ])("registra apenas o tempo da interação %s em staging", async (name, label) => {

@@ -41,6 +41,20 @@ it("keeps permissions editable when finance fails and omits access-administratio
     status: "ACTIVE", congregation_id: null, notes: "Restricted" });
   mocks.finance.mockRejectedValue(new Error("UNAVAILABLE"));
   const details = await getAccessDetails(auth("users.manage_permissions", "finance.settings.manage"), "access");
-  expect(details).toMatchObject({ notes: null, accessIds: [], canUpdateAccess: false, canManagePermissions: true, financeUnavailable: true });
+  expect(details).toMatchObject({ notes: null, accessIds: [], canUpdateAccess: false, canManagePermissions: true });
+  expect(await details.finance).toBe("unavailable");
   expect(from).not.toHaveBeenCalledWith("congregations");
+});
+
+it("returns the editable fields while the eligible financial lookup is still pending", async () => {
+  database({ id: "access", profile_id: "profile", role: "TREASURER", access_scope: "CHURCH",
+    status: "ACTIVE", congregation_id: null, notes: "Local note" });
+  let finish!: (value: null) => void;
+  mocks.finance.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const loading = getAccessDetails(auth("users.update_access", "finance.settings.manage"), "access");
+  try {
+    const details = await Promise.race([loading, new Promise<null>(resolve => setTimeout(() => resolve(null), 75))]);
+    expect(details?.notes).toBe("Local note");
+    expect(details?.finance).toBeInstanceOf(Promise);
+  } finally { finish(null); }
 });

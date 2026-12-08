@@ -3,13 +3,16 @@ import { useState } from "react";
 import { Save } from "lucide-react";
 import { assignFinanceOperatorAction } from "@/modules/finance/actions/finance-operator.actions";
 import type { UserFinanceAssignment } from "../types/user-finance.types";
+import { useUserEditorTiming } from "../utils/user-editor-timings";
 import * as S from "./user-management.styles";
 
-export function UserFinanceAssignmentEditor({ assignment, authorizationUnitId, accessChanged }: {
+export function UserFinanceAssignmentEditor({ assignment, authorizationUnitId, startedAt, accessChanged }: {
   assignment: UserFinanceAssignment;
   authorizationUnitId: string;
   accessChanged: boolean;
+  startedAt: number;
 }) {
+  useUserEditorTiming("users.editor.finance.ready", startedAt);
   const [savedUnit, setSavedUnit] = useState(assignment.unitId);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);

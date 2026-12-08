@@ -18,13 +18,15 @@ export async function POST(request: Request) {
   }
 
   const loginTiming = value?.name === "login.form.ready" || value?.name === "login.dashboard.ready";
-  if (loginTiming || value?.name === "organization.regions.ready" || value?.name === "organization.congregation.edit.ready") {
+  const userTiming = value?.name === "users.editor.ready" || value?.name === "users.editor.finance.ready";
+  if (loginTiming || userTiming || value?.name === "organization.regions.ready" || value?.name === "organization.congregation.edit.ready") {
     if (process.env.VERCEL_TARGET_ENV !== "staging") return new NextResponse(null, { status: 204 });
     const durationMs = value.durationMs;
     if (typeof durationMs !== "number" || !Number.isInteger(durationMs) || durationMs < 0 || durationMs > 120_000) {
       return NextResponse.json({ error: "Métrica inválida." }, { status: 400 });
     }
-    console.info(loginTiming ? "[login-performance]" : "[organization-performance]", { operation: value.name, durationMs });
+    const label = userTiming ? "[users-performance]" : loginTiming ? "[login-performance]" : "[organization-performance]";
+    console.info(label, { operation: value.name, durationMs });
     return new NextResponse(null, { status: 204 });
   }
 

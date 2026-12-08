@@ -60,7 +60,9 @@ export async function getAccessDetails(context: AuthContext, id: string): Promis
   const loadFinance = canFinance && row.role !== "ADMIN" && row.role !== "ACCOUNTANT" && row.access_scope === "CHURCH" && row.status === "ACTIVE";
   if (!canUpdateAccess && !canManagePermissions && !loadFinance) throw new Error("ACCESS_DETAILS_UNAVAILABLE");
 
-  const [group, congregations, permissions, overrides, financial] = await Promise.all([
+  // React streams this promise separately from the editable fields.
+  const finance = loadFinance ? getUserFinanceAssignment(context, id).catch(() => "unavailable" as const) : null;
+  const [group, congregations, permissions, overrides] = await Promise.all([
     canUpdateAccess && row.role === "ACCOUNTANT" ? allOptions((from, to) => client.from("user_church_access").select("id,congregation_id")
       .eq("church_id", context.church.id).eq("profile_id", row.profile_id).eq("role", "ACCOUNTANT").eq("status", row.status)
       .is("deleted_at", null).order("id").range(from, to)) : [row],
@@ -71,8 +73,6 @@ export async function getAccessDetails(context: AuthContext, id: string): Promis
       .select("effect,permissions!user_permission_overrides_permission_id_fkey(key),owner:user_church_access!user_permission_overrides_access_id_fkey!inner()")
       .eq("owner.church_id", context.church.id).is("owner.deleted_at", null)
       .eq("access_id", id).is("deleted_at", null).order("id").range(from, to)) : [],
-    loadFinance ? getUserFinanceAssignment(context, id).then(finance => ({ finance, financeUnavailable: false }),
-      () => ({ finance: null, financeUnavailable: true })) : { finance: null, financeUnavailable: false },
   ]);
   return {
     id, role: row.role as AccessDetails["role"], scope: row.access_scope as AccessDetails["scope"], status: row.status as AccessDetails["status"],
@@ -81,6 +81,6 @@ export async function getAccessDetails(context: AuthContext, id: string): Promis
     accountantUnits: canUpdateAccess && row.role === "ACCOUNTANT" ? group.flatMap(access => access.congregation_id ? [access.congregation_id] : []) : [],
     congregations, canUpdateAccess, canManagePermissions, permissions,
     overrides: Object.fromEntries(overrides.flatMap(item => item.permissions && (item.effect === "ALLOW" || item.effect === "DENY") ? [[item.permissions.key, item.effect]] : [])),
-    ...financial,
+    finance,
   };
 }

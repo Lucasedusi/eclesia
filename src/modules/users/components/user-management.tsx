@@ -13,7 +13,7 @@ const AccessEditor = lazy(() => import("./user-access-editor"));
 const statusLabels = { ACTIVE: "Ativo", INACTIVE: "Inativo", BLOCKED: "Bloqueado" } as const;
 
 function AccessCard({ access, canExpand, onSaved }: { access: AccessSummary; canExpand: boolean; onSaved: (impact: string | undefined) => void }) {
-  const [details, setDetails] = useState<Promise<AccessDetails | null> | null>(null);
+  const [editor, setEditor] = useState<{ details: Promise<AccessDetails | null>; startedAt: number } | null>(null);
   return <S.AccessCard>
     <S.AccessSummary>
       <S.Person><S.Avatar>{getInitials(access.name)}</S.Avatar><S.PersonMeta><strong>{access.name}</strong><small>{access.email}</small></S.PersonMeta></S.Person>
@@ -21,14 +21,14 @@ function AccessCard({ access, canExpand, onSaved }: { access: AccessSummary; can
       <S.Meta><span>Escopo</span><strong>{access.targetName}</strong></S.Meta>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <S.Badge $status={access.status}>{statusLabels[access.status]}</S.Badge>
-        {canExpand && <S.ExpandButton type="button" aria-label="Editar acesso" aria-expanded={Boolean(details)}
-          onClick={() => setDetails(details ? null : loadAccessEditor(access.id).catch(() => null))}>
-          {details ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
+        {canExpand && <S.ExpandButton type="button" aria-label="Editar acesso" aria-expanded={Boolean(editor)}
+          onClick={() => setEditor(editor ? null : { startedAt: performance.now(), details: loadAccessEditor(access.id).catch(() => null) })}>
+          {editor ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
         </S.ExpandButton>}
       </div>
     </S.AccessSummary>
-    {details && <Suspense fallback={<S.Empty role="status">Carregando detalhes do acesso…</S.Empty>}>
-      <AccessEditor details={details} onSaved={impact => { setDetails(null); onSaved(impact); }} />
+    {editor && <Suspense fallback={<S.Empty role="status">Carregando detalhes do acesso…</S.Empty>}>
+      <AccessEditor {...editor} onSaved={impact => { setEditor(null); onSaved(impact); }} />
     </Suspense>}
   </S.AccessCard>;
 }

@@ -1,10 +1,11 @@
 "use client";
-import { use, useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Save, ShieldCheck } from "lucide-react";
 import { ACCESS_ROLES, canCustomizePermission, scopesForRole, INITIAL_ACTION_STATE, ROLE_LABELS, SCOPE_LABELS, type AccessScope, type AccessRole, type AccessStatus, type ActionState } from "@/modules/auth/types/auth.types";
 import type { AccessDetails, PermissionOption } from "../types/user-management.types";
 import { setPermissionOverrideAction, updateAccessAction } from "../actions/user-management.actions";
 import { UserFinanceAssignmentEditor } from "./user-finance-assignment";
+import { useUserEditorTiming } from "../utils/user-editor-timings";
 import { AccountantUnits } from "./accountant-units";
 import * as S from "./user-management.styles";
 
@@ -50,13 +51,40 @@ function PermissionEditor({ access, permissions }: { access: AccessDetails; perm
   </S.PermissionBox>;
 }
 
-export default function UserAccessEditor({ details, onSaved }: { details: Promise<AccessDetails | null>; onSaved: (impact: string | undefined) => void }) {
-  const access = use(details);
-  if (!access) return <S.Alert role="alert">Não foi possível carregar este acesso. Feche e abra o editor para tentar novamente.</S.Alert>;
-  return <EditorFields access={access} onSaved={onSaved} />;
+function useEditorResult<T>(request: Promise<T>, onFailure: T) {
+  const [result, setResult] = useState<T>();
+  useEffect(() => {
+    let current = true;
+    const settle = (value: T) => { if (current) setResult(() => value); };
+    void request.then(settle, () => settle(onFailure));
+    return () => { current = false; };
+  }, [request, onFailure]);
+  return result;
 }
 
-function EditorFields({ access, onSaved }: { access: AccessDetails; onSaved: (impact: string | undefined) => void }) {
+export default function UserAccessEditor({ details, startedAt, onSaved }: {
+  details: Promise<AccessDetails | null>; startedAt: number; onSaved: (impact: string | undefined) => void;
+}) {
+  const access = useEditorResult(details, null);
+  if (access === undefined) return <S.Empty role="status">Carregando detalhes do acesso…</S.Empty>;
+  if (!access) return <S.Alert role="alert">Não foi possível carregar este acesso. Feche e abra o editor para tentar novamente.</S.Alert>;
+  return <EditorFields access={access} startedAt={startedAt} onSaved={onSaved} />;
+}
+
+function FinanceSection({ finance, startedAt, accessChanged }: {
+  finance: NonNullable<AccessDetails["finance"]>; startedAt: number; accessChanged: boolean;
+}) {
+  const result = useEditorResult(finance, "unavailable");
+  if (result === undefined) return <S.Empty role="status">Carregando operação financeira…</S.Empty>;
+  if (result === "unavailable") return <S.Alert role="alert">Não foi possível carregar a operação financeira. Feche e abra o editor para tentar novamente.</S.Alert>;
+  if (!result) return null;
+  return <UserFinanceAssignmentEditor {...result} startedAt={startedAt} accessChanged={accessChanged} />;
+}
+
+function EditorFields({ access, startedAt, onSaved }: {
+  access: AccessDetails; startedAt: number; onSaved: (impact: string | undefined) => void;
+}) {
+  useUserEditorTiming("users.editor.ready", startedAt);
   const [scope, setScope] = useState<AccessScope>(access.scope);
   const [state, action, pending] = useActionState(async (previous: ActionState, form: FormData) => {
     const result = await updateAccessAction(previous, form);
@@ -87,9 +115,8 @@ function EditorFields({ access, onSaved }: { access: AccessDetails; onSaved: (im
         </S.FormGrid>
         <S.FormFooter><S.Button type="submit" disabled={pending}>{pending?<S.Spinner/>:<Save size={15}/>} {pending?"Salvando...":"Salvar alterações"}</S.Button></S.FormFooter>
       </form>}
-      {access.finance && <UserFinanceAssignmentEditor assignment={access.finance.assignment} authorizationUnitId={access.finance.authorizationUnitId} accessChanged={accessChanged}/>}
+      {access.finance && <FinanceSection finance={access.finance} startedAt={startedAt} accessChanged={accessChanged}/>}
       {access.role !== "ACCOUNTANT" && access.scope === "CONGREGATION" && <S.PermissionBox><h3>Operação financeira</h3><p>Utiliza automaticamente a congregação deste acesso, conforme as permissões concedidas.</p></S.PermissionBox>}
       {access.canManagePermissions && access.role !== "ACCOUNTANT" && <PermissionEditor access={access} permissions={access.permissions}/>}
-      {access.financeUnavailable && <S.Alert role="alert">Não foi possível carregar a operação financeira. Feche e abra o editor para tentar novamente.</S.Alert>}
     </S.Editor>;
 }

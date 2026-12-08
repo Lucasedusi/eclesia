@@ -3,13 +3,6 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { FinanceContext } from "../types/finance.types";
 import { throwFinanceDatabaseError } from "../utils/finance-errors";
-export type FinanceOperator = {
-  id: string;
-  name: string;
-  scope: "CHURCH" | "REGION" | "MINISTRY";
-  unitId: string | null;
-  allowedUnitIds: string[];
-};
 export const operatorAssignmentSchema = z
   .object({
     congregationId: z.uuid(),
@@ -17,18 +10,6 @@ export const operatorAssignmentSchema = z
     operatingUnit: z.uuid().nullable(),
   })
   .strict();
-export async function listFinanceOperators(
-  context: FinanceContext,
-): Promise<FinanceOperator[]> {
-  if (!context.capabilities.manageSettings) throw new Error("FORBIDDEN");
-  const client = await createClient();
-  const { data, error } = await client.rpc("list_finance_operators", {
-    p_church_id: context.churchId,
-    p_unit: context.congregationId,
-  });
-  if (error) throwFinanceDatabaseError(error);
-  return data as FinanceOperator[];
-}
 export async function assignFinanceOperator(
   context: FinanceContext,
   input: unknown,
