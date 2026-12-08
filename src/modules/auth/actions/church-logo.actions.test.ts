@@ -4,13 +4,12 @@ vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
   requireAccessContext: vi.fn(),
-  revalidatePath: vi.fn(),
-  updateTag: vi.fn(),
+  refresh: vi.fn(),
   primeLogo: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("../services/access-context.service", () => ({ requireAccessContext: mocks.requireAccessContext }));
-vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath, updateTag: mocks.updateTag }));
+vi.mock("next/cache", () => ({ refresh: mocks.refresh }));
 vi.mock("@/modules/organization/services/organization-report-logo.service", () => ({ primeOrganizationReportLogo: mocks.primeLogo }));
 
 import { uploadChurchCredentialLogoAction } from "./church-logo.actions";
@@ -52,6 +51,7 @@ describe("uploadChurchCredentialLogoAction", () => {
     const { upload, settings } = setup();
     const result = await uploadChurchCredentialLogoAction({ status: "idle", message: "" }, form(new File(["bad"], "logo.png", { type: "image/png" })));
     expect(result.status).toBe("error");
+    expect(mocks.refresh).not.toHaveBeenCalled();
     expect(upload).not.toHaveBeenCalled();
     expect(settings.update).not.toHaveBeenCalled();
   });
@@ -68,6 +68,7 @@ describe("uploadChurchCredentialLogoAction", () => {
     const { upload, settings } = setup();
     const result = await uploadChurchCredentialLogoAction({ status: "idle", message: "" }, form(new File([png], "logo.png", { type: "image/png" })));
     expect(result.status).toBe("success");
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
     expect(mocks.requireAccessContext).toHaveBeenCalledWith("settings.update");
     expect(upload).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${churchId}/[0-9a-f-]+\\.png$`)), expect.any(Uint8Array), expect.objectContaining({ contentType: "image/png", upsert: false }));
     expect(settings.update).toHaveBeenCalledWith({ logo_url: expect.stringMatching(new RegExp(`^church-logos/${churchId}/[0-9a-f-]+\\.png$`)) });
@@ -80,6 +81,7 @@ describe("uploadChurchCredentialLogoAction", () => {
     settings.single.mockResolvedValue({ data: null, error: { message: "denied" } });
     const result = await uploadChurchCredentialLogoAction({ status: "idle", message: "" }, form(new File([png], "logo.png", { type: "image/png" })));
     expect(result.status).toBe("error");
+    expect(mocks.refresh).not.toHaveBeenCalled();
     expect(remove).toHaveBeenCalledWith([expect.stringMatching(new RegExp(`^${churchId}/`))]);
     expect(mocks.primeLogo).not.toHaveBeenCalled();
   });

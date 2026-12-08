@@ -99,3 +99,30 @@ test.describe("Prévia da logo e retorno do salvamento", () => {
     await expect(page.getByText("Use de 1 a 8 letras ou números.")).toBeVisible();
   });
 });
+
+test.describe("Atualização da igreja ativa após salvar", () => {
+  test.skip(!sessions.both, "Requer sessão da igreja de teste local.");
+  test.use({ storageState: sessions.both });
+  test("atualiza o nome na navegação e mantém o valor ao voltar para Configurações", async ({ page }) => {
+    await page.goto("/configuracoes");
+    const name = "Igreja de teste " + randomUUID().slice(0, 8);
+    const nameField = page.getByRole("textbox", { name: "Nome da igreja ou campo", exact: true });
+    const sidebar = page.locator("footer[title]").filter({ visible: true });
+    await nameField.fill(name);
+    await page.getByRole("button", { name: "Salvar configurações" }).click();
+    await expect(sidebar).toHaveAttribute("title", name);
+    await expect(nameField).toHaveValue(name);
+
+    await page.getByLabel("Menu do perfil").filter({ visible: true }).click();
+    const switcher = page.getByText("Trocar igreja", { exact: true }).filter({ visible: true });
+    if (await switcher.count()) {
+      await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-current", "true");
+    }
+    await page.getByRole("link", { name: "Meu perfil" }).click();
+    await expect(page).toHaveURL(/\/perfil$/);
+    await expect(sidebar).toHaveAttribute("title", name);
+    await page.goBack();
+    await expect(nameField).toHaveValue(name);
+    await expect(sidebar).toHaveAttribute("title", name);
+  });
+});

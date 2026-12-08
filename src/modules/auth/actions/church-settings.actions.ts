@@ -1,11 +1,10 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
-import { cacheTags } from "@/lib/cache-tags";
 import { institutionFields, preferenceFields } from "../constants/church-settings";
 import { requireAccessContext } from "../services/access-context.service";
 import { PERMISSIONS, hasPermission } from "../constants/permissions";
@@ -46,8 +45,7 @@ export async function updateChurchSettingsAction(expectedAccessId: string, formD
     p_church_id: context.church.id, p_access_id: context.access.id, p_changes: parsed.data,
   });
   if (error || data !== true) return { status: "error", message: "Não foi possível salvar as alterações. Tente novamente." };
-  if (editsPreferences) updateTag(cacheTags.appSettings(context.church.id));
-  if (editsInstitution) updateTag(cacheTags.church(context.church.id));
-  revalidatePath("/", "layout");
+  // Both the settings and the church name in the active layout are read per request.
+  refresh();
   return { status: "success", message: "Configurações atualizadas com sucesso." };
 }

@@ -1,8 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { revalidatePath, updateTag } from "next/cache";
-import { cacheTags } from "@/lib/cache-tags";
+import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS } from "../constants/permissions";
 import { requireAccessContext } from "../services/access-context.service";
@@ -45,11 +44,11 @@ export async function uploadChurchCredentialLogoAction(_previous: ActionState, f
     return { status: "error", message: "Não foi possível salvar a logo da igreja." };
   }
 
-  updateTag(cacheTags.appSettings(context.church.id));
-  revalidatePath("/configuracoes");
   try {
     const { primeOrganizationReportLogo } = await import("@/modules/organization/services/organization-report-logo.service");
     await primeOrganizationReportLogo(context.church.id, objectPath, validated.bytes);
   } catch { /* The first PDF export can prepare the logo if priming fails. */ }
+  // Each upload has its own immutable preview and PDF cache key.
+  refresh();
   return { status: "success", message: "Logo da carteirinha atualizada." };
 }
