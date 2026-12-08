@@ -2,6 +2,37 @@ import { expect, test, type Locator, type Page, type Request } from "@playwright
 import ExcelJS from "exceljs";
 import { randomUUID } from "node:crypto";
 
+test("mostra separadamente o homônimo e o CPF já cadastrado na revisão", async ({ page }) => {
+  const destination = process.env.E2E_IMPORT_CONGREGATION;
+  test.skip(!destination || !process.env.E2E_STORAGE_STATE || !process.env.E2E_MEMBER_REPORT_FIXTURE ||
+    !/^http:\/\/(localhost|127\.0\.0\.1):/.test(process.env.E2E_BASE_URL ?? ""),
+    "Requer a secretaria e a Ana de Teste da fixture local de membros.");
+  const sameCpf = "Outra pessoa " + randomUUID();
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet("Duplicidades");
+  sheet.addRow(["nome", "dtnascimento", "cpf"]);
+  sheet.addRow(["Ana de Teste", "10/02/1990", ""]);
+  sheet.addRow([sameCpf, "01/01/1980", "00000000191"]);
+  sheet.addRow(["Nova pessoa " + randomUUID(), "01/01/1980", ""]);
+  await page.goto("/membros/importar");
+  await page.getByRole("combobox").first().selectOption(destination!);
+  await page.getByRole("button", { name: /Arraste a planilha/ }).setInputFiles({
+    name: "duplicidades.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: Buffer.from(await book.xlsx.writeBuffer()),
+  });
+  await page.getByRole("button", { name: "Analisar planilha" }).click();
+  await page.getByRole("button", { name: "Revisar membros" }).click();
+  const homonym = page.getByRole("row").filter({ has: page.getByText("Ana de Teste", { exact: true }) }).first();
+  const cpfRow = page.getByRole("row").filter({ hasText: sameCpf });
+  await expect(homonym).toContainText("Já existe uma pessoa com o mesmo nome e data de nascimento.");
+  await expect(cpfRow).toContainText("Este CPF já pertence a outro membro.");
+  const confirm = page.getByRole("button", { name: "Revisar confirmação" });
+  await expect(confirm).toBeDisabled();
+  await homonym.getByRole("button", { name: "Pular esta linha" }).click();
+  await cpfRow.getByRole("button", { name: "Pular esta linha" }).click();
+  await expect(confirm).toBeEnabled();
+});
+
 test("confirma alertas e resolve CPFs inválidos de páginas diferentes", async ({ page, request }) => {
   const destination = process.env.E2E_IMPORT_CONGREGATION;
   test.skip(!destination || !process.env.E2E_STORAGE_STATE || !/^http:\/\/(localhost|127\.0\.0\.1):/.test(process.env.E2E_BASE_URL ?? ""),
@@ -14,7 +45,7 @@ test("confirma alertas e resolve CPFs inválidos de páginas diferentes", async 
   }
   await page.goto("/membros/importar");
   await page.getByRole("combobox").first().selectOption(destination!);
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.getByRole("button", { name: /Arraste a planilha/ }).setInputFiles({
     name: "revisao.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     buffer: Buffer.from(await book.xlsx.writeBuffer()),
   });

@@ -9378,6 +9378,14 @@ export type Database = {
         Args: { p_member_id: string; p_preferred_church_id: string }
         Returns: Json
       }
+      get_member_import_cpf_matches: {
+        Args: { p_church_id: string; p_cpfs: string[] }
+        Returns: {
+          cpf: string
+          full_name: string
+          member_id: string
+        }[]
+      }
       get_member_import_duplicate_candidates: {
         Args: { p_candidates: Json; p_church_id: string }
         Returns: {

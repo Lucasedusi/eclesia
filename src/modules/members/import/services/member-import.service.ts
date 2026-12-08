@@ -343,17 +343,15 @@ export async function getMemberImportWorkspace(
 
 export async function getExistingCpfMembers(context: AuthContext, cpfs: string[]) {
   if (!cpfs.length) return new Map<string, { memberId: string; fullName: string | null }>();
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("member_sensitive_identity")
-    .select("cpf, member_id, member:members!member_sensitive_identity_member_id_fkey(full_name)")
-    .eq("church_id", context.church.id)
-    .in("cpf", cpfs)
-    .is("deleted_at", null);
+  const supabase: SupabaseClient<Database> = await createClient();
+  const { data, error } = await supabase.rpc("get_member_import_cpf_matches", {
+    p_church_id: context.church.id,
+    p_cpfs: cpfs,
+  });
   if (error) throw new Error("Não foi possível verificar os CPFs do arquivo.");
-  return new Map(((data ?? []) as unknown as AnyRow[]).map((row) => [
+  return new Map((data ?? []).map((row) => [
     row.cpf,
-    { memberId: row.member_id, fullName: first<AnyRow>(row.member)?.full_name ?? null },
+    { memberId: row.member_id, fullName: row.full_name ?? null },
   ]));
 }
 
