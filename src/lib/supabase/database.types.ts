@@ -9393,6 +9393,16 @@ export type Database = {
         Args: { p_church_id: string }
         Returns: Json
       }
+      get_member_import_mapping_summary: {
+        Args: { p_batch_id: string; p_church_id: string }
+        Returns: {
+          kind: string
+          mapped_value: string
+          raw_value: string
+          role_name: string
+          row_count: number
+        }[]
+      }
       get_member_list_with_access_context: {
         Args: {
           p_count_only: boolean

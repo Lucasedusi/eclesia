@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { MARITAL_STATUS_IMPORT_OPTIONS } from "../constants/member-import";
@@ -196,47 +198,38 @@ export async function listMemberImportItems(
 }
 
 async function getMemberImportMappings(context: AuthContext, batchId: string) {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("member_import_items")
-    .select(`
-      role_raw, role_id, marital_status_raw, marital_status,
-      role:roles!member_import_items_role_same_church_fk(name, female_name)
-    `)
-    .eq("batch_id", batchId)
-    .eq("church_id", context.church.id)
-    .order("row_number")
-    .limit(500);
+  const supabase: SupabaseClient<Database> = await createClient();
+  const { data, error } = await supabase.rpc("get_member_import_mapping_summary", {
+    p_church_id: context.church.id,
+    p_batch_id: batchId,
+  });
   if (error) throw new Error("Não foi possível carregar os mapeamentos.");
-  const roleMap = new Map<string, MemberImportRoleMapping>();
-  const maritalMap = new Map<string, MemberImportMaritalMapping>();
-  for (const rawRow of (data ?? []) as unknown as AnyRow[]) {
-    if (rawRow.role_raw?.trim()) {
-      const role = first<AnyRow>(rawRow.role);
-      const existingRole = roleMap.get(rawRow.role_raw);
-      roleMap.set(rawRow.role_raw, {
-        rawValue: rawRow.role_raw,
-        count: (existingRole?.count ?? 0) + 1,
-        roleId: rawRow.role_id,
-        roleName: role?.name ?? null,
-        status: rawRow.role_id ? "RECOGNIZED" : "REQUIRES_MAPPING",
+
+  const roleMappings: MemberImportRoleMapping[] = [];
+  const maritalMappings: MemberImportMaritalMapping[] = [];
+  for (const group of data ?? []) {
+    if (group.kind === "ROLE") {
+      roleMappings.push({
+        rawValue: group.raw_value,
+        count: group.row_count,
+        roleId: group.mapped_value,
+        roleName: group.role_name,
+        status: group.mapped_value ? "RECOGNIZED" : "REQUIRES_MAPPING",
       });
-    }
-    if (rawRow.marital_status_raw) {
-      const existingMarital = maritalMap.get(rawRow.marital_status_raw);
-      const option = MARITAL_STATUS_IMPORT_OPTIONS.find((item) => item.value === rawRow.marital_status);
-      maritalMap.set(rawRow.marital_status_raw, {
-        rawValue: rawRow.marital_status_raw,
-        count: (existingMarital?.count ?? 0) + 1,
-        value: rawRow.marital_status,
+    } else if (group.kind === "MARITAL_STATUS") {
+      const option = MARITAL_STATUS_IMPORT_OPTIONS.find(item => item.value === group.mapped_value);
+      maritalMappings.push({
+        rawValue: group.raw_value,
+        count: group.row_count,
+        value: group.mapped_value,
         label: option?.label ?? null,
-        status: rawRow.marital_status ? "RECOGNIZED" : "REQUIRES_MAPPING",
+        status: group.mapped_value ? "RECOGNIZED" : "REQUIRES_MAPPING",
       });
     }
   }
   return {
-    roleMappings: [...roleMap.values()].sort((a, b) => a.rawValue.localeCompare(b.rawValue, "pt-BR")),
-    maritalMappings: [...maritalMap.values()].sort((a, b) => a.rawValue.localeCompare(b.rawValue, "pt-BR")),
+    roleMappings: roleMappings.sort((a, b) => a.rawValue.localeCompare(b.rawValue, "pt-BR")),
+    maritalMappings: maritalMappings.sort((a, b) => a.rawValue.localeCompare(b.rawValue, "pt-BR")),
   };
 }
 
