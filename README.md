@@ -44,6 +44,8 @@ BREVO_SENDER_NAME=Eclésias
 
 `BREVO_API_KEY` deve ser uma chave da aba **API Keys** do Brevo, não a chave SMTP. `SUPABASE_SECRET_KEY` e `BREVO_API_KEY` são usadas somente no servidor e nunca devem receber o prefixo `NEXT_PUBLIC_`.
 
+Para enviar os convites por IP fixo, crie um proxy HTTP/HTTPS no Fixie e autorize os dois IPs atribuídos em **Brevo → Configurações → Segurança → IPs autorizados**. Salve a URL autenticada como segredo `FIXIE_URL` no ambiente de staging da Vercel e faça um novo deploy. O envio e o reenvio usam um túnel HTTPS para a API da Brevo. Com a variável vazia, o envio é direto. Configure produção separadamente quando for publicar o domínio oficial.
+
 ### Checklist de deploy de convites e recuperação de senha
 
 Substitua `<dominio-oficial>` pelo domínio ou subdomínio que hospedará o Eklesias.

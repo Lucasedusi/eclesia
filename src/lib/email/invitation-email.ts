@@ -1,4 +1,5 @@
 import "server-only";
+import { fetch as fetchThroughProxy, ProxyAgent } from "undici";
 
 type InvitationEmailInput = {
   to: string;
@@ -12,6 +13,21 @@ type InvitationEmailInput = {
 export type InvitationEmailResult =
   | { ok: true; messageId: string | null }
   | { ok: false; reason: "NOT_CONFIGURED" | "DELIVERY_FAILED" };
+
+const emailEndpoint = "https://api.brevo.com/v3/smtp/email";
+
+function createFixieAgent(value: string) {
+  const url = new URL(value);
+  // The integration may supply its port-80 URL. Fixie accepts the same credentials over TLS.
+  if (url.protocol === "http:" && !url.port && url.hostname.endsWith(".usefixie.com")) {
+    url.protocol = "https:";
+  }
+  if (url.protocol !== "https:" || !url.username || !url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw new Error("INVALID_FIXIE_CONFIGURATION");
+  }
+  const credentials = decodeURIComponent(url.username) + ":" + decodeURIComponent(url.password);
+  return new ProxyAgent({ uri: url.origin, token: "Basic " + Buffer.from(credentials).toString("base64") });
+}
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>'"]/g, (character) => {
@@ -76,8 +92,9 @@ export async function sendInvitationEmail(
     return { ok: false, reason: "NOT_CONFIGURED" };
   }
 
+  let proxy: ProxyAgent | undefined;
   try {
-    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    const options = {
       method: "POST",
       headers: {
         accept: "application/json",
@@ -92,15 +109,24 @@ export async function sendInvitationEmail(
         tags: ["eclesias", "convite-de-acesso"],
         ...(input.idempotencyKey && { headers: { idempotencyKey: input.idempotencyKey } }),
       }),
-      cache: "no-store",
+      cache: "no-store" as const,
+      redirect: "error" as const,
       signal: AbortSignal.timeout(10_000),
-    });
-
-    if (!response.ok) return { ok: false, reason: "DELIVERY_FAILED" };
+    };
+    if (process.env.FIXIE_URL) proxy = createFixieAgent(process.env.FIXIE_URL);
+    const response = proxy
+      ? await fetchThroughProxy(emailEndpoint, { ...options, dispatcher: proxy })
+      : await fetch(emailEndpoint, options);
+    if (!response.ok) {
+      await response.body?.cancel();
+      return { ok: false, reason: "DELIVERY_FAILED" };
+    }
 
     const payload = (await response.json()) as { messageId?: string };
     return { ok: true, messageId: payload.messageId ?? null };
   } catch {
     return { ok: false, reason: "DELIVERY_FAILED" };
+  } finally {
+    await proxy?.close().catch(() => {});
   }
 }
