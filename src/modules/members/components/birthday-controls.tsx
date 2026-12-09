@@ -1,12 +1,13 @@
 "use client";
 
 import { MemberBirthdayResultsSkeleton } from "@/components/ui/administrative-skeleton";
-import { type ReactNode, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { type ReactNode, Suspense, use, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ButtonRoot } from "@/components/ui/button.styles";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, FileDown, Loader2, RotateCcw } from "lucide-react";
+import type { BirthdayCongregation } from "../services/member-birthdays.service";
 import { useMemberReport } from "../hooks/use-member-report";
 import { birthdayHref, birthdayListResetEvent, birthdayMonths, birthdaySearch } from "../utils/birthday-filters";
 import type { BirthdayFilters } from "../validations/member-birthdays";
@@ -16,7 +17,7 @@ import * as S from "./members.styles";
 
 type Props = {
   filters: BirthdayFilters; month: number; label: string; total: number; page: number; pages: number; columns: number; canExport: boolean;
-  congregations: { id: string; name: string; regions: { id: string; name: string } | null }[];
+  congregations: Promise<BirthdayCongregation[] | null> | null;
   children: ReactNode;
 };
 const periods = [["today", "Dia"], ["week", "Semana"], ["month", "Mês"]] as const;
@@ -26,6 +27,37 @@ function BirthdayPageLink({ href, navigate, children }: { href?: string; navigat
   return <ButtonRoot as={Link} href={href} scroll={false}
     onNavigate={(event) => { event.preventDefault(); navigate(href); }}
     $variant="secondary" $size="sm" $fullWidth={false}>{children}</ButtonRoot>;
+}
+
+function UnavailableOptions({ label }: { label: string }) {
+  return <>
+    <S.Select disabled aria-label="Regional"><option>{label}</option></S.Select>
+    <S.Select disabled aria-label="Congregação"><option>{label}</option></S.Select>
+  </>;
+}
+
+function OrganizationFilters({ options, selected, apply }: {
+  options: NonNullable<Props["congregations"]>;
+  selected: BirthdayFilters;
+  apply: (changes: Partial<BirthdayFilters>) => void;
+}) {
+  const congregations = use(options);
+  if (!congregations) return <UnavailableOptions label="Opções indisponíveis" />;
+  const regions = [...new Map(congregations.flatMap(({ regions }) => regions ? [[regions.id, regions] as const] : [])).values()]
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  return <>
+    {regions.length > 0 && <S.Select aria-label="Regional" value={selected.regionId}
+      onChange={(event) => apply({ regionId: event.target.value, congregationId: "" })}>
+      <option value="">Todas as Regionais</option>
+      {regions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+    </S.Select>}
+    {congregations.length > 0 && <S.Select aria-label="Congregação" value={selected.congregationId}
+      onChange={(event) => apply({ congregationId: event.target.value })}>
+      <option value="">Todas as Congregações</option>
+      {congregations.filter((item) => !selected.regionId || item.regions?.id === selected.regionId)
+        .map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+    </S.Select>}
+  </>;
 }
 
 export function BirthdayControls({ filters, month, label, total, page, pages, columns, canExport, congregations, children }: Props) {
@@ -89,10 +121,7 @@ export function BirthdayControls({ filters, month, label, total, page, pages, co
     else timer.current = setTimeout(() => apply({ search: term }, startSearchTransition), 400);
   }
 
-  const regions = [...new Map(congregations.flatMap(({ regions }) => regions ? [[regions.id, regions] as const] : [])).values()]
-    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   const showMonth = selected.period === "month";
-  const selectCount = Number(showMonth) + Number(regions.length > 0) + Number(congregations.length > 0);
   const searching = searchPending || birthdaySearch(input) !== filters.search;
   const updating = pending || searching;
   const hasFilters = Boolean(input || selected.regionId || selected.congregationId || selected.period !== "today");
@@ -120,7 +149,7 @@ export function BirthdayControls({ filters, month, label, total, page, pages, co
       </B.PeriodActions>
     </B.Header>
     {feedback && <p role={feedback.error ? "alert" : "status"} className="px-[22px] py-2 text-sm">{feedback.message}</p>}
-    <B.Filters $selectCount={selectCount}>
+    <B.Filters>
       <MemberSearchField label="Pesquisar aniversariantes" placeholder="Nome ou matrícula" maxLength={80} value={input}
         pending={searching} onChange={(event) => search(event.target.value)}
         onKeyDown={(event) => {
@@ -131,17 +160,9 @@ export function BirthdayControls({ filters, month, label, total, page, pages, co
         onChange={(event) => apply({ month: Number(event.target.value) })}>
         {birthdayMonths.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
       </S.Select>}
-      {regions.length > 0 && <S.Select aria-label="Regional" value={selected.regionId}
-        onChange={(event) => apply({ regionId: event.target.value, congregationId: "" })}>
-        <option value="">Todas as Regionais</option>
-        {regions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </S.Select>}
-      {congregations.length > 0 && <S.Select aria-label="Congregação" value={selected.congregationId}
-        onChange={(event) => apply({ congregationId: event.target.value })}>
-        <option value="">Todas as Congregações</option>
-        {congregations.filter((item) => !selected.regionId || item.regions?.id === selected.regionId)
-          .map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </S.Select>}
+      {congregations && <Suspense fallback={<UnavailableOptions label="Carregando opções…" />}>
+        <OrganizationFilters options={congregations} selected={selected} apply={apply} />
+      </Suspense>}
       <S.ResetFiltersButton type="button" title="Limpar filtros" aria-label="Limpar filtros de aniversariantes" disabled={!hasFilters}
         onClick={() => { setDraft(""); apply({ period: "today", search: "", regionId: "", congregationId: "" }); }}>
         <RotateCcw aria-hidden />

@@ -242,6 +242,8 @@ for (const [scope, count] of [["congregation", 22]] as const) {
     try {
       await page.goto(url + "?period=all");
       await expect(page.getByRole("main").getByText(new RegExp(`· ${count} aniversariantes$`))).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Congregação", exact: true })).toBeEnabled();
+      await expect(page.getByRole("option", { name: "Regional de Teste A" })).toHaveCount(1);
       await expect(page.getByRole("option", { name: "Regional de Teste B" })).toHaveCount(0);
       await page.goto(url + "?period=all&regionId=" + fixture!.regions[1]);
       await expect(page.getByRole("heading", { name: "Nenhum aniversariante encontrado" })).toBeVisible();

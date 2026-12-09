@@ -1,4 +1,5 @@
 import "server-only";
+import { measureServerOperation } from "@/lib/performance/server-performance";
 import { cacheTags } from "@/lib/cache-tags";
 import { createClient } from "@/lib/supabase/server";
 import { hasPermission, PERMISSIONS } from "@/modules/auth/constants/permissions";
@@ -92,19 +93,22 @@ export async function getBirthdayNotification(context: AuthContext, includeItems
   const { ranges, label: day } = birthdayCalendar(filters);
   const view = includeItems ? "notification" : "count";
   const query = birthdayQuery(await createClient(), context, filters, ranges, view);
-  const { count, data, error } = await (includeItems ? query.limit(BIRTHDAY_PAGE_SIZE) : query);
-  if (error || count === null) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
-  if (!includeItems) return { day, count };
-  if (!data) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
-  return {
-    day, count,
-    items: data.map((row) => ({
-      id: row.id,
-      name: row.full_name,
-      congregation: row.congregations?.name ?? null,
-      whatsapp: whatsappUrl(row.whatsapp),
-    })),
-  };
+  const operation = includeItems ? "members.birthdays.notification.list" : "members.birthdays.notification.count";
+  return measureServerOperation(operation, async () => {
+    const { count, data, error } = await (includeItems ? query.limit(BIRTHDAY_PAGE_SIZE) : query);
+    if (error || count === null) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
+    if (!includeItems) return { day, count };
+    if (!data) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
+    return {
+      day, count,
+      items: data.map((row) => ({
+        id: row.id,
+        name: row.full_name,
+        congregation: row.congregations?.name ?? null,
+        whatsapp: whatsappUrl(row.whatsapp),
+      })),
+    };
+  }, { route: "/api/members/birthdays/today", supabaseCalls: 1 });
 }
 
 export function crossesNewYear(ranges: BirthdayRange[]) {
@@ -112,13 +116,33 @@ export function crossesNewYear(ranges: BirthdayRange[]) {
 }
 
 export async function readBirthdayBatch(client: Client, context: AuthContext, filters: BirthdayFilters, ranges: BirthdayRange[], start: number, end: number, view: "list" | "dashboard" = "list") {
-  if (!crossesNewYear(ranges)) return birthdayQuery(client, context, filters, ranges, view).range(start, end);
+  const dashboard = view === "dashboard";
+  const meta = { route: dashboard ? "/" : "/membros/aniversariantes", supabaseCalls: 0 };
+  const query = (period: BirthdayRange[], countOnly = false) => {
+    meta.supabaseCalls++;
+    return birthdayQuery(client, context, filters, period, countOnly ? "count" : view);
+  };
+  return measureServerOperation(dashboard ? "members.birthdays.dashboard" : "members.birthdays.list", async () => {
+    const result = await readPeriod(query, ranges, start, end);
+    // An offset beyond the last page is handled by the caller's pagination flow.
+    if (result.error?.code !== "PGRST103" && (result.error || !result.data || result.count === null)) {
+      throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
+    }
+    return result;
+  }, meta);
+}
+
+async function readPeriod(
+  load: (period: BirthdayRange[], countOnly?: boolean) => ReturnType<typeof birthdayQuery>,
+  ranges: BirthdayRange[], start: number, end: number,
+) {
+  if (!crossesNewYear(ranges)) return load(ranges).range(start, end);
 
   // Numeric month/day order puts January first. Read the first page in parallel and
   // only look up December's size when a later page needs an offset into January.
   const [december, january] = ranges;
-  const query = (range: BirthdayRange) => birthdayQuery(client, context, filters, [range], view);
-  const count = (range: BirthdayRange) => birthdayQuery(client, context, filters, [range], "count");
+  const query = (range: BirthdayRange) => load([range]);
+  const count = (range: BirthdayRange) => load([range], true);
   if (start === 0) {
     const [first, second] = await Promise.all([query(december).range(0, end), query(january).range(0, end)]);
     if (first.error) return first;
@@ -162,19 +186,28 @@ export async function listBirthdays(context: AuthContext, filters: BirthdayFilte
   return { items: data.map(birthdayMember), total: count, outOfRange: page > 1 && start >= count };
 }
 
+const organizationFields = "id,name,regions(id,name)";
+const ministryFields = organizationFields + ",members!members_congregation_id_fkey!inner(member_ministries!member_ministries_member_id_fkey!inner())";
+
 // Next includes the authenticated headers and the entire URL (including scope and page)
 // in the fetch key. Only the organization options may be reused between searches.
-function birthdayFilterFetch(churchId: string, accessId: string): typeof fetch {
+function birthdayFilterFetch({ church: { id: churchId }, access }: AuthContext): typeof fetch {
   const endpoint = new URL("/rest/v1/congregations", process.env.NEXT_PUBLIC_SUPABASE_URL!);
   return (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
     const headers = new Headers(init?.headers);
+    const params = url.searchParams;
+    const ministry = access.scope === "MINISTRY";
     if (init?.method !== "GET" || url.origin !== endpoint.origin || url.pathname !== endpoint.pathname ||
-        url.searchParams.get("select") !== "id,name,regions(id,name)" ||
-        url.searchParams.get("church_id") !== `eq.${churchId}` || url.searchParams.get("deleted_at") !== "is.null" ||
+        params.get("select") !== (ministry ? ministryFields : organizationFields) ||
+        params.get("church_id") !== `eq.${churchId}` || params.get("deleted_at") !== "is.null" ||
+        (access.scope === "CONGREGATION" && params.get("id") !== `eq.${access.congregationId}`) ||
+        (access.scope === "REGION" && params.get("region_id") !== `eq.${access.regionId}`) ||
+        (ministry && (params.get("members.member_ministries.ministry_id") !== `eq.${access.ministryId}` ||
+          params.get("members.church_id") !== `eq.${churchId}` || params.get("members.member_ministries.church_id") !== `eq.${churchId}`)) ||
         !headers.get("authorization")?.startsWith("Bearer ")) return fetch(input, init);
 
-    headers.set("X-Eklesias-Access", accessId);
+    headers.set("X-Eklesias-Access", access.id);
     return fetch(input, {
       ...init, headers, cache: "force-cache",
       next: { revalidate: 60, tags: [cacheTags.memberFilters(churchId), cacheTags.congregations(churchId), cacheTags.regions(churchId)] },
@@ -182,18 +215,23 @@ function birthdayFilterFetch(churchId: string, accessId: string): typeof fetch {
   };
 }
 
+export type BirthdayCongregation = { id: string; name: string; regions: { id: string; name: string } | null };
+
 export async function birthdayCongregations(context: AuthContext) {
   requireBirthdayScope(context);
   if (!hasPermission(context.permissions, PERMISSIONS.organizationView)) return [];
+  const meta = { route: "/membros/aniversariantes", cachedFetches: 0 };
+  return measureServerOperation("members.birthdays.filters", () => readCongregations(context, meta), meta);
+}
+
+async function readCongregations(context: AuthContext, meta: { cachedFetches: number }) {
   const church = context.church.id;
-  const client = await createClient(birthdayFilterFetch(church, context.access.id));
+  const client = await createClient(birthdayFilterFetch(context));
   const { scope, regionId, congregationId, ministryId } = context.access;
-  type Option = { id: string; name: string; regions: { id: string; name: string } | null };
-  const options: Option[] = [];
+  const fields = scope === "MINISTRY" ? ministryFields : organizationFields;
+  const options: BirthdayCongregation[] = [];
   for (;;) {
-    const membership = scope === "MINISTRY"
-      ? ",members!members_congregation_id_fkey!inner(member_ministries!member_ministries_member_id_fkey!inner())" : "";
-    let query = client.from("congregations").select(`id,name,regions(id,name)${membership}`)
+    let query = client.from("congregations").select(fields)
       .eq("church_id", church).is("deleted_at", null)
       .eq("regions.church_id", church).is("regions.deleted_at", null);
     if (scope === "REGION") query = query.eq("region_id", regionId!);
@@ -205,7 +243,8 @@ export async function birthdayCongregations(context: AuthContext) {
         .eq("members.member_ministries.church_id", church).eq("members.member_ministries.ministry_id", ministryId!)
         .eq("members.member_ministries.status", "ACTIVE").is("members.member_ministries.deleted_at", null);
     }
-    const { data, error } = await query.order("name").order("id").range(options.length, options.length + 499).returns<Option[]>();
+    meta.cachedFetches++;
+    const { data, error } = await query.order("name").order("id").range(options.length, options.length + 499).returns<BirthdayCongregation[]>();
     if (error || !data) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
     options.push(...data.map(({ id, name, regions }) => ({ id, name, regions })));
     if (data.length < 500) return options;

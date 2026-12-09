@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
-import { PERMISSIONS } from "@/modules/auth/constants/permissions";
+import { hasPermission, PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { BirthdayControls } from "@/modules/members/components/birthday-controls";
 import { BirthdayList } from "@/modules/members/components/birthday-list";
@@ -25,12 +25,13 @@ async function BirthdaysContent({ searchParams }: Props) {
   const { page, ...filters } = parsed.data;
   const caps = getMemberCapabilities(context);
   const calendar = birthdayCalendar(filters);
-  const [result, congregations] = await Promise.all([
-    listBirthdays(context, filters, calendar.ranges, page), birthdayCongregations(context),
-  ]);
+  const congregations = hasPermission(context.permissions, PERMISSIONS.organizationView)
+    ? birthdayCongregations(context).catch(() => null)
+    : null;
+  const result = await listBirthdays(context, filters, calendar.ranges, page);
   if (result.outOfRange) redirect(birthdayHref(filters));
   return <Panel>
-    <BirthdayControls filters={filters} month={calendar.month} label={calendar.label} page={page} pages={Math.ceil(result.total / BIRTHDAY_PAGE_SIZE)}
+    <BirthdayControls key={context.access.id} filters={filters} month={calendar.month} label={calendar.label} page={page} pages={Math.ceil(result.total / BIRTHDAY_PAGE_SIZE)}
       columns={3 + Number(caps.viewRoles) + Number(caps.viewFull)} total={result.total} canExport={caps.exportSheet} congregations={congregations}>
       <BirthdayList filters={filters} items={result.items} viewContact={caps.viewFull} viewRoles={caps.viewRoles} />
     </BirthdayControls>

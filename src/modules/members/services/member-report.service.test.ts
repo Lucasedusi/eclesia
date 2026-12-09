@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import type { MemberReportDocument } from "../types/member-report.types";
@@ -6,6 +6,8 @@ import { memberReportSchema } from "../validations/member-report.schemas";
 import { birthdayReportSchema } from "../validations/member-birthdays";
 import { loadMemberReportDocument, generateMemberReportDownload } from "./member-report.service";
 
+vi.hoisted(() => { vi.stubEnv("PERFORMANCE_TELEMETRY_ENABLED", "true"); });
+afterAll(() => { vi.unstubAllEnvs(); });
 vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ client: vi.fn(), logo: vi.fn(), pdf: vi.fn(), workbook: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.client }));
@@ -66,6 +68,19 @@ function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" |
 beforeEach(() => { vi.clearAllMocks(); mocks.logo.mockResolvedValue(null); mocks.pdf.mockResolvedValue(new Uint8Array([37,80,68,70])); mocks.workbook.mockResolvedValue(Buffer.from("xlsx")); });
 
 describe("member report data", () => {
+  it("measures birthday PDF batches and rendering without recording members", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      database([{ ...member, birthday_mmdd: 210 }]);
+      await generateMemberReportDownload(context, birthdayReportSchema.parse({ kind: "birthdays", format: "pdf", filters: { period: "all" } }));
+      expect(info.mock.calls.map(([, fields]) => fields)).toEqual([
+        expect.objectContaining({ operation: "members.birthdays.report.read-batch", route: "/api/members/reports", supabaseCalls: 1 }),
+        expect.objectContaining({ operation: "members.birthdays.report.render.pdf", route: "/api/members/reports", status: "success" }),
+      ]);
+      expect(JSON.stringify(info.mock.calls)).not.toMatch(/Ana de Teste|11999998888|member-1/);
+    } finally { info.mockRestore(); }
+  });
+
   it("counts birthday exports once and still rejects missing or duplicate members", async () => {
     const rows = Array.from({ length: 1001 }, (_, i) => ({ ...member, id: `m${i}`, birthday_mmdd: 210 }));
     const db = database(rows);

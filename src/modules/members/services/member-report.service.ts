@@ -185,7 +185,11 @@ async function birthdayDocument(context: AuthContext, options: BirthdayReportOpt
   const calendar = birthdayCalendar(filters, issuedAt);
   const client = await createClient();
   const rows = await allRows((start, end, needCount) =>
-    birthdayQuery(client, context, filters, calendar.ranges, "list", needCount).range(start, end));
+    measureServerOperation("members.birthdays.report.read-batch", async () => {
+      const batch = await birthdayQuery(client, context, filters, calendar.ranges, "list", needCount).range(start, end);
+      if (batch.error || !batch.data || (needCount && batch.count === null)) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
+      return batch;
+    }, { route: "/api/members/reports", supabaseCalls: 1 }));
   // All batches are now available. Move December ahead of January without reordering ties.
   if (crossesNewYear(calendar.ranges)) {
     const december = rows.findIndex((row) => row.birth_date.slice(5, 7) === "12");
@@ -215,7 +219,8 @@ async function birthdayDocument(context: AuthContext, options: BirthdayReportOpt
 
 export async function generateMemberReportDownload(context: AuthContext, options: MemberReportOptions | BirthdayReportOptions) {
   const document = options.kind === "birthdays" ? await birthdayDocument(context, options) : await loadMemberReportDocument(context, options);
-  const body = await measureServerOperation(`members.report.render.${options.format}`, async () =>
+  const renderOperation = options.kind === "birthdays" ? "members.birthdays.report.render.pdf" : `members.report.render.${options.format}`;
+  const body = await measureServerOperation(renderOperation, async () =>
     options.format === "pdf" ? createMemberReportPdf(document) : createMemberReportWorkbook(document),
   { route: "/api/members/reports" });
   try {
