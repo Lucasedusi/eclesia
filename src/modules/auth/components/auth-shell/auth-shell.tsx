@@ -20,7 +20,7 @@ export function AuthShell({ children, registration = false, entry = false }: { c
             <S.VisualBrandMark><Building2 /></S.VisualBrandMark>
             <S.VisualBrandText>
               <strong>{APP_CONFIG.name}</strong>
-              <span>Gestão de igrejas</span>
+              <span>Gestão de Igrejas</span>
             </S.VisualBrandText>
           </S.VisualBrand>
 
@@ -47,7 +47,7 @@ export function AuthBrand({ alwaysVisible = false }: { alwaysVisible?: boolean }
   return (
     <S.Brand $alwaysVisible={alwaysVisible}>
       <S.BrandMark><Building2 /></S.BrandMark>
-      <S.BrandText><strong>{APP_CONFIG.name}</strong><span>Gestão de igrejas</span></S.BrandText>
+      <S.BrandText><strong>{APP_CONFIG.name}</strong><span>Gestão de Igrejas</span></S.BrandText>
     </S.Brand>
   );
 }

@@ -421,11 +421,15 @@ export const Spinner = styled.span`
 `;
 
 export const Alert = styled.div<{ $success?: boolean }>`
+  ${Title} + & {
+    margin-top: 20px;
+  }
+
   border: 1px solid ${({ $success }) => ($success ? "#bfe8d4" : "#ffd0ce")};
   border-radius: 6px;
   background: ${({ $success }) => ($success ? "#edf9f3" : "#fff4f3")};
   color: ${({ $success }) => ($success ? "#267c5b" : "#b5423c")};
-  padding: 12px 14px;
+  padding: ${({ $success }) => ($success ? "14px 16px" : "12px 14px")};
   font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px));
   font-weight: 600;
   line-height: 1.55;

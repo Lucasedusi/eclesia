@@ -1,4 +1,4 @@
-const OFFLINE_CACHE = "eclesias-finance-offline-v1";
+const OFFLINE_CACHE = "eclesias-finance-offline-v2";
 const OFFLINE_PAGE = "/financeiro-offline.html";
 
 self.addEventListener("install", (event) => {

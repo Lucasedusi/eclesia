@@ -6,7 +6,7 @@ import { loadPublicMemberCredentialValidation } from "@/modules/members/services
 import styles from "./validation.module.css";
 
 export const metadata: Metadata = {
-  title: "Validar credencial | Eclésias",
+  title: "Validar credencial",
   robots: { index: false, follow: false },
 };
 
@@ -32,7 +32,7 @@ async function ValidationResult({ params }: { params: Promise<{ token: string }>
               <div><dt>Congregação</dt><dd>{result.congregationName}</dd></div>
               <div><dt>Emitida em</dt><dd>{result.issuedDate}</dd></div>
             </dl>
-            <p className={styles.confirmation}><CheckCircle2 aria-hidden="true" /> Validação realizada pelo Eclésias</p>
+            <p className={styles.confirmation}><CheckCircle2 aria-hidden="true" /> Validação realizada pelo Eklesias</p>
           </>
         ) : (
           <p className={styles.lead}>Este código não existe, expirou ou a credencial foi revogada.</p>

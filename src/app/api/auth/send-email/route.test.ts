@@ -52,6 +52,22 @@ it("envia um link direto pelo Fixie com chave estável, sem incluir o token na r
   expect(JSON.parse(send.mock.calls[1][1].body).headers.idempotencyKey).toBe(message.headers.idempotencyKey);
 });
 
+it.each(["recovery", "signup", "invite", "magiclink", "email_change", "reauthentication"])(
+  "usa a marca completa no remetente, assunto e conteúdo de %s", async action => {
+    vi.stubEnv("BREVO_SENDER_NAME", "Eclesias");
+    const result = await POST(request({
+      user: { ...recovery.user, new_email: "novo@example.invalid" },
+      email_data: { ...recovery.email_data, email_action_type: action, token: "12345678" },
+    }));
+    expect(result.status).toBe(200);
+    const message = JSON.parse(send.mock.calls[0][1].body);
+    const brand = "Eklesias - Gestão de Igrejas";
+    expect(message.sender.name).toBe(brand);
+    expect(message.subject).toContain(brand);
+    expect(message.textContent).toContain(brand);
+  },
+);
+
 it("recusa assinatura adulterada, expirada, origem inesperada e carga excessiva", async () => {
   expect((await POST(request(recovery, new Date(), true))).status).toBe(401);
   expect((await POST(request(recovery, new Date(0)))).status).toBe(401);

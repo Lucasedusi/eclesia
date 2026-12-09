@@ -11,7 +11,7 @@ for (const width of [1440, 390]) {
       ["/recuperar-senha", "Esqueceu a senha?"],
     ]) {
       await page.goto(path);
-      await expect(page).toHaveTitle("EKLESIAS");
+      await expect(page).toHaveTitle("Eklesias - Gestão de Igrejas");
       await expect(page.locator("form input:visible").first()).toBeVisible();
       const shell = page.getByRole("main").filter({ has: page.locator("form") });
       const title = shell.getByRole("heading", { name: heading, exact: true });

@@ -55,12 +55,22 @@ async function setPassword(page: Page, password: string) {
   await form.getByRole("button", { name: "Salvar nova senha" }).click();
 }
 
+async function expectSuccessSpacing(page: Page) {
+  const title = page.getByRole("heading", { level: 1 }).filter({ visible: true });
+  const notice = page.getByRole("status").filter({ visible: true });
+  await expect(notice).toBeVisible();
+  const headingBox = (await title.boundingBox())!;
+  const noticeBox = (await notice.boundingBox())!;
+  expect(noticeBox.y - headingBox.y - headingBox.height).toBeGreaterThanOrEqual(16);
+}
+
 async function requestRecovery(page: Page, request: APIRequestContext, email: string) {
   await page.goto("/recuperar-senha");
   const form = page.locator("form:visible");
   await form.getByRole("textbox", { name: "E-mail" }).fill(email);
   await form.getByRole("button", { name: "Enviar instruções" }).click();
   await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
+  await expectSuccessSpacing(page);
   const inbox = process.env.E2E_BREVO_INBOX;
   if (inbox) {
     const findLink = () => {
@@ -177,6 +187,7 @@ test("link do e-mail local altera a senha uma vez e permite solicitar outro", as
     const newPassword = randomUUID() + "Az1";
     await setPassword(guest, newPassword);
     await expect(guest.getByRole("heading", { name: "Senha alterada" })).toBeVisible();
+    await expectSuccessSpacing(guest);
     await openRecoveryLink(guest, link);
     await expect(guest.getByText(/Este link é inválido ou expirou/).filter({ visible: true })).toBeVisible();
     await expect(guest.getByRole("button", { name: "Enviar instruções" })).toBeVisible();

@@ -29,6 +29,18 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
+it.each(["Eclésias", "Eclesias", ""])("identifica o convite com a marca completa mesmo com remetente antigo (%s)", async name => {
+  vi.stubEnv("BREVO_SENDER_NAME", name);
+  await sendInvitationEmail(invite);
+  const message = JSON.parse(directFetch.mock.calls[0][1].body);
+  const brand = "Eklesias - Gestão de Igrejas";
+  expect(message.sender.name).toBe(brand);
+  expect(message.subject).toContain(brand);
+  expect(message.subject).toContain(invite.churchName);
+  expect(message.htmlContent).toContain(brand);
+  expect(message.htmlContent).toContain(invite.invitationUrl);
+});
+
 it("keeps sending directly when this environment has no proxy", async () => {
   expect(await sendInvitationEmail(invite)).toEqual({ ok: true, messageId: "direct" });
   expect(directFetch).toHaveBeenCalledWith(endpoint, expect.any(Object));

@@ -18,7 +18,8 @@ const appFont = Rubik({
 export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export const metadata: Metadata = {
-  title: APP_CONFIG.name,
+  title: { default: APP_CONFIG.fullName, template: `${APP_CONFIG.fullName} | %s` },
+  applicationName: APP_CONFIG.fullName,
   appleWebApp: { capable: true, statusBarStyle: "default", title: APP_CONFIG.name },
   description: APP_CONFIG.description,
 };

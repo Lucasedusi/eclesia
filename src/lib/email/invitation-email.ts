@@ -1,4 +1,5 @@
 import "server-only";
+import { APP_CONFIG } from "@/constants/app";
 import { sendBrevoEmail, type BrevoResult } from "./brevo";
 
 export type InvitationEmailResult = BrevoResult;
@@ -45,7 +46,7 @@ function renderInvitationHtml(input: InvitationEmailInput) {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f6fa;padding:32px 16px">
       <tr><td align="center">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #e4e7ec;border-radius:18px;overflow:hidden">
-          <tr><td style="background:#0b51b7;padding:24px 32px;color:#ffffff;font-size:20px;font-weight:700">Eclésias</td></tr>
+          <tr><td style="background:#0b51b7;padding:24px 32px;color:#ffffff;font-size:20px;font-weight:700">${APP_CONFIG.fullName}</td></tr>
           <tr><td style="padding:36px 32px">
             <p style="margin:0 0 10px;font-size:13px;font-weight:700;color:#0b51b7">CONVITE DE ACESSO</p>
             <h1 style="margin:0 0 18px;font-size:25px;line-height:1.25;color:#101828">Olá, ${name}!</h1>
@@ -70,7 +71,7 @@ export async function sendInvitationEmail(
   return sendBrevoEmail({
     kind: "convite-de-acesso",
     to: { email: input.to, name: input.invitedName },
-    subject: `Convite para acessar ${input.churchName} no Eclésias`,
+    subject: `Convite para acessar ${input.churchName} • ${APP_CONFIG.fullName}`,
     htmlContent: renderInvitationHtml(input),
     idempotencyKey: input.idempotencyKey,
   });

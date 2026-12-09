@@ -39,7 +39,7 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 
 BREVO_API_KEY=xkeysib-SUA_CHAVE_API
 BREVO_SENDER_EMAIL=seu-remetente-verificado@exemplo.com
-BREVO_SENDER_NAME=Eclésias
+BREVO_SENDER_NAME="Eklesias - Gestão de Igrejas"
 ```
 
 `BREVO_API_KEY` deve ser uma chave da aba **API Keys** do Brevo, não a chave SMTP. `SUPABASE_SECRET_KEY` e `BREVO_API_KEY` são usadas somente no servidor e nunca devem receber o prefixo `NEXT_PUBLIC_`.

@@ -1,8 +1,8 @@
 {
   "id": "/financeiro",
-  "name": "Eclesias Financeiro",
+  "name": "Eklesias - Gestão de Igrejas | Financeiro",
   "short_name": "Financeiro",
-  "description": "Gestão financeira do Eclesias",
+  "description": "Gestão financeira do Eklesias",
   "start_url": "/financeiro",
   "scope": "/",
   "display": "standalone",

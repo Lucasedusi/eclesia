@@ -1,4 +1,5 @@
 "use client";
+import { APP_CONFIG } from "@/constants/app";
 import { useEffect, useRef, useState } from "react";
 import { useFinanceNavigation } from "../components/finance-shell";
 export function useFinanceReportPdf(payload: unknown, filename: string) {
@@ -47,7 +48,7 @@ export function useFinanceReportPdf(payload: unknown, filename: string) {
       tab = window.open("about:blank", "_blank");
       if (tab) {
         tab.opener = null;
-        tab.document.title = "Preparando relatório — Eclesias";
+        tab.document.title = `${APP_CONFIG.fullName} | Preparando relatório`;
         const waiting = tab.document.createElement("main");
         waiting.setAttribute("role", "status");
         waiting.setAttribute("aria-busy", "true");

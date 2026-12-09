@@ -18,7 +18,7 @@ import { FinanceEntrySkeleton } from "@/modules/finance/components/finance-entry
 export const viewport: Viewport = { themeColor: [] };
 
 export const metadata: Metadata = {
-  title: "Financeiro | Eclesias",
+  title: "Financeiro",
   manifest: "/financeiro.webmanifest",
   icons: {
     icon: "/financeiro-icon-192.png",

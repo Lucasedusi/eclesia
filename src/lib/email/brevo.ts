@@ -1,4 +1,5 @@
 import "server-only";
+import { APP_CONFIG } from "@/constants/app";
 import { fetch as fetchThroughProxy, ProxyAgent } from "undici";
 
 type BrevoMessage = {
@@ -32,7 +33,10 @@ function createFixieAgent(value: string) {
 export async function sendBrevoEmail(message: BrevoMessage): Promise<BrevoResult> {
   const apiKey = process.env.BREVO_API_KEY;
   const senderEmail = process.env.BREVO_SENDER_EMAIL;
-  const senderName = process.env.BREVO_SENDER_NAME || "Eclésias";
+  const configuredName = process.env.BREVO_SENDER_NAME?.trim();
+  const senderName = !configuredName || /^e[ck]l[ée]sias\b/i.test(configuredName)
+    ? APP_CONFIG.fullName
+    : configuredName;
 
   if (!apiKey || !senderEmail || (message.kind === "autenticacao" && !process.env.FIXIE_URL)) {
     return { ok: false, reason: "NOT_CONFIGURED" };

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { APP_CONFIG } from "@/constants/app";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { sendBrevoEmail } from "./brevo";
@@ -53,10 +54,10 @@ function buildMessages(payload: unknown) {
   if (!parsed.success) return null;
   const { user, email_data: data } = parsed.data;
   const action = data.email_action_type;
-  const subject = titles[action] + " • Eclésias";
+  const subject = `${titles[action]} • ${APP_CONFIG.fullName}`;
   if (action === "reauthentication") {
     if (!data.token || !/^\d{6,10}$/.test(data.token)) return null;
-    return [{ email: user.email, subject, text: "Seu código de confirmação é " + data.token + ". Não compartilhe este código." }];
+    return [{ email: user.email, subject, text: `${APP_CONFIG.fullName}\n\nSeu código de confirmação é ${data.token}. Não compartilhe este código.` }];
   }
   const origin = trustedOrigin(data.redirect_to);
   if (!origin || !data.token_hash || !/^[\w-]{16,256}$/.test(data.token_hash)) return null;
@@ -67,7 +68,7 @@ function buildMessages(payload: unknown) {
       ? origin + "/recuperar-senha/confirmar#" + hash
       : origin + "/auth/callback?" + new URLSearchParams({ token_hash: hash, type });
     const text = [
-      "Eclésias", titles[action], "Abra o endereço abaixo no seu navegador:", url,
+      APP_CONFIG.fullName, titles[action], "Abra o endereço abaixo no seu navegador:", url,
       "Este link é pessoal, de uso único e expira em breve. Se você não fez esta solicitação, ignore este e-mail.",
     ].join("\n\n");
     return { email, subject, text };
