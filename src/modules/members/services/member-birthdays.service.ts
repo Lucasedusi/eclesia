@@ -25,7 +25,7 @@ function requireBirthdayScope(context: AuthContext) {
   }
 }
 
-export function birthdayQuery(client: Client, context: AuthContext, filters: BirthdayFilters, range: [number, number] | null, view: BirthdayView = "list") {
+export function birthdayQuery(client: Client, context: AuthContext, filters: BirthdayFilters, ranges: BirthdayRange[], view: BirthdayView = "list", needCount = true) {
   requireBirthdayScope(context);
   const { scope, regionId, congregationId, ministryId } = context.access;
   const church = context.church.id;
@@ -44,10 +44,10 @@ export function birthdayQuery(client: Client, context: AuthContext, filters: Bir
     identity,
     ...(organization || regional ? [`congregations${regional ? "!inner" : ""}(${organization ? unitFields : ""})`] : []),
     ...(contact ? ["whatsapp"] : []),
-    ...(roles ? ["gender,active_roles:member_roles!member_roles_member_id_fkey(title_variant,roles!member_roles_role_id_fkey(name,female_name))"] : []),
+    ...(roles ? ["gender,active_roles:member_roles!member_roles_member_id_fkey(title_variant,roles!member_roles_role_id_fkey!inner(name,female_name))"] : []),
     ...(scope === "MINISTRY" ? ["membership:member_ministries!member_ministries_member_id_fkey!inner()"] : []),
   ].join(",");
-  let query = client.from("members").select(projection, { count: "exact", head: view === "count" })
+  let query = client.from("members").select(projection, { count: needCount ? "exact" : undefined, head: view === "count" })
     .eq("church_id", church).is("deleted_at", null).eq("member_status", "ACTIVE")
     .in("member_type", ["MEMBER", "CHILD"]).not("birthday_mmdd", "is", null);
   if (organization || regional) {
@@ -62,7 +62,14 @@ export function birthdayQuery(client: Client, context: AuthContext, filters: Bir
   }
   if (filters.regionId) query = query.eq("congregations.region_id", filters.regionId);
   if (filters.congregationId) query = query.eq("congregation_id", filters.congregationId);
-  if (range) query = query.gte("birthday_mmdd", range[0]).lte("birthday_mmdd", range[1]);
+  if (ranges.length === 1) {
+    const [start, end] = ranges[0];
+    query = query.gte("birthday_mmdd", start).lte("birthday_mmdd", end);
+  } else if (ranges.length > 1) {
+    // Only split weeks have multiple ranges. Use their actual dates, excluding Feb 29 in common years.
+    const days = ranges.flatMap(([start, end]) => Array.from({ length: end - start + 1 }, (_, i) => start + i));
+    query = query.in("birthday_mmdd", days);
+  }
   if (filters.search) {
     // Quote PostgREST operands, keeping wildcard and filter syntax out of name/code searches.
     const term = filters.search.replace(/[^\p{L}\p{M}\p{N}\s'’\-]/gu, " ").replace(/\s+/g, " ").trim();
@@ -73,7 +80,8 @@ export function birthdayQuery(client: Client, context: AuthContext, filters: Bir
     query = query.eq("active_roles.church_id", church).eq("active_roles.status", "ACTIVE").is("active_roles.deleted_at", null)
       .eq("active_roles.roles.church_id", church).is("active_roles.roles.deleted_at", null)
       .order("start_date", { referencedTable: "active_roles", ascending: false })
-      .order("id", { referencedTable: "active_roles" });
+      .order("id", { referencedTable: "active_roles" })
+      .limit(1, { referencedTable: "active_roles" });
   }
   if (view === "count") return query.returns<BirthdayRow[]>();
   return query.order("birthday_mmdd").order("full_name").order("id").returns<BirthdayRow[]>();
@@ -83,7 +91,7 @@ export async function getBirthdayNotification(context: AuthContext, includeItems
   const filters = birthdayFiltersSchema.parse({});
   const { ranges, label: day } = birthdayCalendar(filters);
   const view = includeItems ? "notification" : "count";
-  const query = birthdayQuery(await createClient(), context, filters, ranges[0], view);
+  const query = birthdayQuery(await createClient(), context, filters, ranges, view);
   const { count, data, error } = await (includeItems ? query.limit(BIRTHDAY_PAGE_SIZE) : query);
   if (error || count === null) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
   if (!includeItems) return { day, count };
@@ -99,24 +107,37 @@ export async function getBirthdayNotification(context: AuthContext, includeItems
   };
 }
 
-// A week crossing a month boundary consists of two chronological ranges.
-// Split the requested page at that boundary, including December before January.
-export async function readBirthdayBatch(client: Client, context: AuthContext, filters: BirthdayFilters, ranges: BirthdayRange[], start: number, end: number, view: BirthdayView = "list") {
-  const query = (range: BirthdayRange | null) => birthdayQuery(client, context, filters, range, view);
-  if (ranges.length < 2) return query(ranges[0] ?? null).range(start, end);
-  const firstRange = ranges[0];
-  const secondRange = ranges[1];
-  const firstCount = await query(firstRange).limit(0);
-  if (firstCount.error || firstCount.count === null) return firstCount;
-  const split = firstCount.count;
+export function crossesNewYear(ranges: BirthdayRange[]) {
+  return ranges.length === 2 && ranges[0][0] > ranges[1][0];
+}
+
+export async function readBirthdayBatch(client: Client, context: AuthContext, filters: BirthdayFilters, ranges: BirthdayRange[], start: number, end: number, view: "list" | "dashboard" = "list") {
+  if (!crossesNewYear(ranges)) return birthdayQuery(client, context, filters, ranges, view).range(start, end);
+
+  // Numeric month/day order puts January first. Read the first page in parallel and
+  // only look up December's size when a later page needs an offset into January.
+  const [december, january] = ranges;
+  const query = (range: BirthdayRange) => birthdayQuery(client, context, filters, [range], view);
+  const count = (range: BirthdayRange) => birthdayQuery(client, context, filters, [range], "count");
+  if (start === 0) {
+    const [first, second] = await Promise.all([query(december).range(0, end), query(january).range(0, end)]);
+    if (first.error) return first;
+    if (second.error) return second;
+    if (first.count === null || second.count === null) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
+    return { data: [...first.data, ...second.data].slice(0, end + 1), count: first.count + second.count, error: null };
+  }
+
+  const size = await count(december);
+  if (size.error || size.count === null) return size;
+  const split = size.count;
   const [first, second] = await Promise.all([
-    start < split ? query(firstRange).range(start, Math.min(end, split - 1)) : firstCount,
-    end >= split ? query(secondRange).range(Math.max(0, start - split), end - split) : query(secondRange).limit(0),
+    start < split ? query(december).range(start, Math.min(end, split - 1)) : size,
+    end >= split ? query(january).range(Math.max(0, start - split), end - split) : count(january),
   ]);
   if (first.error) return first;
   if (second.error) return second;
   if (first.count !== split || second.count === null) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
-  return { data: [...first.data, ...second.data], count: split + second.count, error: null };
+  return { data: [...(first.data ?? []), ...(second.data ?? [])], count: split + second.count, error: null };
 }
 
 export function birthdayMember(row: BirthdayRow) {

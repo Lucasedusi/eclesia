@@ -8,7 +8,7 @@ import { BirthdayControls } from "@/modules/members/components/birthday-controls
 import { BirthdayList } from "@/modules/members/components/birthday-list";
 import { MemberListTabs } from "@/modules/members/components/member-list-tabs";
 import { Panel } from "@/modules/members/components/members.styles";
-import { birthdayCongregations, listBirthdays } from "@/modules/members/services/member-birthdays.service";
+import { BIRTHDAY_PAGE_SIZE, birthdayCongregations, listBirthdays } from "@/modules/members/services/member-birthdays.service";
 import { getMemberCapabilities } from "@/modules/members/services/member.service";
 import { birthdayHref } from "@/modules/members/utils/birthday-filters";
 import { birthdayCalendar, birthdayPageSchema } from "@/modules/members/validations/member-birthdays";
@@ -30,9 +30,9 @@ async function BirthdaysContent({ searchParams }: Props) {
   ]);
   if (result.outOfRange) redirect(birthdayHref(filters));
   return <Panel>
-    <BirthdayControls filters={filters} month={calendar.month} label={calendar.label}
+    <BirthdayControls filters={filters} month={calendar.month} label={calendar.label} page={page} pages={Math.ceil(result.total / BIRTHDAY_PAGE_SIZE)}
       columns={3 + Number(caps.viewRoles) + Number(caps.viewFull)} total={result.total} canExport={caps.exportSheet} congregations={congregations}>
-      <BirthdayList filters={filters} items={result.items} total={result.total} page={page} viewContact={caps.viewFull} viewRoles={caps.viewRoles} />
+      <BirthdayList filters={filters} items={result.items} viewContact={caps.viewFull} viewRoles={caps.viewRoles} />
     </BirthdayControls>
   </Panel>;
 }

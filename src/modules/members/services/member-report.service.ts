@@ -9,7 +9,7 @@ import { loadChurchLogoDataUri } from "@/modules/auth/services/church-logo.servi
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { formatBrazilPhone, formatBrazilZipCode, formatCnpj, formatCpf } from "@/utils/input-masks";
 import { birthdayCalendar, type BirthdayReportOptions } from "../validations/member-birthdays";
-import { birthdayMember, readBirthdayBatch } from "./member-birthdays.service";
+import { birthdayMember, birthdayQuery, crossesNewYear } from "./member-birthdays.service";
 import { MEMBER_REPORT_FIELDS, canUseMemberReportField, getMemberReportColumns, type MemberReportFieldKey } from "../constants/member-report-fields";
 import { MemberReportError, type MemberReportDocument, type MemberReportOptions } from "../types/member-report.types";
 import { formatDateOnly, formatGender, formatMaritalStatus, memberStatusLabels, memberTypeLabels, receivedByLabels } from "../utils/member-formatters";
@@ -184,7 +184,13 @@ async function birthdayDocument(context: AuthContext, options: BirthdayReportOpt
   const issuedAt = new Date();
   const calendar = birthdayCalendar(filters, issuedAt);
   const client = await createClient();
-  const rows = await allRows((start, end) => readBirthdayBatch(client, context, filters, calendar.ranges, start, end));
+  const rows = await allRows((start, end, needCount) =>
+    birthdayQuery(client, context, filters, calendar.ranges, "list", needCount).range(start, end));
+  // All batches are now available. Move December ahead of January without reordering ties.
+  if (crossesNewYear(calendar.ranges)) {
+    const december = rows.findIndex((row) => row.birth_date.slice(5, 7) === "12");
+    if (december > 0) rows.push(...rows.splice(0, december));
+  }
   const keys: MemberReportFieldKey[] = ["full_name", "congregation", "region"];
   if (hasPermission(context.permissions, PERMISSIONS.memberRolesView)) keys.push("role");
   keys.push("birth_date", "whatsapp");

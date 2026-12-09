@@ -19,7 +19,7 @@ function database() {
 describe("birthday list and report query", () => {
   it("restricts both fields and records with basic access, even with a different congregation filter", async () => {
     const db = database();
-    await birthdayQuery(db.client, context, { ...filters, congregationId: "another" }, [229, 229]).range(0, 19);
+    await birthdayQuery(db.client, context, { ...filters, congregationId: "another" }, [[229, 229]]).range(0, 19);
     const query = new URL(String(db.fetch.mock.calls[0][0])).searchParams;
     expect(query.get("church_id")).toBe("eq.church");
     expect(query.getAll("congregation_id")).toEqual(["eq.local", "eq.another"]);
@@ -35,7 +35,7 @@ describe("birthday list and report query", () => {
     const db = database();
     const access = { ...context.access, scope, regionId: "r", ministryId: "m" };
     const permissions = Object.values(PERMISSIONS);
-    await birthdayQuery(db.client, { ...context, access, permissions }, filters, [1112, 1112], "count");
+    await birthdayQuery(db.client, { ...context, access, permissions }, filters, [[1112, 1112]], "count");
     const [url, init] = db.fetch.mock.calls[0];
     const params = new URL(String(url)).searchParams;
     expect(init?.method).toBe("HEAD");
@@ -57,7 +57,7 @@ describe("birthday list and report query", () => {
   ] as const)("restricts notification details to authorized fields (%j)", async (extra, expected) => {
     const db = database();
     const permissions = [PERMISSIONS.membersViewBasic, ...extra];
-    await birthdayQuery(db.client, { ...context, permissions }, filters, [1112, 1112], "notification");
+    await birthdayQuery(db.client, { ...context, permissions }, filters, [[1112, 1112]], "notification");
     const params = new URL(String(db.fetch.mock.calls[0][0])).searchParams;
     expect(params.get("select")).toBe(expected);
     expect(params.get("church_id")).toBe("eq.church");
@@ -83,6 +83,32 @@ describe("birthday list and report query", () => {
   });
 
   it.each([
+    [228, "in.(225,226,227,228,301,302,303)"],
+    [229, "in.(225,226,227,228,229,301,302)"],
+  ] as const)("reads a week ending February on %i in one request with the original search and offset", async (last, days) => {
+    const db = database();
+    await readBirthdayBatch(db.client, context, { ...filters, period: "week", search: "Ana" },
+      [[225, last], [301, last === 228 ? 303 : 302]], 20, 39);
+    expect(db.fetch).toHaveBeenCalledTimes(1);
+    const params = new URL(String(db.fetch.mock.calls[0][0])).searchParams;
+    expect(params.getAll("birthday_mmdd")).toEqual(["not.is.null", days]);
+    expect(params.get("or")).toContain("Ana");
+    expect(params.get("offset")).toBe("20");
+    expect(params.get("limit")).toBe("20");
+  });
+
+  it("limits only the nested links to the latest visible role, keeping members without roles", async () => {
+    const db = database();
+    await readBirthdayBatch(db.client, { ...context, permissions: Object.values(PERMISSIONS) }, filters, [], 0, 19);
+    const params = new URL(String(db.fetch.mock.calls[0][0])).searchParams;
+    expect(params.get("active_roles.limit")).toBe("1");
+    expect(params.get("active_roles.order")).toBe("start_date.desc,id.asc");
+    expect(params.get("active_roles.roles.deleted_at")).toBe("is.null");
+    expect(params.get("select")).toContain("member_roles!member_roles_member_id_fkey(title_variant,roles!member_roles_role_id_fkey!inner(");
+    expect(params.get("limit")).toBe("20");
+  });
+
+  it.each([
     [0, 1, ["Dec 30", "Dec 31"]],
     [1, 2, ["Dec 31", "Jan 01"]],
     [2, 3, ["Jan 01", "Jan 02"]],
@@ -101,13 +127,14 @@ describe("birthday list and report query", () => {
     expect(response.error).toBeNull();
     expect(response.count).toBe(4);
     expect(response.data?.map((row) => row.full_name)).toEqual(expected);
+    if (start === 0) expect(db.fetch).toHaveBeenCalledTimes(2);
   });
 
   it("fails closed for missing scope or permission", () => {
     for (const access of [{ scope: "REGION" }, { scope: "CONGREGATION" }, { scope: "MINISTRY", ministryId: "m" }]) {
-      expect(() => birthdayQuery(database().client, { ...context, access: access as AuthContext["access"] }, filters, null)).toThrow("MEMBER_REPORT_PERMISSION_DENIED");
+      expect(() => birthdayQuery(database().client, { ...context, access: access as AuthContext["access"] }, filters, [])).toThrow("MEMBER_REPORT_PERMISSION_DENIED");
     }
-    expect(() => birthdayQuery(database().client, { ...context, permissions: [] }, filters, null)).toThrow("MEMBER_REPORT_PERMISSION_DENIED");
+    expect(() => birthdayQuery(database().client, { ...context, permissions: [] }, filters, [])).toThrow("MEMBER_REPORT_PERMISSION_DENIED");
   });
 
   it("displays the current feminine title and suppresses invalid WhatsApp numbers", () => {

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ButtonRoot } from "@/components/ui/button.styles";
 import { useRouter } from "next/navigation";
-import { FileDown, Loader2, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileDown, Loader2, RotateCcw } from "lucide-react";
 import { useMemberReport } from "../hooks/use-member-report";
 import { birthdayHref, birthdayMonths, birthdaySearch } from "../utils/birthday-filters";
 import type { BirthdayFilters } from "../validations/member-birthdays";
@@ -15,23 +15,26 @@ import * as B from "./birthdays.styles";
 import * as S from "./members.styles";
 
 type Props = {
-  filters: BirthdayFilters; month: number; label: string; total: number; columns: number; canExport: boolean;
+  filters: BirthdayFilters; month: number; label: string; total: number; page: number; pages: number; columns: number; canExport: boolean;
   congregations: { id: string; name: string; regions: { id: string; name: string } | null }[];
   children: ReactNode;
 };
 const periods = [["today", "Dia"], ["week", "Semana"], ["month", "Mês"]] as const;
 
-export function BirthdayPageLink({ href, children }: { href?: string; children: ReactNode }) {
+function BirthdayPageLink({ href, navigate, children }: { href?: string; navigate: (href: string) => void; children: ReactNode }) {
   if (!href) return <Button variant="secondary" size="sm" disabled>{children}</Button>;
-  return <ButtonRoot as={Link} href={href} scroll={false} $variant="secondary" $size="sm" $fullWidth={false}>{children}</ButtonRoot>;
+  return <ButtonRoot as={Link} href={href} scroll={false}
+    onNavigate={(event) => { event.preventDefault(); navigate(href); }}
+    $variant="secondary" $size="sm" $fullWidth={false}>{children}</ButtonRoot>;
 }
 
-export function BirthdayControls({ filters, month, label, total, columns, canExport, congregations, children }: Props) {
+export function BirthdayControls({ filters, month, label, total, page, pages, columns, canExport, congregations, children }: Props) {
   const { busy, download, feedback, setFeedback } = useMemberReport();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [selected, setSelected] = useOptimistic(filters);
   const [input, setInput] = useState(filters.search);
+  const results = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function cancelTimer() {
@@ -62,6 +65,14 @@ export function BirthdayControls({ filters, month, label, total, columns, canExp
     });
   }
 
+  function navigatePage(href: string) {
+    if (window.matchMedia("(max-width: 850px)").matches) {
+      results.current?.focus({ preventScroll: true });
+      results.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+    startTransition(() => router.push(href, { scroll: false }));
+  }
+
   function search(value: string) {
     cancelTimer();
     setInput(value);
@@ -81,13 +92,16 @@ export function BirthdayControls({ filters, month, label, total, columns, canExp
 
   return <>
     <B.Header>
-      <div><h2>Aniversariantes</h2><p>{label} · {total} {total === 1 ? "aniversariante" : "aniversariantes"}</p></div>
+      <div>
+        <h2>Aniversariantes</h2>
+        <p role="status">{updating ? "Atualizando aniversariantes…" : `${label} · ${total} ${total === 1 ? "aniversariante" : "aniversariantes"}`}</p>
+      </div>
       <B.PeriodActions>
         <B.PeriodTabs aria-label="Período dos aniversários">
           {periods.map(([period, name]) => <B.PeriodTab key={period} $active={selected.period === period}
             href={birthdayHref({ ...selected, period, search: birthdaySearch(input) })} scroll={false} prefetch={false}
             aria-current={selected.period === period ? "page" : undefined}
-            onNavigate={(event) => { event.preventDefault(); apply({ period }); }}>
+            onNavigate={(event) => { event.preventDefault(); if (period !== selected.period || page > 1) apply({ period }); }}>
             {name}
           </B.PeriodTab>)}
         </B.PeriodTabs>
@@ -126,6 +140,21 @@ export function BirthdayControls({ filters, month, label, total, columns, canExp
         <RotateCcw aria-hidden />
       </S.ResetFiltersButton>
     </B.Filters>
-    {updating ? <MemberBirthdayResultsSkeleton columns={columns} /> : children}
+    <B.Results ref={results} tabIndex={-1} aria-busy={updating}>
+      {updating ? <MemberBirthdayResultsSkeleton columns={columns} /> : <>
+        {children}
+        {total > 0 && <B.Pagination>
+          <span>Página {page} de {pages} · {total} registro(s)</span>
+          <nav aria-label="Paginação de aniversariantes" className="flex flex-wrap gap-2">
+            <BirthdayPageLink navigate={navigatePage} href={page > 1 ? birthdayHref(filters, page - 1) : undefined}>
+              <ArrowLeft size={14} /> Anterior
+            </BirthdayPageLink>
+            <BirthdayPageLink navigate={navigatePage} href={page < pages ? birthdayHref(filters, page + 1) : undefined}>
+              Próxima <ArrowRight size={14} />
+            </BirthdayPageLink>
+          </nav>
+        </B.Pagination>}
+      </>}
+    </B.Results>
   </>;
 }

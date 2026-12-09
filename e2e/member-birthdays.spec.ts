@@ -52,17 +52,59 @@ test("abre em Hoje, filtra por mês e matrícula e mantém o WhatsApp no celular
   await page.screenshot({ path: info.outputPath("aniversariantes-celular.png"), animations: "disabled" });
 });
 
+test("mantém os controles estáveis durante a troca de período e volta ao primeiro cartão ao paginar", async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(url);
+  const main = page.getByRole("main");
+  const week = main.getByRole("link", { name: "Semana", exact: true });
+  const search = main.getByRole("textbox", { name: "Pesquisar aniversariantes" });
+  await expect(main.getByText(/2 aniversariantes/)).toBeVisible();
+  const top = (await search.boundingBox())!.y;
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/membros/aniversariantes?**", async (route) => {
+    if (new URL(route.request().url()).searchParams.get("period") === "week") await gate.promise;
+    await route.continue();
+  });
+  await week.click();
+  try {
+    await expect(week).toHaveAttribute("aria-current", "page");
+    await expect(main.getByText(/2 aniversariantes/)).toBeHidden();
+    await expect(main.getByText("Atualizando aniversariantes…")).toBeVisible();
+    await expect(main.getByRole("button", { name: "Exportar PDF" })).toBeDisabled();
+    expect((await search.boundingBox())!.y).toBeCloseTo(top, 0);
+  } finally { gate.resolve(); }
+  await expect(main.getByText(/3 aniversariantes/)).toBeVisible();
+  expect((await search.boundingBox())!.y).toBeCloseTo(top, 0);
+  await main.getByRole("link", { name: "Mês", exact: true }).click();
+  await main.getByLabel("Mês do aniversário").selectOption(String(fixture!.otherBirthdayMonth));
+  await expect(main.getByText(/25 aniversariantes/)).toBeVisible();
+  const next = main.getByRole("link", { name: "Próxima" });
+  await next.scrollIntoViewIfNeeded();
+  expect((await next.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.screenshot({ path: info.outputPath("paginacao-celular.png"), animations: "disabled" });
+  for (const [direction, number] of [["Próxima", 2], ["Anterior", 1]] as const) {
+    await main.getByRole("link", { name: direction }).click();
+    await expect(main.getByText(`Página ${number} de 2`)).toBeVisible();
+    await expect(main.getByRole("article").first()).toBeInViewport({ ratio: 0.9 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
 test("consulta e exporta a semana inteira, com a aba ativa no cabeçalho", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto(url);
   const week = page.getByRole("link", { name: "Semana", exact: true });
   const header = page.locator("header").filter({ has: week });
   await expect(header.getByRole("button", { name: "Exportar PDF" })).toBeVisible();
+  const search = page.getByRole("textbox", { name: "Pesquisar aniversariantes" });
+  const top = (await search.boundingBox())!.y;
   await week.click();
   await page.mouse.move(0, 0);
   await expect(week).toHaveAttribute("aria-current", "page");
   await expect(week).toHaveCSS("background-color", await page.getByRole("link", { name: "Aniversariantes", exact: true }).evaluate((tab) => getComputedStyle(tab).backgroundColor));
   const table = page.getByRole("table", { name: "Aniversariantes" });
   await expect(table.getByRole("row")).toHaveCount(4);
+  expect((await search.boundingBox())!.y).toBeCloseTo(top, 0);
   await expect(table).toContainText("00007");
   const requested = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/members/reports"));
   const file = page.waitForEvent("download");

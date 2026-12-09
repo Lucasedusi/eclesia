@@ -1,12 +1,20 @@
 "use client";
 import styled from "styled-components";
 import { Tab, Tabs } from "@/modules/organization/components/organization.styles";
-import { HeaderActionButton, PanelHeader, Toolbar } from "./members.styles";
+import { HeaderActionButton, MobileMeta as MemberMeta, Pagination as MemberPagination, PanelHeader, Toolbar } from "./members.styles";
 
 export const Header = styled(PanelHeader)`
   align-items: center;
   flex-wrap: wrap;
+  @media (min-width: 721px) {
+    > div:first-child { flex: 1; min-width: 0; container-type: inline-size; }
+    @container (max-width: 22rem) { p { min-height: 2lh; } }
+  }
   @media (max-width: 720px) { align-items: stretch; }
+  @media (max-width: 540px) {
+    gap: 12px;
+    p { min-height: 2lh; }
+  }
 `;
 
 export const PeriodActions = styled.div`
@@ -67,6 +75,29 @@ export const Filters = styled(Toolbar)<{ $selectCount: number }>`
       > [data-picker] { grid-column: 1 / -1; }
     }
   }
+`;
+
+export const Results = styled.div`
+  scroll-margin-top: calc(80px + env(safe-area-inset-top));
+`;
+
+export const Pagination = styled(MemberPagination)`
+  @media (max-width: 850px) {
+    nav > * { min-height: 44px; }
+  }
+  @media (max-width: 540px) {
+    flex-direction: column;
+    padding-inline: 12px;
+    nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+    nav > * { padding-inline: 4px; }
+  }
+`;
+
+export const MobileMeta = styled(MemberMeta)`
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow-wrap: anywhere;
+  .contact { grid-column: 1 / -1; }
+  .contact a { min-height: 44px; }
 `;
 
 export const Contact = styled.a`

@@ -56,7 +56,7 @@ function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" |
       or: (expr: string) => { call.or = expr; return q; }, ilike: () => q,
       in: (key: string, values: string[]) => { call.filters.push([key, "in", values]); return q; },
       is: (key: string, value: unknown) => { call.filters.push([key, "is", value]); return q; }, not: (key: string, _op: string, value: unknown) => { call.filters.push([key, "not", value]); return q; },
-      order: () => q, returns: () => q, range: (start: number, end: number) => { call.range = [start, end]; return q; },
+      order: () => q, limit: () => q, returns: () => q, range: (start: number, end: number) => { call.range = [start, end]; return q; },
       maybeSingle: async () => { const r = result(); return { ...r, data: r.data[0] ?? null }; }, then: (resolve: (value: ReturnType<typeof result>) => unknown) => Promise.resolve(result()).then(resolve) };
     return q;
   }
@@ -66,6 +66,35 @@ function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" |
 beforeEach(() => { vi.clearAllMocks(); mocks.logo.mockResolvedValue(null); mocks.pdf.mockResolvedValue(new Uint8Array([37,80,68,70])); mocks.workbook.mockResolvedValue(Buffer.from("xlsx")); });
 
 describe("member report data", () => {
+  it("counts birthday exports once and still rejects missing or duplicate members", async () => {
+    const rows = Array.from({ length: 1001 }, (_, i) => ({ ...member, id: `m${i}`, birthday_mmdd: 210 }));
+    const db = database(rows);
+    const options = birthdayReportSchema.parse({ kind: "birthdays", format: "pdf", filters: { period: "all" } });
+    await generateMemberReportDownload(context, options);
+    expect(db.calls.filter((call) => call.table === "members").map((call) => call.count)).toEqual(["exact", undefined, undefined]);
+    const [document] = mocks.pdf.mock.calls[0] as [MemberReportDocument];
+    expect(document.rows).toHaveLength(1001);
+    for (const mode of ["changed", "duplicate"] as const) {
+      database(rows, mode);
+      await expect(generateMemberReportDownload(context, options)).rejects.toThrow("MEMBER_REPORT_LOAD_FAILED");
+    }
+  });
+
+  it("exports the new year week in calendar order across batches", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-31T15:00:00Z"));
+      const db = database([
+        ...Array.from({ length: 500 }, (_, i) => ({ ...member, id: `jan${i}`, birth_date: "1990-01-01", birthday_mmdd: 101 })),
+        { ...member, id: "dec", birth_date: "1990-12-31", birthday_mmdd: 1231 },
+      ]);
+      await generateMemberReportDownload(context, birthdayReportSchema.parse({ kind: "birthdays", format: "pdf", filters: { period: "week" } }));
+      const [document] = mocks.pdf.mock.calls[0] as [MemberReportDocument];
+      expect(document.rows.map((row) => row.id)).toEqual(["dec", ...Array.from({ length: 500 }, (_, i) => `jan${i}`)]);
+      expect(db.calls.filter((call) => call.table === "members").map((call) => call.count)).toEqual(["exact", undefined]);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("omits matrícula from birthday PDFs and places birth date immediately before WhatsApp", async () => {
     database([{ ...member, birthday_mmdd: 210 }]);
     const options = birthdayReportSchema.parse({ kind: "birthdays", format: "pdf", filters: { period: "all" } });
