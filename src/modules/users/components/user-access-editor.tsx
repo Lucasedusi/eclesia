@@ -6,6 +6,7 @@ import type { AccessDetails, PermissionOption } from "../types/user-management.t
 import { setPermissionOverrideAction, updateAccessAction } from "../actions/user-management.actions";
 import { UserFinanceAssignmentEditor } from "./user-finance-assignment";
 import { useUserEditorTiming } from "../utils/user-editor-timings";
+import { permissionLabels } from "@/modules/users/utils/permission-labels";
 import { AccountantUnits } from "./accountant-units";
 import { UserLoadingStatus } from "./user-loading-status";
 import * as S from "./user-management.styles";
@@ -19,6 +20,7 @@ const ADMIN_ONLY_PERMISSIONS = new Set([
 ]);
 
 function PermissionEditor({ access, permissions }: { access: AccessDetails; permissions: PermissionOption[] }) {
+  const labels = permissionLabels(permissions);
   const availablePermissions = permissions.filter(
     (permission) => canCustomizePermission(access.role, permission.key, access.scope) && (access.role === "ADMIN" || !ADMIN_ONLY_PERMISSIONS.has(permission.key)),
   );
@@ -39,12 +41,25 @@ function PermissionEditor({ access, permissions }: { access: AccessDetails; perm
   }, INITIAL_ACTION_STATE);
   return <S.PermissionBox>
     <h3>Permissões personalizadas</h3><p>O papel define as permissões herdadas. Use exceções apenas quando necessário.</p>
-    <S.OverrideChips>{Object.entries(overrides).map(([key,effect])=><span key={key} data-effect={effect}>{effect === "ALLOW" ? "Permitido" : "Negado"}: {key}</span>)}</S.OverrideChips>
+    <S.OverrideChips>
+      {Object.entries(overrides).map(([key, effect]) => (
+        <span key={key} data-effect={effect}>
+          {effect === "ALLOW" ? "Permitido" : "Negado"}: {labels.get(key) ?? "Permissão indisponível"}
+        </span>
+      ))}
+    </S.OverrideChips>
     {state.status !== "idle" ? <S.Alert $success={state.status === "success"}>{state.message}</S.Alert> : null}
     <form action={action}>
       <input type="hidden" name="accessId" value={access.id} />
       <S.FormGrid>
-        <S.Field><span>Permissão</span><S.Select name="permission" defaultValue="">{availablePermissions.map((permission)=><option key={permission.key} value={permission.key}>{permission.module} · {permission.name}</option>)}</S.Select></S.Field>
+        <S.Field>
+          <span>Permissão</span>
+          <S.Select name="permission" defaultValue="">
+            {availablePermissions.map(({ key }) => (
+              <option key={key} value={key}>{labels.get(key)}</option>
+            ))}
+          </S.Select>
+        </S.Field>
         <S.Field><span>Comportamento</span><S.Select name="effect" defaultValue="INHERIT"><option value="INHERIT">Usar regra do papel</option><option value="ALLOW">Permitir individualmente</option><option value="DENY">Negar individualmente</option></S.Select></S.Field>
         <S.Field><span>&nbsp;</span><S.Button type="submit" disabled={pending}>{pending ? <S.Spinner /> : <ShieldCheck size={15}/>} Aplicar permissão</S.Button></S.Field>
       </S.FormGrid>

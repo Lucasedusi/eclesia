@@ -3,6 +3,24 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
+test("exibe e pesquisa permissões em português sem alterar o valor selecionado", async ({ page }) => {
+  test.skip(!process.env.E2E_STORAGE_STATE || !process.env.E2E_FINANCE_FIXTURE, "Requer a sessão e o tesoureiro do ambiente local.");
+  await page.goto("/usuarios");
+  const treasurer = page.getByRole("article").filter({ hasText: "Tesoureiro" }).first();
+  await treasurer.getByRole("button", { name: "Editar acesso" }).click();
+  await expect(treasurer.getByText("Permitido: Financeiro · Registrar lançamentos", { exact: true })).toBeVisible();
+  const field = treasurer.locator('select[name="permission"]');
+  await expect(field.locator('option[value="church.view"]')).toHaveText("Igreja · Visualizar igreja");
+  await expect(field.locator('option[value^="events."]')).toHaveCount(0);
+  await field.click();
+  const options = page.getByRole("listbox", { name: "Permissão" });
+  await page.getByPlaceholder("Buscar opção").fill("transferencias");
+  const label = "Financeiro · Gerenciar transferências";
+  await options.getByRole("option", { name: label, exact: true }).click();
+  await expect(field).toHaveValue("finance.transfers.manage");
+  await expect(field.locator("option:checked")).toHaveText(label);
+});
+
 test("indica a busca e o carregamento do editor até a resposta chegar", async ({ page }) => {
   test.skip(!process.env.E2E_STORAGE_STATE, "Requer uma sessão administrativa local.");
   await page.goto("/usuarios");
