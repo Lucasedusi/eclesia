@@ -1,5 +1,7 @@
 import type { BirthdayFilters } from "../validations/member-birthdays";
 
+export const birthdayListResetEvent = "eklesias:reset-birthday-list";
+
 export function birthdaySearch(value: string) {
   const term = value.trim();
   return term.length >= 3 ? term : "";

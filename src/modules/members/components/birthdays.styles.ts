@@ -63,6 +63,12 @@ export const Filters = styled(Toolbar)<{ $selectCount: number }>`
     grid-template-columns: minmax(245px, 1.5fr)
       ${({ $selectCount }) => $selectCount ? `repeat(${$selectCount}, minmax(125px, 1fr))` : ""} 44px;
 
+    > div:first-child { container-type: inline-size; }
+    @container (max-width: 300px) {
+      label:has(small[role="status"]) input { padding-right: 145px; }
+      label:has(small[role="status"] svg) input { padding-right: 64px; }
+      small[role="status"] > span { position: absolute; clip-path: inset(50%); }
+    }
     @media (max-width: 1100px) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       > div:first-child { grid-area: 1 / 1 / 2 / -1; margin-right: 53px; }
@@ -74,6 +80,7 @@ export const Filters = styled(Toolbar)<{ $selectCount: number }>`
       > button { grid-column: 2; }
       > [data-picker] { grid-column: 1 / -1; }
     }
+    @media (max-width: 360px) { padding-inline: 12px; }
   }
 `;
 

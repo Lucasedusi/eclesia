@@ -61,7 +61,6 @@ test("a ficha mantém o mesmo diálogo desde o primeiro clique e reaproveita as 
 
 for (const [path, field, label] of [
   ["/membros", "Pesquisar membros", "Carregando membros"],
-  ["/membros/aniversariantes", "Pesquisar aniversariantes", "Carregando aniversariantes"],
   ["/documentos", "Pesquisar documentos", "Atualizando documentos"],
   ["/eventos", "Pesquisar", "Carregando eventos"],
 ]) {
@@ -84,6 +83,29 @@ for (const [path, field, label] of [
     await expect(page).toHaveURL(/search=Ana/);
   });
 }
+
+test("a busca em /membros/aniversariantes mantém a lista e respeita a digitação mais recente", async ({ page }) => {
+  await page.goto("/membros/aniversariantes");
+  const main = page.getByRole("main");
+  const input = main.getByRole("textbox", { name: "Pesquisar aniversariantes" });
+  const rows = main.getByRole("table").getByRole("row");
+  await expect(rows).toHaveCount(3);
+  const release = await holdRequests(page, headers => Boolean(headers.rsc));
+  const sent = page.waitForRequest(request => new URL(request.url()).searchParams.get("search") === "teste");
+  try {
+    await input.fill("teste");
+    await sent;
+    await expect(main.getByText("Buscando...", { exact: true })).toBeVisible();
+    await expect(rows).toHaveCount(3);
+    await expect(input).toBeFocused();
+    await input.fill("Ana");
+  } finally { release(); }
+  await expect(page).toHaveURL(/search=Ana/);
+  await expect(input).toHaveValue("Ana");
+  await expect(input).toBeFocused();
+  await expect(rows).toHaveCount(2);
+  await expect(main.getByRole("button", { name: "Exportar PDF" })).toBeEnabled();
+});
 
 test("o filtro do dashboard atualiza somente os aniversariantes", async ({ page }) => {
   await page.goto("/");

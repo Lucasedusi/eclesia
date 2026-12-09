@@ -8,7 +8,7 @@ import { ButtonRoot } from "@/components/ui/button.styles";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, FileDown, Loader2, RotateCcw } from "lucide-react";
 import { useMemberReport } from "../hooks/use-member-report";
-import { birthdayHref, birthdayMonths, birthdaySearch } from "../utils/birthday-filters";
+import { birthdayHref, birthdayListResetEvent, birthdayMonths, birthdaySearch } from "../utils/birthday-filters";
 import type { BirthdayFilters } from "../validations/member-birthdays";
 import { MemberSearchField } from "./member-list-fields";
 import * as B from "./birthdays.styles";
@@ -32,8 +32,13 @@ export function BirthdayControls({ filters, month, label, total, page, pages, co
   const { busy, download, feedback, setFeedback } = useMemberReport();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [searchPending, startSearchTransition] = useTransition();
   const [selected, setSelected] = useOptimistic(filters);
-  const [input, setInput] = useState(filters.search);
+  const [draft, setDraft] = useState<string | null>(null);
+  const input = draft ?? filters.search;
+  // Once the server confirms this exact edit, follow the URL again. A later edit
+  // must survive an earlier response, including a partially typed search.
+  if (draft === filters.search && !pending && !searchPending) setDraft(null);
   const results = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -43,23 +48,25 @@ export function BirthdayControls({ filters, month, label, total, page, pages, co
   }
 
   useEffect(() => {
-    function restoreSearch() {
+    function discardDraft() {
       cancelTimer();
-      setInput(new URLSearchParams(window.location.search).get("search") ?? "");
+      setDraft(null);
     }
-    window.addEventListener("popstate", restoreSearch);
+    window.addEventListener("popstate", discardDraft);
+    window.addEventListener(birthdayListResetEvent, discardDraft);
     return () => {
-      cancelTimer();
-      window.removeEventListener("popstate", restoreSearch);
+      discardDraft();
+      window.removeEventListener("popstate", discardDraft);
+      window.removeEventListener(birthdayListResetEvent, discardDraft);
     };
   }, []);
 
-  function apply(changes: Partial<BirthdayFilters>) {
+  function apply(changes: Partial<BirthdayFilters>, transition = startTransition) {
     cancelTimer();
     const next = { ...selected, search: birthdaySearch(input), ...changes };
     if (next.period !== "month") delete next.month;
     setFeedback(null);
-    startTransition(() => {
+    transition(() => {
       setSelected(next);
       router.replace(birthdayHref(next), { scroll: false });
     });
@@ -75,18 +82,18 @@ export function BirthdayControls({ filters, month, label, total, page, pages, co
 
   function search(value: string) {
     cancelTimer();
-    setInput(value);
+    setDraft(value);
     const term = birthdaySearch(value);
     if (term === selected.search) return;
-    if (!term) apply({ search: "" });
-    else timer.current = setTimeout(() => apply({ search: term }), 400);
+    if (!term) apply({ search: "" }, startSearchTransition);
+    else timer.current = setTimeout(() => apply({ search: term }, startSearchTransition), 400);
   }
 
   const regions = [...new Map(congregations.flatMap(({ regions }) => regions ? [[regions.id, regions] as const] : [])).values()]
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   const showMonth = selected.period === "month";
   const selectCount = Number(showMonth) + Number(regions.length > 0) + Number(congregations.length > 0);
-  const searching = birthdaySearch(input) !== filters.search;
+  const searching = searchPending || birthdaySearch(input) !== filters.search;
   const updating = pending || searching;
   const hasFilters = Boolean(input || selected.regionId || selected.congregationId || selected.period !== "today");
 
@@ -115,11 +122,11 @@ export function BirthdayControls({ filters, month, label, total, page, pages, co
     {feedback && <p role={feedback.error ? "alert" : "status"} className="px-[22px] py-2 text-sm">{feedback.message}</p>}
     <B.Filters $selectCount={selectCount}>
       <MemberSearchField label="Pesquisar aniversariantes" placeholder="Nome ou matrícula" maxLength={80} value={input}
-        pending={updating} onChange={(event) => search(event.target.value)}
+        pending={searching} onChange={(event) => search(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && birthdaySearch(input)) { event.preventDefault(); apply({}); }
+          if (event.key === "Enter" && birthdaySearch(input)) { event.preventDefault(); apply({}, startSearchTransition); }
         }}
-        onClear={() => { setInput(""); apply({ search: "" }); }} />
+        onClear={() => search("")} />
       {showMonth && <S.Select aria-label="Mês do aniversário" value={selected.month ?? month}
         onChange={(event) => apply({ month: Number(event.target.value) })}>
         {birthdayMonths.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
@@ -136,20 +143,20 @@ export function BirthdayControls({ filters, month, label, total, page, pages, co
           .map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </S.Select>}
       <S.ResetFiltersButton type="button" title="Limpar filtros" aria-label="Limpar filtros de aniversariantes" disabled={!hasFilters}
-        onClick={() => { setInput(""); apply({ period: "today", search: "", regionId: "", congregationId: "" }); }}>
+        onClick={() => { setDraft(""); apply({ period: "today", search: "", regionId: "", congregationId: "" }); }}>
         <RotateCcw aria-hidden />
       </S.ResetFiltersButton>
     </B.Filters>
     <B.Results ref={results} tabIndex={-1} aria-busy={updating}>
-      {updating ? <MemberBirthdayResultsSkeleton columns={columns} /> : <>
+      {pending ? <MemberBirthdayResultsSkeleton columns={columns} /> : <>
         {children}
         {total > 0 && <B.Pagination>
           <span>Página {page} de {pages} · {total} registro(s)</span>
           <nav aria-label="Paginação de aniversariantes" className="flex flex-wrap gap-2">
-            <BirthdayPageLink navigate={navigatePage} href={page > 1 ? birthdayHref(filters, page - 1) : undefined}>
+            <BirthdayPageLink navigate={navigatePage} href={!searching && page > 1 ? birthdayHref(filters, page - 1) : undefined}>
               <ArrowLeft size={14} /> Anterior
             </BirthdayPageLink>
-            <BirthdayPageLink navigate={navigatePage} href={page < pages ? birthdayHref(filters, page + 1) : undefined}>
+            <BirthdayPageLink navigate={navigatePage} href={!searching && page < pages ? birthdayHref(filters, page + 1) : undefined}>
               Próxima <ArrowRight size={14} />
             </BirthdayPageLink>
           </nav>

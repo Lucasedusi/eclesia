@@ -280,6 +280,22 @@ export const NotificationPanel = styled(UserDropdown)`
   small, p { color: ${({ theme }) => theme.colors.text.muted}; font-size: 12px; }
   small { margin-top: 3px; }
   p { margin: 0; padding: 18px; }
+  .notice-retry {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    margin: -8px 18px 12px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--eclesia-primary-soft);
+    color: var(--eclesia-primary);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .notice-retry:hover { text-decoration: underline; }
   .notice-whatsapp { color: #18754e; }
   .notice-whatsapp svg { grid-area: 1 / 1; }
   .notice-whatsapp:hover { background: ${({ theme }) => theme.colors.state.successSoft}; }

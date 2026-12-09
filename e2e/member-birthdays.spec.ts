@@ -113,6 +113,73 @@ test("consulta e exporta a semana inteira, com a aba ativa no cabeçalho", async
   await (await file).saveAs(info.outputPath("aniversariantes-semana.pdf"));
 });
 
+for (const width of [390, 1440]) {
+  test(`o sino volta ao dia sem reter a pesquisa em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(url + "?period=all");
+    const main = page.getByRole("main");
+    const input = main.getByRole("textbox", { name: "Pesquisar aniversariantes" });
+    await input.fill("00001");
+    await expect(main.getByText(/1 aniversariante$/)).toBeVisible();
+    const header = page.getByRole("banner");
+    await header.getByLabel(/^Notificações/).click();
+    await header.getByRole("link", { name: "Ver Lista de Aniversariantes" }).click();
+    await expect(page).toHaveURL(/\/membros\/aniversariantes$/);
+    await expect(input).toHaveValue("");
+    await expect(main.getByText(/2 aniversariantes$/)).toBeVisible();
+    await expect(main.getByRole("button", { name: "Exportar PDF" })).toBeEnabled();
+    await page.goBack();
+    await expect(input).toHaveValue("00001");
+    await expect(main.getByText(/1 aniversariante$/)).toBeVisible();
+  });
+}
+
+test("a busca mantém espaço para digitar e para limpar os filtros em 320px", async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(url);
+  const main = page.getByRole("main");
+  const input = main.getByRole("textbox", { name: "Pesquisar aniversariantes" });
+  const reset = main.getByRole("button", { name: "Limpar filtros de aniversariantes" });
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/membros/aniversariantes?**", async route => {
+    if (new URL(route.request().url()).searchParams.has("search")) await gate.promise;
+    await route.continue();
+  });
+  try {
+    for (const value of ["00", "00001"]) {
+      await input.fill(value);
+      const space = await input.evaluate(element => {
+        const style = getComputedStyle(element);
+        return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      });
+      expect(space).toBeGreaterThanOrEqual(value.length * 9);
+      const box = (await input.boundingBox())!;
+      expect(box.x + box.width).toBeLessThan((await reset.boundingBox())!.x);
+    }
+    await expect(main.getByRole("article")).toHaveCount(2);
+    await expect(main.getByRole("button", { name: "Exportar PDF" })).toBeDisabled();
+    await page.screenshot({ path: info.outputPath("busca-compacta.png"), animations: "disabled" });
+  } finally { gate.resolve(); }
+  await expect(main.getByRole("article")).toHaveCount(1);
+});
+
+test("o sino cancela a pesquisa ainda não enviada mesmo na página de hoje", async ({ page }) => {
+  await page.clock.install();
+  await page.goto(url);
+  const input = page.getByRole("textbox", { name: "Pesquisar aniversariantes" });
+  await expect(input).toBeVisible();
+  const header = page.getByRole("banner");
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  await input.fill("00001");
+  await header.getByLabel(/^Notificações/).click();
+  await header.getByRole("link", { name: "Ver Lista de Aniversariantes" }).click();
+  await page.clock.runFor(700);
+  await page.clock.resume();
+  await expect(input).toHaveValue("");
+  await expect(page).toHaveURL(/\/membros\/aniversariantes$/);
+  await expect(page.getByRole("main").getByText(/2 aniversariantes$/)).toBeVisible();
+});
+
 test("pesquisa a partir de três caracteres, sinaliza carregamento e mantém o foco", async ({ page }) => {
   await page.goto(url + "?period=all");
   const input = page.getByRole("textbox", { name: "Pesquisar aniversariantes" });
@@ -132,6 +199,9 @@ test("pesquisa a partir de três caracteres, sinaliza carregamento e mantém o f
   await input.press("0");
   try {
     await expect(page.getByText("Buscando...", { exact: true })).toBeVisible();
+    await expect(table.getByRole("row")).toHaveCount(21);
+    await expect(page.getByRole("status", { name: "Carregando aniversariantes" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Próxima" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Exportar PDF" })).toBeDisabled();
   } finally { gate.resolve(); }
   await expect(page).toHaveURL(/search=000(?:&|$)/);
