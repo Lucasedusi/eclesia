@@ -1,5 +1,7 @@
 import "server-only";
-import { fetch as fetchThroughProxy, ProxyAgent } from "undici";
+import { sendBrevoEmail, type BrevoResult } from "./brevo";
+
+export type InvitationEmailResult = BrevoResult;
 
 type InvitationEmailInput = {
   to: string;
@@ -9,25 +11,6 @@ type InvitationEmailInput = {
   expiresAt: string;
   idempotencyKey?: string;
 };
-
-export type InvitationEmailResult =
-  | { ok: true; messageId: string | null }
-  | { ok: false; reason: "NOT_CONFIGURED" | "DELIVERY_FAILED" };
-
-const emailEndpoint = "https://api.brevo.com/v3/smtp/email";
-
-function createFixieAgent(value: string) {
-  const url = new URL(value);
-  // The integration may supply its port-80 URL. Fixie accepts the same credentials over TLS.
-  if (url.protocol === "http:" && !url.port && url.hostname.endsWith(".usefixie.com")) {
-    url.protocol = "https:";
-  }
-  if (url.protocol !== "https:" || !url.username || !url.password || url.pathname !== "/" || url.search || url.hash) {
-    throw new Error("INVALID_FIXIE_CONFIGURATION");
-  }
-  const credentials = decodeURIComponent(url.username) + ":" + decodeURIComponent(url.password);
-  return new ProxyAgent({ uri: url.origin, token: "Basic " + Buffer.from(credentials).toString("base64") });
-}
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>'"]/g, (character) => {
@@ -84,49 +67,11 @@ function renderInvitationHtml(input: InvitationEmailInput) {
 export async function sendInvitationEmail(
   input: InvitationEmailInput,
 ): Promise<InvitationEmailResult> {
-  const apiKey = process.env.BREVO_API_KEY;
-  const senderEmail = process.env.BREVO_SENDER_EMAIL;
-  const senderName = process.env.BREVO_SENDER_NAME || "Eclésias";
-
-  if (!apiKey || !senderEmail) {
-    return { ok: false, reason: "NOT_CONFIGURED" };
-  }
-
-  let proxy: ProxyAgent | undefined;
-  try {
-    const options = {
-      method: "POST",
-      headers: {
-        accept: "application/json",
-        "api-key": apiKey,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        sender: { email: senderEmail, name: senderName },
-        to: [{ email: input.to, name: input.invitedName }],
-        subject: `Convite para acessar ${input.churchName} no Eclésias`,
-        htmlContent: renderInvitationHtml(input),
-        tags: ["eclesias", "convite-de-acesso"],
-        ...(input.idempotencyKey && { headers: { idempotencyKey: input.idempotencyKey } }),
-      }),
-      cache: "no-store" as const,
-      redirect: "error" as const,
-      signal: AbortSignal.timeout(10_000),
-    };
-    if (process.env.FIXIE_URL) proxy = createFixieAgent(process.env.FIXIE_URL);
-    const response = proxy
-      ? await fetchThroughProxy(emailEndpoint, { ...options, dispatcher: proxy })
-      : await fetch(emailEndpoint, options);
-    if (!response.ok) {
-      await response.body?.cancel();
-      return { ok: false, reason: "DELIVERY_FAILED" };
-    }
-
-    const payload = (await response.json()) as { messageId?: string };
-    return { ok: true, messageId: payload.messageId ?? null };
-  } catch {
-    return { ok: false, reason: "DELIVERY_FAILED" };
-  } finally {
-    await proxy?.close().catch(() => {});
-  }
+  return sendBrevoEmail({
+    kind: "convite-de-acesso",
+    to: { email: input.to, name: input.invitedName },
+    subject: `Convite para acessar ${input.churchName} no Eclésias`,
+    htmlContent: renderInvitationHtml(input),
+    idempotencyKey: input.idempotencyKey,
+  });
 }

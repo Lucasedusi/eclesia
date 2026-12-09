@@ -34,6 +34,7 @@
     "react-day-picker": "9.14.0",
     "react-dom": "19.2.4",
     "sharp": "0.35.4",
+    "standardwebhooks": "1.4.2",
     "styled-components": "^6.1.19",
     "undici": "7.30.5",
     "unpdf": "2.2.2",

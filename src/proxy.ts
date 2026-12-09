@@ -52,7 +52,7 @@ function finalizeResponse(
   startedAt: number,
 ) {
   const isDigitalReceipt = pathname === "/comprovante" || pathname.startsWith("/comprovante/");
-  const sensitiveLink = isDigitalReceipt || pathname.startsWith("/convite/") || pathname === "/auth/callback";
+  const sensitiveLink = isDigitalReceipt || pathname.startsWith("/convite/") || pathname === "/auth/callback" || pathname.startsWith("/recuperar-senha");
   response.headers.set("X-Content-Type-Options", "nosniff");
   if (
     pathname === "/financeiro" ||
@@ -93,7 +93,7 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/comprovante" || pathname.startsWith("/comprovante/")) {
     return finalizeResponse(NextResponse.next(), pathname, startedAt);
   }
-  if (PWA_PUBLIC_ASSETS.has(pathname)) {
+  if (pathname === "/api/auth/send-email" || PWA_PUBLIC_ASSETS.has(pathname)) {
     return finalizeResponse(NextResponse.next(), pathname, startedAt);
   }
   const { response, authenticated } = await updateSession(request);

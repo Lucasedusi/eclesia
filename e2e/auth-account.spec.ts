@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page, type APIRequestContext } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
@@ -60,6 +61,22 @@ async function requestRecovery(page: Page, request: APIRequestContext, email: st
   await form.getByRole("textbox", { name: "E-mail" }).fill(email);
   await form.getByRole("button", { name: "Enviar instruções" }).click();
   await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
+  const inbox = process.env.E2E_BREVO_INBOX;
+  if (inbox) {
+    const findLink = () => {
+      if (!existsSync(inbox)) return undefined;
+      const entries = readFileSync(inbox, "utf8").trim().split("\n").filter(Boolean);
+      for (const entry of entries) {
+        const message = JSON.parse(entry);
+        if (message.to[0].email === email) return message.textContent.match(/http:[^\s]+/i)?.[0];
+      }
+    };
+    await expect.poll(() => Boolean(findLink())).toBe(true);
+    const url = new URL(findLink());
+    expect(url.origin).toBe(new URL(page.url()).origin);
+    expect(url.pathname).toBe("/recuperar-senha/confirmar");
+    return url.href;
+  }
   const findMessage = async () => {
     const res = await request.get(mailpit + "/api/v1/search", { params: { query: "to:" + email } });
     return (await res.json()).messages[0]?.ID as string | undefined;
@@ -141,17 +158,26 @@ test("contador aceita convite e altera a senha no Financeiro em desktop e celula
   } finally { await guest.close(); }
 });
 
+async function openRecoveryLink(page: Page, link: string) {
+  await page.goto(link);
+  if (process.env.E2E_BREVO_INBOX) {
+    await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  }
+}
+
 test("link do e-mail local altera a senha uma vez e permite solicitar outro", async ({ browser, request }) => {
   const person = await createAccount();
   const guest = await browser.newPage({ storageState: signedOut });
   try {
     const link = await requestRecovery(guest, request, person.email);
-    await guest.goto(link);
+    await guest.setViewportSize({ width: 390, height: 844 });
+    if (process.env.E2E_BREVO_INBOX) await guest.context().clearCookies();
+    await openRecoveryLink(guest, link);
     await expect(guest).toHaveURL(/\/redefinir-senha$/);
     const newPassword = randomUUID() + "Az1";
     await setPassword(guest, newPassword);
     await expect(guest.getByRole("heading", { name: "Senha alterada" })).toBeVisible();
-    await guest.goto(link);
+    await openRecoveryLink(guest, link);
     await expect(guest.getByText(/Este link é inválido ou expirou/).filter({ visible: true })).toBeVisible();
     await expect(guest.getByRole("button", { name: "Enviar instruções" })).toBeVisible();
     await guest.context().clearCookies();
@@ -171,7 +197,7 @@ test("link expirado no Supabase local volta à recuperação", async ({ browser,
   try {
     const link = await requestRecovery(guest, request, person.email);
     await new Promise(resolve => setTimeout(resolve, (ttl + 1) * 1000));
-    await guest.goto(link);
+    await openRecoveryLink(guest, link);
     await expect(guest.getByText(/Este link é inválido ou expirou/).filter({ visible: true })).toBeVisible();
     await expect(guest.getByRole("button", { name: "Salvar nova senha" })).toHaveCount(0);
   } finally { await guest.close(); }

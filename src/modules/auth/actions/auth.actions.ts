@@ -1,8 +1,9 @@
 "use server";
 
-import { headers, cookies } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect, RedirectType } from "next/navigation";
 import { revalidatePath, updateTag } from "next/cache";
+import { requestPasswordRecovery } from "../services/password-recovery.service";
 import { cacheTags } from "@/lib/cache-tags";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -31,17 +32,6 @@ function validationFailure(error: {
     message: "Revise os campos destacados.",
     fieldErrors: error.flatten().fieldErrors,
   };
-}
-
-async function getSiteUrl() {
-  if (process.env.NEXT_PUBLIC_SITE_URL) {
-    return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  }
-
-  const headerStore = await headers();
-  const host = headerStore.get("x-forwarded-host") ?? headerStore.get("host");
-  const protocol = headerStore.get("x-forwarded-proto") ?? "http";
-  return host ? `${protocol}://${host}` : "http://localhost:3000";
 }
 
 export async function loginAction(
@@ -186,18 +176,23 @@ export async function forgotPasswordAction(
   });
   if (!parsed.success) return validationFailure(parsed.error);
 
-  const supabase = await createClient();
-  const siteUrl = await getSiteUrl();
-
-  await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${siteUrl}/auth/callback?next=/redefinir-senha`,
-  });
+  await requestPasswordRecovery(parsed.data.email);
 
   return {
     status: "success",
     message:
       "Se o e-mail estiver cadastrado, você receberá as instruções para redefinir sua senha.",
   };
+}
+
+export async function confirmRecoveryAction(formData: FormData) {
+  const hash = formData.get("token_hash");
+  const invalid = "/recuperar-senha?erro=link-invalido";
+  if (typeof hash !== "string" || !/^[\w-]{16,256}$/.test(hash)) redirect(invalid);
+  const supabase = await createClient();
+  const { error, data } = await supabase.auth.verifyOtp({ type: "recovery", token_hash: hash });
+  if (error || !data.session) redirect(invalid);
+  redirect("/redefinir-senha", RedirectType.replace);
 }
 
 export async function updatePasswordAction(

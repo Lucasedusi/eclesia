@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 
     if (!error) {
       const fallback = type && type !== "recovery" ? "/onboarding" : "/redefinir-senha";
-      destination = getSafeRedirect(params.get("next"), fallback);
+      destination = type === "recovery" ? "/redefinir-senha" : getSafeRedirect(params.get("next"), fallback);
     } else if (type && type !== "recovery") {
       destination = "/login?erro=link-invalido";
     }
