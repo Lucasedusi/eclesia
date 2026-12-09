@@ -7,6 +7,10 @@
 .toolbar form button[type="button"] { right: 43px; }
 .toolbar form small[role="status"] { right: 77px; pointer-events: none; }
 
+@media (max-width: 1023px) {
+  .listTabs.listTabs { display: none; }
+}
+
 @media (width > 850px) {
   .results:has(> :global(.app-results-skeleton)) {
     height: var(--members-results-height, auto);

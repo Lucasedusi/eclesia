@@ -230,7 +230,7 @@ export const NotificationPanel = styled(UserDropdown)`
 
   @media (max-width: 1023px) {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
     max-height: calc(100dvh - 92px - var(--mobile-nav-height, 64px) - env(safe-area-inset-top, 0px));
   }
   @media (min-width: 641px) and (max-width: 820px) { width: min(392px, 55vw); }
@@ -307,11 +307,11 @@ export const NotificationPanel = styled(UserDropdown)`
     font-size: 13px;
     font-weight: 600;
     text-align: center;
+    @media (max-width: 1023px) { display: none; }
   }
   @media (max-width: 1023px) and (max-height: 400px) {
     top: calc(100% + 5px);
     .notice-heading { padding-block: 4px; }
-    .notice-footer { padding-block: 10px; }
   }
   .notice-footer:hover { background: var(--eclesia-primary-soft); }
 `;

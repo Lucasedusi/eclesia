@@ -9,7 +9,7 @@ const endpoint = "**/api/members/birthdays/today*";
 const pageUrl = "/membros/aniversariantes";
 
 for (const width of [390, 1440]) {
-  test(`carrega a prévia uma vez e mantém o acesso à lista em ${width}px`, async ({ page }, info) => {
+  test(`carrega a prévia uma vez e mostra o atalho só no desktop em ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 844 });
     const gate = Promise.withResolvers<void>();
     const views: (string | null)[] = [];
@@ -22,16 +22,18 @@ for (const width of [390, 1440]) {
     const header = page.getByRole("banner");
     const bell = header.getByLabel(/^Notificações/);
     const panel = header.locator("details[open]");
+    const shortcut = panel.getByRole("link", { name: "Ver Lista de Aniversariantes" });
     try {
       await expect.poll(() => views.length).toBe(1);
       await bell.click();
       await expect(panel.getByRole("status", { name: "Carregando aniversariantes" })).toBeVisible();
-      await expect(panel.getByRole("link", { name: "Ver Lista de Aniversariantes" })).toBeVisible();
+      await expect(shortcut).toBeVisible({ visible: width >= 1024 });
       await expect(panel.getByText("Nenhum aniversariante hoje.")).toHaveCount(0);
       await panel.locator('[aria-label="Aniversariantes"]').screenshot({ path: info.outputPath("carregando.png"), animations: "disabled" });
     } finally { gate.resolve(); }
     await expect(panel.getByRole("listitem")).toHaveCount(2);
     await expect(panel.getByRole("link", { name: /Abrir WhatsApp/ })).toHaveCount(1);
+    await expect(shortcut).toBeVisible({ visible: width >= 1024 });
     await panel.locator('[aria-label="Aniversariantes"]').screenshot({ path: info.outputPath("sino.png"), animations: "disabled" });
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
@@ -41,6 +43,7 @@ for (const width of [390, 1440]) {
     await page.reload();
     await bell.click();
     await expect(panel.getByRole("status")).toHaveText("Notificações de hoje limpas.");
+    await expect(shortcut).toBeVisible({ visible: width >= 1024 });
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await bell.click();
     await bell.click();
@@ -70,7 +73,7 @@ test("permite tentar novamente após tempo limite e erro temporário sem sair do
     await expect(header.getByRole("status", { name: "Carregando aniversariantes" })).toBeVisible();
     await page.clock.fastForward(10_100);
     await expect(retry).toBeVisible();
-    await expect(header.getByRole("link", { name: "Ver Lista de Aniversariantes" })).toBeInViewport();
+    await expect(header.getByRole("link", { name: "Ver Lista de Aniversariantes" })).toBeHidden();
     await header.locator('[aria-label="Aniversariantes"]').screenshot({ path: info.outputPath("erro-sino.png"), animations: "disabled" });
     await retry.click();
     await expect.poll(() => calls).toBe(2);
@@ -200,7 +203,7 @@ test("limpar em outra aba cancela a prévia e impede que a resposta devolva os c
   await expect(header.getByRole("button", { name: "Limpar notificações de hoje" })).toBeDisabled();
 });
 
-test("mantém o atalho acessível em um celular na horizontal", async ({ page }) => {
+test("permite rolar a prévia sem mostrar o atalho no celular na horizontal", async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 320 });
   await page.route(endpoint, route => route.fulfill({ json: { day: "9 de dezembro de 2026", count: 25,
     items: Array.from({ length: 20 }, (_, i) => ({ id: String(i), name: "Teste", congregation: null, whatsapp: null })) } }));
@@ -208,10 +211,12 @@ test("mantém o atalho acessível em um celular na horizontal", async ({ page })
   const header = page.getByRole("banner");
   await header.getByLabel(/^Notificações/).click();
   await expect(header.getByRole("listitem")).toHaveCount(20);
-  const link = header.getByRole("link", { name: "Ver Lista de Aniversariantes" });
-  await expect(link).toBeInViewport({ ratio: 1 });
-  await link.click();
-  await expect(page).toHaveURL(/\/membros\/aniversariantes$/);
+  await expect(header.getByRole("link", { name: "Ver Lista de Aniversariantes" })).toBeHidden();
+  const last = header.getByRole("listitem").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("main").getByRole("region", { name: "Aniversariantes", exact: true })).toBeVisible();
 });
 
 test("a prévia respeita o acesso selecionado e não envia contatos ao leitor", async ({ browser, baseURL }) => {

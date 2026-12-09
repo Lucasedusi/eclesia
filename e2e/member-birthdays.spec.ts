@@ -113,7 +113,22 @@ test("consulta e exporta a semana inteira, com a aba ativa no cabeçalho", async
   await (await file).saveAs(info.outputPath("aniversariantes-semana.pdf"));
 });
 
-for (const width of [390, 1440]) {
+for (const path of ["/membros", url]) {
+  test(`exibe a aba de aniversariantes só no desktop em ${path}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 844 });
+    await page.goto(path);
+    const tab = page.getByRole("main").getByRole("link", { name: "Aniversariantes", exact: true });
+    await expect(tab).toBeVisible();
+    for (const width of [1023, 851, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(tab).toBeHidden();
+    }
+    await page.setViewportSize({ width: 1024, height: 844 });
+    await expect(tab).toBeVisible();
+  });
+}
+
+for (const width of [1024, 1440]) {
   test(`o sino volta ao dia sem reter a pesquisa em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(url + "?period=all");
