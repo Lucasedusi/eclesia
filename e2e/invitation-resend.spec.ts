@@ -45,8 +45,16 @@ test("reenvio recusado preserva o convite e reenvio confirmado ativa o novo link
     await resend.click();
     await expect(page.getByRole("alert").filter({ hasText: "preservou o link anterior" })).toBeVisible();
     expect(JSON.stringify(await readVersion()) === JSON.stringify(before)).toBe(true);
+    await guest.setViewportSize({ width: 320, height: 640 });
     await guest.goto(original);
     await expect(guest.getByRole("heading", { name: "Crie sua senha" })).toBeVisible();
+    const showPassword = guest.getByRole("button", { name: "Mostrar senha", exact: true });
+    const touchTarget = await showPassword.boundingBox();
+    expect(touchTarget!.width).toBeGreaterThanOrEqual(44);
+    expect(touchTarget!.height).toBeGreaterThanOrEqual(44);
+    expect(await guest.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await showPassword.click();
+    await expect(guest.getByRole("textbox", { name: /Nova senha/ })).toHaveAttribute("type", "text");
 
     rejectSend = false;
     await resend.click();

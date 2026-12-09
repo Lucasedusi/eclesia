@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { InvitationAccept } from "@/modules/users/components/invitation-accept";
+import { InvitationLoading } from "@/modules/users/components/invitation-header";
 import {
   getInvitationByToken,
   resolveInvitationAccount,
@@ -39,7 +40,7 @@ export default function InvitationPage({
   params: Promise<{ token: string }>;
 }) {
   return (
-    <Suspense fallback={<main aria-busy="true">Validando convite...</main>}>
+    <Suspense fallback={<InvitationLoading />}>
       <InvitationContent params={params} />
     </Suspense>
   );

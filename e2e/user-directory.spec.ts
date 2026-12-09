@@ -3,6 +3,44 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
+test("indica a busca e o carregamento do editor até a resposta chegar", async ({ page }) => {
+  test.skip(!process.env.E2E_STORAGE_STATE, "Requer uma sessão administrativa local.");
+  await page.goto("/usuarios");
+  const edit = page.getByRole("button", { name: "Editar acesso" }).first();
+  await expect(edit).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Buscar nome ou e-mail" });
+  const email = await edit.locator("xpath=ancestor::article[1]").locator("small").first().innerText();
+
+  async function holdAction() {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    await page.route("**/usuarios", async route => {
+      if (!route.request().headers()["next-action"]) return route.fallback();
+      await promise;
+      await route.continue();
+    });
+    return resolve;
+  }
+
+  const finishSearch = await holdAction();
+  try {
+    await search.fill(email);
+    const status = page.getByRole("status").filter({ hasText: "Buscando usuários" });
+    await expect(status.locator('[aria-hidden="true"]')).toBeVisible();
+    await expect(search).toBeFocused();
+    await expect(page.getByText(email, { exact: true }).first()).toBeVisible();
+  } finally { finishSearch(); }
+  await expect(page.getByText("Buscando usuários…")).toHaveCount(0);
+  await page.unrouteAll({ behavior: "wait" });
+
+  const finishDetails = await holdAction();
+  try {
+    await edit.click();
+    const status = page.getByRole("status").filter({ hasText: "Carregando detalhes do acesso" });
+    await expect(status.locator('[aria-hidden="true"]')).toBeVisible();
+  } finally { finishDetails(); }
+  await expect(page.getByLabel("Observação administrativa").first()).toBeVisible();
+});
+
 test("pagina os acessos, pesquisa além do limite da API e abre a observação apenas no editor", async ({ page }) => {
   test.skip(!process.env.E2E_STORAGE_STATE || !process.env.E2E_FINANCE_FIXTURE, "Requer a igreja e a sessão do ambiente local.");
   test.setTimeout(120_000);

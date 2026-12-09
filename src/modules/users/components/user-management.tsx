@@ -7,6 +7,7 @@ import { ACCESS_ROLES, ROLE_LABELS } from "@/modules/auth/types/auth.types";
 import { loadAccessEditor, loadDirectoryPage } from "../actions/user-directory.actions";
 import { EMPTY_DIRECTORY_FILTERS, type AccessDetails, type AccessPage, type AccessSummary, type DirectoryFilters } from "../types/user-management.types";
 import { useUserWorkspace } from "./user-access-stats";
+import { UserLoadingStatus } from "./user-loading-status";
 import * as S from "./user-management.styles";
 
 const AccessEditor = lazy(() => import("./user-access-editor"));
@@ -27,7 +28,7 @@ function AccessCard({ access, canExpand, onSaved }: { access: AccessSummary; can
         </S.ExpandButton>}
       </div>
     </S.AccessSummary>
-    {editor && <Suspense fallback={<S.Empty role="status">Carregando detalhes do acesso…</S.Empty>}>
+    {editor && <Suspense fallback={<UserLoadingStatus>Carregando detalhes do acesso…</UserLoadingStatus>}>
       <AccessEditor {...editor} onSaved={impact => { setEditor(null); onSaved(impact); }} />
     </Suspense>}
   </S.AccessCard>;
@@ -56,6 +57,10 @@ export function UserDirectory({ initial, canUpdate, canManage, canFinance }: {
   }, [filters, offset, request, revision, useInitial]);
 
   const page = useInitial ? initial : result?.request === request && result.revision === revision ? result.page : undefined;
+  const updatingFilters = page === undefined && offset === 0 && filters !== (result?.request.filters ?? EMPTY_DIRECTORY_FILTERS);
+  const previous = result ? result.page : initial;
+  const keepPrevious = updatingFilters && revision === (result?.revision ?? 0);
+  const visiblePage = keepPrevious ? previous : page;
   function filter(next: Partial<DirectoryFilters>) {
     setNotice("");
     setRequest({ filters: { ...filters, ...next }, offsets: [0] });
@@ -66,8 +71,11 @@ export function UserDirectory({ initial, canUpdate, canManage, canFinance }: {
   }
   return <>
     <S.Toolbar>
-      <S.Control type="search" aria-label="Buscar nome ou e-mail" placeholder="Buscar nome ou e-mail" maxLength={150}
-        value={filters.query} onChange={event => filter({ query: event.target.value })} />
+      <S.SearchField>
+        <S.Control type="search" aria-label="Buscar nome ou e-mail" placeholder="Buscar nome ou e-mail" maxLength={150}
+          value={filters.query} onChange={event => filter({ query: event.target.value })} />
+        {updatingFilters && <UserLoadingStatus compact>Buscando usuários…</UserLoadingStatus>}
+      </S.SearchField>
       <S.Select aria-label="Filtrar por papel" value={filters.role} onChange={event => filter({ role: event.target.value as DirectoryFilters["role"] })}>
         <option value="">Todos os papéis</option>{ACCESS_ROLES.map(role => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
       </S.Select>
@@ -76,13 +84,14 @@ export function UserDirectory({ initial, canUpdate, canManage, canFinance }: {
       </S.Select>
     </S.Toolbar>
     {notice && <S.Alert role="status" $success>{notice}</S.Alert>}
-    {page === undefined ? <S.Empty role="status">Carregando usuários…</S.Empty>
-      : page === null ? <S.Alert role="alert">Não foi possível carregar os usuários. <button type="button" onClick={() => setRequest({ ...request })}>Tentar novamente</button></S.Alert>
-      : <S.AccessList>{page.items.length ? page.items.map(access => <AccessCard key={access.id} access={access}
+    {page === undefined && !updatingFilters && <UserLoadingStatus>Carregando usuários…</UserLoadingStatus>}
+    {page === null && <S.Alert role="alert">Não foi possível carregar os usuários. <button type="button" onClick={() => setRequest({ ...request })}>Tentar novamente</button></S.Alert>}
+    {visiblePage && <S.AccessList key={page === undefined ? "previous" : "current"} aria-busy={page === undefined} inert={page === undefined}>
+      {visiblePage.items.length ? visiblePage.items.map(access => <AccessCard key={access.id} access={access}
         canExpand={canUpdate || (canManage && access.role !== "ACCOUNTANT") ||
           (canFinance && access.scope === "CHURCH" && access.role !== "ADMIN" && access.status === "ACTIVE")}
         onSaved={impact => { setNotice("Acesso atualizado com sucesso."); accessSaved(impact); }} />)
-        : <S.Empty>Nenhum usuário encontrado com estes filtros.</S.Empty>}</S.AccessList>}
+        : page && <S.Empty>Nenhum usuário encontrado com estes filtros.</S.Empty>}</S.AccessList>}
     {(offsets.length > 1 || page?.next != null) && <S.Pager aria-label="Páginas de usuários">
       <S.Button type="button" $secondary disabled={offsets.length === 1} onClick={() => move(offsets.slice(0, -1))}>Anterior</S.Button>
       <span>Página {offsets.length}</span>

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import {
-  Church,
   Clock3,
   Eye,
   EyeOff,
@@ -18,6 +17,7 @@ import {
   type AccessScope,
 } from "@/modules/auth/types/auth.types";
 import { acceptInvitationAction } from "../actions/invitation.actions";
+import { InvitationHeader } from "./invitation-header";
 import * as S from "./invitation-accept.styles";
 
 type Props = {
@@ -60,17 +60,13 @@ export function InvitationAccept({ token, preview }: Props) {
   return (
     <S.Page>
       <S.Card>
-        <S.Brand><Church size={20} /><strong>Eclésias</strong></S.Brand>
-        <S.Icon><ShieldCheck size={30} /></S.Icon>
-        <S.Eyebrow>Convite de acesso</S.Eyebrow>
-        <S.Title>{existingAccount ? "Confirme seu acesso" : "Crie sua senha"}</S.Title>
-        <S.Text>
+        <InvitationHeader title={existingAccount ? "Confirme seu acesso" : "Crie sua senha"}>
           {existingAccount ? (
             <>Este e-mail já possui uma conta. Digite a senha atual para aceitar o acesso a <strong>{preview.churchName}</strong>.</>
           ) : (
             <>Olá, {preview.invitedName.split(" ")[0]}! Defina sua senha para ativar o acesso a <strong>{preview.churchName}</strong>.</>
           )}
-        </S.Text>
+        </InvitationHeader>
 
         <form action={action}>
           <input type="hidden" name="token" value={token} />

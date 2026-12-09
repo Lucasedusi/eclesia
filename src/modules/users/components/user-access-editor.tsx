@@ -7,6 +7,7 @@ import { setPermissionOverrideAction, updateAccessAction } from "../actions/user
 import { UserFinanceAssignmentEditor } from "./user-finance-assignment";
 import { useUserEditorTiming } from "../utils/user-editor-timings";
 import { AccountantUnits } from "./accountant-units";
+import { UserLoadingStatus } from "./user-loading-status";
 import * as S from "./user-management.styles";
 
 const ADMIN_ONLY_PERMISSIONS = new Set([
@@ -66,7 +67,7 @@ export default function UserAccessEditor({ details, startedAt, onSaved }: {
   details: Promise<AccessDetails | null>; startedAt: number; onSaved: (impact: string | undefined) => void;
 }) {
   const access = useEditorResult(details, null);
-  if (access === undefined) return <S.Empty role="status">Carregando detalhes do acesso…</S.Empty>;
+  if (access === undefined) return <UserLoadingStatus>Carregando detalhes do acesso…</UserLoadingStatus>;
   if (!access) return <S.Alert role="alert">Não foi possível carregar este acesso. Feche e abra o editor para tentar novamente.</S.Alert>;
   return <EditorFields access={access} startedAt={startedAt} onSaved={onSaved} />;
 }
@@ -75,7 +76,7 @@ function FinanceSection({ finance, startedAt, accessChanged }: {
   finance: NonNullable<AccessDetails["finance"]>; startedAt: number; accessChanged: boolean;
 }) {
   const result = useEditorResult(finance, "unavailable");
-  if (result === undefined) return <S.Empty role="status">Carregando operação financeira…</S.Empty>;
+  if (result === undefined) return <UserLoadingStatus>Carregando operação financeira…</UserLoadingStatus>;
   if (result === "unavailable") return <S.Alert role="alert">Não foi possível carregar a operação financeira. Feche e abra o editor para tentar novamente.</S.Alert>;
   if (!result) return null;
   return <UserFinanceAssignmentEditor {...result} startedAt={startedAt} accessChanged={accessChanged} />;

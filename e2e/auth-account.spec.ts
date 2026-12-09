@@ -115,12 +115,14 @@ test("contador aceita convite e altera a senha no Financeiro em desktop e celula
   const invitation = await invite(page, person.email, "ACCOUNTANT");
   const guest = await browser.newPage({ storageState: signedOut });
   try {
+    await guest.setViewportSize({ width: 390, height: 844 });
     await guest.goto(invitation);
     const form = guest.locator("form:visible");
     await form.locator('[name="password"]').fill(person.password);
     await form.locator('[name="passwordConfirmation"]').fill(person.password);
     await form.getByRole("button", { name: "Criar senha e acessar" }).click();
     await expect(guest).toHaveURL(/\/financeiro(?:\?|$)/);
+    await guest.setViewportSize({ width: 1280, height: 900 });
     const shortcut = guest.getByRole("link", { name: "Alterar minha senha" });
     await shortcut.click();
     await setPassword(guest, person.password);

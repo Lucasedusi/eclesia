@@ -25,7 +25,10 @@ export const CardBody = styled.div`padding:20px 22px;`;
 export const Toolbar = styled.div`display:grid;grid-template-columns:minmax(180px,1fr) 150px 150px;gap:10px;margin-bottom:15px;@media(max-width:680px){grid-template-columns:1fr;}`;
 export const Control = styled.input`width:100%;min-height:44px;border:1px solid #d9deea;border-radius: 6px;outline:0;background:#f8f9fc;padding:0 13px;color:#344054;font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px));font-weight:500;&:focus{border-color:${({theme})=>theme.colors.brand.primary};background:#fff;box-shadow:${({theme})=>theme.shadows.focus};}`;
 export const Select = styled(PickerSelect)`width:100%;min-height:44px;border:1px solid #d9deea;border-radius: 6px;outline:0;background:#f8f9fc;padding:0 12px;color:#344054;font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px));font-weight:600;&:focus{border-color:${({theme})=>theme.colors.brand.primary};}`;
-export const AccessList = styled.div`display:grid;gap:10px;`;
+export const AccessList = styled.div`
+  display: grid; gap: 10px;
+  &[inert] { opacity: .65; }
+`;
 export const AccessCard = styled.article`border:1px solid #e7eaf1;border-radius: 6px;background:#fff;`;
 export const AccessSummary = styled.div`display:grid;grid-template-columns:minmax(180px,1.2fr) minmax(125px,.6fr) minmax(125px,.6fr) auto;align-items:center;gap:12px;padding:14px;@media(max-width:720px){grid-template-columns:1fr auto;}`;
 export const Person = styled.div`display:flex;min-width:0;align-items:center;gap:11px;`;
@@ -49,7 +52,25 @@ export const CopyRow = styled.div`display:grid;grid-template-columns:1fr auto;ga
 export const PendingList = styled.div`display:grid;gap:9px;`;
 export const Pending = styled.div`border:1px solid #e7eaf1;border-radius: 6px;background:#fafbfc;padding:13px;strong{display:block;color:#344054;font-size: calc(11px + var(--eclesia-font-size-adjustment, 0px));font-weight:700;}small{display:block;margin-top:3px;color:#98a2b3;font-size: calc(9px + var(--eclesia-font-size-adjustment, 0px));font-weight:500;}.actions{display:flex;gap:7px;margin-top:10px;button{min-height:32px;border:1px solid #d9deea;border-radius: 6px;background:#fff;color:#667085;padding:0 10px;font-size: calc(9px + var(--eclesia-font-size-adjustment, 0px));font-weight:700;}}`;
 export const Empty = styled.div`padding:30px 15px;text-align:center;color:#98a2b3;font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px));font-weight:500;`;
-export const Spinner = styled.span`width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;@keyframes spin{to{transform:rotate(360deg)}}`;
+export const Spinner = styled.span`
+  width: 14px; height: 14px; flex: none; border: 2px solid currentColor;
+  border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite;
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+`;
+export const SearchField = styled.div`
+  position: relative;
+  input { padding-inline-end: 38px; }
+`;
+export const LoadingStatus = styled.span<{ $compact: boolean }>`
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  color: ${({ theme }) => theme.colors.text.muted};
+  font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px));
+  ${Spinner} { color: ${({ theme }) => theme.colors.brand.primary}; }
+  ${({ $compact }) => $compact
+    ? "position: absolute; inset-block: 0; inset-inline-end: 13px; pointer-events: none;"
+    : "padding: 22px 15px;"}
+`;
 
 export const OperationalControls = styled.div`display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;button{min-height:44px;}@media(max-width:720px){grid-template-columns:1fr;}`;
 

@@ -5,6 +5,7 @@ import { requireAccessContext } from "@/modules/auth/services/access-context.ser
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { UserDirectory } from "@/modules/users/components/user-management";
+import { UserLoadingStatus } from "@/modules/users/components/user-loading-status";
 import { AccessStats, UserWorkspace } from "@/modules/users/components/user-access-stats";
 import { InvitationForm, InvitationList } from "@/modules/users/components/user-invitations";
 import * as S from "@/modules/users/components/user-management.styles";
@@ -50,7 +51,7 @@ export default async function UsersPage() {
         </S.Stats>
         <S.Grid>
           <S.Card><S.CardHeader><div><h2>Usuários e acessos</h2><p>Gerencie papel, escopo, situação e permissões individuais.</p></div></S.CardHeader><S.CardBody>
-            <Suspense fallback={<S.Empty role="status">Carregando usuários…</S.Empty>}><Directory context={context} /></Suspense>
+            <Suspense fallback={<UserLoadingStatus>Carregando usuários…</UserLoadingStatus>}><Directory context={context} /></Suspense>
           </S.CardBody></S.Card>
           <div style={{ display: "grid", gap: 20 }}>
             {canInvite && <S.Card><S.CardHeader><div><h2>Convidar usuário</h2><p>O link seguro expira automaticamente em sete dias.</p></div></S.CardHeader><S.CardBody>
