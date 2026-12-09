@@ -5,63 +5,112 @@ import { Bell, Cake, ListX, MessageCircle, Phone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import * as S from "./app-header.styles";
 
-const localDay = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" });
+const localDay = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "long" });
+const freshnessMs = 60_000;
 
 type BirthdayNotice = {
   day: string;
   count: number;
-  items?: { id: string; name: string; congregation: string | null; whatsapp: string | null }[];
+  items: { id: string; name: string; congregation: string | null; whatsapp: string | null }[];
 };
+
+function NoticeSkeleton() {
+  return <div role="status" aria-label="Carregando aniversariantes" aria-busy="true">
+    {[0, 1, 2].map(index => <div key={index} className="notice-placeholder" aria-hidden="true">
+      <span className="app-skeleton-block" />
+      <div className="notice-person"><span className="app-skeleton-block" /><span className="app-skeleton-block" /></div>
+    </div>)}
+  </div>;
+}
 
 export function BirthdayNotification({ accessId }: { accessId: string }) {
   const menu = useRef<HTMLDetailsElement>(null);
-  const [notice, setNotice] = useState<BirthdayNotice | "error" | "denied" | null>(null);
-  const [clearedDay, setClearedDay] = useState<string | null>(null);
-  const storageKey = `eklesias:birthday-notice:${accessId}`;
+  const [notice, setNotice] = useState<BirthdayNotice | "error" | "denied" | "cleared" | null>(null);
+  const dismiss = useRef<() => void>(null);
 
   useEffect(() => {
     const details = menu.current;
+    const storageKey = `eklesias:birthday-notice:${accessId}`;
     let request: AbortController | undefined;
     let day = localDay.format(new Date());
+    let clearedDay: string | null = null;
+    let freshUntil = 0;
+    let denied = false;
 
-    function syncDismissal() {
-      try { setClearedDay(localStorage.getItem(storageKey)); } catch { /* Keep the in-memory choice. */ }
-    }
-    function onStorage(event: StorageEvent) {
-      if (event.key === storageKey || event.key === null) syncDismissal();
-    }
-    async function refresh() {
+    function reset() {
       request?.abort();
+      request = undefined;
+      freshUntil = 0;
+      setNotice(null);
+    }
+
+    async function refresh() {
+      if (denied || document.hidden) return;
+      const today = localDay.format(new Date());
+      if (day !== today) {
+        day = today;
+        reset();
+      }
+      if (clearedDay === day || request || Date.now() < freshUntil) return;
+      if (!freshUntil) setNotice(null);
+
       const controller = new AbortController();
       request = controller;
-      day = localDay.format(new Date());
       try {
-        const url = "/api/members/birthdays/today" + (details?.open ? "?view=list" : "");
-        const response = await fetch(url, {
+        const response = await fetch("/api/members/birthdays/today?view=list", {
           cache: "no-store", signal: controller.signal, headers: { "X-Eklesias-Access": accessId },
         });
-        if (response.status === 401 || response.status === 403) {
-          if (!controller.signal.aborted) setNotice("denied");
+        if (controller.signal.aborted) return;
+        if (response.redirected || response.status === 401 || response.status === 403) {
+          denied = true;
+          setNotice("denied");
           return;
         }
         if (!response.ok) throw new Error();
         const result: BirthdayNotice = await response.json();
-        if (!controller.signal.aborted) setNotice(result);
+        if (controller.signal.aborted) return;
+        if (day !== localDay.format(new Date())) {
+          void refresh();
+          return;
+        }
+        freshUntil = Date.now() + freshnessMs;
+        setNotice(result);
       } catch {
-        if (!controller.signal.aborted) setNotice("error");
+        if (!controller.signal.aborted) {
+          freshUntil = 0;
+          setNotice("error");
+        }
+      } finally {
+        if (request === controller) request = undefined;
       }
     }
 
-    function onToggle() {
-      if (details?.open) void refresh();
-      else {
-        setNotice(current => current && typeof current === "object" ? { day: current.day, count: current.count } : current);
+    function syncDismissal(value: string | null) {
+      if (denied) return;
+      clearedDay = value;
+      if (value === localDay.format(new Date())) {
+        reset();
+        setNotice("cleared");
+      } else {
         void refresh();
       }
     }
+    dismiss.current = () => {
+      if (day !== localDay.format(new Date())) {
+        void refresh();
+        return;
+      }
+      syncDismissal(day);
+      try { localStorage.setItem(storageKey, day); } catch { /* Keep the choice in memory. */ }
+    };
+    function onStorage(event: StorageEvent) {
+      if (event.key === storageKey || event.key === null) syncDismissal(event.newValue);
+    }
+    function onToggle() { if (details?.open) void refresh(); }
     function onVisible() { if (!document.hidden) void refresh(); }
-    syncDismissal();
-    void refresh();
+
+    try { clearedDay = localStorage.getItem(storageKey); } catch { /* Storage may be disabled. */ }
+    syncDismissal(clearedDay);
     details?.addEventListener("toggle", onToggle);
     window.addEventListener("storage", onStorage);
     document.addEventListener("visibilitychange", onVisible);
@@ -70,33 +119,26 @@ export function BirthdayNotification({ accessId }: { accessId: string }) {
     }, 30_000);
     return () => {
       request?.abort();
+      dismiss.current = null;
       window.clearInterval(timer);
       details?.removeEventListener("toggle", onToggle);
       window.removeEventListener("storage", onStorage);
       document.removeEventListener("visibilitychange", onVisible);
       if (details) details.open = false;
     };
-  }, [accessId, storageKey]);
+  }, [accessId]);
 
   if (notice === "denied") return null;
   const data = notice && typeof notice === "object" ? notice : null;
-  const cleared = data !== null && data.day === clearedDay;
-  const hasBirthdays = Boolean(data && data.count > 0 && !cleared);
-  const items = cleared ? undefined : data?.items;
+  const hasBirthdays = Boolean(data && data.count > 0);
+  const items = data?.items;
   const bellLabel = data && hasBirthdays
     ? `Notificações: ${data.count === 1 ? "1 aniversariante" : data.count + " aniversariantes"} hoje`
     : "Notificações";
 
-  function clearToday() {
-    if (!data) return;
-    setClearedDay(data.day);
-    try { localStorage.setItem(storageKey, data.day); } catch { /* Still dismissed for this visit. */ }
-  }
-
-  let message = "Consultando aniversariantes…";
-  if (notice === "error") message = "Não foi possível consultar os aniversariantes agora.";
-  if (data?.count === 0) message = "Nenhum aniversariante hoje.";
-  if (cleared) message = "Notificações de hoje limpas.";
+  const message = notice === "cleared" ? "Notificações de hoje limpas."
+    : notice === "error" ? "Não foi possível consultar os aniversariantes agora."
+    : "Nenhum aniversariante hoje.";
 
   return (
     <S.UserMenu ref={menu} name="header-menu">
@@ -107,13 +149,13 @@ export function BirthdayNotification({ accessId }: { accessId: string }) {
       <S.NotificationPanel aria-label="Aniversariantes">
         <div className="notice-heading">
           <h2>Aniversariantes</h2>
-          <button type="button" onClick={clearToday} disabled={!hasBirthdays}
+          <button type="button" onClick={() => dismiss.current?.()} disabled={!hasBirthdays}
             aria-label="Limpar notificações de hoje" title="Limpar notificações de hoje">
             <ListX size={19} aria-hidden />
           </button>
         </div>
         <div className="notice-body">
-          {items?.length ? <>
+          {notice === null ? <NoticeSkeleton /> : items?.length ? <>
             <ul>{items.map(person => <li key={person.id}>
               <span className="notice-cake"><Cake size={19} aria-hidden /></span>
               <div className="notice-person">
@@ -129,7 +171,7 @@ export function BirthdayNotification({ accessId }: { accessId: string }) {
             {data && data.count > items.length && <p>Exibindo {items.length} de {data.count} aniversariantes.</p>}
           </> : <p role="status">{message}</p>}
         </div>
-        <Link className="notice-footer" href="/membros/aniversariantes" onNavigate={() => { if (menu.current) menu.current.open = false; }}>
+        <Link className="notice-footer" prefetch={false} href="/membros/aniversariantes" onNavigate={() => { if (menu.current) menu.current.open = false; }}>
           Ver Lista de Aniversariantes
         </Link>
       </S.NotificationPanel>

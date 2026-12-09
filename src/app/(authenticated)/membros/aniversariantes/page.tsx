@@ -10,7 +10,8 @@ import { MemberListTabs } from "@/modules/members/components/member-list-tabs";
 import { Panel } from "@/modules/members/components/members.styles";
 import { birthdayCongregations, listBirthdays } from "@/modules/members/services/member-birthdays.service";
 import { getMemberCapabilities } from "@/modules/members/services/member.service";
-import { birthdayCalendar, birthdayHref, birthdayPageSchema } from "@/modules/members/validations/member-birthdays";
+import { birthdayHref } from "@/modules/members/utils/birthday-filters";
+import { birthdayCalendar, birthdayPageSchema } from "@/modules/members/validations/member-birthdays";
 import { MemberBirthdayPanelSkeleton } from "@/components/ui/administrative-skeleton";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };

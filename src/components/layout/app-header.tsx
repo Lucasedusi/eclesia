@@ -5,6 +5,8 @@ import { HeaderMenu } from "./header-menu";
 
 export function AppHeader({ authContext }: { authContext: AuthContext }) {
   const { profile, access, availableChurches, permissions } = authContext;
+  const birthdayScope = [access.id, access.scope, access.congregationId, access.regionId, access.ministryId,
+    hasPermission(permissions, PERMISSIONS.membersViewFull), hasPermission(permissions, PERMISSIONS.organizationView)];
   return <HeaderMenu
     profile={{ displayName: profile.displayName, fullName: profile.fullName, email: profile.email, avatarUrl: profile.avatarUrl }}
     role={access.role}
@@ -15,7 +17,7 @@ export function AppHeader({ authContext }: { authContext: AuthContext }) {
       name: `${item.congregationName ?? (item.scope === "CHURCH" ? "Toda a igreja" : "Congregação")} · ${ROLE_LABELS[item.role]}`,
     }))}
     churches={availableChurches.map(({ id, name }) => ({ id, name }))}
-    birthdayAccessId={canViewBirthdays(authContext) ? access.id : undefined}
+    birthdayScopeKey={canViewBirthdays(authContext) ? birthdayScope.join(":") : undefined}
     showSettings={hasPermission(permissions, PERMISSIONS.settingsView)}
   />;
 }

@@ -228,9 +228,14 @@ export const NotificationPanel = styled(UserDropdown)`
   padding: 0;
   color: ${({ theme }) => theme.colors.text.body};
 
+  @media (max-width: 1023px) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    max-height: calc(100dvh - 92px - var(--mobile-nav-height, 64px) - env(safe-area-inset-top, 0px));
+  }
   @media (min-width: 641px) and (max-width: 820px) { width: min(392px, 55vw); }
 
-  .notice-heading, li { display: flex; align-items: center; gap: 12px; }
+  .notice-heading, li, .notice-placeholder { display: flex; align-items: center; gap: 12px; }
   .notice-heading {
     justify-content: space-between;
     border-bottom: 1px solid var(--border-soft);
@@ -253,8 +258,12 @@ export const NotificationPanel = styled(UserDropdown)`
   .notice-heading button:disabled { opacity: .4; cursor: default; }
   .notice-body { max-height: min(340px, 50dvh); overflow-y: auto; overscroll-behavior: contain; }
   ul { margin: 0; padding: 0; list-style: none; }
-  li { padding: 12px 14px 12px 18px; }
-  li + li { border-top: 1px solid var(--border-soft); }
+  li, .notice-placeholder { padding: 12px 14px 12px 18px; }
+  li + li, .notice-placeholder + .notice-placeholder { border-top: 1px solid var(--border-soft); }
+  .notice-placeholder > span { width: 38px; height: 38px; border-radius: 50%; }
+  .notice-placeholder .notice-person span { width: 70%; height: 13px; }
+  .notice-placeholder .notice-person span + span { width: 45%; height: 11px; margin-top: 7px; }
+  .notice-placeholder:nth-child(2) .notice-person span:first-child { width: 55%; }
   .notice-cake {
     display: grid;
     flex: none;
@@ -283,7 +292,11 @@ export const NotificationPanel = styled(UserDropdown)`
     font-weight: 600;
     text-align: center;
   }
-  @media (max-width: 1023px) { .notice-footer { display: none; } }
+  @media (max-width: 1023px) and (max-height: 400px) {
+    top: calc(100% + 5px);
+    .notice-heading { padding-block: 4px; }
+    .notice-footer { padding-block: 10px; }
+  }
   .notice-footer:hover { background: var(--eclesia-primary-soft); }
 `;
 

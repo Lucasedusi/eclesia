@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheTags } from "@/lib/cache-tags";
 import { createClient } from "@/lib/supabase/server";
 import { hasPermission, PERMISSIONS } from "@/modules/auth/constants/permissions";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
@@ -140,11 +141,31 @@ export async function listBirthdays(context: AuthContext, filters: BirthdayFilte
   return { items: data.map(birthdayMember), total: count, outOfRange: page > 1 && start >= count };
 }
 
+// Next includes the authenticated headers and the entire URL (including scope and page)
+// in the fetch key. Only the organization options may be reused between searches.
+function birthdayFilterFetch(churchId: string, accessId: string): typeof fetch {
+  const endpoint = new URL("/rest/v1/congregations", process.env.NEXT_PUBLIC_SUPABASE_URL!);
+  return (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const headers = new Headers(init?.headers);
+    if (init?.method !== "GET" || url.origin !== endpoint.origin || url.pathname !== endpoint.pathname ||
+        url.searchParams.get("select") !== "id,name,regions(id,name)" ||
+        url.searchParams.get("church_id") !== `eq.${churchId}` || url.searchParams.get("deleted_at") !== "is.null" ||
+        !headers.get("authorization")?.startsWith("Bearer ")) return fetch(input, init);
+
+    headers.set("X-Eklesias-Access", accessId);
+    return fetch(input, {
+      ...init, headers, cache: "force-cache",
+      next: { revalidate: 60, tags: [cacheTags.memberFilters(churchId), cacheTags.congregations(churchId), cacheTags.regions(churchId)] },
+    });
+  };
+}
+
 export async function birthdayCongregations(context: AuthContext) {
   requireBirthdayScope(context);
   if (!hasPermission(context.permissions, PERMISSIONS.organizationView)) return [];
-  const client = await createClient();
   const church = context.church.id;
+  const client = await createClient(birthdayFilterFetch(church, context.access.id));
   const { scope, regionId, congregationId, ministryId } = context.access;
   type Option = { id: string; name: string; regions: { id: string; name: string } | null };
   const options: Option[] = [];

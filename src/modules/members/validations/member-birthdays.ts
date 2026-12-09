@@ -1,9 +1,5 @@
 import { z } from "zod";
-
-export function birthdaySearch(value: string) {
-  const term = value.trim();
-  return term.length >= 3 ? term : "";
-}
+import { birthdayMonths, birthdaySearch } from "../utils/birthday-filters";
 
 const filterId = z.union([z.literal(""), z.uuid()]).default("");
 export const birthdayFiltersSchema = z.strictObject({
@@ -21,10 +17,6 @@ export const birthdayReportSchema = z.strictObject({
 });
 export type BirthdayFilters = z.infer<typeof birthdayFiltersSchema>;
 export type BirthdayReportOptions = z.infer<typeof birthdayReportSchema>;
-export const birthdayMonths = [
-  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
-  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
-];
 
 export type BirthdayRange = [start: number, end: number];
 
@@ -60,15 +52,4 @@ export function birthdayCalendar(filters: BirthdayFilters, now = new Date()) {
     label = `${display.format(sunday)} a ${display.format(date)}`;
   }
   return { month, ranges, label, today };
-}
-
-export function birthdayHref(filters: BirthdayFilters, page = 1) {
-  const query = new URLSearchParams();
-  if (filters.period !== "today") query.set("period", filters.period);
-  if (filters.period === "month" && filters.month) query.set("month", String(filters.month));
-  if (filters.search) query.set("search", filters.search);
-  if (filters.regionId) query.set("regionId", filters.regionId);
-  if (filters.congregationId) query.set("congregationId", filters.congregationId);
-  if (page > 1) query.set("page", String(page));
-  return `/membros/aniversariantes${query.size ? `?${query}` : ""}`;
 }

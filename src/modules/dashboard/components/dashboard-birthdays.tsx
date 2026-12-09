@@ -5,7 +5,8 @@ import { hasPermission, PERMISSIONS } from "@/modules/auth/constants/permissions
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { BIRTHDAY_PAGE_SIZE, readBirthdayBatch } from "@/modules/members/services/member-birthdays.service";
 import { whatsappUrl } from "@/modules/members/utils/member-formatters";
-import { birthdayCalendar, birthdayFiltersSchema, birthdayMonths } from "@/modules/members/validations/member-birthdays";
+import { birthdayMonths } from "@/modules/members/utils/birthday-filters";
+import { birthdayCalendar, birthdayFiltersSchema } from "@/modules/members/validations/member-birthdays";
 import { formatPersonName, getInitials } from "@/utils/person-name";
 import { formatBrazilPhone } from "@/utils/input-masks";
 import { dashboardPeriod, type DashboardPeriod } from "../dashboard";

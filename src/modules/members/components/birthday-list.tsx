@@ -5,7 +5,8 @@ import { MemberIdentity } from "./member-list-fields";
 import * as B from "./birthdays.styles";
 import { BIRTHDAY_PAGE_SIZE, type BirthdayMember } from "../services/member-birthdays.service";
 import { formatDateOnly, whatsappUrl } from "../utils/member-formatters";
-import { birthdayHref, type BirthdayFilters } from "../validations/member-birthdays";
+import { birthdayHref } from "../utils/birthday-filters";
+import type { BirthdayFilters } from "../validations/member-birthdays";
 import * as S from "./members.styles";
 
 function Contact({ member }: { member: BirthdayMember }) {

@@ -25,7 +25,7 @@ type HeaderMenuProps = {
   currentAccessId: string;
   accessOptions: { id: string; name: string }[];
   churches: { id: string; name: string }[];
-  birthdayAccessId?: string;
+  birthdayScopeKey?: string;
   showSettings: boolean;
 };
 
@@ -62,7 +62,7 @@ function LogoutButton() {
   );
 }
 
-export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOptions, churches, birthdayAccessId, showSettings }: HeaderMenuProps) {
+export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOptions, churches, birthdayScopeKey, showSettings }: HeaderMenuProps) {
   const initials = getInitials(profile.fullName);
 
   const firstName = formatPersonName((profile.fullName.trim() || profile.displayName).split(/\s+/)[0]);
@@ -102,7 +102,7 @@ export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOpt
         </S.HeaderLeft>
 
         <S.HeaderActions ref={actions}>
-          {birthdayAccessId && <BirthdayNotification key={birthdayAccessId} accessId={birthdayAccessId} />}
+          {birthdayScopeKey && <BirthdayNotification key={birthdayScopeKey} accessId={currentAccessId} />}
 
           <S.UserMenu data-profile-menu name="header-menu" ref={(details) => () => details?.removeAttribute("open")}>
             <summary aria-label="Menu do perfil">
