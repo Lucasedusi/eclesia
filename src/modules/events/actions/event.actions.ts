@@ -165,7 +165,7 @@ export async function cancelEventGroupAction(groupId: string, eventId: string, r
 export async function cancelRegistrationAction(input: unknown, eventId: string): Promise<ActionResult> {
   const parsed = cancelRegistrationSchema.safeParse(input);
   if (!parsed.success) return { status: "error", message: "Informe um motivo válido." };
-  try { await cancelRegistration(parsed.data.registrationId, parsed.data.reason); await refresh(eventId); return { status: "success", message: "Inscrição cancelada." }; }
+  try { await cancelRegistration(eventId, parsed.data.registrationId, parsed.data.reason); await refresh(eventId); return { status: "success", message: "Inscrição cancelada." }; }
   catch (error) { return errorResult(error, "Não foi possível cancelar a inscrição."); }
 }
 
@@ -221,7 +221,7 @@ export async function deletePaymentAction(eventId: string, paymentId: string): P
 export async function changePaymentStatusAction(input: unknown, eventId: string): Promise<ActionResult> {
   const parsed = paymentStatusSchema.safeParse(input);
   if (!parsed.success) return { status: "error", message: "Ação de pagamento inválida." };
-  try { await changePaymentStatus(parsed.data.paymentId, parsed.data.status, parsed.data.reason); await refresh(eventId); return { status: "success", message: "Pagamento atualizado com sucesso." }; }
+  try { await changePaymentStatus(eventId, parsed.data.paymentId, parsed.data.status, parsed.data.reason); await refresh(eventId); return { status: "success", message: "Pagamento atualizado com sucesso." }; }
   catch (error) { return errorResult(error, "Não foi possível atualizar o pagamento."); }
 }
 
@@ -235,12 +235,12 @@ export async function registerCheckinAction(input: unknown): Promise<ActionResul
 export async function reverseCheckinAction(input: unknown, eventId: string): Promise<ActionResult> {
   const parsed = reverseCheckinSchema.safeParse(input);
   if (!parsed.success) return { status: "error", message: "Informe o motivo da reversão." };
-  try { await reverseCheckin(parsed.data.checkinId, parsed.data.reason); await refresh(eventId); return { status: "success", message: "Check-in revertido." }; }
+  try { await reverseCheckin(eventId, parsed.data.checkinId, parsed.data.reason); await refresh(eventId); return { status: "success", message: "Check-in revertido." }; }
   catch (error) { return errorResult(error, "Não foi possível reverter o check-in."); }
 }
 
 export async function reissueQrAction(registrationId: string, eventId: string): Promise<ActionResult<Record<string, unknown>>> {
-  try { const data = await reissueQr(registrationId); await refresh(eventId); return { status: "success", message: "Credencial QR reemitida.", data }; }
+  try { const data = await reissueQr(eventId, registrationId); await refresh(eventId); return { status: "success", message: "Credencial QR reemitida.", data }; }
   catch (error) { return errorResult(error, "Não foi possível reemitir a credencial.") as ActionResult<Record<string, unknown>>; }
 }
 

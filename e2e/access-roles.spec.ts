@@ -33,6 +33,21 @@ test("tesoureiro acessa o Financeiro e recebe acesso negado ao abrir Eventos", a
   }
 });
 
+test("Eventos fica disponível ao administrador e oculto para a secretaria de congregação", async ({ page, browser }) => {
+  await page.goto("/eventos");
+  await expect(page.getByRole("heading", { name: "Eventos", exact: true })).toBeVisible();
+  const secretary = await browser.newPage({ storageState: join(dirname(fixture!), "finance-secretary-session.json") });
+  try {
+    await secretary.goto("/perfil");
+    await expect(secretary.getByRole("button", { name: "Salvar perfil" })).toBeVisible();
+    await expect(secretary.getByRole("link", { name: "Eventos", exact: true })).toHaveCount(0);
+    for (const path of ["/eventos", "/eventos/novo"]) {
+      await secretary.goto(path);
+      await expect(secretary).toHaveURL(/\/acesso-negado$/);
+    }
+  } finally { await secretary.close(); }
+});
+
 test("visualizador consulta o perfil e pode alterar a própria senha", async ({ browser }) => {
   const page = await browser.newPage({ storageState: join(dirname(fixture!), "finance-observer-session.json") });
   try {

@@ -18,3 +18,14 @@ it("limita exceções do visualizador e do tesoureiro", () => {
   expect(canCustomizePermission("SECRETARY", "users.invite", "CONGREGATION")).toBe(false);
   expect(canCustomizePermission("ACCOUNTANT", "finance.view")).toBe(false);
 });
+
+it("reserva Eventos para toda a igreja e preserva os limites dos papéis", () => {
+  for (const key of ["events.view", "events.checkin", "events.payments.manage"]) {
+    for (const role of ACCESS_ROLES) expect(canCustomizePermission(role, key, "CONGREGATION")).toBe(false);
+    expect(canCustomizePermission("SECRETARY", key, "CHURCH")).toBe(true);
+    expect(canCustomizePermission("TREASURER", key, "CHURCH")).toBe(false);
+  }
+  expect(canCustomizePermission("VIEWER", "events.view", "CHURCH")).toBe(true);
+  expect(canCustomizePermission("VIEWER", "events.manage", "CHURCH")).toBe(false);
+  expect(canCustomizePermission("SECRETARY", "finance.view", "CONGREGATION")).toBe(true);
+});

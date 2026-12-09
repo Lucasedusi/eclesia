@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { User } from "@supabase/supabase-js";
-import { ACCESS_ROLES, ACCESS_SCOPES } from "../types/auth.types";
+import { ACCESS_ROLES, ACCESS_SCOPES, scopeAllowsPermission } from "../types/auth.types";
 import { PERMISSIONS } from "../constants/permissions";
 import { cache } from "react";
 import { io } from "next/cache";
@@ -295,7 +295,7 @@ async function loadAccessForIdentity(
         ministryId: row.ministry_id,
       })),
       availableChurches: [...churchMap.values()],
-      permissions,
+      permissions: permissions.filter(key => scopeAllowsPermission(selectedRow.access_scope, key)),
     },
   };
 }

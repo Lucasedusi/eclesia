@@ -24,8 +24,12 @@ const churchOnlyPermissions = new Set([
   "positions.manage", "documents.manage", "finance.settings.manage",
 ]);
 
+export function scopeAllowsPermission(scope: string, key: string) {
+  return scope === "CHURCH" || !(key.startsWith("events.") || key.startsWith("users.") || churchOnlyPermissions.has(key));
+}
+
 export function canCustomizePermission(role: AccessRole, key: string, scope: AccessScope = "CHURCH") {
-  if (scope === "CONGREGATION" && (key.startsWith("users.") || churchOnlyPermissions.has(key))) return false;
+  if (!scopeAllowsPermission(scope, key)) return false;
   if (role === "ACCOUNTANT") return false;
   if (role === "VIEWER") return /\.view(?:_|$)/.test(key);
   return role !== "TREASURER" || !key.startsWith("events.");

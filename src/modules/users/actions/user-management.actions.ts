@@ -8,7 +8,7 @@ import { resendInvitation } from "../services/resend-invitation.service";
 import { sendInvitationEmail } from "@/lib/email/invitation-email";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
-import { ACCESS_ROLES, ACCESS_SCOPES, type ActionState } from "@/modules/auth/types/auth.types";
+import { ACCESS_ROLES, ACCESS_SCOPES, scopeAllowsPermission, type ActionState } from "@/modules/auth/types/auth.types";
 
 const emailSchema = z
   .string()
@@ -235,9 +235,12 @@ export async function setPermissionOverrideAction(
   if (!parsed.success) return validationError(parsed.error);
   const context = await requireAccessContext(PERMISSIONS.usersManagePermissions);
   const supabase = await createClient();
-  const { data: target } = await supabase.from("user_church_access").select("profile_id")
+  const { data: target } = await supabase.from("user_church_access").select("profile_id,access_scope")
     .eq("church_id", context.church.id).eq("id", parsed.data.accessId).is("deleted_at", null).maybeSingle();
   if (!target) return { status: "error", message: "Acesso indisponível." };
+  if (parsed.data.effect !== "INHERIT" && !scopeAllowsPermission(target.access_scope, parsed.data.permission)) {
+    return { status: "error", message: "Esta permissão exige acesso a toda a igreja." };
+  }
   const { error } = await supabase.rpc("set_access_permission_override", {
     p_access_id: parsed.data.accessId,
     p_permission_key: parsed.data.permission,

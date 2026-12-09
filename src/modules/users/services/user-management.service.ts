@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
-import { ACCESS_ROLES, ACCESS_SCOPES, type AccessRole, type AuthContext } from "@/modules/auth/types/auth.types";
+import { ACCESS_ROLES, ACCESS_SCOPES, scopeAllowsPermission, type AccessRole, type AuthContext } from "@/modules/auth/types/auth.types";
 import { DIRECTORY_PAGE_SIZE, type AccessDetails, type InvitationPage } from "../types/user-management.types";
 import { getUserFinanceAssignment } from "./user-finance.service";
 
@@ -80,7 +80,8 @@ export async function getAccessDetails(context: AuthContext, id: string): Promis
     accessIds: canUpdateAccess ? group.map(access => access.id) : [],
     accountantUnits: canUpdateAccess && row.role === "ACCOUNTANT" ? group.flatMap(access => access.congregation_id ? [access.congregation_id] : []) : [],
     congregations, canUpdateAccess, canManagePermissions, permissions,
-    overrides: Object.fromEntries(overrides.flatMap(item => item.permissions && (item.effect === "ALLOW" || item.effect === "DENY") ? [[item.permissions.key, item.effect]] : [])),
+    overrides: Object.fromEntries(overrides.flatMap(item => item.permissions && scopeAllowsPermission(row.access_scope, item.permissions.key)
+      && (item.effect === "ALLOW" || item.effect === "DENY") ? [[item.permissions.key, item.effect]] : [])),
     finance,
   };
 }

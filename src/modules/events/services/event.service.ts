@@ -268,11 +268,28 @@ export async function listEvents(input: z.infer<typeof eventListSchema>): Promis
 }
 
 async function getEventRow(eventId: string, permission: string = PERMISSIONS.eventsView) {
-  await requireAccessContext(permission);
+  const context = await requireAccessContext(permission);
   const supabase = await createClient();
-  const { data, error } = await supabase.from("events").select("*").eq("id", eventId).is("deleted_at", null).maybeSingle();
+  const { data, error } = await supabase.from("events").select("*").eq("church_id", context.church.id).eq("id", eventId).is("deleted_at", null).maybeSingle();
   if (error || !data) fail(error, "Evento não encontrado ou indisponível.");
   return { supabase, row: data as RecordValue };
+}
+
+// These legacy RPCs take only a child ID and enforce their own action permissions.
+async function clientForEventOperation(
+  table: "event_registrations" | "event_payments" | "event_checkins",
+  id: string, eventId: string, permissions: string[],
+) {
+  const context = await requireAccessContext();
+  if (!permissions.some(key => context.permissions.includes(key))) {
+    throw new EventServiceError("Você não possui acesso a esta operação.");
+  }
+  // Check only ownership here. Some operators can perform an action without the
+  // corresponding list/read permission. The mutation still uses their RLS client.
+  const { data, error } = await createAdminClient().from(table).select("id")
+    .eq("church_id", context.church.id).eq("event_id", eventId).eq("id", id).is("deleted_at", null).maybeSingle();
+  if (error || !data) throw new EventServiceError("Registro indisponível neste evento.");
+  return createClient();
 }
 
 async function loadAllEventExpenses(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string) {
@@ -474,7 +491,7 @@ export async function saveEvent(input: EventForm) {
   };
   let eventId: string;
   if (input.id) {
-    const { data, error } = await supabase.from("events").update(payload).eq("id", input.id).select("id").single();
+    const { data, error } = await supabase.from("events").update(payload).eq("church_id", context.church.id).eq("id", input.id).select("id").single();
     if (error) fail(error, "Não foi possível atualizar o evento.");
     eventId = String(data.id);
   } else {
@@ -525,7 +542,15 @@ export async function saveEvent(input: EventForm) {
 }
 
 export async function changeLifecycle(eventId: string, action: string, reason: string) { await getEventRow(eventId, PERMISSIONS.eventsPublish); const supabase = await createClient(); const { error } = await supabase.rpc("change_event_lifecycle", { p_event_id: eventId, p_action: action, p_reason: reason || null }); if (error) fail(error, "Não foi possível alterar o estado do evento."); }
-export async function changeDeletionState(eventId: string, action: "DELETE" | "RESTORE") { const context = await requireAccessContext(PERMISSIONS.eventsManage); const supabase = await createClient(); const { error } = await supabase.rpc("change_event_deletion_state", { p_event_id: eventId, p_action: action }); if (error) fail(error, action === "DELETE" ? "Somente rascunhos sem dependências podem ir para a lixeira." : "Não foi possível restaurar o evento."); return context.church.id; }
+export async function changeDeletionState(eventId: string, action: "DELETE" | "RESTORE") {
+  const context = await requireAccessContext(PERMISSIONS.eventsManage);
+  const supabase = await createClient();
+  const event = await supabase.from("events").select("id").eq("church_id", context.church.id).eq("id", eventId).maybeSingle();
+  if (event.error || !event.data) throw new EventServiceError("Evento indisponível.");
+  const { error } = await supabase.rpc("change_event_deletion_state", { p_event_id: eventId, p_action: action });
+  if (error) fail(error, action === "DELETE" ? "Somente rascunhos sem dependências podem ir para a lixeira." : "Não foi possível restaurar o evento.");
+  return context.church.id;
+}
 export async function createRegistration(input: RegistrationForm) { const { row } = await getEventRow(input.eventId, PERMISSIONS.eventRegistrationsManage); const role = await resolveEventRoleSnapshot(String(row.church_id), input.participantRoleId, input.participantGender); const supabase = await createClient(); const { data, error } = await supabase.rpc("create_event_registration_v3", { p_event_id: input.eventId, p_payload: { ...input, participantType: input.participantKind, registrationSource: "INTERNAL", metadata: role ? { participantRoleId: role.id, participantRoleName: role.name } : {} }, p_idempotency_key: randomUUID() }); if (error) fail(error, "Não foi possível criar a inscrição."); return data as RecordValue; }
 
 export async function updateRegistration(input: UpdateRegistrationForm) {
@@ -550,7 +575,11 @@ export async function createGroup(input: GroupForm) {
   return data as RecordValue;
 }
 export async function cancelGroup(eventId:string,id:string,reason:string) { const {supabase}=await getEventRow(eventId,PERMISSIONS.eventGroupsManage);const {error}=await supabase.rpc("cancel_event_caravan",{p_event_id:eventId,p_group_id:id,p_reason:reason});if(error)fail(error,"Não foi possível cancelar a caravana."); }
-export async function cancelRegistration(id: string, reason: string) { const supabase = await createClient(); const { error } = await supabase.rpc("cancel_event_registration", { p_registration_id: id, p_reason: reason }); if (error) fail(error, "Não foi possível cancelar a inscrição."); }
+export async function cancelRegistration(eventId: string, id: string, reason: string) {
+  const supabase = await clientForEventOperation("event_registrations", id, eventId, [PERMISSIONS.eventRegistrationsManage]);
+  const { error } = await supabase.rpc("cancel_event_registration", { p_registration_id: id, p_reason: reason });
+  if (error) fail(error, "Não foi possível cancelar a inscrição.");
+}
 
 export async function preparePaymentReceipt(eventId: string, fileName: string, mimeType: string) {
   if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(mimeType)) throw new EventServiceError("Formato de comprovante inválido.");
@@ -603,8 +632,7 @@ export async function recordCaravanPayment(input:CaravanPaymentForm) {
 }
 
 export async function approveCaravanPayment(eventId:string,paymentId:string,status:"CONFIRMED"|"FAILED",reason:string,amount:number){
-  await getEventRow(eventId,PERMISSIONS.eventPaymentsApprove);
-  const supabase=await createClient();
+  const supabase = await clientForEventOperation("event_payments", paymentId, eventId, [PERMISSIONS.eventPaymentsApprove]);
   const {error}=await supabase.rpc("review_event_caravan_payment",{p_payment_id:paymentId,p_status:status,p_amount:amount,p_reason:reason||null});
   if(error)fail(error,"Não foi possível analisar o pagamento.");
 }
@@ -646,7 +674,11 @@ export async function getPaymentReceiptUrl(eventId: string, paymentId: string) {
   return signed.data.signedUrl;
 }
 
-export async function changePaymentStatus(id: string, status: string, reason: string) { const supabase = await createClient(); const { error } = await supabase.rpc("change_event_payment_status", { p_payment_id: id, p_status: status, p_reason: reason || null }); if (error) fail(error, "Não foi possível alterar o pagamento."); }
+export async function changePaymentStatus(eventId: string, id: string, status: string, reason: string) {
+  const supabase = await clientForEventOperation("event_payments", id, eventId, [status === "CONFIRMED" ? PERMISSIONS.eventPaymentsApprove : PERMISSIONS.eventPaymentsManage]);
+  const { error } = await supabase.rpc("change_event_payment_status", { p_payment_id: id, p_status: status, p_reason: reason || null });
+  if (error) fail(error, "Não foi possível alterar o pagamento.");
+}
 export async function deletePayment(eventId: string, paymentId: string) {
   await getEventRow(eventId, PERMISSIONS.eventPaymentsManage);
   const supabase = await createClient();
@@ -659,11 +691,20 @@ export async function deletePayment(eventId: string, paymentId: string) {
   }
 }
 export async function registerCheckin(eventId: string, registrationId: string, qrToken: string, method: string, notes: string) { await getEventRow(eventId, PERMISSIONS.eventCheckin); const supabase = await createClient(); const { error } = await supabase.rpc("register_event_checkin", { p_event_id: eventId, p_registration_id: registrationId || null, p_qr_token: qrToken || null, p_method: method, p_notes: notes || null, p_idempotency_key: randomUUID() }); if (error) fail(error, "Não foi possível realizar o check-in."); }
-export async function reverseCheckin(id: string, reason: string) { const supabase = await createClient(); const { error } = await supabase.rpc("reverse_event_checkin", { p_checkin_id: id, p_reason: reason }); if (error) fail(error, "Não foi possível reverter o check-in."); }
-export async function reissueQr(id: string) { const supabase = await createClient(); const { data, error } = await supabase.rpc("reissue_event_registration_qr", { p_registration_id: id }); if (error) fail(error, "Não foi possível reemitir o QR Code."); return data as RecordValue; }
+export async function reverseCheckin(eventId: string, id: string, reason: string) {
+  const supabase = await clientForEventOperation("event_checkins", id, eventId, [PERMISSIONS.eventCheckin]);
+  const { error } = await supabase.rpc("reverse_event_checkin", { p_checkin_id: id, p_reason: reason });
+  if (error) fail(error, "Não foi possível reverter o check-in.");
+}
+export async function reissueQr(eventId: string, id: string) {
+  const supabase = await clientForEventOperation("event_registrations", id, eventId, [PERMISSIONS.eventRegistrationsManage, PERMISSIONS.eventCheckin]);
+  const { data, error } = await supabase.rpc("reissue_event_registration_qr", { p_registration_id: id });
+  if (error) fail(error, "Não foi possível reemitir o QR Code.");
+  return data as RecordValue;
+}
 
-export async function saveItem(input: ItemForm) { const { supabase, row } = await getEventRow(input.eventId, PERMISSIONS.eventsManage); const actor = (await requireAccessContext()).profile.id; const payload = { church_id: String(row.church_id), event_id: input.eventId, name: input.name, description: input.description || null, item_type: input.itemType, price: input.price, is_required: input.isRequired, is_active: input.isActive, allow_quantity: input.allowQuantity, min_quantity: input.minQuantity, max_quantity: input.maxQuantity === "" ? null : input.maxQuantity, available_quantity: input.availableQuantity === "" ? null : input.availableQuantity, updated_by: actor }; const result = input.id ? await supabase.from("event_items").update(payload).eq("id", input.id).eq("event_id", input.eventId) : await supabase.from("event_items").insert({ ...payload, created_by: actor }); if (result.error) fail(result.error, "Não foi possível salvar o item."); }
-export async function saveQuota(input: QuotaForm) { const { supabase, row } = await getEventRow(input.eventId, PERMISSIONS.eventsManage); const actor = (await requireAccessContext()).profile.id; const payload = { church_id: String(row.church_id), event_id: input.eventId, congregation_id: input.congregationId, quota_total: input.quotaTotal, updated_by: actor }; const result = input.id ? await supabase.from("event_congregation_quotas").update(payload).eq("id", input.id).eq("event_id", input.eventId) : await supabase.from("event_congregation_quotas").insert({ ...payload, created_by: actor }); if (result.error) fail(result.error, "Não foi possível salvar a meta."); }
+export async function saveItem(input: ItemForm) { const { supabase, row } = await getEventRow(input.eventId, PERMISSIONS.eventsManage); const actor = (await requireAccessContext()).profile.id; const payload = { church_id: String(row.church_id), event_id: input.eventId, name: input.name, description: input.description || null, item_type: input.itemType, price: input.price, is_required: input.isRequired, is_active: input.isActive, allow_quantity: input.allowQuantity, min_quantity: input.minQuantity, max_quantity: input.maxQuantity === "" ? null : input.maxQuantity, available_quantity: input.availableQuantity === "" ? null : input.availableQuantity, updated_by: actor }; const result = input.id ? await supabase.from("event_items").update(payload).eq("church_id", payload.church_id).eq("id", input.id).eq("event_id", input.eventId) : await supabase.from("event_items").insert({ ...payload, created_by: actor }); if (result.error) fail(result.error, "Não foi possível salvar o item."); }
+export async function saveQuota(input: QuotaForm) { const { supabase, row } = await getEventRow(input.eventId, PERMISSIONS.eventsManage); const actor = (await requireAccessContext()).profile.id; const payload = { church_id: String(row.church_id), event_id: input.eventId, congregation_id: input.congregationId, quota_total: input.quotaTotal, updated_by: actor }; const result = input.id ? await supabase.from("event_congregation_quotas").update(payload).eq("church_id", payload.church_id).eq("id", input.id).eq("event_id", input.eventId) : await supabase.from("event_congregation_quotas").insert({ ...payload, created_by: actor }); if (result.error) fail(result.error, "Não foi possível salvar a meta."); }
 export async function archiveConfiguration(table: "event_items" | "event_congregation_quotas", id: string, eventId: string) {
   const context = await requireAccessContext(PERMISSIONS.eventsManage);
   await getEventRow(eventId, PERMISSIONS.eventsManage);
@@ -883,7 +924,7 @@ export async function removeEventIndividualPixQr(eventId:string){
   const {supabase}=await getEventRow(eventId,PERMISSIONS.eventsManage);const updated=await supabase.from("event_payment_settings").update({individual_pix_qr_storage_bucket:null,individual_pix_qr_storage_path:null,individual_pix_qr_file_name:null}).eq("event_id",eventId);if(updated.error)fail(updated.error,"Não foi possível remover o QR Code Pix individual.");
 }
 export async function finalizeEventDocument(eventId: string, documentId: string) {
-  const supabase = await createClient();
+  const { supabase } = await getEventRow(eventId);
   const documentResult = await supabase.from("event_documents")
     .select("storage_bucket,storage_path,mime_type,file_size,event_group_id,document_type")
     .eq("id", documentId).eq("event_id", eventId).eq("upload_status", "PENDING").single();
@@ -914,7 +955,7 @@ export async function finalizeEventDocument(eventId: string, documentId: string)
     }
   }
 }
-export async function getEventDocumentUrl(eventId: string, documentId: string) { const supabase = await createClient(); const { data: document, error } = await supabase.from("event_documents").select("storage_bucket,storage_path").eq("id", documentId).eq("event_id", eventId).eq("upload_status", "ACTIVE").is("deleted_at", null).single(); if (error) fail(error, "Documento indisponível."); const signed = await supabase.storage.from(document.storage_bucket).createSignedUrl(document.storage_path, 60); if (signed.error) fail(signed.error, "Não foi possível abrir o documento."); return signed.data.signedUrl; }
+export async function getEventDocumentUrl(eventId: string, documentId: string) { const { supabase } = await getEventRow(eventId); const { data: document, error } = await supabase.from("event_documents").select("storage_bucket,storage_path").eq("id", documentId).eq("event_id", eventId).eq("upload_status", "ACTIVE").is("deleted_at", null).single(); if (error) fail(error, "Documento indisponível."); const signed = await supabase.storage.from(document.storage_bucket).createSignedUrl(document.storage_path, 60); if (signed.error) fail(signed.error, "Não foi possível abrir o documento."); return signed.data.signedUrl; }
 export async function deleteEventDocument(eventId: string, documentId: string) {
   const { row } = await getEventRow(eventId, PERMISSIONS.eventDocumentsManage);
   const context = await requireAccessContext();
