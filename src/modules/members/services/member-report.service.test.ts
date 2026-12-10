@@ -27,13 +27,16 @@ const member: Row = { id: "member-1", church_id: church, congregation_id: congre
   active_roles: [link],
   identity: { church_id: church, member_id: "member-1", deleted_at: null, cpf: "00000000191", rg: "RG-TESTE", issuing_agency: "SSP" },
 };
-function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" | "duplicate" | "audit" | "roleError" = "normal", roles: Row[] = [role]) {
+function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" | "duplicate" | "audit" | "roleError" | "member_roles" | "member_sensitive_identity" = "normal", roles: Row[] = [role]) {
   const calls: { table: string; select: string; filters: [string, string, unknown][]; range?: [number, number]; count?: string; or?: string }[] = [];
   function from(table: string) {
     const call: typeof calls[number] = { table, select: "", filters: [] }; calls.push(call);
     const get = (row: Row, key: string): unknown => key.split(".").reduce<unknown>((v, part) => v && typeof v === "object" ? (v as Row)[part] : undefined, row);
     const result = () => {
       let data = table === "roles" ? roles : table === "members" ? rows.map((row) => ({ ...row })) : table === "churches" ? [{ id: church, name: "Igreja de Teste", senior_pastor_name: "Paulo", senior_pastor_spouse_name: "Ana", deleted_at: null }] : [];
+      if (table === "member_sensitive_identity") data = rows.flatMap((row) => row.identity ? [row.identity as Row] : []).reverse();
+      if (table === "member_roles") data = rows.flatMap((row) =>
+        ((row.active_roles ?? []) as Row[]).map((item) => ({ ...item, member_id: row.id }))).reverse();
       const expression = call.or;
       if (expression) {
         const text = expression.match(/full_name\.ilike\."%(.*?)%",/)?.[1].toLowerCase();
@@ -58,7 +61,11 @@ function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" |
       }
       const count = call.count ? data.length : null;
       if (call.range) data = mode === "duplicate" && call.range[0] ? data.slice(0, 500) : data.slice(call.range[0], call.range[1] + 1);
-      return { data, count, error: mode === "error" || (table === "roles" && mode === "roleError") ? { message: "PRIVATE" } : null };
+      if (table === "members") for (const row of data) {
+        if (!call.select.includes("identity:")) delete row.identity;
+        if (!call.select.includes("active_roles:")) delete row.active_roles;
+      }
+      return { data, count, error: mode === "error" || table === mode || (table === "roles" && mode === "roleError") ? { message: "PRIVATE" } : null };
     };
     const q = { select: (select: string, options?: { count?: string }) => { call.select = select; call.count = options?.count; return q; }, eq: (key: string, value: unknown) => { call.filters.push([key, "eq", value]); return q; },
       or: (expr: string) => { call.or = expr; return q; }, ilike: () => q,
@@ -265,6 +272,65 @@ describe("member report data", () => {
     database(); const full = await loadMemberReportDocument(context, memberReportSchema.parse({ kind: "complete", format: "xlsx" }));
     expect(full.rows[0].values).toMatchObject({ cpf: "000.000.001-91", role_start_date: "01/01/2020", nationality: "Brasileira", notes: "OBSERVACAO_GERAL" });
     expect(JSON.stringify(full)).not.toContain("SEGREDO_PASTORAL");
+  });
+  it.each([PERMISSIONS.memberRolesView, PERMISSIONS.membersViewSensitiveIdentity])("omits the protected data source without %s", async (denied) => {
+    const db = database();
+    const limited = { ...context, permissions: context.permissions.filter((p) => p !== denied) };
+    const doc = await loadMemberReportDocument(limited, memberReportSchema.parse({ kind: "complete", format: "xlsx" }));
+    expect(db.calls.some((c) => c.table === "member_roles" || c.table === "member_sensitive_identity")).toBe(false);
+    if (denied === PERMISSIONS.memberRolesView) {
+      expect(db.calls[0].select).not.toContain("member_roles");
+      expect(doc.rows[0].values.role).toBeUndefined();
+      expect(doc.rows[0].values.rg).toBe("RG-TESTE");
+    } else {
+      expect(db.calls[0].select).not.toContain("member_sensitive_identity");
+      expect(doc.rows[0].values.rg).toBeUndefined();
+      expect(doc.rows[0].values.role).toBe("Diaconisa");
+    }
+  });
+  it("loads complete Excel details only for selected members, in bounded batches and in member order", async () => {
+    const rows = Array.from({ length: 101 }, (_, i) => ({
+      ...member, id: `m${i}`, identity: i === 1 ? null : { ...member.identity as Row, member_id: `m${i}`, rg: `RG-${i}` },
+      active_roles: i === 2 ? [] : [{ ...link, title_variant: i === 1 ? "DEFAULT" : "AUTO" }],
+    }));
+    const db = database([...rows, { ...member, id: "hidden", congregation_id: region }]);
+    const doc = await loadMemberReportDocument(context, memberReportSchema.parse({
+      kind: "complete", format: "xlsx", filters: { congregationId: congregation },
+    }));
+    expect(db.calls[0].select).not.toMatch(/member_sensitive_identity|member_roles|congregation_id/);
+    expect(db.calls[0].filters).toContainEqual(["church_id", "eq", church]);
+    for (const table of ["member_sensitive_identity", "member_roles"]) {
+      const calls = db.calls.filter((c) => c.table === table);
+      expect(calls.map((c) => c.filters.find(([, op]) => op === "in")?.[2])).toEqual([rows.slice(0, 100).map((r) => r.id), ["m100"]]);
+      for (const call of calls) {
+        expect(call.filters).toEqual(expect.arrayContaining([["church_id", "eq", church], ["deleted_at", "is", null]]));
+        if (table === "member_roles") expect(call.filters).toContainEqual(["status", "eq", "ACTIVE"]);
+        expect(call.select).not.toMatch(/\*|notes/);
+      }
+    }
+    expect(doc.rows.map((r) => r.id)).toEqual(rows.map((r) => r.id));
+    expect(doc.rows[1].values).toMatchObject({ cpf: "", rg: "", issuing_agency: "", role: "Diácono" });
+    expect(doc.rows[2].values).toMatchObject({ rg: "RG-2", role: "", role_start_date: "" });
+    expect(doc.rows[100].values).toMatchObject({ rg: "RG-100", role: "Diaconisa", role_start_date: "01/01/2020" });
+    expect(db.calls.filter((c) => c.table === "roles")).toHaveLength(1);
+  });
+  it("keeps the filtered role on the member query and skips additional reads for empty selections", async () => {
+    const db = database();
+    const options = memberReportSchema.parse({ kind: "complete", format: "xlsx", filters: { roleId: role.id } });
+    const doc = await loadMemberReportDocument(context, options);
+    expect(db.calls[0].select).toContain("active_roles:member_roles!member_roles_member_id_fkey!inner(");
+    expect(doc.rows[0].values).toMatchObject({ rg: "RG-TESTE", role: "Diaconisa" });
+    expect(db.calls.some((c) => c.table === "member_roles")).toBe(false);
+    const empty = database([]);
+    await loadMemberReportDocument(context, memberReportSchema.parse({ kind: "complete", format: "xlsx" }));
+    expect(empty.calls.map((c) => c.table)).toEqual(["members", "churches", "app_settings"]);
+  });
+  it.each(["member_roles", "member_sensitive_identity"] as const)("fails before rendering or auditing when %s cannot load", async (table) => {
+    const db = database([member], table);
+    await expect(generateMemberReportDownload(context, memberReportSchema.parse({ kind: "complete", format: "xlsx" })))
+      .rejects.toThrow("MEMBER_REPORT_LOAD_FAILED");
+    expect(mocks.workbook).not.toHaveBeenCalled();
+    expect(db.rpc).not.toHaveBeenCalled();
   });
   it("keeps authorized members when congregation metadata is hidden and supports combined naturality", async () => {
     const db = database([{ ...member, congregations: null }]);

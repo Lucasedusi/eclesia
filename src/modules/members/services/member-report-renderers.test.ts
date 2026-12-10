@@ -103,6 +103,33 @@ describe("member report files", () => {
     expect(sheet.getCell("D7").value).toBe("000.000.001-91");
     expect(sheet.views[0]).toMatchObject({ state: "frozen", ySplit: 6 }); expect(sheet.autoFilter).toBe("A6:F7");
   });
+  it("keeps all 47 complete columns, alternating fills and independent date and text formats", async () => {
+    const columns = getMemberReportColumns({ kind: "complete" }, access);
+    const values = Object.fromEntries(columns.map((c) => [c.key, c.format === "date" ? "29/02/2024" : `000-${c.key}`]));
+    const book = new ExcelJS.Workbook();
+    const bytes = await createMemberReportWorkbook({
+      ...fixture(), kind: "complete", columns,
+      rows: [{ id: "1", values }, { id: "2", values: { member_code: "00002", birth_date: "sem data" } }, { id: "3", values }],
+    });
+    await book.xlsx.load(bytes as unknown as ExcelJS.Buffer);
+    const sheet = book.worksheets[0];
+    expect(sheet.columnCount).toBe(47);
+    expect(sheet.autoFilter).toBe("A6:AU9");
+    expect(sheet.getRow(6).values).toEqual([undefined, ...columns.map((c) => c.label)]);
+    for (const [i, column] of columns.entries()) {
+      for (const r of [7, 9]) {
+        const cell = sheet.getCell(r, i + 1);
+        expect(cell.value).toEqual(column.format === "date" ? new Date("2024-02-29T00:00:00Z") : values[column.key]);
+        expect(cell.numFmt).toBe(column.format === "date" ? "dd/mm/yyyy" : "@");
+        expect(cell.fill).toMatchObject({ fgColor: { argb: "FFF8F8F9" } });
+        expect(cell.alignment).toMatchObject({ vertical: "middle", wrapText: true });
+      }
+      const second = sheet.getCell(8, i + 1);
+      expect(second.numFmt).toBe("@");
+      expect(second.fill).not.toMatchObject({ fgColor: { argb: "FFF8F8F9" } });
+      expect(second.value).toBe(column.key === "birth_date" ? "sem data" : column.key === "member_code" ? "00002" : null);
+    }
+  });
   it("renders portrait simplified PDF and landscape custom PDF with all rows and repeated pastoral headers", async () => {
     const draw = vi.spyOn(PDFPage.prototype, "drawText"), data = fixture();
     const portrait = await PDFDocument.load(await createMemberReportPdf(data)); expect(portrait.getPage(0).getWidth()).toBeLessThan(portrait.getPage(0).getHeight());

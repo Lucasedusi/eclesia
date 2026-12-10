@@ -38,9 +38,19 @@ test.describe("listagens de membros", () => {
     await dialog.getByLabel("Modelo", { exact: true }).selectOption("complete"); await expect(dialog.getByLabel("Formato", { exact: true })).toBeDisabled();
     const promise = page.waitForEvent("download"); await dialog.getByRole("button", { name: "Baixar Excel" }).click(); const download = await promise;
     const sheet = await workbook(await readFileAsync((await download.path())!)); const headers = sheet.getRow(6).values as string[];
+    expect(sheet.columnCount).toBe(47);
+    expect(sheet.rowCount - 6).toBe(fixture!.total);
+    expect(sheet.getCell(7, headers.indexOf("CPF")).text).toBe("000.000.001-91");
+    expect(sheet.getCell(7, headers.indexOf("RG")).text).toBe("RG-TESTE");
+    expect(sheet.getCell(7, headers.indexOf("Órgão emissor do RG")).text).toBe("SSP");
+    expect(sheet.getCell(7, headers.indexOf("Cargo")).text).toBe("Diaconisa");
+    expect(sheet.getCell(7, headers.indexOf("Início no cargo")).value).toEqual(new Date("2020-01-01T00:00:00Z"));
+    for (const field of ["CPF", "RG", "Órgão emissor do RG", "Cargo", "Início no cargo"]) {
+      expect(sheet.getCell(8, headers.indexOf(field)).text).toBe("");
+    }
     for (const name of ["Nacionalidade", "Naturalidade", "UF de nascimento", "Profissão", "Escolaridade", "CPF", "RG", "Observações gerais"]) expect(headers).toContain(name);
     expect(sheet.getCell(7, headers.indexOf("Observações gerais")).value).toBe("=1+1"); expect(sheet.getCell(7, headers.indexOf("Nascimento")).value).toBeInstanceOf(Date);
-    expect(JSON.stringify(sheet.getSheetValues())).not.toMatch(/pastoral|SEGREDO_PASTORAL/i);
+    expect(JSON.stringify(sheet.getSheetValues())).not.toMatch(/pastoral|OUTRA_IGREJA|ARQUIVADO_TESTE/i);
     await download.saveAs(info.outputPath("completa.xlsx")); await page.screenshot({ path: info.outputPath("modal-completa.png") });
   });
   test("personalizada fixa duas colunas, limita quatro extras e evita download duplicado", async ({ page }, info) => {

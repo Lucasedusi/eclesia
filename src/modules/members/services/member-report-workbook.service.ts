@@ -5,6 +5,23 @@ import { formatPdfIssuedAt, churchPastorsLabel } from "@/lib/pdf/church-document
 import { MEMBER_REPORT_TITLES } from "../constants/member-report-fields";
 import type { MemberReportDocument } from "../types/member-report.types";
 
+function rowStyles(shaded: boolean) {
+  const text: Partial<ExcelJS.Style> = {
+    numFmt: "@",
+    font: { name: "Calibri", size: 11, color: { argb: "FF0A294F" } },
+    alignment: { vertical: "middle", wrapText: true },
+  };
+  if (shaded) text.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8F8F9" } };
+  return { text, date: { ...text, numFmt: "dd/mm/yyyy" } };
+}
+
+function excelDate(text: string) {
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(text)) return null;
+  const [day, month, year] = text.split("/");
+  const date = new Date(`${year}-${month}-${day}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export async function createMemberReportWorkbook(data: MemberReportDocument): Promise<Buffer> {
   // Commit each row immediately, retaining just the compressed file until the audit succeeds.
   const chunks: Buffer[] = [];
@@ -34,20 +51,22 @@ export async function createMemberReportWorkbook(data: MemberReportDocument): Pr
   sheet.addRow(data.columns.map((c) => c.label)); sheet.getRow(6).height = 36;
   sheet.getRow(6).eachCell((cell) => { cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0A294F" } }; cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } }; cell.alignment = { vertical: "middle", wrapText: true }; });
   sheet.getRow(6).commit();
+  // ExcelJS caches serialized styles by object identity. Never mutate them after assignment.
+  const styles = [rowStyles(true), rowStyles(false)];
   data.rows.forEach((item, index) => {
-    const values = data.columns.map((column) => item.values[column.key] ?? "");
-    const row = sheet.addRow(values);
-    row.height = Math.min(409, Math.max(30, ...values.map((text, i) => Math.ceil(text.length / (data.columns[i].width - 3)) * 16 + 12)));
-    row.eachCell({ includeEmpty: true }, (cell, columnIndex) => {
-      const column = data.columns[columnIndex - 1], text = values[columnIndex - 1];
-      cell.numFmt = "@";
-      if (column.format === "date" && /^\d{2}\/\d{2}\/\d{4}$/.test(text)) {
-        const [day, month, year] = text.split("/"); const date = new Date(`${year}-${month}-${day}T00:00:00Z`);
-        if (!Number.isNaN(date.getTime())) { cell.value = date; cell.numFmt = "dd/mm/yyyy"; }
-      }
-      cell.font = { name: "Calibri", size: 11, color: { argb: "FF0A294F" } }; cell.alignment = { vertical: "middle", wrapText: true };
-      if (index % 2 === 0) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8F8F9" } };
-    });
+    const row = sheet.addRow([]);
+    const style = styles[index % 2];
+    let height = 30;
+    for (let i = 0; i < count; i++) {
+      const column = data.columns[i];
+      const text = item.values[column.key] ?? "";
+      const date = column.format === "date" ? excelDate(text) : null;
+      const cell = row.getCell(i + 1);
+      cell.value = date ?? text;
+      cell.style = date ? style.date : style.text;
+      height = Math.max(height, Math.ceil(text.length / (column.width - 3)) * 16 + 12);
+    }
+    row.height = Math.min(409, height);
     row.commit();
   });
   if (!data.rows.length) { sheet.addRow(["Nenhum membro encontrado para este relatório."]); sheet.mergeCells(7, 1, 7, count); sheet.getRow(7).height = 30; }

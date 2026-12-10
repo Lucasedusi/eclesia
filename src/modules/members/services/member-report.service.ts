@@ -17,7 +17,7 @@ import { formatDateOnly, formatGender, formatMaritalStatus, memberStatusLabels, 
 import { createMemberReportPdf } from "./member-report-pdf.service";
 
 const PAGE_SIZE = 500, LIMIT = 10_000;
-const ROLE_BATCH_SIZE = 100;
+const ID_BATCH_SIZE = 100;
 type Row = Record<string, unknown>;
 type ReportRole = Pick<Tables<"roles">, "id" | "church_id" | "deleted_at">
   & Partial<Pick<Tables<"roles">, "name" | "female_name">>;
@@ -39,8 +39,8 @@ async function loadReportRoles(
   const ids = [...new Set(rows.map((row) => value(activeRoleLink(row, churchId), "role_id")).filter(Boolean))];
   const roles = new Map<string, ReportRole>();
   const fields = withTitles ? "id,church_id,deleted_at,name,female_name" : "id,church_id,deleted_at";
-  for (let i = 0; i < ids.length; i += ROLE_BATCH_SIZE) {
-    const batch = ids.slice(i, i + ROLE_BATCH_SIZE);
+  for (let i = 0; i < ids.length; i += ID_BATCH_SIZE) {
+    const batch = ids.slice(i, i + ID_BATCH_SIZE);
     const data = await measureServerOperation("members.report.read-roles", async () => {
       const result = await client.from("roles").select<string, ReportRole>(fields)
         .eq("church_id", churchId).is("deleted_at", null).in("id", batch);
@@ -52,6 +52,39 @@ async function loadReportRoles(
     }
   }
   return roles;
+}
+
+async function attachCompleteDetails(
+  client: Awaited<ReturnType<typeof createClient>>, churchId: string, rows: Row[],
+) {
+  // Only enrich the authorized selection. Keep at most two detail requests in flight.
+  for (let i = 0; i < rows.length; i += ID_BATCH_SIZE) {
+    const batch = rows.slice(i, i + ID_BATCH_SIZE);
+    const ids = batch.map((row) => value(row, "id"));
+    const meta = { route: REPORT_ROUTE, supabaseCalls: 1, rows: ids.length };
+    const [identities, links] = await Promise.all([
+      measureServerOperation("members.report.read-identities", async () => {
+        const { data, error } = await client.from("member_sensitive_identity")
+          .select("member_id,church_id,deleted_at,cpf,rg,issuing_agency")
+          .eq("church_id", churchId).is("deleted_at", null).in("member_id", ids);
+        if (error || !data) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
+        return new Map(data.map((identity) => [identity.member_id, identity]));
+      }, meta),
+      measureServerOperation("members.report.read-role-links", async () => {
+        const { data, error } = await client.from("member_roles")
+          .select("member_id,church_id,deleted_at,role_id,status,title_variant,start_date")
+          .eq("church_id", churchId).eq("status", "ACTIVE").is("deleted_at", null).in("member_id", ids);
+        if (error || !data) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
+        return new Map(data.map((link) => [link.member_id, link]));
+      }, meta),
+    ]);
+    for (const row of batch) {
+      const id = value(row, "id");
+      row.identity = identities.get(id);
+      row.active_roles = links.get(id);
+    }
+  }
+  return rows;
 }
 
 async function allRows<T extends Row>(load: (start: number, end: number, needCount: boolean) => PromiseLike<{ data: T[] | null; count: number | null; error: unknown }>) {
@@ -100,7 +133,7 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
   const roleFields = withRoles ? ["role_id", "church_id", "status", "deleted_at"] : ["role_id"];
   if (withTitles) roleFields.push("title_variant");
   if (withRoleDates) roleFields.push("start_date");
-  const fields = new Set(["id", "church_id", "congregation_id", "deleted_at", "member_code", "full_name"]);
+  const fields = new Set(["id", "member_code", "full_name"]);
   for (const key of keys) if (!computed.has(key)) fields.add(key);
   if (keys.has("full_address")) addressKeys.forEach((key) => fields.add(key));
   if (keys.has("natural_origin")) { fields.add("natural_city"); fields.add("natural_state"); }
@@ -110,15 +143,19 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
   const constrainRegion = scope === "REGION" || Boolean(filters.regionId);
   const withCongregation = constrainRegion || keys.has("congregation") || keys.has("region");
   if (constrainRegion && !permitted(PERMISSIONS.organizationView)) deny();
+  // A role filter must use the same link for selection, counting and display.
+  const parallelDetails = options.kind === "complete" && access.viewSensitiveIdentity && access.viewRoles && !filters.roleId;
+  const embedRoles = !parallelDetails && (withRoles || Boolean(filters.roleId));
+  const embedIdentity = !parallelDetails && identityKeys.length > 0;
   const projection = [...fields,
     ...(withCongregation ? [`congregations${constrainRegion ? "!inner" : ""}(church_id,name,deleted_at${keys.has("region") ? ",regions(name,church_id,deleted_at)" : ""})`] : []),
-    ...(withRoles || filters.roleId ? [`${roleAlias}:member_roles!member_roles_member_id_fkey${filters.roleId ? "!inner" : ""}(${roleFields.join(",")})`] : []),
-    ...(identityKeys.length ? [`identity:member_sensitive_identity!member_sensitive_identity_member_id_fkey(church_id,member_id,deleted_at,${identityKeys.join(",")})`] : []),
+    ...(embedRoles ? [`${roleAlias}:member_roles!member_roles_member_id_fkey${filters.roleId ? "!inner" : ""}(${roleFields.join(",")})`] : []),
+    ...(embedIdentity ? [`identity:member_sensitive_identity!member_sensitive_identity_member_id_fkey(church_id,member_id,deleted_at,${identityKeys.join(",")})`] : []),
     ...(scope === "MINISTRY" ? ["ministry_scope:member_ministries!member_ministries_member_id_fkey!inner(member_id)"] : []),
   ].join(",");
   try {
     const client = await createClient(), churchId = context.church.id;
-    const readRows = allRows((start, end, needCount) => {
+    const selection = allRows((start, end, needCount) => {
       let query = memberSearchQuery(client, churchId, search, access.viewSensitiveIdentity, projection, needCount ? { count: "exact" } : {});
       if (withCongregation) query = query.eq("congregations.church_id", churchId).is("congregations.deleted_at", null);
       query = filters.archived ? query.not("deleted_at", "is", null) : query.is("deleted_at", null);
@@ -130,11 +167,11 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
       if (filters.status) query = query.eq("member_status", filters.status);
       if (filters.memberType) query = query.eq("member_type", filters.memberType);
       if (filters.importBatchId) query = query.eq("source_import_batch_id", filters.importBatchId);
-      if (withRoles || filters.roleId) {
+      if (embedRoles) {
         query = query.eq(`${roleAlias}.church_id`, churchId).eq(`${roleAlias}.status`, "ACTIVE").is(`${roleAlias}.deleted_at`, null);
         if (filters.roleId) query = query.eq(`${roleAlias}.role_id`, filters.roleId);
       }
-      if (identityKeys.length) query = query.eq("identity.church_id", churchId).is("identity.deleted_at", null);
+      if (embedIdentity) query = query.eq("identity.church_id", churchId).is("identity.deleted_at", null);
       const sort = filters.sort;
       query = sort === "recent" || sort === "oldest" ? query.order("created_at", { ascending: sort === "oldest" }) : sort === "code" ? query.order("member_code") : query.order("full_name", { ascending: sort !== "name_desc" });
       return measureServerOperation("members.report.read-batch", async () => {
@@ -143,6 +180,7 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
         return batch;
       }, { route: "/api/members/reports", supabaseCalls: 1 });
     });
+    const readRows = parallelDetails ? selection.then((rows) => attachCompleteDetails(client, churchId, rows)) : selection;
     const [rows, church, roles] = await Promise.all([
       readRows,
       loadMemberExportChurch(client, context, options.format),
