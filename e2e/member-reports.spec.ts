@@ -70,7 +70,17 @@ test.describe("listagens de membros", () => {
       try { const sheet = await exportSheet(api, { kind: "simplified", format: "xlsx" }); expect(sheet.rowCount - 6, name).toBe(count); } finally { await api.dispose(); }
     }
     expect((await exportSheet(request, { kind: "simplified", format: "xlsx", filters: { regionId: fixture!.regions[1] } })).rowCount - 6).toBe(3);
-    expect((await exportSheet(request, { kind: "simplified", format: "xlsx", filters: { roleId: fixture!.role } })).rowCount - 6).toBe(1);
+    const byRole = await exportSheet(request, { kind: "simplified", format: "xlsx", filters: { roleId: fixture!.role } });
+    expect(byRole.rowCount - 6).toBe(1);
+    expect(byRole.getCell("E7").value).toBe("Diaconisa");
+    const byDate = await exportSheet(request, { kind: "custom", format: "xlsx", fields: ["role_start_date"] });
+    expect(byDate.rowCount - 6).toBe(fixture!.total);
+    expect(byDate.getCell("C7").value).toEqual(new Date("2020-01-01T00:00:00Z"));
+    expect(byDate.getCell("C8").text).toBe("");
+    const filterOnly = await exportSheet(request, { kind: "custom", format: "xlsx", fields: [], filters: { roleId: fixture!.role } });
+    expect(filterOnly.rowCount - 6).toBe(1);
+    expect(filterOnly.columnCount).toBe(2);
+    expect(filterOnly.getCell("A7").value).toBe(byRole.getCell("A7").value);
     expect((await exportSheet(request, { kind: "simplified", format: "xlsx", filters: { archived: true } })).getCell("B7").value).toBe("ARQUIVADO_TESTE");
     const empty = await exportSheet(request, { kind: "simplified", format: "xlsx", filters: { congregationId: fixture!.congregations[3] } }); expect(empty.getCell("A7").value).toContain("Nenhum membro");
     const cpf = await exportSheet(request, { kind: "custom", format: "xlsx", fields: [], filters: { search: "00000000191" } }); expect(cpf.rowCount - 6).toBe(1); expect(cpf.columnCount).toBe(2);

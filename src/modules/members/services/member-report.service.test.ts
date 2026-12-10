@@ -19,19 +19,21 @@ const church = "00000000-0000-4000-8000-000000000001", region = "00000000-0000-4
 const context = { church: { id: church, name: "Igreja de Teste", logoUrl: null }, access: { scope: "CHURCH", regionId: null, congregationId: null, ministryId: null }, permissions: Object.values(PERMISSIONS) } as AuthContext;
 const simple = memberReportSchema.parse({ kind: "simplified", format: "pdf" });
 type Row = Record<string, unknown>;
+const role = { id: "00000000-0000-4000-8000-000000000005", church_id: church, deleted_at: null, name: "Diácono", female_name: "Diaconisa" };
+const link = { church_id: church, status: "ACTIVE", deleted_at: null, start_date: "2020-01-01", title_variant: "AUTO", role_id: role.id };
 const member: Row = { id: "member-1", church_id: church, congregation_id: congregation, member_code: "00001", full_name: "Ana de Teste", gender: "FEMALE", deleted_at: null,
   member_status: "ACTIVE", member_type: "MEMBER", whatsapp: "11999998888", birth_date: "1990-02-10", nationality: "Brasileira", natural_city: "Goiânia", natural_state: "GO", profession: "Professora", education_level: "Superior", notes: "OBSERVACAO_GERAL", pastoral_notes: "SEGREDO_PASTORAL",
   congregations: { id: congregation, church_id: church, name: "Central", region_id: region, deleted_at: null, regions: { name: "Regional Central", church_id: church, deleted_at: null } },
-  active_roles: [{ id: "link-1", church_id: church, status: "ACTIVE", deleted_at: null, start_date: "2020-01-01", title_variant: "AUTO", role_id: "00000000-0000-4000-8000-000000000005", roles: { church_id: church, deleted_at: null, name: "Diácono", female_name: "Diaconisa" } }],
+  active_roles: [link],
   identity: { church_id: church, member_id: "member-1", deleted_at: null, cpf: "00000000191", rg: "RG-TESTE", issuing_agency: "SSP" },
 };
-function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" | "duplicate" | "audit" = "normal") {
+function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" | "duplicate" | "audit" | "roleError" = "normal", roles: Row[] = [role]) {
   const calls: { table: string; select: string; filters: [string, string, unknown][]; range?: [number, number]; count?: string; or?: string }[] = [];
   function from(table: string) {
     const call: typeof calls[number] = { table, select: "", filters: [] }; calls.push(call);
     const get = (row: Row, key: string): unknown => key.split(".").reduce<unknown>((v, part) => v && typeof v === "object" ? (v as Row)[part] : undefined, row);
     const result = () => {
-      let data = table === "members" ? rows.map((row) => ({ ...row })) : table === "churches" ? [{ id: church, name: "Igreja de Teste", senior_pastor_name: "Paulo", senior_pastor_spouse_name: "Ana", deleted_at: null }] : [];
+      let data = table === "roles" ? roles : table === "members" ? rows.map((row) => ({ ...row })) : table === "churches" ? [{ id: church, name: "Igreja de Teste", senior_pastor_name: "Paulo", senior_pastor_spouse_name: "Ana", deleted_at: null }] : [];
       const expression = call.or;
       if (expression) {
         const text = expression.match(/full_name\.ilike\."%(.*?)%",/)?.[1].toLowerCase();
@@ -43,6 +45,9 @@ function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" |
       }
       if (mode === "changed" && call.range?.[0]) data.pop();
       for (const [key, op, expected] of call.filters) {
+        if (key === "active_roles.role_id" && call.select.includes("member_roles_member_id_fkey!inner")) {
+          data = data.filter((row) => get(row, "active_roles.0.role_id") === expected);
+        }
         if (key.startsWith("active_roles.") || key.startsWith("identity.") || key.startsWith("cpf_match.") || key.startsWith("ministry_scope.")) continue;
         if (key.startsWith("congregations.") && !call.select.includes("congregations!inner")) continue;
         data = data.filter((row) => {
@@ -53,7 +58,7 @@ function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" |
       }
       const count = call.count ? data.length : null;
       if (call.range) data = mode === "duplicate" && call.range[0] ? data.slice(0, 500) : data.slice(call.range[0], call.range[1] + 1);
-      return { data, count, error: mode === "error" ? { message: "PRIVATE" } : null };
+      return { data, count, error: mode === "error" || (table === "roles" && mode === "roleError") ? { message: "PRIVATE" } : null };
     };
     const q = { select: (select: string, options?: { count?: string }) => { call.select = select; call.count = options?.count; return q; }, eq: (key: string, value: unknown) => { call.filters.push([key, "eq", value]); return q; },
       or: (expr: string) => { call.or = expr; return q; }, ilike: () => q,
@@ -80,9 +85,77 @@ describe("member report data", () => {
     const pdfLogoPng = new Uint8Array([1, 2]);
     mocks.preparedLogo.mockResolvedValue({ logoDataUri: null, pdfLogoPng });
     const doc = await loadMemberReportDocument({ ...context, church: { ...context.church, logoUrl: "logo" } }, simple);
-    expect(db.calls.map((call) => call.table)).toEqual(["members", "churches", "app_settings", "members"]);
+    expect(db.calls.map((call) => call.table)).toEqual(["members", "churches", "app_settings", "members", "roles"]);
+    expect(db.calls[0].select).not.toMatch(/roles!member_roles_role_id_fkey|start_date/);
+    expect(db.calls[4].filters).toEqual(expect.arrayContaining([
+      ["church_id", "eq", church], ["deleted_at", "is", null], ["id", "in", [role.id]],
+    ]));
+    expect(doc.rows[500].values.role).toBe("Diaconisa");
     expect(mocks.preparedLogo).toHaveBeenCalledWith("logo", church, expect.anything(), "pdf");
     expect(doc.church.pdfLogoPng).toBe(pdfLogoPng);
+  });
+
+  it("uses the same active link to filter and display a role before counting and paging", async () => {
+    const db = database([{ ...member, id: "without", active_roles: [] }, member]);
+    const doc = await loadMemberReportDocument(context, { ...simple, filters: { ...simple.filters, roleId: role.id } });
+    expect(db.calls[0].select).toContain("active_roles:member_roles!member_roles_member_id_fkey!inner(");
+    expect(db.calls[0].select).not.toContain("role_filter:");
+    expect(db.calls[0].filters).toEqual(expect.arrayContaining([
+      ["active_roles.role_id", "eq", role.id], ["active_roles.status", "eq", "ACTIVE"],
+      ["active_roles.church_id", "eq", church], ["active_roles.deleted_at", "is", null],
+    ]));
+    expect(doc.rows.map((row) => [row.id, row.values.role])).toEqual([["member-1", "Diaconisa"]]);
+  });
+
+  it("resolves titles per member, even across distinct role batches, without reordering the export", async () => {
+    const roles = Array.from({ length: 101 }, (_, i) => ({ ...role, id: `r${i}`, name: `Cargo ${i}`, female_name: i ? null : role.female_name }));
+    const db = database([
+      ...roles.map((r) => ({ ...member, id: r.id, active_roles: [{ ...link, role_id: r.id }] })),
+      { ...member, id: "default", active_roles: [{ ...link, title_variant: "DEFAULT", role_id: "r0" }] },
+      { ...member, id: "female", gender: "MALE", active_roles: [{ ...link, title_variant: "FEMALE", role_id: "r0" }] },
+      { ...member, id: "without", active_roles: [] },
+    ], "normal", [...roles].reverse());
+    const doc = await loadMemberReportDocument(context, simple);
+    const batches = db.calls.filter((c) => c.table === "roles").map((c) => c.filters.find(([, op]) => op === "in")?.[2]);
+    expect(batches).toEqual([roles.slice(0, 100).map((r) => r.id), ["r100"]]);
+    expect(doc.rows.slice(-4).map((r) => r.values.role)).toEqual(["Cargo 100", "Cargo 0", "Diaconisa", ""]);
+  });
+
+  it("keeps dates private for hidden roles and avoids reading titles when only dates are requested", async () => {
+    const db = database([member], "normal", []);
+    const options = memberReportSchema.parse({ kind: "custom", format: "xlsx", fields: ["role_start_date"] });
+    const doc = await loadMemberReportDocument(context, options);
+    expect(db.calls[0].select).not.toMatch(/title_variant|gender/);
+    expect(db.calls.find((c) => c.table === "roles")?.select).not.toContain("name");
+    expect(doc.rows[0].values.role_start_date).toBe("");
+  });
+
+  it("never reuses roles across exports or displays a date for a deleted or foreign role", async () => {
+    const options = memberReportSchema.parse({ kind: "custom", format: "xlsx", fields: ["role", "role_start_date"] });
+    database();
+    expect((await loadMemberReportDocument(context, options)).rows[0].values)
+      .toMatchObject({ role: "Diaconisa", role_start_date: "01/01/2020" });
+    for (const invalid of [{ ...role, deleted_at: "2026-01-01" }, { ...role, church_id: "other" }]) {
+      const db = database([member], "normal", [invalid]);
+      expect((await loadMemberReportDocument(context, options)).rows[0].values)
+        .toMatchObject({ role: "", role_start_date: "" });
+      expect(db.calls.filter((c) => c.table === "roles")).toHaveLength(1);
+    }
+  });
+
+  it("discards invalid links and never resolves a role for members without an eligible link", async () => {
+    const db = database([{ church_id: "other" }, { status: "INACTIVE" }, { deleted_at: "2026-01-01" }]
+      .map((change, i) => ({ ...member, id: String(i), active_roles: [{ ...link, ...change }] })));
+    const doc = await loadMemberReportDocument(context, simple);
+    expect(doc.rows.map((r) => r.values.role)).toEqual(["", "", ""]);
+    expect(db.calls.some((c) => c.table === "roles")).toBe(false);
+  });
+
+  it("fails before rendering or auditing if the role query fails", async () => {
+    const db = database([member], "roleError");
+    await expect(generateMemberReportDownload(context, simple)).rejects.toThrow("MEMBER_REPORT_LOAD_FAILED");
+    expect(mocks.pdf).not.toHaveBeenCalled();
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 
   it("skips images and unused relations for Excel while preserving role filters", async () => {
@@ -92,6 +165,7 @@ describe("member report data", () => {
     expect(db.calls[0].select).toContain("role_filter:");
     expect(db.calls[0].select).not.toMatch(/active_roles|congregations|gender/);
     expect(db.calls[0].filters).toContainEqual(["role_filter.role_id", "eq", region]);
+    expect(db.calls.some((c) => c.table === "roles")).toBe(false);
     expect(db.calls.slice(1).map((call) => call.select).join(",")).not.toMatch(/logo_url|phone|document|address/);
     expect(mocks.logo).not.toHaveBeenCalled();
     expect(mocks.preparedLogo).not.toHaveBeenCalled();
@@ -104,10 +178,11 @@ describe("member report data", () => {
       await generateMemberReportDownload(context, simple);
       const records = info.mock.calls.map(([, fields]) => fields);
       expect(records.map((fields) => fields.operation)).toEqual(expect.arrayContaining([
-        "members.report.header", "members.report.logo", "members.report.audit", "members.report.render.pdf",
+        "members.report.header", "members.report.logo", "members.report.read-roles", "members.report.audit", "members.report.render.pdf",
       ]));
       expect(records).toContainEqual(expect.objectContaining({ rows: 1, outputBytes: 4 }));
-      expect(JSON.stringify(records)).not.toMatch(/Ana de Teste|11999998888|member-1/);
+      expect(JSON.stringify(records)).not.toMatch(/Ana de Teste|11999998888|member-1|Diaconisa/);
+      expect(JSON.stringify(records)).not.toContain(role.id);
     } finally { info.mockRestore(); }
   });
 
@@ -182,6 +257,9 @@ describe("member report data", () => {
     expect(db.calls[0].select).not.toMatch(/identity|active_roles|pastoral/);
     await expect(loadMemberReportDocument(limited, memberReportSchema.parse({ kind: "custom", format: "xlsx", fields: ["cpf"] }))).rejects.toThrow("MEMBER_REPORT_PERMISSION_DENIED");
     expect((await loadMemberReportDocument(limited, simple)).rows[0].values.role).toBe("Informação restrita");
+    expect(db.calls.some((c) => c.table === "roles")).toBe(false);
+    await expect(loadMemberReportDocument(limited, { ...simple, filters: { ...simple.filters, roleId: role.id } }))
+      .rejects.toThrow("MEMBER_REPORT_PERMISSION_DENIED");
   });
   it("includes complete current registration, general notes and authorized identity only", async () => {
     database(); const full = await loadMemberReportDocument(context, memberReportSchema.parse({ kind: "complete", format: "xlsx" }));
