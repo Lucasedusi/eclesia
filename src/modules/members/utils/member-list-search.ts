@@ -13,3 +13,7 @@ export function sameMemberListFilters(a: MemberListParams, b: MemberListParams) 
     && a.congregationId === b.congregationId && a.regionId === b.regionId
     && a.roleId === b.roleId && a.memberType === b.memberType && a.importBatchId === b.importBatchId;
 }
+
+export function sameMemberListPage(a: MemberListParams, b: MemberListParams) {
+  return a.page === b.page && a.pageSize === b.pageSize && a.sort === b.sort && sameMemberListFilters(a, b);
+}

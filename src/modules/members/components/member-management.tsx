@@ -65,8 +65,8 @@ import {
   memberStatusLabels,
 } from "../utils/member-formatters";
 import { MemberIdentity, MemberSearchField } from "./member-list-fields";
-import { normalizeMemberSearch, sameMemberListFilters } from "../utils/member-list-search";
-import { takeMemberSaveNotice } from "../utils/member-save-notice";
+import { normalizeMemberSearch, sameMemberListFilters, sameMemberListPage } from "../utils/member-list-search";
+import { memberListHref, rememberMemberListReturn, takeMemberSaveNotice } from "../utils/member-save-notice";
 import { MemberDetailsModal } from "./member-details-dialog";
 import styles from "./member-mobile.module.css";
 import { getMemberFilterChips, MemberFilterSheet } from "./member-mobile-filters";
@@ -165,9 +165,14 @@ export function MemberManagement({
   capabilities,
 }: Props) {
   const mobile = useMobileTransition();
-  const [requestedList, setRequestedList] = useState<MemberListData | null>(null);
-  const list = requestedList ?? initial;
   const [params, setParams] = useState(initialParams);
+  const [result, setResult] = useState({ source: initial.rows, list: initial, pending: false });
+  // Activity retains the previous search. Adopt the new server page before
+  // paint and discard the old rows so opening and cancelling cannot revive them.
+  if (result.source !== initial.rows && sameMemberListPage(params, initialParams)) {
+    setResult({ source: initial.rows, list: initial, pending: false });
+  }
+  const { list, pending } = result;
   const [searchInput, setSearchInput] = useState(initialParams.search);
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(
     Boolean(
@@ -177,7 +182,6 @@ export function MemberManagement({
       initialParams.sort !== "name_asc",
     ),
   );
-  const [pending, setPending] = useState(false);
   const [selection, setSelection] = useState<MemberListItem | null>(null);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -186,7 +190,6 @@ export function MemberManagement({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
-  const requestId = useRef(0);
   const unavailableTotal = useRef<MemberListData["total"] | null>(null);
   useEffect(() => {
     const total = list.total;
@@ -194,36 +197,26 @@ export function MemberManagement({
   }, [list.total]);
   const lifecycleFormId = useId();
 
+  const returnScroll = useRef(0);
   useEffect(() => {
-    const saved = takeMemberSaveNotice();
-    if (saved) startTransition(() => setNotice(saved));
-  }, []);
+    const saved = takeMemberSaveNotice(accessId);
+    if (saved) {
+      returnScroll.current = saved.scrollY;
+      startTransition(() => setNotice(saved.notice));
+    }
+    // The detail dialog restores its own scroll lock when it closes.
+    if (selection || !returnScroll.current) return;
+    let active = true;
+    void initial.rows.then(() => {
+      if (!active) return;
+      window.scrollTo({ top: returnScroll.current, behavior: "instant" });
+      returnScroll.current = 0;
+    });
+    return () => { active = false; };
+  }, [accessId, initial.rows, selection]);
 
-  useEffect(
-    () => () => {
-      requestId.current += 1;
-    },
-    [],
-  );
-
-  function writeUrl(next: MemberListParams) {
-    const query = new URLSearchParams();
-    if (next.page > 1) query.set("page", String(next.page));
-    if (next.pageSize !== 20) query.set("pageSize", String(next.pageSize));
-    if (next.search) query.set("search", next.search);
-    if (next.congregationId) query.set("congregation", next.congregationId);
-    if (next.regionId) query.set("region", next.regionId);
-    if (next.roleId) query.set("role", next.roleId);
-    query.set("status", next.status);
-    if (next.memberType) query.set("type", next.memberType);
-    if (next.importBatchId) query.set("importBatch", next.importBatchId);
-    if (next.archived) query.set("archived", "true");
-    if (next.sort !== "name_asc") query.set("sort", next.sort);
-    window.history.replaceState(
-      null,
-      "",
-      query.size ? `/membros?${query}` : "/membros",
-    );
+  function rememberReturn(memberId?: string) {
+    rememberMemberListReturn(accessId, memberId, params, window.scrollY);
   }
 
   function rememberResultsHeight() {
@@ -235,16 +228,15 @@ export function MemberManagement({
 
   function load(next: MemberListParams, forceRecount = false) {
     rememberResultsHeight();
-    const currentRequest = ++requestId.current;
     setParams(next);
-    writeUrl(next);
+    window.history.replaceState(null, "", memberListHref(next));
     const recount = forceRecount || unavailableTotal.current === list.total || !sameMemberListFilters(params, next);
     const response = listMembersAction(next, { accessId, scopeKey, recount });
     const rows = response.then((result) => result.rows).catch(() => null);
-    setPending(true);
-    setRequestedList({ rows, total: recount ? response.then((result) => result.total).catch(() => null) : list.total });
+    const total = recount ? response.then((result) => result.total).catch(() => null) : list.total;
+    setResult({ source: initial.rows, list: { rows, total }, pending: true });
     void rows.then(() => {
-      if (currentRequest === requestId.current) setPending(false);
+      setResult(current => current.list.rows === rows ? { ...current, pending: false } : current);
     });
   }
 
@@ -434,7 +426,7 @@ export function MemberManagement({
                 </S.HeaderActionLink>
               )}
               {capabilities.create && (
-                <S.HeaderActionLink href="/membros/novo" $primary>
+                <S.HeaderActionLink href="/membros/novo" onNavigate={() => rememberReturn()} $primary>
                   <Plus aria-hidden="true" />
                   <span>Novo membro</span>
                   <LinkPendingIndicator />
@@ -538,7 +530,7 @@ export function MemberManagement({
           <div ref={resultsRef} className={styles.results}>
             <Suspense fallback={<ResultsSkeleton label="Carregando membros" columns={6} />}>
               <MemberRows rows={list.rows} capabilities={capabilities}
-                onDetails={setSelection} onMenu={setMenuMember} />
+                onDetails={setSelection} onMenu={setMenuMember} onEdit={rememberReturn} />
             </Suspense>
 
             <S.Pagination className={styles.pagination}>
@@ -584,6 +576,7 @@ export function MemberManagement({
 
       {capabilities.create && <Link href="/membros/novo" className={styles.createButton} aria-label="Novo membro"
         onNavigate={event => {
+          rememberReturn();
           if (!mobile) return;
           event.preventDefault();
           mobile.navigate("/membros/novo");
@@ -601,6 +594,7 @@ export function MemberManagement({
           filters={filters}
           capabilities={capabilities}
           onClose={() => setSelection(null)}
+          onEdit={rememberReturn}
           onChanged={() => void refresh()}
         />
       )}
@@ -865,9 +859,10 @@ function NextPage({ rows, disabled, onNext }: { rows: MemberListData["rows"]; di
   </Button>;
 }
 
-function MemberRows({ rows, capabilities, onDetails, onMenu }: {
+function MemberRows({ rows, capabilities, onDetails, onMenu, onEdit }: {
   rows: MemberListData["rows"]; capabilities: MemberCapabilities;
   onDetails: (member: MemberListItem) => void; onMenu: (member: MemberListItem) => void;
+  onEdit: (memberId: string) => void;
 }) {
   const result = use(rows);
   if (!result) return <S.Empty role="alert">Não foi possível carregar a listagem de membros.</S.Empty>;
@@ -924,6 +919,7 @@ function MemberRows({ rows, capabilities, onDetails, onMenu }: {
                     {capabilities.update && !member.archived && (
                       <Link
                         href={`/membros/${member.id}/editar`}
+                        onNavigate={() => onEdit(member.id)}
                         aria-label={`Editar ${member.fullName}`}
                       >
                         <S.IconButton as="span" title="Editar">

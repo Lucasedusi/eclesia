@@ -286,9 +286,9 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
       return;
     }
     setDirty(false);
-    rememberMemberSave(mode, result.message);
+    const destination = rememberMemberSave(mode, result.message, options.accessId, initialData?.id);
     startNavigation();
-    router.replace("/membros");
+    router.replace(destination);
   }
 
   const input = (field: keyof MemberFormData, label: string, type = "text", placeholder?: string) => (

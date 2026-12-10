@@ -28,7 +28,8 @@ function subscribeViewport(notify: () => void) {
 const isMobile = () => window.matchMedia(mobileQuery).matches;
 const serverViewport = () => false;
 
-export function MemberDetailsModal({ member, filters, capabilities, onClose, onChanged }: {
+export function MemberDetailsModal({ member, filters, capabilities, onClose, onChanged, onEdit }: {
+  onEdit: (memberId: string) => void;
   member: MemberListItem; filters: Promise<MemberFilters | null>; capabilities: MemberCapabilities; onClose: () => void; onChanged: () => void;
 }) {
   const mobile = useSyncExternalStore(subscribeViewport, isMobile, serverViewport);
@@ -63,7 +64,7 @@ export function MemberDetailsModal({ member, filters, capabilities, onClose, onC
     <FooterActions>
       {exportSheet && <Button variant="secondary" onClick={() => setSheet(true)}><FileText size={16} /> Baixar ficha em PDF</Button>}
       {issueCredential && <Button variant="secondary" onClick={() => setCredential(true)}><IdCard size={16} /> Gerar credencial</Button>}
-      {edit && <Link href={`/membros/${memberId}/editar`} className="app-button-primary"><Pencil size={16} /> Editar cadastro</Link>}
+      {edit && <Link href={`/membros/${memberId}/editar`} onNavigate={() => onEdit(memberId)} className="app-button-primary"><Pencil size={16} /> Editar cadastro</Link>}
     </FooterActions>
   );
 
