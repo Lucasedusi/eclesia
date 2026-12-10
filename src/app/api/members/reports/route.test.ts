@@ -12,6 +12,22 @@ function request(input: unknown = payload, headers: Record<string, string> = {})
 }
 beforeEach(() => { vi.clearAllMocks(); mocks.access.mockResolvedValue({ status: "ready", context }); mocks.generate.mockResolvedValue({ body: new Uint8Array([37,80,68,70]), contentType: "application/pdf", fileName: "lista-membros-simplificada.pdf" }); });
 describe("POST member reports", () => {
+  it("streams large audited files in bounded chunks including the final byte", async () => {
+    const body = new Uint8Array(5_000_001);
+    body[body.length - 1] = 123;
+    mocks.generate.mockResolvedValue({ body, contentType: "application/pdf", fileName: "lista.pdf" });
+    const response = await POST(request());
+    const reader = response.body!.getReader();
+    let length = 0, last = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      expect(value.byteLength).toBeLessThanOrEqual(64 * 1024);
+      length += value.byteLength;
+      last = value[value.length - 1];
+    }
+    expect([length, last]).toEqual([body.length, 123]);
+  });
   it("returns a private, noncached attachment with validated defaults", async () => {
     const response = await POST(request()); expect(response.status).toBe(200); expect(response.headers.get("cache-control")).toBe("private, no-store"); expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("content-disposition")).toBe('attachment; filename="lista-membros-simplificada.pdf"');

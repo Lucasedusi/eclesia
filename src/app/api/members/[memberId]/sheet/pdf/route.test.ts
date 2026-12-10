@@ -11,7 +11,7 @@ const memberId = "9ed2934a-8326-4abd-8c59-e4b0865acb95";
 const url = `http://localhost/api/members/${memberId}/sheet/pdf`;
 const context = { church: { id: "church-1" }, permissions: ["members.view_basic", "members.view_full", "members.export"] };
 function request(body: unknown = {}, headers: Record<string, string> = {}, id = memberId) {
-  return POST(new Request(url, { method: "POST", headers: { Origin: "http://localhost", "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) }), { params: Promise.resolve({ memberId: id }) });
+  return POST(new Request(url, { method: "POST", headers: { origin: "http://localhost", "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) }), { params: Promise.resolve({ memberId: id }) });
 }
 
 describe("POST member sheet PDF", () => {
@@ -34,6 +34,13 @@ describe("POST member sheet PDF", () => {
   it("encaminha a seleção validada", async () => {
     expect((await request({ includeHistory: true, includeEvents: true })).status).toBe(200);
     expect(mocks.generate).toHaveBeenCalledWith(context, memberId, { includeHistory: true, includeEvents: true });
+  });
+
+  it("compara a origem com o host recebido mesmo quando o Next normaliza o endereço local", async () => {
+    const host = "127.0.0.1:3222";
+    expect((await request({}, { host, origin: "http://127.0.0.1:3222" })).status).toBe(200);
+    expect((await request({}, { host, origin: "http://localhost" })).status).toBe(403);
+    expect((await request({}, { host, origin: "http://127.0.0.1:3222", "sec-fetch-site": "cross-site" })).status).toBe(403);
   });
 
   it.each(["anonymous", "profile-unavailable", "onboarding", "pending-invite"])("recusa sessão %s", async (status) => {

@@ -9,7 +9,8 @@ import { loadMemberReportDocument, generateMemberReportDownload } from "./member
 vi.hoisted(() => { vi.stubEnv("PERFORMANCE_TELEMETRY_ENABLED", "true"); });
 afterAll(() => { vi.unstubAllEnvs(); });
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ client: vi.fn(), logo: vi.fn(), pdf: vi.fn(), workbook: vi.fn() }));
+const mocks = vi.hoisted(() => ({ client: vi.fn(), logo: vi.fn(), preparedLogo: vi.fn(), pdf: vi.fn(), workbook: vi.fn() }));
+vi.mock("@/modules/organization/services/organization-report-logo.service", () => ({ loadOrganizationReportLogo: mocks.preparedLogo }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.client }));
 vi.mock("@/modules/auth/services/church-logo.service", () => ({ loadChurchLogoDataUri: mocks.logo }));
 vi.mock("./member-report-pdf.service", () => ({ createMemberReportPdf: mocks.pdf }));
@@ -65,9 +66,51 @@ function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" |
   const rpc = vi.fn(async () => ({ error: mode === "audit" ? { message: "PRIVATE" } : null }));
   mocks.client.mockResolvedValue({ from, rpc }); return { calls, rpc };
 }
-beforeEach(() => { vi.clearAllMocks(); mocks.logo.mockResolvedValue(null); mocks.pdf.mockResolvedValue(new Uint8Array([37,80,68,70])); mocks.workbook.mockResolvedValue(Buffer.from("xlsx")); });
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.logo.mockResolvedValue(null);
+  mocks.preparedLogo.mockResolvedValue({ logoDataUri: null });
+  mocks.pdf.mockResolvedValue(new Uint8Array([37, 80, 68, 70]));
+  mocks.workbook.mockResolvedValue(Buffer.from("xlsx"));
+});
 
 describe("member report data", () => {
+  it("starts the header before the second batch and reuses the authorized PNG", async () => {
+    const db = database(Array.from({ length: 501 }, (_, i) => ({ ...member, id: String(i) })));
+    const pdfLogoPng = new Uint8Array([1, 2]);
+    mocks.preparedLogo.mockResolvedValue({ logoDataUri: null, pdfLogoPng });
+    const doc = await loadMemberReportDocument({ ...context, church: { ...context.church, logoUrl: "logo" } }, simple);
+    expect(db.calls.map((call) => call.table)).toEqual(["members", "churches", "app_settings", "members"]);
+    expect(mocks.preparedLogo).toHaveBeenCalledWith("logo", church, expect.anything(), "pdf");
+    expect(doc.church.pdfLogoPng).toBe(pdfLogoPng);
+  });
+
+  it("skips images and unused relations for Excel while preserving role filters", async () => {
+    const db = database();
+    const options = memberReportSchema.parse({ kind: "custom", format: "xlsx", fields: [], filters: { roleId: region } });
+    await loadMemberReportDocument(context, options);
+    expect(db.calls[0].select).toContain("role_filter:");
+    expect(db.calls[0].select).not.toMatch(/active_roles|congregations|gender/);
+    expect(db.calls[0].filters).toContainEqual(["role_filter.role_id", "eq", region]);
+    expect(db.calls.slice(1).map((call) => call.select).join(",")).not.toMatch(/logo_url|phone|document|address/);
+    expect(mocks.logo).not.toHaveBeenCalled();
+    expect(mocks.preparedLogo).not.toHaveBeenCalled();
+  });
+
+  it("measures the header, logo, file and audit without member data", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      database();
+      await generateMemberReportDownload(context, simple);
+      const records = info.mock.calls.map(([, fields]) => fields);
+      expect(records.map((fields) => fields.operation)).toEqual(expect.arrayContaining([
+        "members.report.header", "members.report.logo", "members.report.audit", "members.report.render.pdf",
+      ]));
+      expect(records).toContainEqual(expect.objectContaining({ rows: 1, outputBytes: 4 }));
+      expect(JSON.stringify(records)).not.toMatch(/Ana de Teste|11999998888|member-1/);
+    } finally { info.mockRestore(); }
+  });
+
   it("measures birthday PDF batches and rendering without recording members", async () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
     try {

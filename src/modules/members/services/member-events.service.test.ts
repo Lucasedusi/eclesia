@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 
-import { getMemberEvents, getMemberHistory } from "./member.service";
+import { createMemberSheetReaders, getMemberEvents, getMemberHistory } from "./member.service";
 
 const context = {
   church: { id: "church-1", name: "Igreja", logoUrl: null },
@@ -77,6 +77,37 @@ describe("getMemberEvents", () => {
 });
 
 describe("getMemberHistory para impressão", () => {
+  it("usa lotes de 500 e reaproveita membro e cargos autorizados na ficha", async () => {
+    const roleId = "00000000-0000-4000-8000-000000000001";
+    const history = chain({ select: vi.fn(), eq: vi.fn(), is: vi.fn(), neq: vi.fn(), order: vi.fn(), range: vi.fn() }, ["select", "eq", "is", "neq", "order"]);
+    const linkId = "00000000-0000-4000-8000-000000000002";
+    history.range.mockResolvedValue({ data: [
+      { id: "h", title: "Cargo", history_type: "ROLE_ASSIGNED", new_value: roleId },
+      { id: "h2", title: "Cargo", history_type: "ROLE_CHANGED", new_value: roleId, metadata: { member_role_id: linkId } },
+    ], count: 501, error: null });
+    const events = chain({ select: vi.fn(), eq: vi.fn(), is: vi.fn(), in: vi.fn(), order: vi.fn(), range: vi.fn() }, ["select", "eq", "is", "in", "order"]);
+    events.range.mockResolvedValue({ data: [], count: 0, error: null });
+    const roles = chain({ select: vi.fn(), eq: vi.fn(), in: vi.fn() }, ["select", "eq"]);
+    roles.in.mockResolvedValue({ data: [{ id: roleId, name: "Diácono", female_name: "Diaconisa" }], error: null });
+    const links = chain({ select: vi.fn(), eq: vi.fn(), in: vi.fn() }, ["select", "eq"]);
+    links.in.mockResolvedValue({ data: [{ id: linkId, title_variant: "MALE" }], error: null });
+    const tables = { events, member_history: history, roles, member_roles: links };
+    const from = vi.fn((table: keyof typeof tables) => tables[table]);
+    const readers = createMemberSheetReaders({ from } as never, { ...context, permissions: Object.values(PERMISSIONS) }, "member-1", "FEMALE");
+    expect((await readers.history(1)).items.map((item) => item.newValue)).toEqual(["Diaconisa", "Diácono"]);
+    await readers.history(2);
+    await readers.events(1);
+    expect(history.eq).toHaveBeenCalledWith("is_sensitive", false);
+    expect(history.range.mock.calls).toEqual([[0, 499], [500, 999]]);
+    expect(events.range).toHaveBeenCalledWith(0, 499);
+    expect(events.eq).toHaveBeenCalledWith("registrations.member_id", "member-1");
+    expect(events.in).toHaveBeenCalledWith("registrations.payment_status", ["PAID", "NOT_REQUIRED"]);
+    expect(roles.in).toHaveBeenCalledTimes(1);
+    expect(links.in).toHaveBeenCalledExactlyOnceWith("id", [linkId]);
+    expect(links.eq).toHaveBeenCalledWith("member_id", "member-1");
+    expect(from).not.toHaveBeenCalledWith("members");
+  });
+
   it("filtra sensíveis no banco e usa ordenação determinística antes de paginar", async () => {
     const query = chain({ select: vi.fn(), eq: vi.fn(), is: vi.fn(), neq: vi.fn(), order: vi.fn(), range: vi.fn() }, ["select", "eq", "is", "neq", "order"]);
     query.range.mockResolvedValue({ data: [], count: 0, error: null });

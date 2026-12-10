@@ -318,9 +318,39 @@ function formatMemberDetails(member: MemberCoreDetails | null): MemberCoreDetail
   };
 }
 
+type MemberClient = Awaited<ReturnType<typeof createClient>>;
+type HistoryRole = { name: string; female_name: string | null };
+type SheetHistory = {
+  gender: string | null;
+  roles: Map<string, HistoryRole>;
+  variants: Map<string, string>;
+};
+const SHEET_BATCH_SIZE = 500;
+
+// Created only after the sheet service checks the member and the selected scope.
+export function createMemberSheetReaders(client: MemberClient, context: AuthContext, memberId: string, gender: string | null) {
+  const history: SheetHistory = { gender, roles: new Map(), variants: new Map() };
+  const access = getMemberCapabilities(context);
+  return {
+    history(page: number) {
+      if (!access.exportSheet || !access.viewHistory) throw new Error("MEMBER_HISTORY_PERMISSION_DENIED");
+      return readHistoryPage(client, context, memberId, page, false, history);
+    },
+    events(page: number) {
+      if (!access.exportSheet || !access.viewEvents) throw new Error("MEMBER_EVENTS_PERMISSION_DENIED");
+      return readEventsPage(client, context, memberId, page, SHEET_BATCH_SIZE);
+    },
+  };
+}
+
 export async function getMemberHistory(context: AuthContext, memberId: string, page = 1, includeSensitive = true): Promise<PaginatedTab<MemberHistoryItem>> {
-  const supabase = await createClient();
-  const pageSize = 20;
+  return readHistoryPage(await createClient(), context, memberId, page, includeSensitive);
+}
+
+async function readHistoryPage(
+  supabase: MemberClient, context: AuthContext, memberId: string, page: number, includeSensitive: boolean, sheet?: SheetHistory,
+): Promise<PaginatedTab<MemberHistoryItem>> {
+  const pageSize = sheet ? SHEET_BATCH_SIZE : 20;
   const from = (Math.max(1, page) - 1) * pageSize;
   let query = supabase.from("member_history")
     .select("id, history_type, title, description, old_value, new_value, metadata, event_date, is_sensitive, created_at", { count: "exact" })
@@ -330,25 +360,55 @@ export async function getMemberHistory(context: AuthContext, memberId: string, p
   const { data, count, error } = await query
     .order("event_date", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + pageSize - 1);
   if (error) throw new Error(error.message);
+  if (sheet && (count === null || !data)) throw new Error("MEMBER_HISTORY_LOAD_FAILED");
   const rows = (data ?? []) as unknown as AnyRow[];
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const roleIds = new Set<string>();
-  rows.filter((row) => String(row.history_type).startsWith("ROLE_")).forEach((row) => {
-    [row.old_value, row.new_value].filter((v) => typeof v === "string" && uuid.test(v)).forEach((v) => roleIds.add(v));
-  });
-  const roleMap = new Map<string, { name: string; female_name: string | null }>();
-  let gender: string | null = null;
-  const variants = new Map<string, string>();
-  if (roleIds.size) {
-    const [roles, member, links] = await Promise.all([
-      supabase.from("roles").select("id, name, female_name").eq("church_id", context.church.id).in("id", [...roleIds]),
+  const linkIds = new Set<string>();
+  const roleMap = sheet?.roles ?? new Map<string, HistoryRole>();
+  const variants = sheet?.variants ?? new Map<string, string>();
+  let gender = sheet?.gender ?? null;
+  for (const row of rows) {
+    if (!String(row.history_type).startsWith("ROLE_")) continue;
+    for (const side of ["old", "new"]) {
+      const roleId = row[`${side}_value`];
+      if (typeof roleId !== "string" || !uuid.test(roleId)) continue;
+      if (!roleMap.has(roleId)) roleIds.add(roleId);
+      const metadata = row.metadata ?? {};
+      const linkId = metadata[`${side}_link_id`] ?? metadata.member_role_id;
+      if (sheet && !metadata[`${side}_title_variant`] && !metadata.title_variant && typeof linkId === "string"
+        && uuid.test(linkId) && !variants.has(linkId)) linkIds.add(linkId);
+    }
+  }
+
+  // Keep PostgREST URLs bounded even when a batch contains many different legacy role IDs.
+  async function loadRoles(ids: string[]) {
+    for (let i = 0; i < ids.length; i += 100) {
+      const roles = await supabase.from("roles").select("id, name, female_name")
+        .eq("church_id", context.church.id).in("id", ids.slice(i, i + 100));
+      if (roles.error) throw new Error("MEMBER_HISTORY_LOAD_FAILED");
+      for (const role of roles.data ?? []) roleMap.set(role.id, role);
+    }
+  }
+  async function loadVariants(ids: string[]) {
+    for (let i = 0; i < ids.length; i += 100) {
+      const links = await supabase.from("member_roles").select("id, title_variant")
+        .eq("church_id", context.church.id).eq("member_id", memberId).in("id", ids.slice(i, i + 100));
+      if (links.error) throw new Error("MEMBER_HISTORY_LOAD_FAILED");
+      for (const link of links.data ?? []) variants.set(link.id, link.title_variant);
+    }
+  }
+  if (sheet) {
+    await Promise.all([loadRoles([...roleIds]), loadVariants([...linkIds])]);
+  } else if (roleIds.size) {
+    const [member, links] = await Promise.all([
       supabase.from("members").select("gender").eq("church_id", context.church.id).eq("id", memberId).maybeSingle(),
       supabase.from("member_roles").select("id, title_variant").eq("church_id", context.church.id).eq("member_id", memberId),
+      loadRoles([...roleIds]),
     ]);
-    if (roles.error || member.error || links.error) throw new Error("MEMBER_HISTORY_LOAD_FAILED");
+    if (member.error || links.error) throw new Error("MEMBER_HISTORY_LOAD_FAILED");
     gender = member.data?.gender ?? null;
-    (roles.data ?? []).forEach((role) => roleMap.set(role.id, role));
-    (links.data ?? []).forEach((link) => variants.set(link.id, link.title_variant));
+    for (const link of links.data ?? []) variants.set(link.id, link.title_variant);
   }
   const items = rows.map((row) => {
     const metadata = (row.metadata ?? {}) as AnyRow;
@@ -385,7 +445,12 @@ export async function getMemberEvents(context: AuthContext, memberId: string, pa
   if (memberError) throw new Error(memberError.message);
   if (!member) throw new Error("MEMBER_NOT_FOUND");
 
-  const pageSize = 20;
+  return readEventsPage(supabase, context, memberId, page, 20);
+}
+
+async function readEventsPage(
+  supabase: MemberClient, context: AuthContext, memberId: string, page: number, pageSize: number,
+): Promise<PaginatedTab<MemberEventItem>> {
   const safePage = Math.max(1, page);
   const from = (safePage - 1) * pageSize;
   const { data, count, error } = await supabase
@@ -402,6 +467,7 @@ export async function getMemberEvents(context: AuthContext, memberId: string, pa
     .order("id", { ascending: false })
     .range(from, from + pageSize - 1);
   if (error) throw new Error(error.message);
+  if (count === null || !data) throw new Error("MEMBER_EVENTS_LOAD_FAILED");
 
   const items = ((data ?? []) as unknown as AnyRow[]).map((row) => toMemberEventItem({
     id: row.id,

@@ -2,13 +2,14 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
-import { loadChurchLogoDataUri } from "@/modules/auth/services/church-logo.service";
+import { measureServerOperation } from "@/lib/performance/server-performance";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
-import { formatBrazilPhone, formatBrazilZipCode, formatCpf, formatCnpj } from "@/utils/input-masks";
+import { formatBrazilPhone, formatBrazilZipCode, formatCpf } from "@/utils/input-masks";
 import { MemberSheetError, type MemberSheetDocument, type MemberSheetOptions } from "../types/member-sheet.types";
 import type { MemberStatus, PaginatedTab } from "../types/member.types";
 import { formatDateOnly, formatGender, formatMaritalStatus, formatMemberHistoryValue, memberStatusLabels, receivedByLabels } from "../utils/member-formatters";
-import { getMemberEvents, getMemberHistory } from "./member.service";
+import { createMemberSheetReaders } from "./member.service";
+import { loadMemberExportChurch, SHEET_ROUTE } from "./member-export-church.service";
 import { createMemberSheetPdf } from "./member-sheet-pdf.service";
 
 // Explicit projection: internal notes, document metadata and finance are never loaded.
@@ -28,11 +29,16 @@ function first(value: unknown): Row {
 }
 const text = (value: string | null | undefined) => value?.trim() || "Não informado";
 const date = (value: string) => text(formatDateOnly(value));
+const eventDate = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo",
+});
 
 export async function generateMemberSheetDownload(context: AuthContext, memberId: string, options: MemberSheetOptions) {
   const document = await loadMemberSheetDocument(context, memberId, options);
-  const body = await createMemberSheetPdf(document);
-  try {
+  const body = await measureServerOperation("members.sheet.render.pdf", () => createMemberSheetPdf(document), {
+    route: SHEET_ROUTE, rows: 1 + (document.history?.length ?? 0) + (document.events?.length ?? 0),
+  });
+  async function audit() {
     const supabase = await createClient();
     const { error } = await supabase.rpc("log_audit", {
       p_church_id: context.church.id,
@@ -51,6 +57,9 @@ export async function generateMemberSheetDownload(context: AuthContext, memberId
       p_severity: "INFO",
     });
     if (error) throw error;
+  }
+  try {
+    await measureServerOperation("members.sheet.audit", audit, { route: SHEET_ROUTE, supabaseCalls: 1 });
   } catch {
     throw new MemberSheetError("MEMBER_SHEET_AUDIT_FAILED");
   }
@@ -90,24 +99,26 @@ export async function loadMemberSheetDocument(
   assertPermissions(context, options);
   try {
     const supabase = await createClient();
-    const memberResult = await supabase.from("members").select(MEMBER_SELECT)
-      .eq("id", memberId).eq("church_id", context.church.id).is("deleted_at", null).maybeSingle();
-    if (memberResult.error) throw new MemberSheetError("MEMBER_SHEET_LOAD_FAILED");
-    if (!memberResult.data) throw new MemberSheetError("MEMBER_SHEET_NOT_FOUND");
-    const member = memberResult.data as unknown as Row;
-    const scope = await supabase.rpc("can_access_member", {
-      p_church_id: context.church.id, p_member_id: memberId, p_congregation_id: value(member, "congregation_id"),
-    });
-    if (scope.error) throw new MemberSheetError("MEMBER_SHEET_LOAD_FAILED");
-    if (scope.data !== true) throw new MemberSheetError("MEMBER_SHEET_NOT_FOUND");
+    const member = await measureServerOperation("members.sheet.member", async () => {
+      const result = await supabase.from("members").select(MEMBER_SELECT)
+        .eq("id", memberId).eq("church_id", context.church.id).is("deleted_at", null).maybeSingle();
+      if (result.error) throw new MemberSheetError("MEMBER_SHEET_LOAD_FAILED");
+      if (!result.data) throw new MemberSheetError("MEMBER_SHEET_NOT_FOUND");
+      const row = result.data as unknown as Row;
+      const scope = await supabase.rpc("can_access_member", {
+        p_church_id: context.church.id, p_member_id: memberId, p_congregation_id: value(row, "congregation_id"),
+      });
+      if (scope.error) throw new MemberSheetError("MEMBER_SHEET_LOAD_FAILED");
+      if (scope.data !== true) throw new MemberSheetError("MEMBER_SHEET_NOT_FOUND");
+      return row;
+    }, { route: SHEET_ROUTE, supabaseCalls: 2 });
 
     const canIdentity = hasPermission(context.permissions, PERMISSIONS.membersViewSensitiveIdentity);
     const canRoles = hasPermission(context.permissions, PERMISSIONS.memberRolesView);
-    const [churchResult, settingsResult, identityResult, rolesResult, history, events] = await Promise.all([
-      supabase.from("churches").select("name, logo_url, address, number, district, city, state, phone, document, senior_pastor_name, senior_pastor_spouse_name")
-        .eq("id", context.church.id).is("deleted_at", null).maybeSingle(),
-      supabase.from("app_settings").select("display_church_name, logo_url")
-        .eq("church_id", context.church.id).is("deleted_at", null).maybeSingle(),
+    const readers = createMemberSheetReaders(supabase, context, memberId, value(member, "gender"));
+    const sectionMeta = { route: SHEET_ROUTE, supabaseCalls: null };
+    const [church, identityResult, rolesResult, history, events] = await Promise.all([
+      loadMemberExportChurch(supabase, context, "sheet"),
       canIdentity ? supabase.from("member_sensitive_identity").select("cpf, rg, issuing_agency")
         .eq("church_id", context.church.id).eq("member_id", memberId).is("deleted_at", null).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
@@ -115,32 +126,22 @@ export async function loadMemberSheetDocument(
         .eq("church_id", context.church.id).eq("member_id", memberId).eq("status", "ACTIVE").is("deleted_at", null)
         .order("start_date", { ascending: false }).order("id", { ascending: false }).limit(1)
         : Promise.resolve({ data: [], error: null }),
-      options.includeHistory ? allPages((page) => getMemberHistory(context, memberId, page, false)) : null,
-      options.includeEvents ? allPages((page) => getMemberEvents(context, memberId, page)) : null,
+      options.includeHistory ? measureServerOperation("members.sheet.history", () => allPages(readers.history), sectionMeta) : null,
+      options.includeEvents ? measureServerOperation("members.sheet.events", () => allPages(readers.events), sectionMeta) : null,
     ]);
-    if ([churchResult, settingsResult, identityResult, rolesResult].some((result) => result.error) || !churchResult.data) {
+    if (identityResult.error || rolesResult.error) {
       throw new MemberSheetError("MEMBER_SHEET_LOAD_FAILED");
     }
-    const church = churchResult.data as Row;
-    const settings = first(settingsResult.data);
     const identity = first(identityResult.data);
     const roleLink = first(rolesResult.data);
     const role = first(roleLink.role);
     const femaleTitle = roleLink.title_variant === "FEMALE" || (roleLink.title_variant === "AUTO" && member.gender === "FEMALE");
     const memberCode = value(member, "member_code") || null;
-    const logoDataUri = await loadChurchLogoDataUri(value(settings, "logo_url") || value(church, "logo_url") || context.church.logoUrl, context.church.id, supabase);
     const field = (label: string, content: string) => ({ label, value: text(content) });
     return {
       issuedAt: new Date().toISOString(),
       fileName: `ficha-membro-${(memberCode || memberId).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || memberId}.pdf`,
-      church: {
-        name: value(settings, "display_church_name").trim() || value(church, "name") || context.church.name,
-        logoDataUri,
-        address: ["address", "number", "district", "city", "state"].map((key) => value(church, key)).filter(Boolean).join(", "),
-        phone: formatBrazilPhone(value(church, "phone")),
-        document: formatCnpj(value(church, "document")),
-        pastorNames: [value(church, "senior_pastor_name"), value(church, "senior_pastor_spouse_name")].map((name) => name.trim()).filter(Boolean),
-      },
+      church,
       member: {
         fullName: value(member, "full_name"), memberCode,
         role: (femaleTitle ? value(role, "female_name") : "") || value(role, "name") || null,
@@ -182,7 +183,7 @@ export async function loadMemberSheetDocument(
         description: item.description,
       })) ?? null,
       events: events?.map((item) => ({ name: item.name, location: item.location,
-        date: new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(item.startsAt)),
+        date: eventDate.format(new Date(item.startsAt)),
       })) ?? null,
     };
   } catch (error) {

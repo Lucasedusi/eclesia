@@ -23,7 +23,7 @@ describe("createMemberSheetPdf", () => {
     const drawn = vi.spyOn(PDFPage.prototype, "drawText");
     const rectangles = vi.spyOn(PDFPage.prototype, "drawRectangle");
     const logo = await sharp(Buffer.from('<svg width="600" height="400"><ellipse cx="300" cy="200" rx="280" ry="180" fill="#153f70"/><path d="M280 70h40v100h100v40H320v120h-40V210H180v-40h100z" fill="#dfb53d"/></svg>')).png().toBuffer();
-    const input = { ...completeMemberSheetFixture(), church: { ...memberSheetFixture().church, pastorNames: ["Paulo de Teste", "Ana de Teste"], logoDataUri: `data:image/png;base64,${logo.toString("base64")}` } };
+    const input = { ...completeMemberSheetFixture(), church: { ...memberSheetFixture().church, pastorNames: ["Paulo de Teste", "Ana de Teste"], pdfLogoPng: logo } };
     const bytes = await createMemberSheetPdf(input);
     const pdf = await PDFDocument.load(bytes);
     const marks = images.mock.calls.flatMap(([, options], index) => options?.opacity === 0.05 ? [{ options, page: images.mock.instances[index] as PDFPage }] : []);

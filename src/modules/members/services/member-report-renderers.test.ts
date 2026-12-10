@@ -8,6 +8,8 @@ import { getMemberReportColumns } from "../constants/member-report-fields";
 import type { MemberReportDocument } from "../types/member-report.types";
 import { createMemberReportPdf } from "./member-report-pdf.service";
 import { createMemberReportWorkbook } from "./member-report-workbook.service";
+import { createPdfTextWrapper, wrapPdfText } from "@/lib/pdf/church-document";
+import type { PDFFont } from "pdf-lib";
 vi.mock("server-only", () => ({}));
 const access = { viewRoles: true, viewSensitiveIdentity: true };
 function fixture(custom = false): MemberReportDocument {
@@ -22,6 +24,43 @@ async function saveQa(name: string, bytes: Uint8Array) {
   if (directory) { await mkdir(directory, { recursive: true }); await writeFile(path.join(directory, name), bytes); }
 }
 describe("member report files", () => {
+  it("reuses short text widths per document, font and size while preserving long words and line breaks", () => {
+    const measure = vi.fn((text: string, size: number) => text.length * size);
+    const font = { getCharacterSet: () => Array.from({ length: 256 }, (_, i) => i), widthOfTextAtSize: measure } as unknown as PDFFont;
+    const wrap = createPdfTextWrapper();
+    const text = "Ação por\nCongregação → Centro";
+    const expected = wrapPdfText(text, font, 10, 55);
+    expect(wrap(text, font, 10, 55)).toEqual(expected);
+    measure.mockClear();
+    expect(wrap(text, font, 10, 55)).toEqual(expected);
+    expect(measure).not.toHaveBeenCalled();
+    wrap(text, font, 11, 55);
+    expect(measure).toHaveBeenCalled();
+    measure.mockClear();
+    createPdfTextWrapper()(text, font, 10, 55);
+    expect(measure).toHaveBeenCalled();
+  });
+  it("embeds the prepared logo in a member PDF", async () => {
+    const data = fixture();
+    data.church.pdfLogoPng = await sharp({ create: { width: 100, height: 75, channels: 4, background: "#458abc" } }).png().toBuffer();
+    const images = vi.spyOn(PDFPage.prototype, "drawImage");
+    await createMemberReportPdf(data);
+    expect(images.mock.calls.some(([, options]) => options?.opacity === 0.05)).toBe(true);
+  });
+  it("writes rows incrementally and retains printing, filters, styles and the last record", async () => {
+    const data = fixture(true);
+    data.rows = Array.from({ length: 501 }, (_, i) => ({ id: String(i), values: { ...data.rows[0].values, member_code: String(i).padStart(6, "0") } }));
+    const commit = vi.spyOn(ExcelJS.stream.xlsx.WorkbookWriter.prototype, "commit");
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await createMemberReportWorkbook(data) as unknown as ExcelJS.Buffer);
+    expect(commit).toHaveBeenCalledOnce();
+    const sheet = book.worksheets[0];
+    expect(sheet.pageSetup.printTitlesRow).toBe("1:6");
+    expect(sheet.pageSetup.printArea).toBe("A1:F507");
+    expect(sheet.autoFilter).toBe("A6:F507");
+    expect(sheet.getCell("A507").value).toBe("000500");
+    expect(sheet.getCell("A507").fill).toMatchObject({ fgColor: { argb: "FFF8F8F9" } });
+  });
   it("uses the concise header and formats personal names only in the PDF", async () => {
     const data=fixture();data.rows[0].values.full_name="MARIA DE SOUZA";
     const draw=vi.spyOn(PDFPage.prototype,"drawText");await createMemberReportPdf(data);

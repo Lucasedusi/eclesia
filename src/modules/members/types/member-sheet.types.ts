@@ -9,6 +9,7 @@ export type MemberSheetDocument = {
   church: {
     name: string;
     logoDataUri: string | null;
+    pdfLogoPng?: Uint8Array;
     address: string;
     phone: string;
     document: string;

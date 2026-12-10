@@ -5,7 +5,10 @@ import type { AuthContext } from "@/modules/auth/types/auth.types";
 vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ createClient: vi.fn(), history: vi.fn(), events: vi.fn(), logo: vi.fn(), pdf: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
-vi.mock("./member.service", () => ({ getMemberHistory: mocks.history, getMemberEvents: mocks.events }));
+vi.mock("./member.service", () => ({
+  createMemberSheetReaders: () => ({ history: mocks.history, events: mocks.events }),
+}));
+vi.mock("@/modules/organization/services/organization-report-logo.service", () => ({ loadOrganizationReportLogo: mocks.logo }));
 vi.mock("@/modules/auth/services/church-logo.service", () => ({ loadChurchLogoDataUri: mocks.logo }));
 vi.mock("./member-sheet-pdf.service", () => ({ createMemberSheetPdf: mocks.pdf }));
 
@@ -59,10 +62,22 @@ function database(overrides: Record<string, unknown> = {}, errorTable?: string) 
 describe("loadMemberSheetDocument", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.logo.mockResolvedValue(null);
+    mocks.logo.mockResolvedValue({ logoDataUri: null });
     mocks.pdf.mockResolvedValue(new Uint8Array([37, 80, 68, 70]));
     mocks.history.mockResolvedValue({ items: [], total: 0, page: 1, pageCount: 0 });
     mocks.events.mockResolvedValue({ items: [], total: 0, page: 1, pageCount: 0 });
+  });
+
+  it("prepara a logo enquanto o histórico ainda está carregando", async () => {
+    database({ app_settings: { logo_url: "logo" } });
+    const pending = Promise.withResolvers<{ items: []; total: number; pageCount: number }>();
+    mocks.history.mockReturnValueOnce(pending.promise);
+    const pdfLogoPng = new Uint8Array([1, 2]);
+    mocks.logo.mockResolvedValue({ logoDataUri: null, pdfLogoPng });
+    const loading = loadMemberSheetDocument(context, memberId, { ...basic, includeHistory: true });
+    await vi.waitFor(() => expect(mocks.logo).toHaveBeenCalledWith("logo", context.church.id, expect.anything(), "pdf"));
+    pending.resolve({ items: [], total: 0, pageCount: 0 });
+    expect((await loading).church.pdfLogoPng).toBe(pdfLogoPng);
   });
 
   it("monta só os campos do modelo e respeita igreja, membro e exclusão lógica", async () => {
@@ -212,8 +227,8 @@ describe("loadMemberSheetDocument", () => {
     expect(result.history?.[0].change).toBe("Inativo → Ativo");
     expect(result.events?.at(-1)?.name).toBe("Último evento");
     expect(JSON.stringify(result)).not.toContain("SEGREDO");
-    expect(mocks.history).toHaveBeenNthCalledWith(2, context, memberId, 2, false);
-    expect(mocks.events).toHaveBeenNthCalledWith(2, context, memberId, 2);
+    expect(mocks.history).toHaveBeenNthCalledWith(2, 2);
+    expect(mocks.events).toHaveBeenNthCalledWith(2, 2);
   });
 
   it("não produz uma ficha parcial quando uma consulta falha", async () => {

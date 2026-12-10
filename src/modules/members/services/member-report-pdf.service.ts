@@ -1,12 +1,14 @@
 import "server-only";
 import { formatPersonName } from "@/utils/person-name";
 import { PDFDocument, type PDFPage } from "pdf-lib";
-import { createChurchPdfAssets, drawChurchHeader, drawChurchWatermark, finishChurchPdf, PAGE_HEIGHT, PAGE_MARGIN, PAGE_WIDTH, PDF_COLORS, wrapPdfText } from "@/lib/pdf/church-document";
+import { createChurchPdfAssets, createPdfTextWrapper, drawChurchHeader, drawChurchWatermark, finishChurchPdf, PAGE_HEIGHT, PAGE_MARGIN, PAGE_WIDTH, PDF_COLORS, wrapPdfText } from "@/lib/pdf/church-document";
 import { MEMBER_REPORT_TITLES } from "../constants/member-report-fields";
 import type { MemberReportDocument } from "../types/member-report.types";
 
 export async function createMemberReportPdf(data: MemberReportDocument): Promise<Uint8Array> {
-  const document = await PDFDocument.create(), assets = await createChurchPdfAssets(document, data.church.logoDataUri);
+  const document = await PDFDocument.create();
+  const assets = await createChurchPdfAssets(document, data.church.logoDataUri, data.church.pdfLogoPng);
+  const wrap = data.kind === "birthdays" ? wrapPdfText : createPdfTextWrapper();
   const { regular, bold } = assets;
   const landscape = data.kind === "birthdays" || data.kind === "custom" && (data.columns.length === 6 || data.columns.some((c) => ["full_address", "notes", "inactive_reason"].includes(c.key)));
   const width = landscape ? PAGE_HEIGHT : PAGE_WIDTH, height = landscape ? PAGE_WIDTH : PAGE_HEIGHT;
@@ -62,13 +64,15 @@ export async function createMemberReportPdf(data: MemberReportDocument): Promise
     const text = row.values[key] || "Não informado";
     return ["full_name", "father_name", "mother_name", "spouse_name"].includes(key) ? formatPersonName(text) : text;
   };
-  const firstRow = data.rows[0];
-  const firstRowHeight = firstRow ? Math.max(34, Math.max(...data.columns.map((c, i) => wrapPdfText(value(firstRow, c.key), regular, 9, widths[i] - 14).length)) * 12 + 18) : 38;
-  header(Math.min(firstRowHeight, 160));
-  if (!data.rows.length) { cursor += 14; paragraph(`Nenhum ${noun} encontrado para este relatório.`, 10); }
+  if (!data.rows.length) {
+    header();
+    cursor += 14;
+    paragraph(`Nenhum ${noun} encontrado para este relatório.`, 10);
+  }
   data.rows.forEach((row, index) => {
-    const cells = data.columns.map((c, i) => wrapPdfText(value(row, c.key), regular, 9, widths[i] - 14));
+    const cells = data.columns.map((c, i) => wrap(value(row, c.key), regular, 9, widths[i] - 14));
     const fullHeight = Math.max(34, Math.max(...cells.map((lines) => lines.length)) * 12 + 18);
+    if (index === 0) header(Math.min(fullHeight, 160));
     if (cursor + Math.min(fullHeight, 160) > bottom) { newPage(); header(); }
     while (cells.some((lines) => lines.length)) {
       if (cursor + 34 > bottom) { newPage(); header(); }

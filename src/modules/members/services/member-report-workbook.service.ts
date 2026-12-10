@@ -1,11 +1,22 @@
 import "server-only";
 import ExcelJS from "exceljs";
+import { Writable } from "node:stream";
 import { formatPdfIssuedAt, churchPastorsLabel } from "@/lib/pdf/church-document";
 import { MEMBER_REPORT_TITLES } from "../constants/member-report-fields";
 import type { MemberReportDocument } from "../types/member-report.types";
 
 export async function createMemberReportWorkbook(data: MemberReportDocument): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook(); workbook.creator = "Eclésias"; workbook.created = new Date(data.issuedAt);
+  // Commit each row immediately, retaining just the compressed file until the audit succeeds.
+  const chunks: Buffer[] = [];
+  const stream = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      chunks.push(chunk);
+      done();
+    },
+  });
+  const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({ stream, useStyles: true });
+  workbook.creator = "Eclésias";
+  workbook.created = new Date(data.issuedAt);
   const count = data.columns.length;
   const sheet = workbook.addWorksheet("Membros", { views: [{ state: "frozen", ySplit: 6 }],
     pageSetup: { paperSize: 9, orientation: count > 5 ? "landscape" : "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "1:6" },
@@ -22,6 +33,7 @@ export async function createMemberReportWorkbook(data: MemberReportDocument): Pr
   sheet.getCell("A2").border = { bottom: { style: "medium", color: { argb: "FFDBB03B" } } };
   sheet.addRow(data.columns.map((c) => c.label)); sheet.getRow(6).height = 36;
   sheet.getRow(6).eachCell((cell) => { cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0A294F" } }; cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } }; cell.alignment = { vertical: "middle", wrapText: true }; });
+  sheet.getRow(6).commit();
   data.rows.forEach((item, index) => {
     const values = data.columns.map((column) => item.values[column.key] ?? "");
     const row = sheet.addRow(values);
@@ -36,9 +48,12 @@ export async function createMemberReportWorkbook(data: MemberReportDocument): Pr
       cell.font = { name: "Calibri", size: 11, color: { argb: "FF0A294F" } }; cell.alignment = { vertical: "middle", wrapText: true };
       if (index % 2 === 0) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8F8F9" } };
     });
+    row.commit();
   });
   if (!data.rows.length) { sheet.addRow(["Nenhum membro encontrado para este relatório."]); sheet.mergeCells(7, 1, 7, count); sheet.getRow(7).height = 30; }
   sheet.autoFilter = { from: { row: 6, column: 1 }, to: { row: Math.max(6, 6 + data.rows.length), column: count } };
-  sheet.pageSetup.printArea = `A1:${sheet.getColumn(count).letter}${sheet.rowCount}`;
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+  sheet.pageSetup.printArea = `A1:${sheet.getColumn(count).letter}${Math.max(7, 6 + data.rows.length)}`;
+  sheet.commit();
+  await workbook.commit();
+  return Buffer.concat(chunks);
 }

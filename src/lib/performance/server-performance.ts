@@ -1,9 +1,10 @@
 import "server-only";
 
 type PerformanceMeta = {
-  supabaseCalls?: number;
+  supabaseCalls?: number | null;
   cachedFetches?: number;
   route?: string;
+  rows?: number;
 };
 
 const isEnabled = process.env.PERFORMANCE_TELEMETRY_ENABLED !== "false";
@@ -23,8 +24,11 @@ export async function measureServerOperation<T>(
   const startedAt = performance.now();
   const cacheState = seenOperations.has(label) ? "warm" : "cold";
   let status: "success" | "error" = "success";
+  let outputBytes: number | undefined;
   try {
-    return await operation();
+    const result = await operation();
+    if (meta.rows !== undefined && result instanceof Uint8Array) outputBytes = result.byteLength;
+    return result;
   } catch (error) {
     status = "error";
     throw error;
@@ -34,7 +38,8 @@ export async function measureServerOperation<T>(
     console.info("[server-performance]", {
       operation: label,
       durationMs: Number(duration.toFixed(1)),
-      ...(meta.cachedFetches === undefined
+      ...(meta.rows === undefined ? {} : { rows: meta.rows, outputBytes }),
+      ...(meta.supabaseCalls === null ? {} : meta.cachedFetches === undefined
         ? { supabaseCalls: meta.supabaseCalls ?? 0 }
         : { cachedFetches: meta.cachedFetches }),
       route: meta.route,

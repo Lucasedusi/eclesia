@@ -22,7 +22,29 @@ export type ChurchPdfAssets = { regular: PDFFont; bold: PDFFont; logo: PDFImage 
 let fontBytes: Promise<Buffer[]> | undefined;
 const fontCharacters = new WeakMap<PDFFont, Set<number>>();
 
-export function wrapPdfText(text: string, font: PDFFont, size: number, width: number): string[] {
+// Create one wrapper per export. Text from a document must never outlive its render.
+export function createPdfTextWrapper() {
+  const widths = new Map<PDFFont, Map<string, number>>();
+  return (text: string, font: PDFFont, size: number, width: number) => {
+    let cache = widths.get(font);
+    if (!cache) {
+      cache = new Map();
+      widths.set(font, cache);
+    }
+    return wrapPdfText(text, font, size, width, cache);
+  };
+}
+
+export function wrapPdfText(text: string, font: PDFFont, size: number, width: number, cache?: Map<string, number>): string[] {
+  function measure(value: string) {
+    if (!cache || value.length > 100) return font.widthOfTextAtSize(value, size);
+    const key = `${size}:${value}`;
+    const cached = cache.get(key);
+    if (cached !== undefined) return cached;
+    const measured = font.widthOfTextAtSize(value, size);
+    if (cache.size < 4096) cache.set(key, measured);
+    return measured;
+  }
   let supported = fontCharacters.get(font);
   if (!supported) { supported = new Set(font.getCharacterSet()); fontCharacters.set(font, supported); }
   const clean = Array.from(text.replace(/→/g, "para").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ""))
@@ -32,11 +54,14 @@ export function wrapPdfText(text: string, font: PDFFont, size: number, width: nu
     let line = "";
     for (const word of paragraph.trim().split(/\s+/).filter(Boolean)) {
       const candidate = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(candidate, size) <= width) { line = candidate; continue; }
-      if (line) lines.push(line);
+      if (measure(candidate) <= width) { line = candidate; continue; }
+      if (line) {
+        lines.push(line);
+        if (cache && measure(word) <= width) { line = word; continue; }
+      }
       line = "";
       for (const character of word) {
-        if (line && font.widthOfTextAtSize(line + character, size) > width) { lines.push(line); line = ""; }
+        if (line && measure(line + character) > width) { lines.push(line); line = ""; }
         line += character;
       }
     }

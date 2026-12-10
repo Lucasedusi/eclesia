@@ -5,16 +5,15 @@ import { measureServerOperation } from "@/lib/performance/server-performance";
 import { memberSearchQuery } from "./member-search-query";
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
-import { loadChurchLogoDataUri } from "@/modules/auth/services/church-logo.service";
+import { loadMemberExportChurch, REPORT_ROUTE } from "./member-export-church.service";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
-import { formatBrazilPhone, formatBrazilZipCode, formatCnpj, formatCpf } from "@/utils/input-masks";
+import { formatBrazilPhone, formatBrazilZipCode, formatCpf } from "@/utils/input-masks";
 import { birthdayCalendar, type BirthdayReportOptions } from "../validations/member-birthdays";
 import { birthdayMember, birthdayQuery, crossesNewYear } from "./member-birthdays.service";
 import { MEMBER_REPORT_FIELDS, canUseMemberReportField, getMemberReportColumns, type MemberReportFieldKey } from "../constants/member-report-fields";
 import { MemberReportError, type MemberReportDocument, type MemberReportOptions } from "../types/member-report.types";
 import { formatDateOnly, formatGender, formatMaritalStatus, memberStatusLabels, memberTypeLabels, receivedByLabels } from "../utils/member-formatters";
 import { createMemberReportPdf } from "./member-report-pdf.service";
-import { createMemberReportWorkbook } from "./member-report-workbook.service";
 
 const PAGE_SIZE = 500, LIMIT = 10_000;
 type Row = Record<string, unknown>;
@@ -47,23 +46,6 @@ async function allRows<T extends Row>(load: (start: number, end: number, needCou
   return rows;
 }
 
-async function reportChurch(client: Awaited<ReturnType<typeof createClient>>, context: AuthContext) {
-  const churchId = context.church.id;
-  const [churchResult, settingsResult] = await Promise.all([
-    client.from("churches").select("name,logo_url,address,number,district,city,state,phone,document,senior_pastor_name,senior_pastor_spouse_name").eq("id", churchId).is("deleted_at", null).maybeSingle(),
-    client.from("app_settings").select("display_church_name,logo_url").eq("church_id", churchId).is("deleted_at", null).maybeSingle(),
-  ]);
-  if (churchResult.error || !churchResult.data || settingsResult.error) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
-  const church = churchResult.data, settings = settingsResult.data;
-  return {
-    name: settings?.display_church_name?.trim() || church.name || context.church.name,
-    pastorNames: [church.senior_pastor_name, church.senior_pastor_spouse_name].map((name) => name?.trim() || "").filter(Boolean),
-    logoDataUri: await loadChurchLogoDataUri(settings?.logo_url || church.logo_url || context.church.logoUrl, churchId, client),
-    address: [church.address, church.number, church.district, church.city, church.state].filter(Boolean).join(", "),
-    phone: formatBrazilPhone(church.phone ?? ""), document: formatCnpj(church.document ?? ""),
-  };
-}
-
 export async function loadMemberReportDocument(context: AuthContext, options: MemberReportOptions): Promise<MemberReportDocument> {
   const permitted = (p: string) => hasPermission(context.permissions, p);
   const deny = () => { throw new MemberReportError("MEMBER_REPORT_PERMISSION_DENIED"); };
@@ -79,7 +61,7 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
   const keys = new Set<MemberReportFieldKey>(columns.map((f) => f.key));
   const search = normalizeMemberSearch(filters.search);
   const identityKeys = ["cpf", "rg", "issuing_agency"].filter((key) => keys.has(key as MemberReportFieldKey));
-  const withRoles = access.viewRoles && (keys.has("role") || keys.has("role_start_date") || Boolean(filters.roleId));
+  const withRoles = access.viewRoles && (keys.has("role") || keys.has("role_start_date"));
   const fields = new Set(["id", "church_id", "congregation_id", "deleted_at", "member_code", "full_name"]);
   for (const key of keys) if (!computed.has(key)) fields.add(key);
   if (keys.has("full_address")) addressKeys.forEach((key) => fields.add(key));
@@ -88,9 +70,10 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
   // A ministry member may be readable while their congregation is hidden by RLS.
   // Only regional constraints require the congregation to filter the parent row.
   const constrainRegion = scope === "REGION" || Boolean(filters.regionId);
+  const withCongregation = constrainRegion || keys.has("congregation") || keys.has("region");
   if (constrainRegion && !permitted(PERMISSIONS.organizationView)) deny();
   const projection = [...fields,
-    `congregations${constrainRegion ? "!inner" : ""}(id,church_id,name,region_id,deleted_at${keys.has("region") ? ",regions(name,church_id,deleted_at)" : ""})`,
+    ...(withCongregation ? [`congregations${constrainRegion ? "!inner" : ""}(church_id,name,deleted_at${keys.has("region") ? ",regions(name,church_id,deleted_at)" : ""})`] : []),
     ...(withRoles ? [`active_roles:member_roles!member_roles_member_id_fkey(id,church_id,role_id,status,deleted_at,start_date,title_variant,roles!member_roles_role_id_fkey(name,female_name,church_id,deleted_at))`] : []),
     ...(filters.roleId ? ["role_filter:member_roles!member_roles_member_id_fkey!inner(role_id)"] : []),
     ...(identityKeys.length ? [`identity:member_sensitive_identity!member_sensitive_identity_member_id_fkey(church_id,member_id,deleted_at,${identityKeys.join(",")})`] : []),
@@ -98,9 +81,9 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
   ].join(",");
   try {
     const client = await createClient(), churchId = context.church.id;
-    const rows = await allRows((start, end, needCount) => {
-      let query = memberSearchQuery(client, churchId, search, access.viewSensitiveIdentity, projection, needCount ? { count: "exact" } : {})
-        .eq("congregations.church_id", churchId).is("congregations.deleted_at", null);
+    const readRows = allRows((start, end, needCount) => {
+      let query = memberSearchQuery(client, churchId, search, access.viewSensitiveIdentity, projection, needCount ? { count: "exact" } : {});
+      if (withCongregation) query = query.eq("congregations.church_id", churchId).is("congregations.deleted_at", null);
       query = filters.archived ? query.not("deleted_at", "is", null) : query.is("deleted_at", null);
       if (scope === "REGION") query = query.eq("congregations.region_id", regionId!);
       if (scope === "CONGREGATION") query = query.eq("congregation_id", congregationId!);
@@ -121,6 +104,7 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
         return batch;
       }, { route: "/api/members/reports", supabaseCalls: 1 });
     });
+    const [rows, church] = await Promise.all([readRows, loadMemberExportChurch(client, context, options.format)]);
     function identityOf(row: Row) {
       const identity = first(row.identity);
       return identity.church_id === churchId && identity.member_id === row.id && identity.deleted_at === null ? identity : {};
@@ -169,7 +153,7 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
     if (filters.importBatchId) labels.push("Lote de importação selecionado");
     return { kind: options.kind, issuedAt: new Date().toISOString(), rows: reportRows, columns, filters: labels,
       scopeLabel: scope === "CHURCH" ? "" : "Visão restrita: somente membros autorizados para o seu acesso.",
-      church: await reportChurch(client, context),
+      church,
     };
   } catch (error) {
     if (error instanceof MemberReportError) throw error;
@@ -204,7 +188,7 @@ async function birthdayDocument(context: AuthContext, options: BirthdayReportOpt
   if (filters.regionId) labels.push(congregation?.regions?.name ? `Regional: ${congregation.regions.name}` : "Regional selecionada");
   if (filters.congregationId) labels.push(congregation?.name ? `Congregação: ${congregation.name}` : "Congregação selecionada");
   return {
-    kind: "birthdays", issuedAt: issuedAt.toISOString(), church: await reportChurch(client, context),
+    kind: "birthdays", issuedAt: issuedAt.toISOString(), church: await loadMemberExportChurch(client, context, "birthdays"),
     scopeLabel: context.access.scope === "CHURCH" ? "" : "Visão restrita ao seu acesso.",
     filters: labels, columns: keys.map((key) => MEMBER_REPORT_FIELDS.find((field) => field.key === key)!),
     rows: rows.map((row) => {
@@ -220,15 +204,21 @@ async function birthdayDocument(context: AuthContext, options: BirthdayReportOpt
 export async function generateMemberReportDownload(context: AuthContext, options: MemberReportOptions | BirthdayReportOptions) {
   const document = options.kind === "birthdays" ? await birthdayDocument(context, options) : await loadMemberReportDocument(context, options);
   const renderOperation = options.kind === "birthdays" ? "members.birthdays.report.render.pdf" : `members.report.render.${options.format}`;
-  const body = await measureServerOperation(renderOperation, async () =>
-    options.format === "pdf" ? createMemberReportPdf(document) : createMemberReportWorkbook(document),
-  { route: "/api/members/reports" });
-  try {
+  const body = await measureServerOperation(renderOperation, async () => {
+    if (options.format === "pdf") return createMemberReportPdf(document);
+    const { createMemberReportWorkbook } = await import("./member-report-workbook.service");
+    return createMemberReportWorkbook(document);
+  }, { route: REPORT_ROUTE, rows: document.rows.length });
+  async function audit() {
     const client = await createClient();
     const { error } = await client.rpc("log_audit", { p_church_id: context.church.id, p_module: "members", p_action: "EXPORT_MEMBER_REPORT", p_entity_type: "member", p_description: "Emissão de listagem de membros.",
       p_metadata: { kind: options.kind, format: options.format, count: document.rows.length, scope: context.access.scope, fields: document.columns.map((c) => c.key), archived: options.kind !== "birthdays" && options.filters.archived,
         filtered: Object.entries(options.filters).some(([key, val]) => key !== "sort" && Boolean(val)) }, p_severity: "INFO" });
     if (error) throw error;
+  }
+  try {
+    if (options.kind === "birthdays") await audit();
+    else await measureServerOperation("members.report.audit", audit, { route: REPORT_ROUTE, supabaseCalls: 1 });
   } catch { throw new MemberReportError("MEMBER_REPORT_AUDIT_FAILED"); }
   const names = { simplified: "simplificada", complete: "completa", custom: "personalizada" };
   return { body, contentType: options.format === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName: options.kind === "birthdays" ? "aniversariantes.pdf" : `lista-membros-${names[options.kind]}.${options.format}` };
