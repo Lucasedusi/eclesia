@@ -2,21 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { telemetryRoute } from "@/lib/performance/telemetry-route";
 import { updateSession } from "@/lib/supabase/proxy";
 import { getSafeRedirect } from "@/modules/auth/utils/safe-redirect";
-
-const PUBLIC_PATHS = [
-  "/login",
-  "/cadastro",
-  "/recuperar-senha",
-  "/redefinir-senha",
-  "/auth/callback",
-  "/convite",
-  "/inscricoes",
-  "/verificar/membro",
-  "/api/public/events",
-  "/api/cron/documents/cleanup",
-  "/api/cron/events/cleanup",
-  "/api/telemetry/web-vitals",
-];
+import { isPublicPath } from "@/modules/auth/utils/public-path";
 
 const PWA_PUBLIC_ASSETS = new Set([
   "/financeiro.webmanifest",
@@ -36,8 +22,8 @@ function matchesPrefix(pathname: string, prefixes: string[]) {
   );
 }
 
-function redirectWithSession(url: URL, sessionResponse: NextResponse) {
-  const redirect = NextResponse.redirect(url);
+function redirectWithSession(url: URL, sessionResponse: NextResponse, status = 307) {
+  const redirect = NextResponse.redirect(url, status);
   sessionResponse.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
   ["cache-control", "expires", "pragma"].forEach((name) => {
     const value = sessionResponse.headers.get(name);
@@ -93,18 +79,27 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/comprovante" || pathname.startsWith("/comprovante/")) {
     return finalizeResponse(NextResponse.next(), pathname, startedAt);
   }
-  if (pathname === "/api/auth/send-email" || PWA_PUBLIC_ASSETS.has(pathname)) {
+  if (pathname === "/api/auth/send-email" || pathname === "/api/auth/session" || PWA_PUBLIC_ASSETS.has(pathname)) {
     return finalizeResponse(NextResponse.next(), pathname, startedAt);
   }
-  const { response, authenticated } = await updateSession(request);
-  const isPublic = matchesPrefix(pathname, PUBLIC_PATHS);
+  const { response, authenticated, expired } = await updateSession(request);
+  const isPublic = isPublicPath(pathname);
   const isPreparation = matchesPrefix(pathname, PREPARATION_PATHS);
 
   if (!authenticated && !isPublic) {
+    if (expired && pathname.startsWith("/api/")) {
+      return finalizeResponse(NextResponse.json(null, {
+        status: 401, headers: { "Cache-Control": "private, no-store" },
+      }), pathname, startedAt);
+    }
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
+    if (expired) {
+      loginUrl.searchParams.set("erro", "sessao-expirada");
+      response.headers.set("Cache-Control", "private, no-store");
+    }
+    loginUrl.searchParams.set("next", expired ? pathname : `${pathname}${request.nextUrl.search}`);
     return finalizeResponse(
-      redirectWithSession(loginUrl, response),
+      redirectWithSession(loginUrl, response, request.method === "POST" ? 303 : 307),
       pathname,
       startedAt,
     );

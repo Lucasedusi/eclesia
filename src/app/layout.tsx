@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Rubik } from "next/font/google";
 import { APP_CONFIG } from "@/constants/app";
+import { SessionGuard } from "@/modules/auth/components/session-guard";
 import { AppProviders } from "@/providers/app-providers";
 import { WebVitals } from "@/components/observability/web-vitals";
 import { Suspense } from "react";
@@ -36,6 +37,7 @@ export default function RootLayout({
         <WebVitals />
         <MobileTransitionProvider>
           <AppProviders>
+            <Suspense fallback={null}><SessionGuard /></Suspense>
             <Suspense fallback={children}>
               <BrowserTheme />
               {children}

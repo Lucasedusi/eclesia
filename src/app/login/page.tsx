@@ -25,6 +25,7 @@ async function LoginEntry({ searchParams }: LoginPageProps) {
   const form = (
     <LoginForm
       next={params.next}
+      sessionExpired={params.erro === "sessao-expirada"}
       linkError={params.erro === "link-invalido"}
       availability={availability}
       registrationStatus={

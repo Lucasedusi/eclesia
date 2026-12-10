@@ -13,6 +13,7 @@ import * as S from "./auth-shell/auth-shell.styles";
 type LoginFormProps = {
   next?: string;
   linkError?: boolean;
+  sessionExpired?: boolean;
   availability: Promise<boolean | null>;
   registrationStatus?: "closed" | "unavailable";
 };
@@ -29,6 +30,7 @@ function RegistrationLink({ availability }: Pick<LoginFormProps, "availability">
 export function LoginForm({
   next,
   linkError,
+  sessionExpired,
   availability,
   registrationStatus,
 }: LoginFormProps) {
@@ -56,6 +58,9 @@ export function LoginForm({
 
       <S.Form action={formAction} onSubmit={startLoginSubmission} noValidate>
         <input type="hidden" name="next" value={next ?? ""} />
+        {sessionExpired ? (
+          <S.Alert role="alert">Sua sessão expirou. Entre novamente para continuar.</S.Alert>
+        ) : null}
         {linkError ? (
           <S.Alert role="alert">
             Este link é inválido ou expirou.{" "}

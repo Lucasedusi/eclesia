@@ -3,6 +3,8 @@
 import { cookies } from "next/headers";
 import { redirect, RedirectType } from "next/navigation";
 import { revalidatePath, updateTag } from "next/cache";
+import { activeSession } from "../services/active-session";
+import { ACTIVITY_COOKIE } from "../services/session-window";
 import { requestPasswordRecovery } from "../services/password-recovery.service";
 import { cacheTags } from "@/lib/cache-tags";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -211,6 +213,7 @@ export async function updatePasswordAction(
     message: "Sua sessão terminou. Solicite um novo link de recuperação.",
     redirectTo: "/recuperar-senha",
   };
+  if (!await activeSession(supabase)) return sessionEnded;
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return sessionEnded;
 
@@ -234,12 +237,15 @@ export async function updatePasswordAction(
   return { status: "success", message: "Sua senha foi alterada.", redirectTo: await getAuthenticatedDestination() };
 }
 
-export async function logoutAction() {
+export async function logoutAction(formData?: FormData) {
   const supabase = await createClient();
+  const expected = formData?.get("sessionId");
+  if (expected && (await activeSession(supabase))?.id !== expected) redirect(LOGIN_FORM_URL);
   await supabase.auth.signOut();
 
   const cookieStore = await cookies();
   cookieStore.delete(CHURCH_CONTEXT_COOKIE);
+  cookieStore.delete(ACTIVITY_COOKIE);
   redirect(LOGIN_FORM_URL, RedirectType.replace);
 }
 
@@ -247,6 +253,7 @@ export async function switchAccessAction(formData: FormData) {
   const id = z.uuid().safeParse(formData.get("accessId"));
   if (!id.success) return;
   const supabase = await createClient();
+  if (!await activeSession(supabase)) redirect("/login");
   const { data: churchId, error } = await supabase.rpc("select_my_church_access", { p_access_id: id.data });
   if (error || !churchId) redirect("/acesso-negado");
   await selectChurch(churchId);
@@ -255,6 +262,7 @@ export async function switchAccessAction(formData: FormData) {
 export async function switchChurchAction(formData: FormData) {
   const churchId = String(formData.get("churchId") ?? "");
   const supabase = await createClient();
+  if (!await activeSession(supabase)) redirect("/login");
   const {
     data: { user },
   } = await supabase.auth.getUser();

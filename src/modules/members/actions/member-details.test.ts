@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({ rpc: vi.fn(), auth: { getClaims: vi.fn() } }));
 vi.mock("server-only", () => ({}));
@@ -20,7 +20,20 @@ const context = {
 describe("abertura autorizada da ficha", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    db.auth.getClaims.mockResolvedValue({ data: { claims: { sub: "user" } } });
+    vi.stubEnv("SUPABASE_SECRET_KEY", "only-for-tests");
+    db.auth.getClaims.mockResolvedValue({ data: { claims: {
+      sub: "user", session_id: "login", amr: [{ method: "password", timestamp: Math.floor(Date.now() / 1000) }],
+    } } });
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("bloqueia a ficha antes da RPC quando só o JWT foi renovado", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    db.auth.getClaims.mockResolvedValue({ data: { claims: {
+      sub: "user", session_id: "login", iat: now, amr: [{ method: "password", timestamp: now - 1801 }],
+    } } });
+    await expect(getMemberDetailsAction(memberId)).rejects.toThrow("/login");
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 
   it("usa uma única consulta e só devolve a ficha ao navegador", async () => {

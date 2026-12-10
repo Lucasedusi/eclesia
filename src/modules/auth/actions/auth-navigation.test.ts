@@ -5,6 +5,7 @@ import { loginAction, logoutAction, signUpAction, updatePasswordAction } from ".
 const mocks = vi.hoisted(() => ({
   signIn: vi.fn(),
   getUser: vi.fn(),
+  getClaims: vi.fn(),
   updateUser: vi.fn(),
   signOut: vi.fn(),
   deleteCookie: vi.fn(),
@@ -15,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: mocks.getUser, signInWithPassword: mocks.signIn, updateUser: mocks.updateUser, signOut: mocks.signOut } }),
+  createClient: async () => ({ auth: { getClaims: mocks.getClaims, getUser: mocks.getUser, signInWithPassword: mocks.signIn, updateUser: mocks.updateUser, signOut: mocks.signOut } }),
 }));
 vi.mock("../services/access-context.service", () => ({
   getAuthenticatedDestination: mocks.destination,
@@ -27,12 +28,16 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("../services/initial-registration.service", () => ({
   getInitialRegistrationAvailability: mocks.registration,
 }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ delete: mocks.deleteCookie }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: vi.fn(), delete: mocks.deleteCookie }) }));
 vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect, RedirectType: { replace: "replace" } }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("SUPABASE_SECRET_KEY", "only-for-tests");
+  mocks.getClaims.mockResolvedValue({ data: { claims: {
+    sub: "test-user", session_id: "login", amr: [{ method: "otp", timestamp: Math.floor(Date.now() / 1000) }],
+  } } });
   mocks.signIn.mockResolvedValue({ data: { user: { id: "test-user" }, session: {} }, error: null });
   mocks.getUser.mockResolvedValue({ data: { user: { id: "test-user" } }, error: null });
   mocks.destination.mockResolvedValue("/");
@@ -143,6 +148,24 @@ it("leva a primeira conta criada para o onboarding", async () => {
 it("encerra a sessão, limpa a igreja ativa e substitui a página pelo login", async () => {
   await expect(logoutAction()).rejects.toThrow("navigation");
   expect(mocks.signOut).toHaveBeenCalledOnce();
-  expect(mocks.deleteCookie).toHaveBeenCalledExactlyOnceWith("church-context");
+  expect(mocks.deleteCookie).toHaveBeenCalledWith("church-context");
+  expect(mocks.deleteCookie).toHaveBeenCalledWith("eklesias_activity");
   expect(mocks.redirect).toHaveBeenCalledExactlyOnceWith("/login?etapa=entrar", "replace");
+});
+
+it("o aviso de outra sessão não encerra um login posterior", async () => {
+  const form = new FormData();
+  form.set("sessionId", "other-login");
+  await expect(logoutAction(form)).rejects.toThrow("navigation");
+  expect(mocks.signOut).not.toHaveBeenCalled();
+  expect(mocks.deleteCookie).not.toHaveBeenCalled();
+});
+
+it("bloqueia a troca de senha com um JWT válido após inatividade", async () => {
+  mocks.getClaims.mockResolvedValue({ data: { claims: {
+    sub: "test-user", session_id: "login", amr: [{ method: "otp", timestamp: Math.floor(Date.now() / 1000) - 1801 }],
+  } } });
+  const state = await updatePasswordAction(INITIAL_ACTION_STATE, passwordFields());
+  expect(state).toMatchObject({ status: "error", redirectTo: "/recuperar-senha" });
+  expect(mocks.updateUser).not.toHaveBeenCalled();
 });

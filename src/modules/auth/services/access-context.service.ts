@@ -1,5 +1,7 @@
 import "server-only";
 
+import { activeSession } from "./active-session";
+import { ACTIVITY_COOKIE, sessionWindow } from "./session-window";
 import type { User } from "@supabase/supabase-js";
 import { ACCESS_ROLES, ACCESS_SCOPES, scopeAllowsPermission } from "../types/auth.types";
 import { PERMISSIONS } from "../constants/permissions";
@@ -154,10 +156,11 @@ async function loadAccessContext(readWithResource?: ReadContextWithResource): Pr
     "auth.getClaims",
     () => supabase.auth.getClaims(),
   );
-  const identity = !claimsError && claimsData?.claims
-    ? getIdentityFromClaims(claimsData.claims as Record<string, unknown>)
-    : null;
-
+  if (claimsError || !claimsData?.claims) return { status: "anonymous" };
+  const { claims } = claimsData;
+  const activity = (await cookies()).get(ACTIVITY_COOKIE)?.value;
+  if (!sessionWindow(claims, activity)) return { status: "anonymous" };
+  const identity = getIdentityFromClaims(claims);
   if (!identity) return { status: "anonymous" };
   return loadAccessForIdentity(supabase, identity, readWithResource);
 }
@@ -345,6 +348,7 @@ export async function requireAccessContext(
 
 export async function requireAuthenticatedUser() {
   const supabase = await createClient();
+  if (!await activeSession(supabase)) redirect("/login");
   const {
     data: { user },
   } = await supabase.auth.getUser();

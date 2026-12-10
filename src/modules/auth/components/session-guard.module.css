@@ -1,0 +1,52 @@
+.dialog {
+  margin: auto;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: clamp(20px, 5vw, 32px);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-modal);
+  background: var(--card);
+  color: var(--text-body);
+  box-shadow: var(--shadow-modal);
+  text-align: center;
+}
+
+.dialog::backdrop { background: rgb(7 20 38 / 60%); }
+.dialog[data-locked="true"]::backdrop { background: var(--background); }
+.dialog h2 { color: var(--text-title); font-size: 21px; line-height: 1.3; font-weight: 700; }
+.dialog p { margin-top: 12px; font-size: 14px; line-height: 1.6; }
+.dialog p[role="alert"] { color: #b42318; }
+
+.icon {
+  display: grid;
+  place-items: center;
+  margin: 0 auto 16px;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-control);
+  background: var(--eclesia-primary-soft);
+  color: var(--eclesia-primary);
+}
+
+.time {
+  margin-top: 12px;
+  color: var(--eclesia-primary);
+  font-size: 32px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.actions button { padding-inline: 16px; }
+
+@media (max-width: 480px) {
+  .actions { flex-direction: column; }
+}
