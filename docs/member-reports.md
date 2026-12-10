@@ -1,6 +1,6 @@
 # Listagens de membros
 
-Na tela **Membros**, use o botão **Relatório**, ao lado de **Novo membro**. A janela mantém o tamanho ao trocar de modelo, com conteúdo rolável e o botão de download sempre disponível.
+Na versão para computador, abra **Membros** e use o botão **Relatório**, ao lado de **Novo membro**. A janela mantém o tamanho ao trocar de modelo, com conteúdo rolável e o botão de download sempre disponível. A versão móvel permite consultar e filtrar os membros, mas oculta o botão **Relatório**.
 
 | Modelo | Formatos | Colunas |
 | --- | --- | --- |
@@ -68,10 +68,10 @@ O Excel tem cabeçalho fixo, filtros e larguras de coluna apropriadas. Datas sã
 
 ## Verificação local
 
-Pré-requisitos: Node da `.node-version`, dependências instaladas, Supabase local com as migrações existentes e navegador Chromium do Playwright.
+Use o Node da `.node-version`, as dependências instaladas, o Supabase local com as migrações existentes e os navegadores Chromium e WebKit do Playwright.
 
 ```sh
-node scripts/member-reports-local.mjs setup
+node scripts/member-reports-local.mjs setup --cpf-search
 node scripts/member-reports-local.mjs build
 node scripts/member-reports-local.mjs start
 ```
@@ -79,13 +79,17 @@ node scripts/member-reports-local.mjs start
 Em outro terminal:
 
 ```sh
-node scripts/member-reports-local.mjs e2e
+E2E_SHEET_MEMBER_CODE=00001 node scripts/member-reports-local.mjs e2e e2e/member-sheet.spec.ts e2e/member-mobile-webkit.spec.ts
 node scripts/member-reports-local.mjs cleanup
 ```
 
 O roteiro usa a porta 3222, aceita somente Supabase local e desativa credenciais de e-mail/pagamento. Cria duas igrejas fictícias, 32 membros não arquivados na igreja principal, um arquivado, um membro de outra igreja e sessões com diferentes papéis e escopos conforme as opções do roteiro. Identificadores e sessões ficam em `tmp/member-reports`, ignorado pelo Git. `cleanup` remove apenas esses registros. Interrompa o servidor ao terminar.
 
 Os testes de navegador verificam os três modelos, todas as páginas, filtros, dados de outra igreja, arquivados, acesso por igreja e congregação, identidade restrita, clique duplicado, recuperação de erro e tela estreita. Os testes unitários cobrem validação, projeção, paginação, erros, auditoria, planilhas reais e PDFs com texto longo e marca d'água.
+
+A opção `--cpf-search` inclui a busca com mais de 100 correspondências fictícias. O comando conjunto também valida a ficha individual do cadastro local `00001`, os limites de acesso por igreja e congregação, o bloqueio de arquivados e o conteúdo de PDFs com permissões restritas ou seções vazias. Para executar somente as listagens, use `node scripts/member-reports-local.mjs e2e`.
+
+Os testes no WebKit verificam a abertura da ficha e dos filtros em um perfil de iPhone. Os testes de emissão em tela estreita abrem a janela no desktop antes de reduzir a largura.
 
 Para gerar amostras fictícias de revisão visual:
 

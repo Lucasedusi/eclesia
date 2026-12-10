@@ -2,10 +2,12 @@
 
 ## Como usar
 
-1. Abra **Membros** e selecione **Ver ficha**.
+1. Na versão para computador, abra **Membros** e selecione **Ver ficha**.
 2. Clique em **Baixar ficha em PDF**.
 3. Mantenha as opções desmarcadas para imprimir apenas o cadastro, ou marque **Linha do tempo** e/ou **Eventos**.
 4. Clique em **Baixar PDF**. O arquivo está preparado para impressão A4.
+
+Na versão móvel, é possível consultar a ficha e navegar pelas seções permitidas. O botão de emissão do PDF fica disponível na versão para computador. O [roteiro de validação local](./member-reports.md#verificação-local) cobre os dois modos.
 
 A ficha segue o modelo fornecido: cabeçalho da igreja, identificação do membro, vínculo, contato, família e histórico de fé. As seções adicionais começam em novas páginas. Conteúdos longos continuam em outras páginas, com identificação e numeração.
 
