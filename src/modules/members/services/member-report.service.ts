@@ -16,7 +16,7 @@ import { MemberReportError, type MemberReportDocument, type MemberReportOptions 
 import { formatDateOnly, formatGender, formatMaritalStatus, memberStatusLabels, memberTypeLabels, receivedByLabels } from "../utils/member-formatters";
 import { createMemberReportPdf } from "./member-report-pdf.service";
 
-const PAGE_SIZE = 500, LIMIT = 10_000;
+const MEMBER_BATCH_SIZE = 1000, BIRTHDAY_BATCH_SIZE = 500, LIMIT = 10_000;
 const ID_BATCH_SIZE = 100;
 type Row = Record<string, unknown>;
 type ReportRole = Pick<Tables<"roles">, "id" | "church_id" | "deleted_at">
@@ -54,54 +54,63 @@ async function loadReportRoles(
   return roles;
 }
 
-async function attachCompleteDetails(
+async function attachReportDetails(
   client: Awaited<ReturnType<typeof createClient>>, churchId: string, rows: Row[],
+  start: number, identityKeys: string[], roleFields: string[],
 ) {
+  if (!identityKeys.length && !roleFields.length) return rows;
   // Only enrich the authorized selection. Keep at most two detail requests in flight.
-  for (let i = 0; i < rows.length; i += ID_BATCH_SIZE) {
+  for (let i = start; i < rows.length; i += ID_BATCH_SIZE) {
     const batch = rows.slice(i, i + ID_BATCH_SIZE);
     const ids = batch.map((row) => value(row, "id"));
     const meta = { route: REPORT_ROUTE, supabaseCalls: 1, rows: ids.length };
     const [identities, links] = await Promise.all([
-      measureServerOperation("members.report.read-identities", async () => {
+      identityKeys.length ? measureServerOperation("members.report.read-identities", async () => {
         const { data, error } = await client.from("member_sensitive_identity")
-          .select("member_id,church_id,deleted_at,cpf,rg,issuing_agency")
+          .select<string, Row>(["member_id", "church_id", "deleted_at", ...identityKeys].join(","))
           .eq("church_id", churchId).is("deleted_at", null).in("member_id", ids);
         if (error || !data) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
         return new Map(data.map((identity) => [identity.member_id, identity]));
-      }, meta),
-      measureServerOperation("members.report.read-role-links", async () => {
+      }, meta) : null,
+      roleFields.length ? measureServerOperation("members.report.read-role-links", async () => {
         const { data, error } = await client.from("member_roles")
-          .select("member_id,church_id,deleted_at,role_id,status,title_variant,start_date")
+          .select<string, Row>(["member_id", ...roleFields].join(","))
           .eq("church_id", churchId).eq("status", "ACTIVE").is("deleted_at", null).in("member_id", ids);
         if (error || !data) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
         return new Map(data.map((link) => [link.member_id, link]));
-      }, meta),
+      }, meta) : null,
     ]);
     for (const row of batch) {
       const id = value(row, "id");
-      row.identity = identities.get(id);
-      row.active_roles = links.get(id);
+      if (identities) row.identity = identities.get(id);
+      if (links) row.active_roles = links.get(id);
     }
   }
   return rows;
 }
 
-async function allRows<T extends Row>(load: (start: number, end: number, needCount: boolean) => PromiseLike<{ data: T[] | null; count: number | null; error: unknown }>) {
+async function allRows<T extends Row>(
+  kind: "members" | "birthdays",
+  load: (start: number, end: number, needCount: boolean) => PromiseLike<{ data: T[] | null; count: number | null; error: unknown }>,
+) {
   const rows: T[] = [], ids = new Set<string>();
   let total: number | undefined;
   do {
-    // Include one extra slot when the last batch lands exactly on a page boundary,
-    // so a growing result cannot silently lose its tail.
-    const checkTail = total !== undefined && total - rows.length === PAGE_SIZE;
-    const result = await load(rows.length, rows.length + PAGE_SIZE - 1 + Number(checkTail), total === undefined);
+    // Recheck the previous boundary ID. Reserve one more slot for unexpected
+    // growth on a full final page, keeping every range within PostgREST's cap.
+    const overlap = kind === "members" && rows.length > 0 ? 1 : 0;
+    const size = kind === "birthdays" ? BIRTHDAY_BATCH_SIZE : MEMBER_BATCH_SIZE - 2 * overlap;
+    const checkTail = total !== undefined && total - rows.length === size;
+    const result = await load(rows.length - overlap, rows.length + size - 1 + Number(checkTail), total === undefined);
     if (result.error || !Array.isArray(result.data)) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
     const count = result.count ?? total;
     if (count === undefined) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
     if (count > LIMIT) throw new MemberReportError("MEMBER_REPORT_TOO_LARGE");
     total ??= count;
-    if (count !== total || (rows.length < total && !result.data.length)) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
-    for (const row of result.data) {
+    if (count !== total || result.data.length !== Math.min(size, total - rows.length) + overlap
+      || (overlap && result.data[0].id !== rows.at(-1)?.id)) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
+    for (let i = overlap; i < result.data.length; i++) {
+      const row = result.data[i];
       const id = value(row, "id");
       if (!id || ids.has(id)) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
       ids.add(id); rows.push(row);
@@ -145,17 +154,22 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
   if (constrainRegion && !permitted(PERMISSIONS.organizationView)) deny();
   // A role filter must use the same link for selection, counting and display.
   const parallelDetails = options.kind === "complete" && access.viewSensitiveIdentity && access.viewRoles && !filters.roleId;
-  const embedRoles = !parallelDetails && (withRoles || Boolean(filters.roleId));
-  const embedIdentity = !parallelDetails && identityKeys.length > 0;
-  const projection = [...fields,
+  const baseProjection = [...fields,
     ...(withCongregation ? [`congregations${constrainRegion ? "!inner" : ""}(church_id,name,deleted_at${keys.has("region") ? ",regions(name,church_id,deleted_at)" : ""})`] : []),
-    ...(embedRoles ? [`${roleAlias}:member_roles!member_roles_member_id_fkey${filters.roleId ? "!inner" : ""}(${roleFields.join(",")})`] : []),
-    ...(embedIdentity ? [`identity:member_sensitive_identity!member_sensitive_identity_member_id_fkey(church_id,member_id,deleted_at,${identityKeys.join(",")})`] : []),
     ...(scope === "MINISTRY" ? ["ministry_scope:member_ministries!member_ministries_member_id_fkey!inner(member_id)"] : []),
-  ].join(",");
+  ];
   try {
     const client = await createClient(), churchId = context.church.id;
-    const selection = allRows((start, end, needCount) => {
+    const selection = allRows("members", (start, end, needCount) => {
+      // Avoid evaluating optional joins for rows skipped by OFFSET. A role
+      // filter still needs the same active link for selection and display.
+      const includeDetails = start === 0 && !parallelDetails;
+      const embedRoles = Boolean(filters.roleId) || (includeDetails && withRoles);
+      const embedIdentity = includeDetails && identityKeys.length > 0;
+      const projection = [...baseProjection,
+        ...(embedRoles ? [`${roleAlias}:member_roles!member_roles_member_id_fkey${filters.roleId ? "!inner" : ""}(${roleFields.join(",")})`] : []),
+        ...(embedIdentity ? [`identity:member_sensitive_identity!member_sensitive_identity_member_id_fkey(church_id,member_id,deleted_at,${identityKeys.join(",")})`] : []),
+      ].join(",");
       let query = memberSearchQuery(client, churchId, search, access.viewSensitiveIdentity, projection, needCount ? { count: "exact" } : {});
       if (withCongregation) query = query.eq("congregations.church_id", churchId).is("congregations.deleted_at", null);
       query = filters.archived ? query.not("deleted_at", "is", null) : query.is("deleted_at", null);
@@ -180,7 +194,8 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
         return batch;
       }, { route: "/api/members/reports", supabaseCalls: 1 });
     });
-    const readRows = parallelDetails ? selection.then((rows) => attachCompleteDetails(client, churchId, rows)) : selection;
+    const readRows = selection.then((rows) => attachReportDetails(client, churchId, rows,
+      parallelDetails ? 0 : MEMBER_BATCH_SIZE, identityKeys, withRoles && !filters.roleId ? roleFields : []));
     const [rows, church, roles] = await Promise.all([
       readRows,
       loadMemberExportChurch(client, context, options.format),
@@ -249,7 +264,7 @@ async function birthdayDocument(context: AuthContext, options: BirthdayReportOpt
   const issuedAt = new Date();
   const calendar = birthdayCalendar(filters, issuedAt);
   const client = await createClient();
-  const rows = await allRows((start, end, needCount) =>
+  const rows = await allRows("birthdays", (start, end, needCount) =>
     measureServerOperation("members.birthdays.report.read-batch", async () => {
       const batch = await birthdayQuery(client, context, filters, calendar.ranges, "list", needCount).range(start, end);
       if (batch.error || !batch.data || (needCount && batch.count === null)) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");

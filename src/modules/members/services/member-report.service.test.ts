@@ -27,7 +27,7 @@ const member: Row = { id: "member-1", church_id: church, congregation_id: congre
   active_roles: [link],
   identity: { church_id: church, member_id: "member-1", deleted_at: null, cpf: "00000000191", rg: "RG-TESTE", issuing_agency: "SSP" },
 };
-function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" | "duplicate" | "audit" | "roleError" | "member_roles" | "member_sensitive_identity" = "normal", roles: Row[] = [role]) {
+function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" | "duplicate" | "boundary" | "growth" | "audit" | "roleError" | "member_roles" | "member_sensitive_identity" = "normal", roles: Row[] = [role]) {
   const calls: { table: string; select: string; filters: [string, string, unknown][]; range?: [number, number]; count?: string; or?: string }[] = [];
   function from(table: string) {
     const call: typeof calls[number] = { table, select: "", filters: [] }; calls.push(call);
@@ -47,6 +47,8 @@ function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" |
           || (expression.includes("cpf_match.not.is.null") && digits.length >= 2 && String(get(row, "identity.cpf")).includes(digits)));
       }
       if (mode === "changed" && call.range?.[0]) data.pop();
+      if (mode === "boundary" && call.range?.[0]) data[call.range[0]] = { ...data[call.range[0]], id: "replacement" };
+      if (mode === "growth" && call.range?.[0]) data.push({ ...member, id: "extra" });
       for (const [key, op, expected] of call.filters) {
         if (key === "active_roles.role_id" && call.select.includes("member_roles_member_id_fkey!inner")) {
           data = data.filter((row) => get(row, "active_roles.0.role_id") === expected);
@@ -88,16 +90,19 @@ beforeEach(() => {
 
 describe("member report data", () => {
   it("starts the header before the second batch and reuses the authorized PNG", async () => {
-    const db = database(Array.from({ length: 501 }, (_, i) => ({ ...member, id: String(i) })));
+    const db = database(Array.from({ length: 1001 }, (_, i) => ({ ...member, id: String(i) })));
     const pdfLogoPng = new Uint8Array([1, 2]);
     mocks.preparedLogo.mockResolvedValue({ logoDataUri: null, pdfLogoPng });
     const doc = await loadMemberReportDocument({ ...context, church: { ...context.church, logoUrl: "logo" } }, simple);
-    expect(db.calls.map((call) => call.table)).toEqual(["members", "churches", "app_settings", "members", "roles"]);
+    expect(db.calls.map((call) => call.table)).toEqual(["members", "churches", "app_settings", "members", "member_roles", "roles"]);
     expect(db.calls[0].select).not.toMatch(/roles!member_roles_role_id_fkey|start_date/);
-    expect(db.calls[4].filters).toEqual(expect.arrayContaining([
+    expect(db.calls[3].select).not.toContain("member_roles");
+    expect(db.calls[4].filters).toContainEqual(["member_id", "in", ["1000"]]);
+    expect(db.calls[4].select).not.toContain("start_date");
+    expect(db.calls[5].filters).toEqual(expect.arrayContaining([
       ["church_id", "eq", church], ["deleted_at", "is", null], ["id", "in", [role.id]],
     ]));
-    expect(doc.rows[500].values.role).toBe("Diaconisa");
+    expect(doc.rows[1000].values.role).toBe("Diaconisa");
     expect(mocks.preparedLogo).toHaveBeenCalledWith("logo", church, expect.anything(), "pdf");
     expect(doc.church.pdfLogoPng).toBe(pdfLogoPng);
   });
@@ -374,11 +379,70 @@ describe("member report data", () => {
     expect(db.calls[0].select).toContain("ministry_scope:member_ministries!");
     expect(db.calls[0].filters).toContainEqual(["ministry_scope.ministry_id", "eq", ministryId]);
   });
+  it.each([[500, 1], [501, 1], [1000, 1], [1001, 2], [1998, 2], [5000, 6], [10000, 11]])(
+    "keeps all %i tied names in database order with %i member reads", async (size, requests) => {
+      const rows = Array.from({ length: size }, (_, i) => ({ id: `m${i}`, church_id: church, deleted_at: null, full_name: "Mesmo nome" }));
+      const db = database(rows);
+      const options = memberReportSchema.parse({ kind: "custom", format: "xlsx", fields: ["email"] });
+      const doc = await loadMemberReportDocument(context, options);
+      expect(doc.rows.map((row) => row.id)).toEqual(rows.map((row) => row.id));
+      const pages = db.calls.filter((call) => call.table === "members");
+      expect(pages).toHaveLength(requests);
+      expect(pages.filter((q) => q.count === "exact")).toHaveLength(1);
+      expect(pages.every((q) => q.range && q.range[1] - q.range[0] < 1000)).toBe(true);
+      expect(pages[0].range).toEqual([0, 999]);
+      if (requests > 1) expect(pages[1].range?.[0]).toBe(999);
+      expect(db.calls.some((q) => q.table === "member_sensitive_identity" || q.table === "member_roles")).toBe(false);
+    },
+  );
+  it("fetches only requested details on subsequent pages and keeps the role filter on every page", async () => {
+    const rows = Array.from({ length: 1002 }, (_, i) => ({
+      ...member, id: `m${i}`, identity: { ...member.identity as Row, member_id: `m${i}`, rg: `RG-${i}` },
+    }));
+    const db = database(rows);
+    const options = memberReportSchema.parse({ kind: "custom", format: "xlsx", fields: ["rg", "role"], filters: { roleId: role.id } });
+    const doc = await loadMemberReportDocument(context, options);
+    const pages = db.calls.filter((q) => q.table === "members");
+    expect(pages).toHaveLength(2);
+    for (const page of pages) {
+      expect(page.select).toContain("member_roles_member_id_fkey!inner");
+      expect(page.filters).toContainEqual(["active_roles.role_id", "eq", role.id]);
+    }
+    expect(pages[1].select).not.toContain("identity:");
+    expect(db.calls.some((q) => q.table === "member_roles")).toBe(false);
+    const identity = db.calls.find((q) => q.table === "member_sensitive_identity")!;
+    expect(identity.select.split(",")).toEqual(["member_id", "church_id", "deleted_at", "rg"]);
+    expect(identity.filters).toContainEqual(["member_id", "in", ["m1000", "m1001"]]);
+    expect(doc.rows.at(-1)?.values).toMatchObject({ rg: "RG-1001", role: "Diaconisa" });
+  });
+  it("stops before rendering when later role links fail", async () => {
+    const db = database(Array.from({ length: 1001 }, (_, i) => ({ ...member, id: String(i) })), "member_roles");
+    await expect(generateMemberReportDownload(context, simple)).rejects.toThrow("MEMBER_REPORT_LOAD_FAILED");
+    expect(mocks.pdf).not.toHaveBeenCalled();
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+  it.each(["boundary", "growth"] as const)("rejects %s on a full final page before fetching details or auditing", async (mode) => {
+    const db = database(Array.from({ length: 1998 }, (_, i) => ({ ...member, id: String(i) })), mode);
+    await expect(generateMemberReportDownload(context, simple)).rejects.toThrow("MEMBER_REPORT_LOAD_FAILED");
+    expect(db.calls.filter((q) => q.table === "members").map((q) => q.range)).toEqual([[0, 999], [999, 1998]]);
+    expect(db.calls.some((q) => q.table === "member_roles")).toBe(false);
+    expect(mocks.pdf).not.toHaveBeenCalled();
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+  it("never loads restricted identity or role details past the first page", async () => {
+    const limited = { ...context, permissions: [PERMISSIONS.membersExport, PERMISSIONS.membersViewBasic, PERMISSIONS.membersViewFull] };
+    const db = database(Array.from({ length: 1001 }, (_, i) => ({ ...member, id: String(i) })));
+    const doc = await loadMemberReportDocument(limited, memberReportSchema.parse({ kind: "complete", format: "xlsx" }));
+    expect(doc.rows.at(-1)?.values).not.toHaveProperty("cpf");
+    expect(doc.rows.at(-1)?.values).not.toHaveProperty("role");
+    expect(db.calls.some((q) => q.table === "member_roles" || q.table === "member_sensitive_identity")).toBe(false);
+    for (const q of db.calls) expect(q.select).not.toMatch(/member_sensitive_identity|member_roles/);
+  });
   it("reads all pages and rejects inconsistent or excessive exports", async () => {
     const many = Array.from({ length: 1001 }, (_, i) => ({ ...member, id: `m${i}` }));
     const db = database(many);
     expect((await loadMemberReportDocument(context, simple)).rows).toHaveLength(1001);
-    expect(db.calls.filter((call) => call.table === "members").map((call) => call.count)).toEqual(["exact", undefined, undefined]);
+    expect(db.calls.filter((call) => call.table === "members").map((call) => call.count)).toEqual(["exact", undefined]);
     for (const mode of ["changed", "duplicate", "error"] as const) { database(many, mode); await expect(loadMemberReportDocument(context, simple)).rejects.toThrow("MEMBER_REPORT_LOAD_FAILED"); }
     database(Array.from({ length: 10001 }, (_, i) => ({ ...member, id: `m${i}` }))); await expect(loadMemberReportDocument(context, simple)).rejects.toThrow("MEMBER_REPORT_TOO_LARGE");
   });

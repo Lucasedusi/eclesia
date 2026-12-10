@@ -19,7 +19,15 @@ Os filtros principais aparecem na ordem **Situação**, **Regional** e **Congreg
 - **Todos os membros não arquivados**: todos os registros autorizados, em ordem alfabética, independentemente da página aberta.
 - **Resultados filtrados na tela**: mantém busca, regional, congregação, cargo, situação, tipo, lote de importação, seleção de arquivados e ordenação. Inclui todas as páginas.
 - A busca segue o comportamento da tela: pelo menos três caracteres, nome ou matrícula; CPF somente para quem tem a permissão correspondente. A busca por CPF não herda o limite de 100 correspondências da consulta da tela.
-- O limite é de **10.000 membros**, após filtros estruturados e antes da busca textual. Acima disso, a exportação pede filtros adicionais. A lista nunca é truncada silenciosamente. A leitura também interrompe caso detecte mudança de contagem ou duplicação entre páginas; tente novamente nesse caso.
+- O limite é de **10.000 membros** após aplicar os filtros e a busca. Acima disso, a exportação pede filtros adicionais. Se a leitura detectar uma página incompleta, duplicação ou mudança na divisão entre páginas, a emissão é interrompida e pode ser repetida.
+
+## Listagens com muitos membros
+
+- O servidor conta os resultados na primeira consulta, que traz até 1.000 membros. A ordenação escolhida é aplicada pelo banco, com desempate pelo identificador do membro.
+- Os lotes seguintes trazem até 998 novos membros. O servidor confere novamente o último identificador do lote anterior e reserva espaço para detectar crescimento no fim da seleção. Cada resposta respeita o limite de 1.000 linhas configurado no Supabase.
+- Nas páginas seguintes, os dados opcionais de identidade e cargo são consultados em grupos de até 100 identificadores da própria seleção, conforme as colunas permitidas. A listagem completa com ambas as permissões já usa essa estratégia desde a primeira página quando não há filtro de cargo.
+- Quando há filtro de cargo, o mesmo vínculo ativo determina a inclusão do membro e os dados exibidos em todas as páginas. A busca por CPF continua condicionada à permissão de identidade.
+- Essas verificações detectam inconsistências entre leituras. Uma exportação em várias consultas não equivale a uma transação com uma fotografia única dos cadastros.
 
 ## Campos da completa
 
