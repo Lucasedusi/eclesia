@@ -34,7 +34,7 @@ const member = {
   notes: "OBSERVACAO_INTERNA_NAO_EXPORTAR", pastoral_notes: "NOTA_PASTORAL_NAO_EXPORTAR",
 };
 
-function database(overrides: Record<string, unknown> = {}, errorTable?: string, churchReady?: Promise<void>) {
+function database(overrides: Record<string, unknown> = {}, errorTable?: string, churchReady?: Promise<void>, memberReady?: Promise<void>) {
   const records: Record<string, unknown> = {
     members: member,
     churches: { name: "Igreja de Teste", address: "Rua da Igreja", number: "1", city: "Goiânia", state: "GO", phone: "6233333333", document: "00000000000100" },
@@ -50,6 +50,7 @@ function database(overrides: Record<string, unknown> = {}, errorTable?: string, 
     for (const method of ["select", "eq", "is", "order", "limit"]) query[method] = vi.fn(() => query);
     query.maybeSingle = vi.fn(async () => {
       if (table === "churches" && churchReady) await churchReady;
+      if (table === "members" && memberReady) await memberReady;
       return result;
     });
     query.then = vi.fn((resolve) => Promise.resolve(result).then(resolve));
@@ -124,7 +125,7 @@ describe("loadMemberSheetDocument", () => {
     expect(db.queries.get("members")!.eq).toHaveBeenCalledWith("church_id", context.church.id);
     expect(db.queries.get("members")!.eq).toHaveBeenCalledWith("id", memberId);
     expect(db.queries.get("members")!.is).toHaveBeenCalledWith("deleted_at", null);
-    expect(db.rpc).toHaveBeenCalledWith("can_access_member", { p_church_id: context.church.id, p_member_id: memberId, p_congregation_id: "congregation-1" });
+    expect(db.rpc).toHaveBeenCalledWith("can_access_member", { p_church_id: context.church.id, p_member_id: memberId, p_congregation_id: null });
     for (const table of ["member_sensitive_identity", "member_roles"]) {
       expect(db.queries.get(table)!.eq).toHaveBeenCalledWith("church_id", context.church.id);
       expect(db.queries.get(table)!.eq).toHaveBeenCalledWith("member_id", memberId);
@@ -231,6 +232,46 @@ describe("loadMemberSheetDocument", () => {
     database({ members: null });
     await expect(loadMemberSheetDocument(context, memberId, basic)).rejects.toThrow("MEMBER_SHEET_NOT_FOUND");
     expect(mocks.history).not.toHaveBeenCalled();
+  });
+
+  it.each(["CHURCH", "CONGREGATION"] as const)("confere %s em paralelo com o cadastro e aguarda ambos antes das seções", async (scope) => {
+    const congregationId = scope === "CHURCH" ? null : member.congregation_id;
+    const ready = Promise.withResolvers<void>();
+    const db = database({}, undefined, undefined, ready.promise);
+    const loading = loadMemberSheetDocument({ ...context, access: { ...context.access, scope, congregationId } }, memberId,
+      { includeHistory: true, includeEvents: true });
+    try {
+      await vi.waitFor(() => expect(db.rpc).toHaveBeenCalledWith("can_access_member",
+        { p_church_id: context.church.id, p_member_id: memberId, p_congregation_id: congregationId }));
+      expect(db.from.mock.calls.flat()).toEqual(["members"]);
+      if (congregationId) expect(db.queries.get("members")!.eq).toHaveBeenCalledWith("congregation_id", congregationId);
+      expect(mocks.history).not.toHaveBeenCalled();
+      expect(mocks.events).not.toHaveBeenCalled();
+    } finally {
+      ready.resolve();
+      await loading;
+    }
+  });
+
+  it.each([null, "outra"])("recusa congregação ausente ou divergente mesmo se a RPC permitir (%s)", async (congregationId) => {
+    const db = database();
+    const access = { ...context.access, scope: "CONGREGATION" as const, congregationId };
+    await expect(loadMemberSheetDocument({ ...context, access }, memberId, basic)).rejects.toThrow("MEMBER_SHEET_NOT_FOUND");
+    expect(db.from.mock.calls.flat().filter((name) => name !== "members")).toEqual([]);
+  });
+
+  it("aguarda o escopo e bloqueia a ficha se a RPC falhar", async () => {
+    const db = database();
+    const scope = Promise.withResolvers<{ data: boolean; error: { message: string } }>();
+    db.rpc.mockReturnValueOnce(scope.promise);
+    const loading = loadMemberSheetDocument(context, memberId, { includeHistory: true, includeEvents: true });
+    await vi.waitFor(() => expect(db.rpc).toHaveBeenCalledOnce());
+    expect(db.from.mock.calls.flat()).toEqual(["members"]);
+    expect(mocks.history).not.toHaveBeenCalled();
+    expect(mocks.events).not.toHaveBeenCalled();
+    scope.resolve({ data: false, error: { message: "private" } });
+    await expect(loading).rejects.toThrow("MEMBER_SHEET_LOAD_FAILED");
+    expect(db.from.mock.calls.flat()).toEqual(["members"]);
   });
 
   it("nega escopo recusado antes de consultar os demais dados", async () => {

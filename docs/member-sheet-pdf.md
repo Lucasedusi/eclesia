@@ -15,7 +15,7 @@ Contato e família ficam juntos; endereço tem seção própria, com logradouro/
 
 A logo cadastrada aparece como marca d'água centralizada, proporcional e com 5% de opacidade em todas as páginas. O cabeçalho mostra os nomes existentes de Pastor Presidente e Cônjuge do Pastor Presidente abaixo do nome da igreja, inclusive nas páginas seguintes. Nomes vazios são omitidos; logo ausente ou inválida não impede o download. Os fundos das linhas de eventos permitem visualizar discretamente a marca d'água.
 
-Eventos usam a mesma consulta da aba do membro: inscrições individuais pagas ou que não exigem pagamento, sem exigir check-in. Todas as páginas são incluídas. Uma seção sem registros exibe essa informação.
+Eventos seguem os mesmos critérios da aba do membro. A ficha inclui apenas inscrições individuais pagas ou gratuitas, sem exigir check-in. Cada evento aparece uma vez. Todas as páginas são incluídas. Uma seção sem registros exibe essa informação.
 
 Contribuições permanece para uma próxima entrega. Notas pastorais, histórico marcado como sensível, documentos anexados e observações internas não são exportados.
 
@@ -29,6 +29,13 @@ Contribuições permanece para uma próxima entrega. Notas pastorais, histórico
 - Se a consulta ou auditoria falhar, o download não é liberado. Alterações detectadas na paginação interrompem a geração para permitir uma nova tentativa.
 - O limite é de 10.000 registros por seção. Acima disso, a interface informa que a seção precisa ser desmarcada; não há truncamento silencioso.
 - Não há novas dependências ou migrações.
+
+## Desempenho da emissão
+
+- A consulta do cadastro e a validação de acesso à igreja ou congregação ocorrem em paralelo. A ficha só carrega as demais informações depois de confirmar ambas.
+- A linha do tempo começa com até 500 registros. Quando o lote enche, a próxima consulta confere o último registro, calcula o total exato e completa a primeira página de até 1.000 itens.
+- A consulta de eventos começa pelas inscrições do membro. Quando o lote de 500 inscrições enche, a ficha passa a consultar e contar os próprios eventos para que inscrições repetidas não afetem a paginação nem o limite.
+- Essas leituras usam o limite de 1.000 linhas por resposta configurado em `supabase/config.toml`. A paginação das abas na tela continua com 20 itens.
 
 ## Verificação da entrega — 01/10/2026
 

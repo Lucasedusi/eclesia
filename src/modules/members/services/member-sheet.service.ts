@@ -100,16 +100,28 @@ export async function loadMemberSheetDocument(
   try {
     const supabase = await createClient();
     const member = await measureServerOperation("members.sheet.member", async () => {
-      const result = await supabase.from("members").select(MEMBER_SELECT)
-        .eq("id", memberId).eq("church_id", context.church.id).is("deleted_at", null).maybeSingle();
+      const { scope, congregationId } = context.access;
+      if (scope === "CONGREGATION" && !congregationId) throw new MemberSheetError("MEMBER_SHEET_NOT_FOUND");
+      const unit = scope === "CONGREGATION" ? congregationId : null;
+      let query = supabase.from("members").select(MEMBER_SELECT)
+        .eq("id", memberId).eq("church_id", context.church.id).is("deleted_at", null);
+      if (unit) query = query.eq("congregation_id", unit);
+      const checkScope = (id: string | null) => supabase.rpc("can_access_member", {
+        p_church_id: context.church.id, p_member_id: memberId, p_congregation_id: id,
+      });
+      // A null congregation requires church-wide access. For local access, bind
+      // both reads to the authenticated congregation and check the returned row.
+      const [result, checked] = await Promise.all([
+        query.maybeSingle(),
+        scope === "CHURCH" || scope === "CONGREGATION" ? checkScope(unit) : null,
+      ]);
       if (result.error) throw new MemberSheetError("MEMBER_SHEET_LOAD_FAILED");
       if (!result.data) throw new MemberSheetError("MEMBER_SHEET_NOT_FOUND");
       const row = result.data as unknown as Row;
-      const scope = await supabase.rpc("can_access_member", {
-        p_church_id: context.church.id, p_member_id: memberId, p_congregation_id: value(row, "congregation_id"),
-      });
-      if (scope.error) throw new MemberSheetError("MEMBER_SHEET_LOAD_FAILED");
-      if (scope.data !== true) throw new MemberSheetError("MEMBER_SHEET_NOT_FOUND");
+      if (unit && row.congregation_id !== unit) throw new MemberSheetError("MEMBER_SHEET_NOT_FOUND");
+      const access = checked ?? await checkScope(value(row, "congregation_id"));
+      if (access.error) throw new MemberSheetError("MEMBER_SHEET_LOAD_FAILED");
+      if (access.data !== true) throw new MemberSheetError("MEMBER_SHEET_NOT_FOUND");
       return row;
     }, { route: SHEET_ROUTE, supabaseCalls: 2 });
 

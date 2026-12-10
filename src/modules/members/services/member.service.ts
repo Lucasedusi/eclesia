@@ -325,7 +325,8 @@ type SheetHistory = {
   roles: Map<string, HistoryRole>;
   variants: Map<string, string>;
 };
-const SHEET_BATCH_SIZE = 500;
+const SHEET_INITIAL_SIZE = 500;
+const SHEET_PAGE_SIZE = 1000;
 
 // Created only after the sheet service checks the member and the selected scope.
 export function createMemberSheetReaders(client: MemberClient, context: AuthContext, memberId: string, gender: string | null) {
@@ -338,7 +339,7 @@ export function createMemberSheetReaders(client: MemberClient, context: AuthCont
     },
     events(page: number) {
       if (!access.exportSheet || !access.viewEvents) throw new Error("MEMBER_EVENTS_PERMISSION_DENIED");
-      return readEventsPage(client, context, memberId, page, SHEET_BATCH_SIZE);
+      return readSheetEventsPage(client, context, memberId, page);
     },
   };
 }
@@ -350,18 +351,34 @@ export async function getMemberHistory(context: AuthContext, memberId: string, p
 async function readHistoryPage(
   supabase: MemberClient, context: AuthContext, memberId: string, page: number, includeSensitive: boolean, sheet?: SheetHistory,
 ): Promise<PaginatedTab<MemberHistoryItem>> {
-  const pageSize = sheet ? SHEET_BATCH_SIZE : 20;
+  const pageSize = sheet ? SHEET_PAGE_SIZE : 20;
   const from = (Math.max(1, page) - 1) * pageSize;
-  let query = supabase.from("member_history")
-    .select("id, history_type, title, description, old_value, new_value, metadata, event_date, is_sensitive, created_at", { count: "exact" })
-    .eq("member_id", memberId).eq("church_id", context.church.id).is("deleted_at", null)
-    .neq("history_type", "MEMBER_CREATED");
-  if (!includeSensitive) query = query.eq("is_sensitive", false);
-  const { data, count, error } = await query
-    .order("event_date", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + pageSize - 1);
+  const firstBatch = Boolean(sheet) && page === 1;
+  function load(start: number, end: number, exact: boolean) {
+    let query = supabase.from("member_history")
+      .select("id, history_type, title, description, old_value, new_value, metadata, event_date, is_sensitive, created_at", exact ? { count: "exact" } : {})
+      .eq("member_id", memberId).eq("church_id", context.church.id).is("deleted_at", null)
+      .neq("history_type", "MEMBER_CREATED");
+    if (!includeSensitive) query = query.eq("is_sensitive", false);
+    return query.order("event_date", { ascending: false }).order("created_at", { ascending: false })
+      .order("id", { ascending: false }).range(start, end);
+  }
+  const { data, count, error } = await load(from, firstBatch ? SHEET_INITIAL_SIZE - 1 : from + pageSize - 1, !firstBatch);
   if (error) throw new Error(error.message);
-  if (sheet && (count === null || !data)) throw new Error("MEMBER_HISTORY_LOAD_FAILED");
+  if (sheet && (!data || (!firstBatch && count === null))) throw new Error("MEMBER_HISTORY_LOAD_FAILED");
   const rows = (data ?? []) as unknown as AnyRow[];
+  let total = firstBatch ? rows.length : count ?? 0;
+  // A short first read fits below PostgREST's max_rows. For larger sections,
+  // count while filling the rest of the page and verify the overlapping ID.
+  if (firstBatch && rows.length === SHEET_INITIAL_SIZE) {
+    const last = SHEET_INITIAL_SIZE - 1;
+    const check = await load(last, pageSize - 1, true);
+    if (check.error || check.count === null || check.count < SHEET_INITIAL_SIZE || !check.data
+      || check.data.length !== Math.min(check.count, pageSize) - last
+      || check.data[0].id !== rows[last].id) throw new Error("MEMBER_HISTORY_LOAD_FAILED");
+    rows.push(...check.data.slice(1));
+    total = check.count;
+  }
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const roleIds = new Set<string>();
   const linkIds = new Set<string>();
@@ -421,7 +438,7 @@ async function readHistoryPage(
     return { id: row.id, type: row.history_type, title: translateMemberHistoryText(row.title), description: row.description ? translateMemberHistoryText(row.description) : null,
       oldValue: roleValue(row.old_value, "old"), newValue: roleValue(row.new_value, "new"), eventDate: row.event_date, sensitive: row.is_sensitive, createdAt: row.created_at };
   });
-  return { items, total: count ?? 0, page, pageCount: Math.ceil((count ?? 0) / pageSize) };
+  return { items, total, page, pageCount: Math.ceil(total / pageSize) };
 }
 
 export async function getMemberFinance(context: AuthContext, memberId: string, page = 1, filters: unknown = {}, incomeOnly = false): Promise<MemberFinancialPage> {
@@ -445,17 +462,49 @@ export async function getMemberEvents(context: AuthContext, memberId: string, pa
   if (memberError) throw new Error(memberError.message);
   if (!member) throw new Error("MEMBER_NOT_FOUND");
 
-  return readEventsPage(supabase, context, memberId, page, 20);
+  return readEventsPage(supabase, context, memberId, page, "tab");
+}
+
+async function readSheetEventsPage(
+  supabase: MemberClient, context: AuthContext, memberId: string, page: number,
+): Promise<PaginatedTab<MemberEventItem>> {
+  if (page === 1) {
+    // Start from this member's registrations so unrelated church events do not
+    // dominate the sheet. An inner join still applies event visibility and RLS.
+    const { data, error } = await supabase.from("event_registrations")
+      .select<string, { event: Parameters<typeof toMemberEventItem>[0] }>(
+        "event:events!event_registrations_event_id_fkey!inner(id, name, starts_at, location_name, city, state)")
+      .eq("church_id", context.church.id).eq("member_id", memberId)
+      .in("payment_status", ["PAID", "NOT_REQUIRED"])
+      .is("event_group_id", null).is("deleted_at", null)
+      .eq("event.church_id", context.church.id).is("event.deleted_at", null)
+      .order("event(starts_at)", { ascending: false }).order("event_id", { ascending: false })
+      .order("id", { ascending: false }).range(0, SHEET_INITIAL_SIZE - 1);
+    if (error || !data) throw new Error("MEMBER_EVENTS_LOAD_FAILED");
+    if (data.length < SHEET_INITIAL_SIZE) {
+      const events = new Map<string, MemberEventItem>();
+      for (const { event } of data) {
+        if (!event?.id) throw new Error("MEMBER_EVENTS_LOAD_FAILED");
+        events.set(event.id, toMemberEventItem(event));
+      }
+      return { items: [...events.values()], total: events.size, page, pageCount: events.size ? 1 : 0 };
+    }
+  }
+  // Multiple registrations may represent one event. Page and count by event
+  // when the first batch fills so duplicates never affect the export limit.
+  return readEventsPage(supabase, context, memberId, page, "sheet");
 }
 
 async function readEventsPage(
-  supabase: MemberClient, context: AuthContext, memberId: string, page: number, pageSize: number,
+  supabase: MemberClient, context: AuthContext, memberId: string, page: number, target: "sheet" | "tab",
 ): Promise<PaginatedTab<MemberEventItem>> {
+  const pageSize = target === "sheet" ? SHEET_PAGE_SIZE : 20;
   const safePage = Math.max(1, page);
   const from = (safePage - 1) * pageSize;
+  const registrationFields = target === "sheet" ? "" : "church_id, member_id, event_group_id, deleted_at";
   const { data, count, error } = await supabase
     .from("events")
-    .select("id, name, starts_at, location_name, city, state, registrations:event_registrations!event_registrations_event_id_fkey!inner(church_id, member_id, event_group_id, deleted_at)", { count: "exact" })
+    .select(`id, name, starts_at, location_name, city, state, registrations:event_registrations!event_registrations_event_id_fkey!inner(${registrationFields})`, { count: "exact" })
     .eq("church_id", context.church.id)
     .eq("registrations.church_id", context.church.id)
     .eq("registrations.member_id", memberId)
@@ -468,8 +517,7 @@ async function readEventsPage(
     .range(from, from + pageSize - 1);
   if (error) throw new Error(error.message);
   if (count === null || !data) throw new Error("MEMBER_EVENTS_LOAD_FAILED");
-
-  const items = ((data ?? []) as unknown as AnyRow[]).map((row) => toMemberEventItem({
+  const items = (data as unknown as AnyRow[]).map((row) => toMemberEventItem({
     id: row.id,
     name: row.name,
     starts_at: row.starts_at,
@@ -477,7 +525,7 @@ async function readEventsPage(
     city: row.city,
     state: row.state,
   }));
-  return { items, total: count ?? 0, page: safePage, pageCount: Math.ceil((count ?? 0) / pageSize) };
+  return { items, total: count, page: safePage, pageCount: Math.ceil(count / pageSize) };
 }
 
 export async function getMemberDocuments(context: AuthContext, memberId: string): Promise<MemberDocumentItem[]> {
