@@ -1,13 +1,14 @@
 import "server-only";
 import { formatPersonName } from "@/utils/person-name";
 import { PDFDocument, type PDFPage } from "pdf-lib";
-import { createChurchPdfAssets, createPdfTextWrapper, drawChurchHeader, drawChurchWatermark, finishChurchPdf, PAGE_HEIGHT, PAGE_MARGIN, PAGE_WIDTH, PDF_COLORS, wrapPdfText } from "@/lib/pdf/church-document";
+import { createPdfTextWrapper, drawChurchHeader, drawChurchWatermark, finishChurchPdf, PAGE_HEIGHT, PAGE_MARGIN, PAGE_WIDTH, PDF_COLORS, wrapPdfText } from "@/lib/pdf/church-document";
+import { createMemberPdfAssets } from "./member-pdf-assets";
 import { MEMBER_REPORT_TITLES } from "../constants/member-report-fields";
 import type { MemberReportDocument } from "../types/member-report.types";
 
-export async function createMemberReportPdf(data: MemberReportDocument): Promise<Uint8Array> {
+export async function createMemberReportPdf(data: MemberReportDocument, churchId?: string): Promise<Uint8Array> {
   const document = await PDFDocument.create();
-  const assets = await createChurchPdfAssets(document, data.church.logoDataUri, data.church.pdfLogoPng);
+  const assets = await createMemberPdfAssets(document, data.church, churchId);
   const wrap = data.kind === "birthdays" ? wrapPdfText : createPdfTextWrapper();
   const { regular, bold } = assets;
   const landscape = data.kind === "birthdays" || data.kind === "custom" && (data.columns.length === 6 || data.columns.some((c) => ["full_address", "notes", "inactive_reason"].includes(c.key)));

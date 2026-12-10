@@ -286,7 +286,7 @@ export async function generateMemberReportDownload(context: AuthContext, options
   const document = options.kind === "birthdays" ? await birthdayDocument(context, options) : await loadMemberReportDocument(context, options);
   const renderOperation = options.kind === "birthdays" ? "members.birthdays.report.render.pdf" : `members.report.render.${options.format}`;
   const body = await measureServerOperation(renderOperation, async () => {
-    if (options.format === "pdf") return createMemberReportPdf(document);
+    if (options.format === "pdf") return createMemberReportPdf(document, context.church.id);
     const { createMemberReportWorkbook } = await import("./member-report-workbook.service");
     return createMemberReportWorkbook(document);
   }, { route: REPORT_ROUTE, rows: document.rows.length });

@@ -35,7 +35,7 @@ const eventDate = new Intl.DateTimeFormat("pt-BR", {
 
 export async function generateMemberSheetDownload(context: AuthContext, memberId: string, options: MemberSheetOptions) {
   const document = await loadMemberSheetDocument(context, memberId, options);
-  const body = await measureServerOperation("members.sheet.render.pdf", () => createMemberSheetPdf(document), {
+  const body = await measureServerOperation("members.sheet.render.pdf", () => createMemberSheetPdf(document, context.church.id), {
     route: SHEET_ROUTE, rows: 1 + (document.history?.length ?? 0) + (document.events?.length ?? 0),
   });
   async function audit() {

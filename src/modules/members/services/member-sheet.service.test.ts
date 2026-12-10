@@ -34,7 +34,7 @@ const member = {
   notes: "OBSERVACAO_INTERNA_NAO_EXPORTAR", pastoral_notes: "NOTA_PASTORAL_NAO_EXPORTAR",
 };
 
-function database(overrides: Record<string, unknown> = {}, errorTable?: string) {
+function database(overrides: Record<string, unknown> = {}, errorTable?: string, churchReady?: Promise<void>) {
   const records: Record<string, unknown> = {
     members: member,
     churches: { name: "Igreja de Teste", address: "Rua da Igreja", number: "1", city: "Goiânia", state: "GO", phone: "6233333333", document: "00000000000100" },
@@ -48,7 +48,10 @@ function database(overrides: Record<string, unknown> = {}, errorTable?: string) 
     const result = { data: records[table] ?? null, error: table === errorTable ? { message: "private database detail" } : null };
     const query: Record<string, ReturnType<typeof vi.fn>> = {};
     for (const method of ["select", "eq", "is", "order", "limit"]) query[method] = vi.fn(() => query);
-    query.maybeSingle = vi.fn(async () => result);
+    query.maybeSingle = vi.fn(async () => {
+      if (table === "churches" && churchReady) await churchReady;
+      return result;
+    });
     query.then = vi.fn((resolve) => Promise.resolve(result).then(resolve));
     queries.set(table, query);
     return query;
@@ -66,6 +69,32 @@ describe("loadMemberSheetDocument", () => {
     mocks.pdf.mockResolvedValue(new Uint8Array([37, 80, 68, 70]));
     mocks.history.mockResolvedValue({ items: [], total: 0, page: 1, pageCount: 0 });
     mocks.events.mockResolvedValue({ items: [], total: 0, page: 1, pageCount: 0 });
+  });
+
+  it("inicia a logo configurada antes de terminar a consulta da igreja e lê as configurações uma vez", async () => {
+    const churchReady = Promise.withResolvers<void>();
+    const db = database({ app_settings: { logo_url: "configurada" }, churches: { name: "Igreja", logo_url: "padrão" } },
+      undefined, churchReady.promise);
+    const loading = loadMemberSheetDocument(context, memberId, basic);
+    try {
+      await vi.waitFor(() => expect(mocks.logo).toHaveBeenCalledWith("configurada", context.church.id, expect.anything(), "pdf"));
+    } finally {
+      churchReady.resolve();
+    }
+    await loading;
+    expect(mocks.logo).toHaveBeenCalledOnce();
+    expect(db.queries.get("app_settings")!.maybeSingle).toHaveBeenCalledOnce();
+  });
+
+  it("usa a logo da igreja na ausência da configuração e não tenta outra fonte se a configuração falhar", async () => {
+    const churches = { name: "Igreja", logo_url: "padrão" };
+    database({ churches });
+    await loadMemberSheetDocument(context, memberId, basic);
+    expect(mocks.logo).toHaveBeenCalledWith("padrão", context.church.id, expect.anything(), "pdf");
+    mocks.logo.mockClear();
+    database({ churches }, "app_settings");
+    await expect(loadMemberSheetDocument(context, memberId, basic)).rejects.toThrow("MEMBER_SHEET_LOAD_FAILED");
+    expect(mocks.logo).not.toHaveBeenCalled();
   });
 
   it("prepara a logo enquanto o histórico ainda está carregando", async () => {

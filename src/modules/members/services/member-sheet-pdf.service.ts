@@ -1,16 +1,17 @@
 import "server-only";
 
 import { PDFDocument, type PDFPage, rgb } from "pdf-lib";
-import { CONTENT_BOTTOM as BOTTOM, CONTENT_WIDTH, churchPastorsLabel, createChurchPdfAssets, createPdfTextWrapper, drawChurchHeader, drawChurchWatermark, finishChurchPdf, PAGE_HEIGHT as HEIGHT, PAGE_MARGIN as MARGIN, PAGE_WIDTH as WIDTH, PDF_COLORS } from "@/lib/pdf/church-document";
+import { CONTENT_BOTTOM as BOTTOM, CONTENT_WIDTH, churchPastorsLabel, createPdfTextWrapper, drawChurchHeader, drawChurchWatermark, finishChurchPdf, PAGE_HEIGHT as HEIGHT, PAGE_MARGIN as MARGIN, PAGE_WIDTH as WIDTH, PDF_COLORS } from "@/lib/pdf/church-document";
+import { createMemberPdfAssets } from "./member-pdf-assets";
 import type { MemberSheetDocument } from "../types/member-sheet.types";
 
 const { navy: NAVY, gold: GOLD, muted: MUTED, border: BORDER, paper: PAPER, white: WHITE } = PDF_COLORS;
 const LABEL = rgb(0.46, 0.46, 0.46);
 const VALUE = rgb(0.08, 0.10, 0.14);
 
-export async function createMemberSheetPdf(data: MemberSheetDocument): Promise<Uint8Array> {
+export async function createMemberSheetPdf(data: MemberSheetDocument, churchId?: string): Promise<Uint8Array> {
   const document = await PDFDocument.create();
-  const assets = await createChurchPdfAssets(document, data.church.logoDataUri, data.church.pdfLogoPng);
+  const assets = await createMemberPdfAssets(document, data.church, churchId);
   const wrap = createPdfTextWrapper();
   const { regular, bold } = assets;
   let page!: PDFPage;

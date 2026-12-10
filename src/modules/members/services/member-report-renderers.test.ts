@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PDFDocument, PDFPage } from "pdf-lib";
+import { PDFDocument, PDFPage, PngEmbedder } from "pdf-lib";
 import ExcelJS from "exceljs";
 import sharp from "sharp";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -7,6 +7,8 @@ import path from "node:path";
 import { getMemberReportColumns } from "../constants/member-report-fields";
 import type { MemberReportDocument } from "../types/member-report.types";
 import { createMemberReportPdf } from "./member-report-pdf.service";
+import { createMemberSheetPdf } from "./member-sheet-pdf.service";
+import { memberSheetFixture } from "./member-sheet.fixtures";
 import { createMemberReportWorkbook } from "./member-report-workbook.service";
 import { createPdfTextWrapper, wrapPdfText } from "@/lib/pdf/church-document";
 import type { PDFFont } from "pdf-lib";
@@ -46,6 +48,48 @@ describe("member report files", () => {
     const images = vi.spyOn(PDFPage.prototype, "drawImage");
     await createMemberReportPdf(data);
     expect(images.mock.calls.some(([, options]) => options?.opacity === 0.05)).toBe(true);
+  });
+  it("reuses only the approved logo across PDFs and isolates each church, image version and document", async () => {
+    const prepare = vi.spyOn(PngEmbedder, "for");
+    const images = vi.spyOn(PDFPage.prototype, "drawImage");
+    const logo = await sharp({ create: { width: 140, height: 70, channels: 4, background: "#458abc80" } }).png().toBuffer();
+    const report = fixture();
+    report.church.pdfLogoPng = logo;
+    const sheet = memberSheetFixture();
+    sheet.church.pdfLogoPng = Uint8Array.from(logo);
+    const files = await Promise.all([createMemberReportPdf(report, "church-a"), createMemberSheetPdf(sheet, "church-a")]);
+    expect(prepare).toHaveBeenCalledOnce();
+    for (const file of files) expect((await PDFDocument.load(file)).getPageCount()).toBeGreaterThan(0);
+    const documents = new Set(images.mock.calls.map(([image]) => image.doc));
+    expect(documents.size).toBe(2);
+    for (const [i, [image]] of images.mock.calls.entries()) {
+      expect(image.doc).toBe((images.mock.instances[i] as PDFPage).doc);
+      expect(image.doc.context.lookup(image.ref)).toBeDefined();
+    }
+    images.mockClear();
+    await createMemberReportPdf(fixture(), "church-a");
+    expect(images).not.toHaveBeenCalled();
+    await createMemberReportPdf(report, "church-b");
+    expect(prepare).toHaveBeenCalledTimes(2);
+    report.church.pdfLogoPng = await sharp(logo).resize(80, 60).png().toBuffer();
+    await createMemberReportPdf(report, "church-a");
+    expect(prepare).toHaveBeenCalledTimes(3);
+    expect(images.mock.calls.at(-1)?.[0].width).toBe(80);
+  });
+  it("recovers from logo preparation errors and evicts old images from the bounded cache", async () => {
+    const data = fixture();
+    data.church.pdfLogoPng = await sharp({ create: { width: 60, height: 30, channels: 3, background: "#0a294f" } }).png().toBuffer();
+    const prepare = vi.spyOn(PngEmbedder, "for").mockRejectedValueOnce(new Error("unavailable"));
+    const draw = vi.spyOn(PDFPage.prototype, "drawImage");
+    await createMemberReportPdf(data, "retry");
+    expect(draw).toHaveBeenCalled();
+    prepare.mockClear();
+    await createMemberReportPdf(data, "retry");
+    await createMemberReportPdf(data, "retry");
+    expect(prepare).toHaveBeenCalledOnce();
+    for (let i = 0; i < 4; i++) await createMemberReportPdf(data, `other-${i}`);
+    await createMemberReportPdf(data, "retry");
+    expect(prepare).toHaveBeenCalledTimes(6);
   });
   it("writes rows incrementally and retains printing, filters, styles and the last record", async () => {
     const data = fixture(true);
