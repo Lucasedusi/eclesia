@@ -54,7 +54,7 @@ export async function loadMemberExportChurch(
     const source = settings?.logo_url || (await header).church.logo_url || context.church.logoUrl;
     if (format === "birthdays") return loadOrganizationReportLogo(source, churchId, client, "pdf");
     return measureServerOperation(`${label}.logo`,
-      () => loadOrganizationReportLogo(source, churchId, client, "pdf"), { route, supabaseCalls: null });
+      () => loadOrganizationReportLogo(source, churchId, client, format === "sheet" ? "sheet" : "pdf"), { route, supabaseCalls: null });
   }
   const [{ church, settings }, logo] = await Promise.all([header, readLogo()]);
   const identity = {

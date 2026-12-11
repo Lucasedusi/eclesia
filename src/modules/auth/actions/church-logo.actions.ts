@@ -46,7 +46,7 @@ export async function uploadChurchCredentialLogoAction(_previous: ActionState, f
 
   try {
     const { primeOrganizationReportLogo } = await import("@/modules/organization/services/organization-report-logo.service");
-    await primeOrganizationReportLogo(context.church.id, objectPath, validated.bytes);
+    await primeOrganizationReportLogo(context.church.id, objectPath, validated.bytes, supabase);
   } catch { /* The first PDF export can prepare the logo if priming fails. */ }
   // Each upload has its own immutable preview and PDF cache key.
   refresh();

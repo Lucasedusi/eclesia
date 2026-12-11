@@ -73,7 +73,7 @@ describe("uploadChurchCredentialLogoAction", () => {
     expect(upload).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${churchId}/[0-9a-f-]+\\.png$`)), expect.any(Uint8Array), expect.objectContaining({ contentType: "image/png", upsert: false }));
     expect(settings.update).toHaveBeenCalledWith({ logo_url: expect.stringMatching(new RegExp(`^church-logos/${churchId}/[0-9a-f-]+\\.png$`)) });
     expect(settings.eq.mock.calls).toContainEqual(["church_id", churchId]);
-    expect(mocks.primeLogo).toHaveBeenCalledWith(churchId, upload.mock.calls[0][0], png);
+    expect(mocks.primeLogo).toHaveBeenCalledWith(churchId, upload.mock.calls[0][0], png, expect.objectContaining({ storage: expect.anything() }));
   });
 
   it("remove o arquivo recém-enviado se a atualização do banco falhar", async () => {

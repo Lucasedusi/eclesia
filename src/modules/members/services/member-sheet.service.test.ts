@@ -78,7 +78,7 @@ describe("loadMemberSheetDocument", () => {
       undefined, churchReady.promise);
     const loading = loadMemberSheetDocument(context, memberId, basic);
     try {
-      await vi.waitFor(() => expect(mocks.logo).toHaveBeenCalledWith("configurada", context.church.id, expect.anything(), "pdf"));
+      await vi.waitFor(() => expect(mocks.logo).toHaveBeenCalledWith("configurada", context.church.id, expect.anything(), "sheet"));
     } finally {
       churchReady.resolve();
     }
@@ -91,7 +91,7 @@ describe("loadMemberSheetDocument", () => {
     const churches = { name: "Igreja", logo_url: "padrão" };
     database({ churches });
     await loadMemberSheetDocument(context, memberId, basic);
-    expect(mocks.logo).toHaveBeenCalledWith("padrão", context.church.id, expect.anything(), "pdf");
+    expect(mocks.logo).toHaveBeenCalledWith("padrão", context.church.id, expect.anything(), "sheet");
     mocks.logo.mockClear();
     database({ churches }, "app_settings");
     await expect(loadMemberSheetDocument(context, memberId, basic)).rejects.toThrow("MEMBER_SHEET_LOAD_FAILED");
@@ -105,7 +105,7 @@ describe("loadMemberSheetDocument", () => {
     const pdfLogoPng = new Uint8Array([1, 2]);
     mocks.logo.mockResolvedValue({ logoDataUri: null, pdfLogoPng });
     const loading = loadMemberSheetDocument(context, memberId, { ...basic, includeHistory: true });
-    await vi.waitFor(() => expect(mocks.logo).toHaveBeenCalledWith("logo", context.church.id, expect.anything(), "pdf"));
+    await vi.waitFor(() => expect(mocks.logo).toHaveBeenCalledWith("logo", context.church.id, expect.anything(), "sheet"));
     pending.resolve({ items: [], total: 0, pageCount: 0 });
     expect((await loading).church.pdfLogoPng).toBe(pdfLogoPng);
   });
