@@ -99,6 +99,9 @@ test.describe("ficha do membro em PDF", () => {
     const events = page.getByRole("checkbox", { name: "Eventos", exact: true });
     await expect(history).not.toBeChecked();
     await expect(events).not.toBeChecked();
+    const dialog = page.getByRole("dialog", { name: "Ficha do membro em PDF" });
+    const heightBefore = (await dialog.boundingBox())!.height;
+    const buttonY = (await dialog.getByRole("button", { name: "Baixar PDF" }).boundingBox())!.y;
     const basicRequest = page.waitForRequest((request) => request.url().includes("/sheet/pdf"));
     const basicDownload = page.waitForEvent("download");
     await page.getByRole("button", { name: "Baixar PDF", exact: true }).click();
@@ -109,6 +112,8 @@ test.describe("ficha do membro em PDF", () => {
     expect(basicPdf.getPages()[0].getSize()).toEqual({ width: 595.28, height: 841.89 });
     await basic.saveAs(testInfo.outputPath("ficha-basica.pdf"));
     await expect(page.getByRole("dialog", { name: "Ficha do membro em PDF" }).getByRole("status")).toHaveText("Ficha pronta. O download foi iniciado.");
+    expect((await dialog.boundingBox())!.height).toBeCloseTo(heightBefore, 0);
+    expect((await dialog.getByRole("button", { name: "Baixar PDF" }).boundingBox())!.y).toBeCloseTo(buttonY, 0);
 
     await history.check();
     await events.check();

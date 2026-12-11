@@ -166,6 +166,45 @@ test.describe("ajustes de membros", () => {
     await expect(search).toBeFocused();
   });
 
+  for (const width of [1280, 390]) {
+    test(`preenche a lista e volta ao início ao paginar a ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      if (width === 390) await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/membros");
+      const list = page.getByRole("region", { name: "Lista de membros", exact: true });
+      const next = list.getByRole("button", { name: "Próxima" });
+      await expect(next).toBeEnabled();
+      await next.scrollIntoViewIfNeeded();
+      const previousHeight = (await list.boundingBox())!.height;
+      const pageChange = Promise.withResolvers<void>();
+      await page.route("**/membros*", async route => {
+        if (route.request().method() === "POST") await pageChange.promise;
+        await route.continue();
+      });
+      try {
+        await next.click();
+        const skeleton = list.getByRole("status", { name: "Carregando membros" });
+        await expect(skeleton.locator(":scope > div")).toHaveCount(20);
+        const geometry = await skeleton.evaluate(el => {
+          const bounds = el.parentElement!.getBoundingClientRect();
+          return { height: bounds.height, gapBelow: bounds.bottom - el.lastElementChild!.getBoundingClientRect().bottom };
+        });
+        expect(Math.abs(previousHeight - geometry.height)).toBeLessThan(2);
+        expect(Math.abs(geometry.gapBelow)).toBeLessThan(3);
+        await expect(list).toBeFocused();
+        await expect.poll(() => list.evaluate(el => Math.round(el.getBoundingClientRect().top))).toBeCloseTo(96, 0);
+      } finally {
+        pageChange.resolve();
+      }
+      await expect(next).toBeDisabled();
+      const previous = list.getByRole("button", { name: "Anterior" });
+      await expect(previous).toBeEnabled();
+      await previous.click();
+      await expect(next).toBeEnabled();
+      await expect.poll(() => list.evaluate(el => Math.round(el.getBoundingClientRect().top))).toBeCloseTo(96, 0);
+    });
+  }
+
   test("libera a rolagem ao sair de Membros com a ficha e o editor de cargo abertos", async ({ page }) => {
     await page.goto("/membros/aniversariantes");
     await page.getByRole("link", { name: "Listagem", exact: true }).click();

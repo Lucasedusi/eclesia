@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Modal } from "@/components/ui/modal";
 import * as S from "./member-sheet.styles";
+import styles from "./member-report-dialog.module.css";
 
 type Props = { memberId: string; memberName: string; canHistory: boolean; canEvents: boolean; onClose: () => void };
 
@@ -56,7 +57,7 @@ export function MemberSheetModal({ memberId, memberName, canHistory, canEvents, 
   }
 
   return (
-    <Modal open title="Ficha do membro em PDF" description="Escolha as informações que deseja imprimir." icon={<FileText />} size="md" onClose={onClose} busy={busy}
+    <Modal open className={styles.sheet} title="Ficha do membro em PDF" description="Escolha as informações que deseja imprimir." icon={<FileText />} size="md" onClose={onClose} busy={busy}
       footer={<S.Footer><Button variant="outline" onClick={onClose} disabled={busy}>Fechar</Button><Button onClick={() => void download()} loading={busy} disabled={busy}><Download size={16} />{busy ? "Gerando PDF…" : "Baixar PDF"}</Button></S.Footer>}
     >
       <S.Content aria-busy={busy}>

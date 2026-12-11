@@ -1,0 +1,24 @@
+.list.list, .sheet.sheet {
+  height: min(var(--report-height), calc(100dvh - 40px));
+  animation: none;
+}
+.list { --report-height: 740px; }
+.sheet { --report-height: 650px; }
+.sheet [data-modal-body] { flex: 1; }
+.list [data-modal-body] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+.options {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.placeholder { display: grid; gap: 8px; margin-bottom: 24px; font-size: 12px; font-weight: 600; }
+.placeholder span { height: 52px; }
+@media (max-width: 640px) {
+  .list.list, .sheet.sheet { height: min(var(--report-height), calc(100dvh - 24px)); }
+}

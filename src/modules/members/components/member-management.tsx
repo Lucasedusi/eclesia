@@ -18,7 +18,6 @@ import {
   useState,
 } from "react";
 import Link from "next/link";
-import dynamic from "next/dynamic";
 import {
   Archive,
   ArchiveRestore,
@@ -43,7 +42,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Modal, ModalLoading } from "@/components/ui/modal";
+import { Modal } from "@/components/ui/modal";
 import { LinkPendingIndicator } from "@/components/navigation/navigation-feedback";
 import { Toast, ToastViewport } from "@/components/ui/toast";
 import {
@@ -70,14 +69,10 @@ import { MemberIdentity, MemberSearchField } from "./member-list-fields";
 import { normalizeMemberSearch, sameMemberListFilters, sameMemberListPage } from "../utils/member-list-search";
 import { memberListHref, rememberMemberListReturn, takeMemberSaveNotice } from "../utils/member-save-notice";
 import { MemberDetailsModal } from "./member-details-dialog";
+import { MemberReportDialog } from "./member-report-dialog";
 import styles from "./member-mobile.module.css";
 import { getMemberFilterChips, MemberFilterSheet } from "./member-mobile-filters";
 import * as S from "./members.styles";
-
-const MemberReportModal = dynamic(
-  () => import("./member-report-modal").then((module) => module.MemberReportModal),
-  { loading: () => <ModalLoading title="Preparando listagem de membros" description="Carregando as opções do relatório." /> },
-);
 
 type Props = {
   accessId: string;
@@ -192,6 +187,7 @@ export function MemberManagement({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
+  const [skeletonRows, setSkeletonRows] = useState(5);
   const unavailableTotal = useRef<MemberListData["total"] | null>(null);
   useEffect(() => {
     const total = list.total;
@@ -223,8 +219,8 @@ export function MemberManagement({
 
   function rememberResultsHeight() {
     const results = resultsRef.current;
-    if (!results || !window.matchMedia("(width > 850px)").matches) return;
-    if (results.querySelector(".app-results-skeleton")) return;
+    if (!results || results.querySelector(".app-results-skeleton")) return;
+    setSkeletonRows(Math.max(1, results.querySelectorAll("tbody tr").length));
     results.style.setProperty("--members-results-height", `${results.offsetHeight}px`);
   }
 
@@ -247,6 +243,16 @@ export function MemberManagement({
     value: string | boolean | number,
   ) {
     load({ ...params, [field]: value, page: 1 });
+  }
+
+  function changePage(page: number) {
+    load({ ...params, page });
+    const results = resultsRef.current;
+    results?.focus({ preventScroll: true });
+    results?.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
   }
 
   function submitSearch() {
@@ -529,8 +535,8 @@ export function MemberManagement({
           </div>}
           <h2 className="sr-only">Lista de membros</h2>
 
-          <div ref={resultsRef} className={styles.results}>
-            <Suspense fallback={<ResultsSkeleton label="Carregando membros" columns={6} />}>
+          <div ref={resultsRef} className={styles.results} role="region" aria-label="Lista de membros" tabIndex={-1}>
+            <Suspense fallback={<ResultsSkeleton label="Carregando membros" columns={6} rows={skeletonRows} />}>
               <MemberRows rows={list.rows} capabilities={capabilities}
                 onDetails={setSelection} onMenu={setMenuMember} onEdit={rememberReturn} />
             </Suspense>
@@ -560,7 +566,7 @@ export function MemberManagement({
                   variant="secondary"
                   aria-label="Anterior"
                   disabled={params.page <= 1 || pending}
-                  onClick={() => load({ ...params, page: params.page - 1 })}
+                  onClick={() => changePage(params.page - 1)}
                 >
                   <ArrowLeft size={16} aria-hidden /><span className={styles.desktopOnly}>Anterior</span>
                 </Button>
@@ -568,7 +574,7 @@ export function MemberManagement({
                   <span className="sr-only">Página </span>{params.page}<Suspense fallback=""><MemberTotal total={list.total} pageSize={params.pageSize} format="pages" /></Suspense>
                 </span>
                 <Suspense fallback={<Button size="sm" variant="secondary" aria-label="Próxima" disabled><span className={styles.desktopOnly}>Próxima</span><ArrowRight size={16} aria-hidden /></Button>}>
-                  <NextPage rows={list.rows} disabled={pending} onNext={() => load({ ...params, page: params.page + 1 })} />
+                  <NextPage rows={list.rows} disabled={pending} onNext={() => changePage(params.page + 1)} />
                 </Suspense>
               </div>
             </S.Pagination>
@@ -587,7 +593,7 @@ export function MemberManagement({
       </Link>}
       {filterSheetOpen && <MemberFilterSheet params={params} filters={filters} onClose={() => setFilterSheetOpen(false)}
         onApply={changes => load({ ...params, ...changes, page: 1 })} />}
-      {reportOpen && <MemberReportModal params={params} capabilities={capabilities} onClose={() => setReportOpen(false)} />}
+      {reportOpen && <MemberReportDialog params={params} capabilities={capabilities} onClose={() => setReportOpen(false)} />}
 
       {selection && (
         <MemberDetailsModal

@@ -158,4 +158,30 @@ test.describe("listagens de membros", () => {
     await expect(trigger).toBeFocused();
     await page.screenshot({ path: info.outputPath("botoes-desktop.png") });
   });
+
+  test("mantém a janela e o botão da listagem no lugar desde a abertura", async ({ page }) => {
+    await page.goto("/membros");
+    const trigger = page.getByRole("button", { name: "Relatório", exact: true });
+    await expect(page.getByRole("button", { name: "Próxima" })).toBeEnabled();
+    const scripts = Promise.withResolvers<void>();
+    await page.route("**/_next/static/chunks/*.js*", async route => {
+      await scripts.promise;
+      await route.continue();
+    });
+    const dialog = page.getByRole("dialog", { name: "Listagem de membros", exact: true });
+    const download = dialog.getByRole("button", { name: "Baixar PDF" });
+    let height: number, buttonY: number;
+    try {
+      await trigger.click();
+      await expect(dialog.getByRole("status", { name: "Carregando opções do relatório" })).toBeVisible();
+      height = (await dialog.boundingBox())!.height;
+      buttonY = (await download.boundingBox())!.y;
+    } finally {
+      scripts.resolve();
+    }
+    await expect(download).toBeEnabled();
+    await dialog.getByLabel("Modelo", { exact: true }).selectOption("custom");
+    expect((await dialog.boundingBox())!.height).toBeCloseTo(height, 0);
+    expect((await download.boundingBox())!.y).toBeCloseTo(buttonY, 0);
+  });
 });

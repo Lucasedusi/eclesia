@@ -11,13 +11,16 @@
   .listTabs.listTabs { display: none; }
 }
 
-@media (width > 850px) {
-  .results:has(> :global(.app-results-skeleton)) {
-    height: var(--members-results-height, auto);
-    overflow: clip;
-  }
-  .results > :global(.app-results-skeleton) ~ .pagination { display: none; }
+.results { display: flow-root; scroll-margin-block-start: 6rem; }
+.results:has(> :global(.app-results-skeleton)) {
+  height: var(--members-results-height, auto);
+  overflow: clip;
 }
+.results > :global(.app-results-skeleton) {
+  height: 100%;
+  grid-auto-rows: 1fr;
+}
+.results > :global(.app-results-skeleton) ~ .pagination { display: none; }
 
 @media (max-width: 850px) {
   .desktopOnly.desktopOnly, .desktopControls { display: none; }
@@ -48,6 +51,7 @@
   .chips svg { flex: none; }
 
   .cards.cards, .results > :global(.app-results-skeleton) { margin-top: 16px; }
+  .results > :global(.app-results-skeleton) { height: calc(100% - 16px); }
   .cards.cards { padding: 0; gap: 10px; }
   .card { position: relative; border: 1px solid #e1e7ef; border-radius: 12px; background: white; }
   .openCard { display: grid; width: 100%; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; text-align: left; padding: 14px 12px; }

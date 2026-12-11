@@ -54,7 +54,7 @@ export function Toast({
     if (!closable || duration <= 0) return;
     const timer = window.setTimeout(() => closeRef.current?.(), duration);
     return () => window.clearTimeout(timer);
-  }, [closable, duration]);
+  }, [closable, duration, title, description, variant]);
 
   return (
     <S.ToastRoot
@@ -70,16 +70,19 @@ export function Toast({
       <S.ToastContent>
         <S.ToastTitle>{title}</S.ToastTitle>
         {description ? (
-          <S.ToastDescription $danger={variant === "danger"}>{description}</S.ToastDescription>
+          <S.ToastDescription>{description}</S.ToastDescription>
         ) : null}
       </S.ToastContent>
-      <S.CloseButton
+      {onClose && <S.CloseButton
         type="button"
         aria-label="Fechar notificação"
         onClick={onClose}
       >
         <X />
-      </S.CloseButton>
+      </S.CloseButton>}
+      {closable && duration > 0 && <S.ProgressTrack aria-hidden="true">
+        <S.Progress key={JSON.stringify([title, description, variant, duration])} style={{ animationDuration: `${duration}ms` }} />
+      </S.ProgressTrack>}
     </S.ToastRoot>
   );
 }

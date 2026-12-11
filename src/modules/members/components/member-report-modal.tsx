@@ -1,20 +1,22 @@
 "use client";
 import { useState } from "react";
-import { Download, FileText } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Footer } from "@/components/ui/modal.styles";
 import { canUseMemberReportField, MEMBER_REPORT_OPTIONAL_FIELDS, type MemberReportOptionalKey } from "../constants/member-report-fields";
-import { useMemberReport } from "../hooks/use-member-report";
+import type { useMemberReport } from "../hooks/use-member-report";
 import type { MemberCapabilities, MemberListParams } from "../types/member.types";
 import { memberReportSchema } from "../validations/member-report.schemas";
 import * as S from "./member-report.styles";
+import styles from "./member-report-dialog.module.css";
 
-type Props = { params: MemberListParams; capabilities: MemberCapabilities; onClose: () => void };
-export function MemberReportModal({ params, capabilities, onClose }: Props) {
+type Props = { params: MemberListParams; capabilities: MemberCapabilities; report: ReturnType<typeof useMemberReport> };
+export function MemberReportOptions({ params, capabilities, report }: Props) {
   const [kind, setKind] = useState<"simplified" | "complete" | "custom">("simplified");
   const [useFilters, setUseFilters] = useState(false);
   const [format, setFormat] = useState<"pdf" | "xlsx">("pdf");
   const [fields, setFields] = useState<MemberReportOptionalKey[]>(["congregation", "whatsapp"]);
-  const { busy, feedback, download, setFeedback } = useMemberReport();
+  const { busy, feedback, download, setFeedback } = report;
   const available = MEMBER_REPORT_OPTIONAL_FIELDS.filter((field) => canUseMemberReportField(field, capabilities));
   const groups = [...new Set(available.map((field) => field.group))];
   function generate() {
@@ -24,8 +26,7 @@ export function MemberReportModal({ params, capabilities, onClose }: Props) {
     if (!input.success) { setFeedback({ error: true, message: "Revise os filtros da tela e escolha até quatro campos adicionais." }); return; }
     void download(input.data);
   }
-  return <S.ReportModal open $stableHeight title="Listagem de membros" description="Escolha o modelo, os filtros e o formato." icon={<FileText />} size="md" onClose={onClose} busy={busy}
-    footer={<S.Footer><Button onClick={generate} loading={busy} disabled={busy}><Download size={16} />{busy ? "Gerando listagem…" : kind === "complete" || format === "xlsx" ? "Baixar Excel" : "Baixar PDF"}</Button></S.Footer>}>
+  return <><div className={styles.options}>
     <S.Content aria-busy={busy}>
       <S.Options disabled={busy}>
         <S.Field>Modelo<S.SelectBox><S.SelectControl aria-label="Modelo" value={kind} onChange={(e) => { const next = e.target.value as typeof kind; setKind(next); if (next === "complete") setFormat("xlsx"); setFeedback(null); }}>
@@ -54,5 +55,5 @@ export function MemberReportModal({ params, capabilities, onClose }: Props) {
       </S.Options>}
       {feedback && <S.Feedback $error={feedback.error} role={feedback.error ? "alert" : "status"}>{feedback.message}</S.Feedback>}
     </S.Content>
-  </S.ReportModal>;
+  </div><Footer><Button onClick={generate} loading={busy} disabled={busy}><Download size={16} />{busy ? "Gerando listagem…" : kind === "complete" || format === "xlsx" ? "Baixar Excel" : "Baixar PDF"}</Button></Footer></>;
 }

@@ -24,6 +24,17 @@ const toastBackground = {
   `,
 };
 
+const mobileBackground = {
+  success: "#0d694d",
+  danger: "#bc203e",
+  warning: "#8c4b00",
+  neutral: "#0958a8",
+} satisfies Record<StyledToastVariant, string>;
+
+const countdown = keyframes`
+  to { transform: scaleX(0); }
+`;
+
 const toastIn = keyframes`
   from {
     opacity: 0;
@@ -53,7 +64,7 @@ export const Viewport = styled.div`
     pointer-events: auto;
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 850px) {
     top: auto;
     bottom: calc(12px + env(safe-area-inset-bottom));
     right: 12px;
@@ -80,23 +91,16 @@ export const ToastRoot = styled.div<ToastRootProps>`
   ${({ $variant }) => toastBackground[$variant]}
   animation: ${toastIn} 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 
-  @media (max-width: 640px) {
-    grid-template-columns: 18px minmax(0, 1fr) 24px;
+  @media (max-width: 850px) {
+    position: relative;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
     align-items: center;
-    column-gap: 8px;
-    border: 1px solid ${({ theme, $variant }) => $variant === "danger" ? "transparent" : $variant === "warning" ? theme.colors.state.warning : theme.colors.state.success};
-    border-radius: 6px;
-    background: ${({ theme, $variant }) =>
-      $variant === "danger"
-        ? theme.colors.state.dangerGradient
-        : theme.colors.surface.card};
-    padding: 10px 11px;
-    color: ${({ theme, $variant }) =>
-      $variant === "danger"
-        ? theme.colors.text.inverse
-        : $variant === "warning"
-          ? theme.colors.text.title
-          : theme.colors.state.success};
+    column-gap: 10px;
+    min-height: 56px;
+    padding: 12px 10px 14px 14px;
+    border-radius: 9px;
+    background: ${({ $variant }) => mobileBackground[$variant]};
+    color: ${({ theme }) => theme.colors.text.inverse};
     box-shadow: 0 10px 28px rgba(16, 24, 40, 0.16);
   }
 
@@ -153,6 +157,37 @@ export const CloseButton = styled.button`
     height: 18px;
     stroke-width: 1.8;
   }
+
+  @media (max-width: 850px) {
+    grid-row: 1 / -1;
+    align-self: center;
+    padding: 0;
+    width: 44px;
+    height: 44px;
+    margin: -6px 0;
+    opacity: 1;
+  }
+`;
+
+export const ProgressTrack = styled.div`
+  display: none;
+
+  @media (max-width: 850px) and (prefers-reduced-motion: no-preference) {
+    position: absolute;
+    display: block;
+    inset: auto 0 0;
+    height: 4px;
+    background: rgb(255 255 255 / 24%);
+    pointer-events: none;
+  }
+`;
+
+export const Progress = styled.span`
+  display: block;
+  height: 100%;
+  background: rgb(255 255 255 / 72%);
+  transform-origin: left;
+  animation: ${countdown} linear forwards;
 `;
 
 export const ToastContent = styled.div`
@@ -170,12 +205,13 @@ export const ToastTitle = styled.p`
   letter-spacing: -0.01em;
   line-height: 1.35;
 
-  @media (max-width: 640px) {
-    font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px));
+  @media (max-width: 850px) {
+    font-size: calc(14px + var(--eclesia-font-size-adjustment, 0px));
+    overflow-wrap: anywhere;
   }
 `;
 
-export const ToastDescription = styled.p<{ $danger?: boolean }>`
+export const ToastDescription = styled.p`
   grid-column: 1 / -1;
   grid-row: 2;
   margin: 12px -14px -1px;
@@ -186,16 +222,16 @@ export const ToastDescription = styled.p<{ $danger?: boolean }>`
   line-height: 1.5;
   opacity: 0.94;
 
-  @media (max-width: 640px) {
+  @media (max-width: 850px) {
     grid-column: 2;
     grid-row: 2;
     margin: 2px 0 0;
     border-top: 0;
     padding: 0;
-    color: ${({ theme, $danger }) =>
-      $danger ? theme.colors.text.inverse : theme.colors.text.body};
-    font-size: calc(10px + var(--eclesia-font-size-adjustment, 0px));
+    color: inherit;
+    font-size: calc(12px + var(--eclesia-font-size-adjustment, 0px));
     font-weight: 500;
-    line-height: 1.35;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
   }
 `;
