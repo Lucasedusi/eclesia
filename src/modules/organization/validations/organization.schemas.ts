@@ -85,6 +85,13 @@ export const congregationSchema = z.object({
   status,
 });
 
+export const positionListSchema = z.object({
+  search: z.string().trim().max(300),
+  status: z.enum(["ALL", "ACTIVE", "INACTIVE"]),
+  sort: z.enum(["ORDER", "NAME", "CREATED"]),
+  page: z.int().min(1).max(2147483647),
+});
+
 export const positionSchema = z.object({
   id: z.union([z.uuid(), z.literal("")]).optional().default(""),
   name: z.string().trim().min(2, "Informe o nome do Cargo.").max(120),

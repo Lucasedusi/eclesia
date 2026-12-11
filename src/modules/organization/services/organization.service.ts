@@ -12,7 +12,6 @@ import type {
   CongregationItem,
   CongregationListItem,
   OrganizationData,
-  PositionItem,
   RegionCongregationSummary,
   RegionDetails,
   RegionItem,
@@ -63,19 +62,6 @@ type CongregationRow = CongregationListRow & {
   updated_at: string;
 };
 
-type PositionRow = {
-  id: string;
-  name: string;
-  female_name: string | null;
-  abbreviation: string | null;
-  female_abbreviation: string | null;
-  description: string | null;
-  display_order: number;
-  status: "ACTIVE" | "INACTIVE";
-  created_at: string;
-  updated_at: string;
-};
-
 type RegionCongregationRow = {
   id: string;
   name: string;
@@ -97,11 +83,10 @@ async function loadOrganizationRows(churchId: string, churchAdmin: boolean) {
   cacheTag(
     cacheTags.regions(churchId),
     cacheTags.congregations(churchId),
-    cacheTags.roles(churchId),
   );
   const supabase = await createClient(churchAdmin ? organizationCatalogFetch(churchId) : undefined);
 
-  const [regionsResult, congregationsResult, positionsResult] = await measureServerOperation(
+  const [regionsResult, congregationsResult] = await measureServerOperation(
     "organization.catalog",
     () => Promise.all([
       supabase
@@ -120,22 +105,13 @@ async function loadOrganizationRows(churchId: string, churchAdmin: boolean) {
         .order("display_order")
         .order("name")
         .order("id"),
-      supabase
-        .from("roles")
-        .select("id, name, female_name, abbreviation, female_abbreviation, description, display_order, status, created_at, updated_at")
-        .eq("church_id", churchId)
-        .is("deleted_at", null)
-        .order("display_order")
-        .order("name")
-        .order("id"),
     ]),
-    { ...(churchAdmin ? { cachedFetches: 3 } : { supabaseCalls: 3 }), route: "/estrutura-eclesiastica" },
+    { ...(churchAdmin ? { cachedFetches: 2 } : { supabaseCalls: 2 }), route: "/estrutura-eclesiastica" },
   );
 
   const failures = [
     { query: "regions", error: regionsResult.error },
     { query: "congregations", error: congregationsResult.error },
-    { query: "positions", error: positionsResult.error },
   ].filter((entry) => entry.error);
 
   if (failures.length > 0) {
@@ -153,7 +129,6 @@ async function loadOrganizationRows(churchId: string, churchAdmin: boolean) {
   return {
     regionRows: (regionsResult.data ?? []) as RegionRow[],
     congregationRows: (congregationsResult.data ?? []) satisfies CongregationListRow[],
-    positionRows: (positionsResult.data ?? []) as PositionRow[],
   };
 }
 
@@ -190,21 +165,6 @@ function mapCongregation(row: CongregationRow): CongregationItem {
     energy: row.congregation_utility_accounts?.energy_unit ?? null,
     water: row.congregation_utility_accounts?.water_account ?? null,
     notes: row.notes,
-    updatedAt: row.updated_at,
-  };
-}
-
-function mapPosition(row: PositionRow): PositionItem {
-  return {
-    id: row.id,
-    name: row.name,
-    femaleName: row.female_name,
-    abbreviation: row.abbreviation,
-    femaleAbbreviation: row.female_abbreviation,
-    description: row.description,
-    displayOrder: row.display_order,
-    status: row.status,
-    createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
@@ -342,7 +302,7 @@ async function getCatalogRegionNames(churchId: string, regions: RegionRow[], con
 
 async function loadOrganizationData(): Promise<OrganizationData> {
   const { context, isAdministrator, canManage } = await requireOrganizationAccess();
-  const { regionRows, congregationRows, positionRows } = await loadOrganizationRows(context.church.id, isAdministrator);
+  const { regionRows, congregationRows } = await loadOrganizationRows(context.church.id, isAdministrator);
   const regionNames = await getCatalogRegionNames(context.church.id, regionRows, congregationRows);
   const congregations = congregationRows.map((row) =>
     mapCongregationListItem(row, row.region_id ? regionNames.get(row.region_id) ?? null : null),
@@ -355,7 +315,6 @@ async function loadOrganizationData(): Promise<OrganizationData> {
     if (status === "ACTIVE") counts.active++;
     countsByRegion.set(regionId, counts);
   }
-  const positions = positionRows.map(mapPosition);
 
   const regions: RegionItem[] = regionRows.map((row) => {
     const counts = countsByRegion.get(row.id);
@@ -377,7 +336,6 @@ async function loadOrganizationData(): Promise<OrganizationData> {
   const catalog: OrganizationData = {
     regions,
     congregations,
-    positions,
     activeRegionOptions: regions
       .filter((region) => region.status === "ACTIVE")
       .map(({ id, name }) => ({ id, name })),
@@ -388,7 +346,6 @@ async function loadOrganizationData(): Promise<OrganizationData> {
       congregationsWithoutRegion: congregations.filter(
         (item) => !item.isHeadquarters && !item.regionId,
       ).length,
-      activePositions: positions.filter((position) => position.status === "ACTIVE").length,
     },
     management: {
       regions: canManage(PERMISSIONS.regionsManage),

@@ -18,11 +18,14 @@ export function dashboardPeriod(value: unknown): DashboardPeriod {
   return value === "week" || value === "month" ? value : "today";
 }
 
+const nameOrder = new Intl.Collator("pt-BR");
+
 export function orderedRanking(rows: RankingRow[]) {
-  return [...rows].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "pt-BR") || a.id.localeCompare(b.id));
+  return [...rows].sort((a, b) => b.count - a.count || nameOrder.compare(a.name, b.name) || a.id.localeCompare(b.id));
 }
 
 export function rankingPreview(rows: RankingRow[], limit: number) {
   const full = orderedRanking(rows);
-  return { full, top: full.filter(row => row.count > 0).slice(0, limit) };
+  // Counts are already descending. Only the visible prefix needs the zero check.
+  return { full, top: full.slice(0, limit).filter(row => row.count > 0) };
 }

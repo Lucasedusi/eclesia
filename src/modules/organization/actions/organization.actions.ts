@@ -6,15 +6,18 @@ import { createClient } from "@/lib/supabase/server";
 import { cacheTags } from "@/lib/cache-tags";
 import { PERMISSIONS, type PermissionKey } from "@/modules/auth/constants/permissions";
 import { requireOrganizationAccess } from "../services/organization-access.service";
+import { readPositionPage } from "../services/position-page.service";
 import type {
   CongregationItem,
   OrganizationDetailsState,
   OrganizationActionState,
   OrganizationStatus,
+  PositionPage,
 } from "../types/organization.types";
 import {
   congregationSchema,
   entityIdSchema,
+  positionListSchema,
   positionSchema,
   regionSchema,
 } from "../validations/organization.schemas";
@@ -445,6 +448,13 @@ export async function archiveCongregationAction(idValue: string): Promise<Organi
 
   updateTag(cacheTags.congregations(context.church.id));
   return { status: "success", message: "Congregação excluída com sucesso." };
+}
+
+export async function listPositionsAction(input: unknown): Promise<OrganizationDetailsState<PositionPage>> {
+  const parsed = positionListSchema.safeParse(input);
+  if (!parsed.success) return { status: "error", message: "Filtros de cargos inválidos." };
+  const data = await readPositionPage(parsed.data);
+  return data ? { status: "success", data } : { status: "error", message: "Não foi possível carregar os cargos." };
 }
 
 export async function createPositionAction(

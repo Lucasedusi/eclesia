@@ -104,7 +104,6 @@ export type OrganizationStats = {
   activeCongregations: number;
   inactiveCongregations: number;
   congregationsWithoutRegion: number;
-  activePositions: number;
 };
 
 export type OrganizationManagement = {
@@ -120,11 +119,12 @@ export type OrganizationManagement = {
 export type OrganizationData = {
   regions: RegionItem[];
   congregations: CongregationListItem[];
-  positions: PositionItem[];
   activeRegionOptions: OrganizationOption[];
   stats: OrganizationStats;
   management: OrganizationManagement;
 };
+
+export type PositionPage = { items: PositionItem[]; total: number; page: number };
 
 export type OrganizationActionState = {
   status: "idle" | "success" | "error";

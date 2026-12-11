@@ -32,6 +32,17 @@ it("ordena por quantidade e desempata por nome sem limitar o ranking completo", 
   expect(orderedRanking(rows.toReversed()).map(r => r.name)).toEqual(["L","A","B","C","D","E","F","G","H","I","J","K"]);
 });
 
+it("mantém a ordem em português, o desempate por ID e os grupos zerados na lista completa", () => {
+  const rows = [
+    { id: "3", name: "Belo", count: 1 }, { id: "2", name: "Água", count: 1 },
+    { id: "1", name: "Água", count: 1 }, { id: "4", name: "Alfa", count: 0 },
+  ];
+  const { full, top } = rankingPreview(rows, 4);
+  expect(full.map(row => row.id)).toEqual(["1", "2", "3", "4"]);
+  expect(top).toEqual(full.slice(0, 3));
+  expect(rows[0].id).toBe("3");
+});
+
 it.each([5, 10])("limita o gráfico a %i grupos positivos e preserva o ranking completo", limit => {
   const rows = Array.from({ length: 14 }, (_, i) => ({ id: String(i), name: `Grupo ${i}`, count: i }));
   const { top, full } = rankingPreview(rows, limit);

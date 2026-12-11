@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import type { Locator } from "@playwright/test";
 
 test.skip(!process.env.E2E_STORAGE_STATE, "Requer uma sessão administrativa de teste.");
@@ -8,6 +9,57 @@ const sections = [
   { path: "congregacoes", entity: "Congregação", field: "Nome da Congregação *", detail: "Liderança e contato", readsDetail: true, readsEdit: true },
   { path: "cargos", entity: "Cargo", field: "Nome do Cargo *", detail: "Nome do Cargo", readsDetail: false, readsEdit: false },
 ];
+
+test("Cargos entrega a primeira página no servidor e busca títulos sem acentos", async ({ page }) => {
+  test.skip(!process.env.E2E_MEMBER_REPORT_FIXTURE, "Requer o catálogo fictício de member-reports-local.");
+  const reads: string[] = [];
+  page.on("request", request => {
+    if (request.headers()["next-action"]) reads.push(request.method());
+  });
+  await page.goto("/estrutura-eclesiastica/cargos");
+  const table = page.getByRole("table");
+  await expect(table.getByText("Diácono", { exact: true })).toBeVisible();
+  expect(reads).toHaveLength(0);
+  const search = page.getByRole("textbox", { name: "Buscar em Cargos" });
+  await search.fill("diaconisa");
+  await expect(page.getByText("1 registro · Página 1 de 1")).toBeVisible();
+  await expect(table.getByText("Diácono", { exact: true })).toBeVisible();
+  await search.fill("diacono");
+  await expect(table.getByText("Diácono", { exact: true })).toBeVisible();
+  await page.getByLabel("Filtrar por status").selectOption("INACTIVE");
+  await expect(page.getByText("Nenhum resultado encontrado")).toBeVisible();
+  await page.getByRole("button", { name: "Limpar filtros de Cargos" }).click();
+  await expect(table.getByText("Diácono", { exact: true })).toBeVisible();
+});
+
+test("Cargos pagina, filtra siglas e atualiza o resultado após salvar", async ({ page, baseURL }) => {
+  const path = process.env.E2E_MEMBER_REPORT_FIXTURE;
+  test.skip(!path || !JSON.parse(readFileSync(path, "utf8")).positionPages ||
+    !baseURL || !["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname),
+  "Requer os cargos fictícios de member-reports-local --position-pages e o servidor local.");
+  await page.goto("/estrutura-eclesiastica/cargos");
+  const table = page.getByRole("table");
+  const search = page.getByRole("textbox", { name: "Buscar em Cargos" });
+  await search.fill("funcao de teste");
+  await expect(page.getByText("25 registros · Página 1 de 2")).toBeVisible();
+  await expect(table.locator("tbody tr")).toHaveCount(20);
+  await page.getByRole("button", { name: "Próxima página" }).click();
+  await expect(page.getByText("25 registros · Página 2 de 2")).toBeVisible();
+  await expect(table.locator("tbody tr")).toHaveCount(5);
+  await expect(table.getByText("Função de teste 25", { exact: true })).toBeVisible();
+  await search.fill("PG25");
+  await expect(page.getByText("1 registro · Página 1 de 1")).toBeVisible();
+  const original = "Função de teste 25";
+  for (const [from, to] of [[original, original + " atualizada"], [original + " atualizada", original]]) {
+    await table.getByRole("button", { name: "Editar " + from, exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "Nome do Cargo *", exact: true }).fill(to);
+    await dialog.getByRole("button", { name: "Salvar Cargo" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(table.getByText(to, { exact: true })).toBeVisible();
+    await expect(search).toHaveValue("PG25");
+  }
+});
 
 async function modalGeometry(dialog: Locator) {
   return Promise.all([

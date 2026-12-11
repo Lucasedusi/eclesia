@@ -40,8 +40,10 @@ import type {
   OrganizationStatus,
   OrganizationTab,
   PositionItem,
+  PositionPage,
   RegionItem,
 } from "../types/organization.types";
+import { usePositionPage } from "../hooks/use-position-page";
 import { getRegionDetailsAction, getCongregationDetailsAction } from "../actions/organization-details.actions";
 import { loadOrganizationDialog } from "./load-organization-dialog";
 import { OrganizationReportFrame } from "./organization-report-frame";
@@ -189,13 +191,17 @@ function OrganizationStats({ data }: { data: OrganizationData }) {
   );
 }
 
-export function OrganizationManagement({ data, activeTab }: { data: OrganizationData; activeTab: OrganizationTab }) {
+export function OrganizationManagement({ data, activeTab, initialPositions }: {
+  data: OrganizationData; activeTab: OrganizationTab; initialPositions?: PositionPage | null;
+}) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
   const [region, setRegion] = useState("ALL");
   const [congregationType, setCongregationType] = useState("ALL");
   const [sort, setSort] = useState("ORDER");
   const [page, setPage] = useState(1);
+  const positions = usePositionPage(initialPositions, search, status, sort, page);
+  const reloadPositions = positions.reload;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [regionForm, setRegionForm] = useState<RegionItem | "new" | null>(null);
@@ -239,8 +245,9 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
 
   const positionSuccess = useCallback((message: string) => {
     setPositionForm(null);
+    reloadPositions();
     notify({ status: "success", message });
-  }, [notify]);
+  }, [notify, reloadPositions]);
 
   const visibleItems = useMemo(() => {
     const needle = normalize(search);
@@ -258,15 +265,13 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
         .filter((item) => !needle || normalize(`${item.name} ${item.code} ${item.pastorName} ${item.city} ${item.regionName}`).includes(needle))
         .sort((a, b) => sort === "NAME" ? a.name.localeCompare(b.name, "pt-BR") : sort === "REGION" ? (a.regionName ?? "zzz").localeCompare(b.regionName ?? "zzz", "pt-BR") : sort === "CREATED" ? b.createdAt.localeCompare(a.createdAt) : a.displayOrder - b.displayOrder || a.name.localeCompare(b.name, "pt-BR"));
     }
-    return [...data.positions]
-      .filter((item) => status === "ALL" || item.status === status)
-      .filter((item) => !needle || normalize(`${item.name} ${item.femaleName} ${item.abbreviation} ${item.femaleAbbreviation}`).includes(needle))
-      .sort((a, b) => sort === "NAME" ? a.name.localeCompare(b.name, "pt-BR") : sort === "CREATED" ? b.createdAt.localeCompare(a.createdAt) : a.displayOrder - b.displayOrder || a.name.localeCompare(b.name, "pt-BR"));
+    return [];
   }, [activeTab, congregationType, data, region, search, sort, status]);
 
-  const totalPages = Math.max(1, Math.ceil(visibleItems.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pagedItems = visibleItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const total = positions.data?.total ?? visibleItems.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const safePage = positions.data?.page ?? Math.min(page, totalPages);
+  const pagedItems = positions.data?.items ?? visibleItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const canManage = activeTab === "regions" ? data.management.regions : activeTab === "congregations" ? data.management.congregations : data.management.positions;
 
@@ -276,6 +281,7 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
     const action = kind === "region" ? changeRegionStatusAction : kind === "congregation" ? changeCongregationStatusAction : changePositionStatusAction;
     const state = await action({ id, status: next });
     setBusyId(null);
+    if (kind === "position" && state.status === "success") positions.reload();
     notify(state);
   }
 
@@ -347,7 +353,7 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
           </S.HeaderActions>
         </S.PanelHeader>
         <S.Toolbar $filterCount={activeTab === "congregations" ? 4 : 2}>
-          <S.Search><Search aria-hidden="true" /><S.Control aria-label={`Buscar em ${descriptions[activeTab].title}`} placeholder="Buscar por nome ou identificação..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></S.Search>
+          <S.Search><Search aria-hidden="true" /><S.Control aria-label={`Buscar em ${descriptions[activeTab].title}`} placeholder="Buscar por nome ou identificação..." maxLength={activeTab === "positions" ? 300 : undefined} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></S.Search>
           <S.SelectControl aria-label="Filtrar por status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
             <option value="ALL">Todos os status</option><option value="ACTIVE">Ativos</option><option value="INACTIVE">Inativos</option>
           </S.SelectControl>
@@ -381,10 +387,17 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
           </S.ResetFiltersButton>
         </S.Toolbar>
 
-        {pagedItems.length === 0 ? (
+        {positions.loading ? (
+          <S.Empty role="status" aria-busy="true">Carregando cargos…</S.Empty>
+        ) : positions.error ? (
+          <S.Empty role="alert">
+            <p>{positions.error}</p>
+            <Button variant="outline" onClick={positions.reload}>Tentar novamente</Button>
+          </S.Empty>
+        ) : pagedItems.length === 0 ? (
           <S.Empty>
             <span>{activeTab === "regions" ? <Network /> : activeTab === "congregations" ? <Church /> : <BadgeCheck />}</span>
-            <h3>{visibleItems.length === 0 && !search && status === "ALL" ? descriptions[activeTab].empty : "Nenhum resultado encontrado"}</h3>
+            <h3>{total === 0 && !search && status === "ALL" ? descriptions[activeTab].empty : "Nenhum resultado encontrado"}</h3>
             <p>{search || status !== "ALL" || region !== "ALL" || congregationType !== "ALL" ? "Ajuste os filtros ou tente uma busca diferente." : "Use o botão de novo cadastro para começar a organizar a estrutura da igreja."}</p>
             {canManage && !search ? <Button onClick={openCreate}><Plus size={15} /> Novo cadastro</Button> : null}
           </S.Empty>
@@ -394,8 +407,8 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
             {activeTab === "congregations" && <CongregationTable items={pagedItems as CongregationListItem[]} canManage={canManage} canViewDocuments={data.management.congregationDocumentsView} busyId={busyId} onEdit={editCongregation} onStatus={(item) => changeStatus("congregation", item.id, item.status)} onDelete={setDeleteTarget} onDocuments={setCongregationDocuments} onDetails={openCongregationDetails} />}
             {activeTab === "positions" && <PositionTable items={pagedItems as PositionItem[]} canManage={canManage} busyId={busyId} onEdit={setPositionForm} onStatus={(item) => changeStatus("position", item.id, item.status)} onDelete={setDeleteTarget} onDetails={setPositionDetails} />}
             <S.Pagination>
-              <span>{visibleItems.length} registro{visibleItems.length === 1 ? "" : "s"} · Página {safePage} de {totalPages}</span>
-              <div><button type="button" aria-label="Página anterior" disabled={safePage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft /></button><button type="button" aria-label="Próxima página" disabled={safePage >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))}><ChevronRight /></button></div>
+              <span>{total} registro{total === 1 ? "" : "s"} · Página {safePage} de {totalPages}</span>
+              <div><button type="button" aria-label="Página anterior" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}><ChevronLeft /></button><button type="button" aria-label="Próxima página" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}><ChevronRight /></button></div>
             </S.Pagination>
           </>
         )}
@@ -410,7 +423,7 @@ export function OrganizationManagement({ data, activeTab }: { data: Organization
       {congregationForm ? <CongregationForm target={congregationForm} regions={data.activeRegionOptions} onClose={() => setCongregationForm(null)} onSuccess={congregationSuccess} onError={formError} /> : null}
       {congregationDocuments ? <CongregationDocumentsModal congregation={congregationDocuments} canManage={data.management.congregationDocumentsManage} onClose={() => setCongregationDocuments(null)} onResult={notify} /> : null}
       {positionForm ? <PositionForm position={positionForm === "new" ? null : positionForm} onClose={() => setPositionForm(null)} onSuccess={positionSuccess} onError={formError} /> : null}
-      {deleteTarget ? <DeleteConfirmationModal kind={deleteTarget.kind} id={deleteTarget.id} name={deleteTarget.name} onClose={() => setDeleteTarget(null)} onResult={(state) => { if (state.status === "success") setDeleteTarget(null); notify(state); }} /> : null}
+      {deleteTarget ? <DeleteConfirmationModal kind={deleteTarget.kind} id={deleteTarget.id} name={deleteTarget.name} onClose={() => setDeleteTarget(null)} onResult={(state) => { if (state.status === "success") { if (deleteTarget.kind === "position") positions.reload(); setDeleteTarget(null); } notify(state); }} /> : null}
       {toast ? <ToastViewport><Toast title={toast.title} description={toast.description} variant={toast.variant} onClose={() => setToast(null)} /></ToastViewport> : null}
     </S.Module>
   );

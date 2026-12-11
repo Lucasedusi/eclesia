@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getCongregationForEditAction, updateCongregationAction, updateRegionAction } from "../actions/organization.actions";
+import { getCongregationForEditAction, listPositionsAction, updateCongregationAction, updateRegionAction } from "../actions/organization.actions";
 import { INITIAL_ORGANIZATION_ACTION_STATE } from "../types/organization.types";
 import { cacheTags } from "@/lib/cache-tags";
 import { getCongregationDetails, getOrganizationData, getRegionDetails } from "./organization.service";
@@ -45,6 +45,36 @@ function database({ edit = false } = {}) {
 afterEach(() => { vi.unstubAllEnvs(); });
 
 beforeEach(() => { vi.clearAllMocks(); mocks.access.mockResolvedValue(context); });
+
+describe("paginação dos cargos", () => {
+  const filters = { search: " diácono ", status: "ACTIVE", sort: "NAME", page: 2 };
+
+  it("envia filtros e página em uma única leitura da igreja autenticada", async () => {
+    const page = { page: 2, total: 21, items: [{ id: editId, name: "Diácono", femaleName: "Diaconisa",
+      abbreviation: null, femaleAbbreviation: null, description: null, displayOrder: 1, status: "ACTIVE",
+      createdAt: "2026-12-10", updatedAt: "2026-12-10", secret: "omit" }] };
+    const rpc = vi.fn().mockResolvedValue({ data: page, error: null });
+    mocks.client.mockResolvedValue({ rpc });
+    const result = await listPositionsAction({ ...filters, churchId: "other" });
+    expect(mocks.access).toHaveBeenCalledExactlyOnceWith("organization.view");
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("get_organization_position_page", {
+      p_church_id: "church", p_search: "diácono", p_status: "ACTIVE", p_sort: "NAME", p_page: 2,
+    });
+    expect(result).toMatchObject({ status: "success", data: { total: 21, page: 2 } });
+    expect(JSON.stringify(result)).not.toContain("secret");
+  });
+
+  it("rejeita página e ordenação inválidas sem acessar o banco", async () => {
+    expect(await listPositionsAction({ ...filters, page: 0, sort: "REGION" })).toMatchObject({ status: "error" });
+    expect(mocks.client).not.toHaveBeenCalled();
+  });
+
+  it("impede a leitura após perda de permissão", async () => {
+    mocks.access.mockRejectedValue(new Error("acesso negado"));
+    await expect(listPositionsAction(filters)).rejects.toThrow("acesso negado");
+    expect(mocks.client).not.toHaveBeenCalled();
+  });
+});
 
 describe("acesso às Regionais e Congregações", () => {
   it.each([
@@ -155,6 +185,8 @@ describe("catálogo e edição de Congregações", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid");
     const from = database();
     const catalog = await getOrganizationData();
+    expect(from).not.toHaveBeenCalledWith("roles");
+    expect(catalog).not.toHaveProperty("positions");
     const index = from.mock.calls.findIndex(([table]) => table === "congregations");
     const select = from.mock.results[index].value.select;
     expect(select).toHaveBeenCalledWith("id, region_id, name, code, pastor_name, pastor_spouse_name, city, state, is_headquarters, display_order, status, created_at");

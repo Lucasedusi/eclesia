@@ -13,7 +13,9 @@ export function memberSearchQuery(
 ) {
   const term = normalizeMemberSearch(search);
   const digits = term.replace(/\D/g, "");
-  const matchCpf = canSearchCpf && digits.length >= MEMBER_SEARCH_MIN_LENGTH;
+  // Do not search an unrelated identity when the user enters an alphanumeric code.
+  const matchCpf = canSearchCpf && digits.length >= MEMBER_SEARCH_MIN_LENGTH
+    && digits.length <= 11 && /^[0-9.\s-]+$/.test(term);
   const projection = matchCpf
     ? `${columns},cpf_match:member_sensitive_identity!member_sensitive_identity_member_id_fkey()`
     : columns;
@@ -25,8 +27,10 @@ export function memberSearchQuery(
   const pattern = `"%${literal.replace(/["\\]/g, "\\$&")}%"`;
   const matches = [`full_name.ilike.${pattern}`, `member_code.ilike.${pattern}`];
   if (matchCpf) {
-    query = query.eq("cpf_match.church_id", churchId).is("cpf_match.deleted_at", null)
-      .ilike("cpf_match.cpf", `%${digits}%`);
+    query = query.eq("cpf_match.church_id", churchId).is("cpf_match.deleted_at", null);
+    query = digits.length === 11
+      ? query.eq("cpf_match.cpf", digits)
+      : query.ilike("cpf_match.cpf", `%${digits}%`);
     matches.push("cpf_match.not.is.null");
   }
   return query.or(matches.join(","));

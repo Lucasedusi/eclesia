@@ -5,7 +5,7 @@ import { OrganizationWorkspace } from "@/modules/organization/components/organiz
 import { getOrganizationData } from "@/modules/organization/services/organization.service";
 import LoadingEcclesiasticalStructure from "./loading";
 
-async function EcclesiasticalStructureContent() {
+async function EcclesiasticalStructureContent({ children }: { children: React.ReactNode }) {
   const data = await getOrganizationData();
   return (
     <>
@@ -15,18 +15,15 @@ async function EcclesiasticalStructureContent() {
         badge="Administração"
       />
       <OrganizationTabs />
-      <OrganizationWorkspace data={data} />
+      <OrganizationWorkspace data={data}>{children}</OrganizationWorkspace>
     </>
   );
 }
 
 export default function EcclesiasticalStructureLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <>
-      <Suspense fallback={<LoadingEcclesiasticalStructure />}>
-        <EcclesiasticalStructureContent />
-      </Suspense>
-      {children}
-    </>
+    <Suspense fallback={<LoadingEcclesiasticalStructure />}>
+      <EcclesiasticalStructureContent>{children}</EcclesiasticalStructureContent>
+    </Suspense>
   );
 }

@@ -28,6 +28,7 @@ if (command === 'setup') {
   const save = () => writeFileSync(`${root}/fixture.json`, JSON.stringify(ids), { mode: 0o600 }); save();
   const credentials = [];
   const dashboard = process.argv.includes('--dashboard');
+  if (process.argv.includes('--position-pages')) ids.positionPages = true;
   const sessionNames = ['full','limited','congregation','viewer'];
   if (dashboard) sessionNames.push('localTreasurer','localViewer');
   if (process.argv.includes('--cpf-search')) {
@@ -45,6 +46,9 @@ if (command === 'setup') {
   ids.congregations.forEach((id,i) => { query += `insert into public.congregations(id,church_id,region_id,name,is_headquarters) values ('${id}','${ids.churches[i===3?1:0]}',${i===3?'null':`'${ids.regions[i===2?1:0]}'`},'Congregação de Teste ${i+1}',${i===3?'true':'false'});`; });
   query += `insert into public.ministries(id,church_id,name,is_global) values ('${ids.ministry}','${ids.churches[0]}','Ministério de Teste',true); insert into public.roles(id,church_id,name,female_name) values ('${ids.role}','${ids.churches[0]}','Diácono','Diaconisa');`;
   if (memberSave) query += `insert into public.app_settings(church_id,member_code_next_number) values ('${ids.churches[0]}',100);`;
+  if (ids.positionPages) query += `insert into public.roles(church_id,name,display_order,abbreviation)
+    select '${ids.churches[0]}','Função de teste '||lpad(i::text,2,'0'),100+i,'PG'||lpad(i::text,2,'0')
+    from generate_series(1,25) i;`;
   if (dashboard) query += `insert into public.congregations(church_id,region_id,name) select '${ids.churches[0]}','${ids.regions[0]}','Congregação de Teste Extra ' || i from generate_series(1,10) i;`;
   if (ids.cpfSearch) {
     const { prefix, region, unit, sibling } = ids.cpfSearch;

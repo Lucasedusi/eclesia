@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowRight, ChartColumnDecreasing, ContactRound } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { rankingPreview, type RankingRow } from "../dashboard";
@@ -27,7 +27,7 @@ function RankingPanel({ view, rows, controls, footer, mobileActive }: {
 }) {
   const [expanded, setExpanded] = useState(false);
   const byRole = view === "roles";
-  const { full, top } = rankingPreview(rows, byRole ? 4 : 10);
+  const { full, top } = useMemo(() => rankingPreview(rows, byRole ? 4 : 10), [rows, byRole]);
   const title = titles[view];
   const Icon = byRole ? ContactRound : ChartColumnDecreasing;
   const hasMore = full.length > top.length;

@@ -73,7 +73,15 @@ begin
 
   if v_policy_definition is null
     or v_policy_definition not like '%members.credentials.issue%'
-    or v_policy_definition not like '%can_access_member%' then
+    or v_policy_definition not like '%administrative_read_scopes%'
+    or v_policy_definition not like '%m.church_id = member_sensitive_identity.church_id%'
+    or v_policy_definition not like '%m.id = member_sensitive_identity.member_id%'
+    or v_policy_definition not like '%m.deleted_at IS NULL%'
+    or not exists (
+      select from pg_policies where schemaname='public' and tablename='members'
+      and policyname='members_select_scope' and qual like '%member_read_scopes%'
+      and qual like '%CONGREGATION%' and qual like '%CHURCH%'
+    ) or not (select relrowsecurity from pg_class where oid='public.members'::regclass) then
     raise exception 'credential issuance must read CPF only through the scoped sensitive policy';
   end if;
 

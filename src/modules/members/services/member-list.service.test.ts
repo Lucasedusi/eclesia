@@ -19,6 +19,29 @@ function database(rows: object[], total = rows.length) {
 }
 
 describe("listagem de membros", () => {
+  it("não consulta identidades pelos dígitos isolados de um código alfanumérico", async () => {
+    const fetch = database([]);
+    const access = { ...context, permissions: [...context.permissions, PERMISSIONS.membersViewSensitiveIdentity] };
+    await listMembers(access, { search: "MEM0191" });
+    const params = new URL(String(fetch.mock.calls[0][0])).searchParams;
+    expect(params.get("or")).toContain('member_code.ilike."%MEM0191%"');
+    expect(params.get("select")).not.toContain("member_sensitive_identity");
+  });
+
+  it("compara CPF completo por igualdade na página e no total sem perder nome e código", async () => {
+    const fetch = database([]);
+    const access = { ...context, permissions: [...context.permissions, PERMISSIONS.membersViewSensitiveIdentity] };
+    const params = { search: "000.000.001-91" };
+    await Promise.all([listMembers(access, params), countMembers(access, params)]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    for (const [url] of fetch.mock.calls) {
+      const query = new URL(String(url)).searchParams;
+      expect(query.get("cpf_match.cpf")).toBe("eq.00000000191");
+      expect(query.get("or")).toContain('member_code.ilike."%000.000.001-91%"');
+      expect(query.get("select")).not.toContain("(cpf)");
+    }
+  });
+
   it("entrega a página e identifica a próxima sem aguardar uma contagem", async () => {
     const fetch = database(Array.from({ length: 21 }, (_, i) => ({ id: String(i) })));
     const result = await listMembers(context, { page: 2 });

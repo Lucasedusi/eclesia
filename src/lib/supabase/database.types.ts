@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.15"
-  }
   graphql_public: {
     Tables: {
       [_ in never]: never
@@ -9430,6 +9425,16 @@ export type Database = {
         Returns: {
           permission_key: string
         }[]
+      }
+      get_organization_position_page: {
+        Args: {
+          p_church_id: string
+          p_page: number
+          p_search: string
+          p_sort: string
+          p_status: string
+        }
+        Returns: Json
       }
       has_permission: {
         Args: { p_church_id: string; p_permission_key: string }
