@@ -24,3 +24,11 @@ it("não encaminha corpo nem parâmetros de uma ação expirada ao login", async
   const recovery = await proxy(new NextRequest("https://example.test/recuperar-senha"));
   expect(recovery.status).toBe(200);
 });
+
+it("mantém a telemetria pública sem buscar nem renovar sessões", async () => {
+  session.mockClear();
+  const response = await proxy(new NextRequest("https://example.test/api/telemetry/web-vitals", { method: "POST" }));
+  expect(response.status).toBe(200);
+  expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  expect(session).not.toHaveBeenCalled();
+});

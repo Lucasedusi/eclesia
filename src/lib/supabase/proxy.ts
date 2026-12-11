@@ -1,3 +1,4 @@
+import { authFetch } from "./auth-fetch";
 import { ACTIVITY_COOKIE, sessionWindow } from "@/modules/auth/services/session-window";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
@@ -9,6 +10,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      global: { fetch: authFetch },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(cookiesToSet, headersToSet) {

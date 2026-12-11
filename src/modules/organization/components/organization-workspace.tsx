@@ -1,5 +1,6 @@
 "use client";
 
+import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, type ReactNode } from "react";
 import type { OrganizationData, OrganizationTab, PositionPage } from "../types/organization.types";
@@ -18,6 +19,7 @@ export function OrganizationWorkspace({ data, children }: { data: OrganizationDa
   const activeTab = tabFromPathname(pathname);
   return (
     <CatalogContext value={data}>
+      {activeTab !== "positions" && <AdministrativeReady screen={activeTab} />}
       {activeTab !== "positions" && <OrganizationManagement key={activeTab} data={data} activeTab={activeTab} />}
       {children}
     </CatalogContext>
@@ -27,5 +29,8 @@ export function OrganizationWorkspace({ data, children }: { data: OrganizationDa
 export function PositionsWorkspace({ initial }: { initial: PositionPage | null }) {
   const data = useContext(CatalogContext);
   if (!data) throw new Error("ORGANIZATION_DATA_LOAD_FAILED");
-  return <OrganizationManagement data={data} activeTab="positions" initialPositions={initial} />;
+  return <>
+    {initial && <AdministrativeReady screen="positions" />}
+    <OrganizationManagement data={data} activeTab="positions" initialPositions={initial} />
+  </>;
 }

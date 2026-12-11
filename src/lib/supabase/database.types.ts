@@ -9292,6 +9292,15 @@ export type Database = {
           deleted_count: number
         }[]
       }
+      get_dashboard_birthday_page: {
+        Args: {
+          p_access_id: string
+          p_church_id: string
+          p_days: number[]
+          p_page: number
+        }
+        Returns: Json
+      }
       get_dashboard_member_scope: {
         Args: { p_access_id: string }
         Returns: {

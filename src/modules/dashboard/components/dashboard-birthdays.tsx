@@ -1,9 +1,9 @@
+import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import Link from "next/link";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
-import { hasPermission, PERMISSIONS } from "@/modules/auth/constants/permissions";
+import { getDashboardBirthdays } from "../services/dashboard.service";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
-import { BIRTHDAY_PAGE_SIZE, readBirthdayBatch } from "@/modules/members/services/member-birthdays.service";
+import { BIRTHDAY_PAGE_SIZE } from "@/modules/members/services/member-birthdays.service";
 import { whatsappUrl } from "@/modules/members/utils/member-formatters";
 import { birthdayMonths } from "@/modules/members/utils/birthday-filters";
 import { birthdayCalendar, birthdayFiltersSchema } from "@/modules/members/validations/member-birthdays";
@@ -26,20 +26,22 @@ export async function DashboardBirthdays({ context, searchParams }: {
   context: AuthContext; searchParams: DashboardParams;
 }) {
   const query = await searchParams;
-  const showCongregation = context.access.scope === "CHURCH" && hasPermission(context.permissions, PERMISSIONS.organizationView);
-  const showContact = hasPermission(context.permissions, PERMISSIONS.membersViewFull);
   const period = dashboardPeriod(query.period);
   const page = pageNumber.parse(query.page);
   const filters = birthdayFiltersSchema.parse({ period });
   const { ranges, label, today } = birthdayCalendar(filters);
-  const start = (page - 1) * BIRTHDAY_PAGE_SIZE;
-  const result = await createClient()
-    .then(client => readBirthdayBatch(client, context, filters, ranges, start, start + BIRTHDAY_PAGE_SIZE - 1, "dashboard"))
-    .catch(() => null);
-  const pages = Math.ceil((result?.count ?? 0) / BIRTHDAY_PAGE_SIZE);
-  const missingPage = result && page > 1 && (result.error?.code === "PGRST103" || (!result.error && !result.data?.length));
+  let result;
+  try {
+    result = await getDashboardBirthdays(context, ranges, page);
+  } catch {
+    return <p role="alert" className="church-dashboard-empty">Não foi possível carregar os aniversariantes.</p>;
+  }
+  if (!result) return null;
+  const { showContact, showCongregation } = result;
+  const pages = Math.ceil(result.count / BIRTHDAY_PAGE_SIZE);
+  const missingPage = page > 1 && !result.data.length;
 
-  const birthdays = (result?.data ?? []).map(row => {
+  const birthdays = result.data.map(row => {
     const mmdd = String(row.birthday_mmdd).padStart(4, "0");
     const day = mmdd.slice(2);
     const month = birthdayMonths[Number(mmdd.slice(0, 2)) - 1];
@@ -55,12 +57,12 @@ export async function DashboardBirthdays({ context, searchParams }: {
       </a>
     ) : null;
     return { id: row.id, name: row.full_name, day, month, dateTime: `${mmdd.slice(0, 2)}-${day}`,
-      congregation: showCongregation ? row.congregations?.name : null, isToday: period === "month" && Number(mmdd) === today, whatsapp };
+      congregation: showCongregation ? row.congregation : null, isToday: period === "month" && Number(mmdd) === today, whatsapp };
   });
 
   return <BirthdayPeriod period={period} label={label} columns={2 + Number(showContact) + Number(showCongregation)}>
+    <AdministrativeReady screen="dashboard" part="birthdays" />
     {missingPage ? <p className="church-dashboard-empty"><Link href={pageHref(period, 1)} scroll={false}>Voltar à primeira página</Link></p>
-      : !result || result.error || !result.data || result.count === null ? <p role="alert" className="church-dashboard-empty">Não foi possível carregar os aniversariantes.</p>
       : result.data.length === 0 ? <p className="church-dashboard-empty">{period === "today" ? "Nenhum aniversariante hoje." : "Nenhum aniversariante neste período."}</p>
       : <>
         <table className="church-dashboard-table" aria-label="Aniversariantes do período">

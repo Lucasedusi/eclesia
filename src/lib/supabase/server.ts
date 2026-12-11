@@ -1,3 +1,4 @@
+import { authFetch } from "./auth-fetch";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
@@ -8,7 +9,7 @@ export async function createClient(fetchOverride?: typeof fetch) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
-      global: { fetch: fetchOverride },
+      global: { fetch: fetchOverride ?? authFetch },
       cookies: {
         getAll() {
           return cookieStore.getAll();

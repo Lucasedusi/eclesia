@@ -1,3 +1,4 @@
+import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
@@ -40,10 +41,13 @@ async function DocumentsContent({
   statsPromise,
 }: ReturnType<typeof getDocumentWorkspaceParts>) {
   const core = await corePromise;
-  return <DocumentManagement initial={{
-    ...core,
-    stats: { active: 0, archived: 0, deleted: 0, categories: 0, folders: 0 },
-  }} initialStats={statsPromise} />;
+  return <>
+    <AdministrativeReady screen="documents" />
+    <DocumentManagement initial={{
+      ...core,
+      stats: { active: 0, archived: 0, deleted: 0, categories: 0, folders: 0 },
+    }} initialStats={statsPromise} />
+  </>;
 }
 
 export default async function DocumentsPage({ searchParams }: { searchParams: Search }) {

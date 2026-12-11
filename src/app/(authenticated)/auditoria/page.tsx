@@ -1,3 +1,4 @@
+import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import Link from "next/link";
 import { Activity, AlertTriangle, ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ function PageLink({ cursor, direction }: { cursor: string | null; direction: "an
 export default async function AuditPage({ searchParams }: { searchParams: Promise<AuditSearchParams> }) {
   const page = await getAuditLogs(await searchParams);
   return <>
+    {page && <AdministrativeReady screen="audit" />}
     <PageHeader title="Auditoria" subtitle="Acompanhe ações administrativas e alterações sensíveis realizadas na igreja." badge={`${AUDIT_PAGE_SIZE} registros por página`} />
     <Panel id="registros" className="scroll-mt-24" tabIndex={-1}>
       {!page ? <Empty role="alert">Não foi possível carregar os registros de auditoria.</Empty> :

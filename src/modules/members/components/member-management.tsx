@@ -1,5 +1,7 @@
 "use client";
 
+import { AdministrativeReady } from "@/components/navigation/administrative-ready";
+
 import { useMobileTransition } from "@/components/navigation/mobile-transition";
 import { ResultsSkeleton } from "@/components/ui/results-skeleton";
 
@@ -868,6 +870,7 @@ function MemberRows({ rows, capabilities, onDetails, onMenu, onEdit }: {
   if (!result) return <S.Empty role="alert">Não foi possível carregar a listagem de membros.</S.Empty>;
   return result.items.length === 0 ? (
     <S.Empty>
+      <AdministrativeReady screen="members" />
       <div>
         <UsersRound size={30} />
         <h3>Nenhum membro encontrado</h3>
@@ -876,6 +879,7 @@ function MemberRows({ rows, capabilities, onDetails, onMenu, onEdit }: {
     </S.Empty>
   ) : (
     <>
+      <AdministrativeReady screen="members" />
       <S.TableWrap>
         <S.Table>
           <thead>

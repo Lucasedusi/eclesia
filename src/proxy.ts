@@ -79,7 +79,8 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/comprovante" || pathname.startsWith("/comprovante/")) {
     return finalizeResponse(NextResponse.next(), pathname, startedAt);
   }
-  if (pathname === "/api/auth/send-email" || pathname === "/api/auth/session" || PWA_PUBLIC_ASSETS.has(pathname)) {
+  if (pathname === "/api/auth/send-email" || pathname === "/api/auth/session" ||
+      pathname === "/api/telemetry/web-vitals" || PWA_PUBLIC_ASSETS.has(pathname)) {
     return finalizeResponse(NextResponse.next(), pathname, startedAt);
   }
   const { response, authenticated, expired } = await updateSession(request);

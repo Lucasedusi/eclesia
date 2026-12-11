@@ -1,5 +1,7 @@
 "use client";
 
+import { startAdministrativeVisit } from "@/lib/performance/administrative-navigation";
+
 import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
 import { canAccessNavigationItem, mainNavigation, secondaryNavigation, type NavigationItem } from "@/constants/navigation";
@@ -73,7 +75,10 @@ export function AppSidebar({ authContext }: AppSidebarProps) {
       <S.NavItem
         key={item.href}
         href={item.href}
-        onNavigate={pathname === "/" && item.href === "/estrutura-eclesiastica/regionais" ? startRegionListTiming : undefined}
+        onNavigate={() => {
+          startAdministrativeVisit(item.href);
+          if (pathname === "/" && item.href === "/estrutura-eclesiastica/regionais") startRegionListTiming();
+        }}
         aria-label={item.label}
         title={collapsed ? item.label : undefined}
         $active={active}

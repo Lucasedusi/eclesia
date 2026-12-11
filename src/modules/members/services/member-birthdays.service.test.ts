@@ -65,23 +65,6 @@ describe("birthday list and report query", () => {
     expect(params.getAll("birthday_mmdd")).toEqual(["not.is.null", "gte.1112", "lte.1112"]);
   });
 
-  it.each([true, false])("keeps dashboard records scoped and selects WhatsApp only with full access (%s)", async (allowContact) => {
-    for (const scope of ["CHURCH", "CONGREGATION"] as const) {
-      const db = database();
-      const access = { ...context.access, scope };
-      const permissions = [PERMISSIONS.membersViewBasic, PERMISSIONS.organizationView, ...(allowContact ? [PERMISSIONS.membersViewFull] : [])];
-      await readBirthdayBatch(db.client, { ...context, access, permissions },
-        filters, [[101, 101]], 0, 19, "dashboard");
-      const params = new URL(String(db.fetch.mock.calls[0][0])).searchParams;
-      const fields = ["id", "full_name", "birthday_mmdd"];
-      if (scope === "CHURCH") fields.push("congregations(name)");
-      if (allowContact) fields.push("whatsapp");
-      expect(params.get("select")?.split(",").sort()).toEqual(fields.sort());
-      expect(params.get("church_id")).toBe("eq.church");
-      if (scope === "CONGREGATION") expect(params.get("congregation_id")).toBe("eq.local");
-    }
-  });
-
   it.each([
     [228, "in.(225,226,227,228,301,302,303)"],
     [229, "in.(225,226,227,228,229,301,302)"],

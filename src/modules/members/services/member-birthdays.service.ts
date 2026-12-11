@@ -11,7 +11,7 @@ import { canViewBirthdays } from "../utils/birthday-access";
 import { birthdayCalendar, birthdayFiltersSchema, type BirthdayFilters, type BirthdayRange } from "../validations/member-birthdays";
 
 export const BIRTHDAY_PAGE_SIZE = 20;
-type BirthdayView = "list" | "dashboard" | "count" | "notification";
+type BirthdayView = "list" | "count" | "notification";
 type Client = Awaited<ReturnType<typeof createClient>>;
 type BirthdayRow = {
   id: string; full_name: string; member_code: string | null; birth_date: string;
@@ -30,14 +30,13 @@ export function birthdayQuery(client: Client, context: AuthContext, filters: Bir
   requireBirthdayScope(context);
   const { scope, regionId, congregationId, ministryId } = context.access;
   const church = context.church.id;
-  const organization = view !== "count" && hasPermission(context.permissions, PERMISSIONS.organizationView) && (view !== "dashboard" || scope === "CHURCH");
+  const organization = view !== "count" && hasPermission(context.permissions, PERMISSIONS.organizationView);
   const regional = scope === "REGION" || Boolean(filters.regionId);
   const roles = view === "list" && hasPermission(context.permissions, PERMISSIONS.memberRolesView);
   const contact = view !== "count" && hasPermission(context.permissions, PERMISSIONS.membersViewFull);
   const unitFields = view === "list" ? "name,regions(name)" : "name";
   const identity = {
     list: "id,full_name,member_code,birth_date",
-    dashboard: "id,full_name,birthday_mmdd",
     notification: "id,full_name",
     count: "id",
   }[view];
@@ -115,14 +114,13 @@ export function crossesNewYear(ranges: BirthdayRange[]) {
   return ranges.length === 2 && ranges[0][0] > ranges[1][0];
 }
 
-export async function readBirthdayBatch(client: Client, context: AuthContext, filters: BirthdayFilters, ranges: BirthdayRange[], start: number, end: number, view: "list" | "dashboard" = "list") {
-  const dashboard = view === "dashboard";
-  const meta = { route: dashboard ? "/" : "/membros/aniversariantes", supabaseCalls: 0 };
+export async function readBirthdayBatch(client: Client, context: AuthContext, filters: BirthdayFilters, ranges: BirthdayRange[], start: number, end: number) {
+  const meta = { route: "/membros/aniversariantes", supabaseCalls: 0 };
   const query = (period: BirthdayRange[], countOnly = false) => {
     meta.supabaseCalls++;
-    return birthdayQuery(client, context, filters, period, countOnly ? "count" : view);
+    return birthdayQuery(client, context, filters, period, countOnly ? "count" : "list");
   };
-  return measureServerOperation(dashboard ? "members.birthdays.dashboard" : "members.birthdays.list", async () => {
+  return measureServerOperation("members.birthdays.list", async () => {
     const result = await readPeriod(query, ranges, start, end);
     // An offset beyond the last page is handled by the caller's pagination flow.
     if (result.error?.code !== "PGRST103" && (result.error || !result.data || result.count === null)) {

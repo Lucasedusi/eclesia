@@ -1,3 +1,4 @@
+import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import { Suspense, type ReactNode } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { DashboardIndicatorsSkeleton } from "@/components/ui/administrative-skeleton";
@@ -24,12 +25,14 @@ async function DashboardIndicators() {
   const loginTiming = process.env.VERCEL_TARGET_ENV === "staging" && <LoginDashboardReady />;
   if (!summary) return <>
     {loginTiming}
+    <AdministrativeReady screen="dashboard" />
     <PageHeader className="church-dashboard-heading" title="Visão geral" subtitle={context.church.name} />
     <p className="church-dashboard-empty">Seu perfil não possui indicadores disponíveis neste painel.</p>
   </>;
   const field = context.access.scope === "CHURCH";
   return <>
     {loginTiming}
+    <AdministrativeReady screen="dashboard" />
     <PageHeader className="church-dashboard-heading" title="Visão geral" subtitle={field ? context.church.name : summary.congregationName ?? "Minha congregação"} />
     <div className="church-dashboard-grid" data-organization={summary.congregations !== null && summary.regions !== null}>
       <DashboardCards summary={summary} />

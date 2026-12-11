@@ -40,7 +40,7 @@ async function expectInstantLinkNavigation({
 
 test.describe("navegação autenticada instantânea", () => {
   for (const width of [1440, 390]) {
-    test(`abre as configurações pelo menu do perfil em ${width}px`, async ({ page }) => {
+    test(`abre a opção disponível no menu do perfil em ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/");
       const header = page.locator("header").filter({ visible: true });
@@ -56,6 +56,13 @@ test.describe("navegação autenticada instantânea", () => {
       const links = header.locator("details[open] a");
       await expect(links.nth(0)).toHaveText("Meu perfil");
       await expect(links.nth(1)).toHaveText("Configurações");
+      if (width === 390) {
+        await expect(links.nth(1)).toBeHidden();
+        await links.nth(0).click();
+        await expect(page).toHaveURL(/\/perfil$/);
+        await expect(page.getByRole("heading", { name: "Dados pessoais" })).toBeVisible();
+        return;
+      }
       await links.nth(1).click();
       await expect(page).toHaveURL(/\/configuracoes$/);
       await expect(page.getByRole("heading", { name: "Configurações da igreja" })).toBeVisible();
@@ -119,7 +126,7 @@ test.describe("navegação autenticada instantânea", () => {
       link: editLink,
       pathname: /^\/membros\/[^/]+\/editar$/,
       heading: /^Editar /,
-      loadingLabel: "Carregando ficha do membro",
+      loadingLabel: "Preparando cadastro de membro",
     });
   });
 

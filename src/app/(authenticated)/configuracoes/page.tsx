@@ -1,3 +1,4 @@
+import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import { Suspense } from "react";
 import Image from "next/image";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -31,6 +32,7 @@ export default async function SettingsPage() {
   const logoAvailable = preferences && (preferences.logo_url || institution);
   const logo = preferences?.logo_url || institution?.logo_url;
   return <>
+    {institution && preferences && <AdministrativeReady screen="settings" />}
     <PageHeader title="Configurações da igreja" subtitle="Revise a identidade institucional e as preferências iniciais definidas no onboarding." badge="Administração" />
     <ChurchSettingsForm key={context.access.id} accessId={context.access.id}
       institution={institution && {

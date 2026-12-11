@@ -70,3 +70,19 @@ it.each([
   await post(525);
   expect(info).toHaveBeenCalledTimes(1);
 });
+
+it.each(["entry.ready", "navigation.ready"])("valida %s sem registrar URL, sessão ou dados digitados", async name => {
+  vi.stubEnv("VERCEL_TARGET_ENV", "staging");
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+  const submit = (screen: unknown, durationMs: number) => POST(new Request("http://localhost/api/telemetry/web-vitals", {
+    method: "POST", body: JSON.stringify({ name, screen, durationMs, url: "/membros?busca=privada", id: "privado" }),
+  }));
+  for (const screen of ["__proto__", "finance", "/membros", ["users"], null]) {
+    expect((await submit(screen, 40)).status).toBe(400);
+  }
+  for (const duration of [-1, 0.5, 120001]) expect((await submit("dashboard", duration)).status).toBe(400);
+  expect((await submit("dashboard", 185)).status).toBe(204);
+  vi.stubEnv("VERCEL_TARGET_ENV", "production");
+  expect((await submit("dashboard", 123)).status).toBe(204);
+  expect(info.mock.calls).toEqual([["[navigation-performance]", { operation: name, screen: "dashboard", durationMs: 185 }]]);
+});

@@ -1,3 +1,4 @@
+import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import { Suspense } from "react";
 import { Clock3 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
@@ -14,8 +15,11 @@ import { getPendingInvitations, getUserCongregations } from "@/modules/users/ser
 
 async function Directory({ context }: { context: AuthContext }) {
   const initial = await getInitialAccessPage(context.church.id).catch(() => null);
-  return <UserDirectory initial={initial} canUpdate={context.permissions.includes(PERMISSIONS.usersUpdateAccess)}
-    canManage={context.permissions.includes(PERMISSIONS.usersManagePermissions)} canFinance={context.permissions.includes(PERMISSIONS.financeSettings)} />;
+  return <>
+    {initial && <AdministrativeReady screen="users" />}
+    <UserDirectory initial={initial} canUpdate={context.permissions.includes(PERMISSIONS.usersUpdateAccess)}
+      canManage={context.permissions.includes(PERMISSIONS.usersManagePermissions)} canFinance={context.permissions.includes(PERMISSIONS.financeSettings)} />
+  </>;
 }
 
 async function Totals({ churchId }: { churchId: string }) {

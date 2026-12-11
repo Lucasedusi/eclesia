@@ -9,6 +9,7 @@ import { cache } from "react";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { getRenderClient } from "@/lib/supabase/render-client";
 import { createClient } from "@/lib/supabase/server";
 import { measureServerOperation } from "@/lib/performance/server-performance";
 import { getInitialRegistrationAvailability } from "./initial-registration.service";
@@ -151,10 +152,11 @@ async function loadAccessContext(readWithResource?: ReadContextWithResource): Pr
   // para não ser capturada durante o prerender da interface autenticada.
   await io();
 
-  const supabase = await createClient();
+  const supabase = readWithResource ? await createClient() : await getRenderClient();
   const { data: claimsData, error: claimsError } = await measureServerOperation(
     "auth.getClaims",
     () => supabase.auth.getClaims(),
+    { supabaseCalls: null },
   );
   if (claimsError || !claimsData?.claims) return { status: "anonymous" };
   const { claims } = claimsData;

@@ -1,3 +1,4 @@
+import { administrativeRoutes } from "@/lib/performance/administrative-routes";
 import { telemetryRoute } from "@/lib/performance/telemetry-route";
 import { NextResponse } from "next/server";
 
@@ -17,6 +18,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Payload inválido." }, { status: 400 });
   }
 
+  if (value?.name === "navigation.ready" || value?.name === "entry.ready") {
+    if (process.env.VERCEL_TARGET_ENV !== "staging") return new NextResponse(null, { status: 204 });
+    const { screen, durationMs } = value;
+    if (!Object.values(administrativeRoutes).some(key => key === screen) ||
+        typeof durationMs !== "number" || !Number.isInteger(durationMs) || durationMs < 0 || durationMs > 120_000) {
+      return NextResponse.json({ error: "Métrica inválida." }, { status: 400 });
+    }
+    console.info("[navigation-performance]", { operation: value.name, screen, durationMs });
+    return new NextResponse(null, { status: 204 });
+  }
+
   const loginTiming = value?.name === "login.form.ready" || value?.name === "login.dashboard.ready";
   const userTiming = value?.name === "users.editor.ready" || value?.name === "users.editor.finance.ready";
   if (loginTiming || userTiming || value?.name === "organization.regions.ready" || value?.name === "organization.congregation.edit.ready") {
@@ -31,7 +43,7 @@ export async function POST(request: Request) {
   }
 
   if (
-    !ALLOWED_METRICS.has(String(value.name)) ||
+    !value || !ALLOWED_METRICS.has(String(value.name)) ||
     !ALLOWED_RATINGS.has(String(value.rating)) ||
     typeof value.value !== "number" ||
     !Number.isFinite(value.value) ||
