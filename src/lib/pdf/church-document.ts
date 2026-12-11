@@ -70,8 +70,8 @@ export function wrapPdfText(text: string, font: PDFFont, size: number, width: nu
   return lines.length ? lines : [""];
 }
 
-export async function createChurchPdfAssets(document: PDFDocument, logoDataUri: string | null, preparedPng?: Uint8Array): Promise<ChurchPdfAssets> {
-  document.registerFontkit(fontkit);
+export async function createChurchPdfAssets(document: PDFDocument, logoDataUri: string | null, preparedPng?: Uint8Array, engine: Pick<typeof fontkit, "create"> = fontkit): Promise<ChurchPdfAssets> {
+  document.registerFontkit(engine);
   fontBytes ??= Promise.all([
     readFile(path.join(process.cwd(), "public/fonts/credential/Rubik-400.ttf")),
     readFile(path.join(process.cwd(), "public/fonts/credential/Rubik-600.ttf")),

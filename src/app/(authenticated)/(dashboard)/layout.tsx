@@ -2,8 +2,7 @@ import { AdministrativeReady } from "@/components/navigation/administrative-read
 import { Suspense, type ReactNode } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { DashboardIndicatorsSkeleton } from "@/components/ui/administrative-skeleton";
-import { PERMISSIONS } from "@/modules/auth/constants/permissions";
-import { requireAccessContext } from "@/modules/auth/services/access-context.service";
+import { getDashboardAccess } from "@/modules/dashboard/services/dashboard-access.service";
 import { DashboardCards } from "@/modules/dashboard/components/dashboard-cards";
 import { DashboardRanking } from "@/modules/dashboard/components/dashboard-ranking";
 import { LoginDashboardReady } from "@/modules/dashboard/components/login-dashboard-ready";
@@ -12,7 +11,7 @@ import { getDashboardSummary, type DashboardSummary } from "@/modules/dashboard/
 import "@/modules/dashboard/components/dashboard.css";
 
 async function DashboardIndicators() {
-  const context = await requireAccessContext(PERMISSIONS.dashboardView);
+  const context = await getDashboardAccess();
   let summary: DashboardSummary | null;
   try {
     summary = await getDashboardSummary(context);

@@ -44,7 +44,7 @@ export function markAdministrativeContent(screen: AdministrativeScreen, part: Pa
     if (document.visibilityState !== "visible" || administrativeScreen(window.location.pathname) !== screen ||
       !Number.isFinite(durationMs) || durationMs < 0 || durationMs > 120_000) return;
     void fetch("/api/telemetry/web-vitals", {
-      method: "POST", credentials: "omit", referrerPolicy: "no-referrer", keepalive: true,
+      method: "POST", credentials: "same-origin", redirect: "error", referrerPolicy: "no-referrer", keepalive: true,
       body: JSON.stringify({ name: visit.name, screen, durationMs }),
     }).catch(() => {});
   }));

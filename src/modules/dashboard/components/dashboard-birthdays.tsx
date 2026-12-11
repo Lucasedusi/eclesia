@@ -3,7 +3,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { getDashboardBirthdays } from "../services/dashboard.service";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
-import { BIRTHDAY_PAGE_SIZE } from "@/modules/members/services/member-birthdays.service";
+import { BIRTHDAY_PAGE_SIZE } from "@/modules/members/constants/member-birthdays";
 import { whatsappUrl } from "@/modules/members/utils/member-formatters";
 import { birthdayMonths } from "@/modules/members/utils/birthday-filters";
 import { birthdayCalendar, birthdayFiltersSchema } from "@/modules/members/validations/member-birthdays";

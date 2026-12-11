@@ -1,13 +1,12 @@
 import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import { DashboardBirthdaysSkeleton } from "@/components/ui/administrative-skeleton";
 import { Suspense } from "react";
-import { PERMISSIONS } from "@/modules/auth/constants/permissions";
-import { requireAccessContext } from "@/modules/auth/services/access-context.service";
+import { getDashboardAccess } from "@/modules/dashboard/services/dashboard-access.service";
 import { DashboardBirthdays, type DashboardParams } from "@/modules/dashboard/components/dashboard-birthdays";
 import { dashboardAudience } from "@/modules/dashboard/dashboard";
 
 async function BirthdayContent({ searchParams }: { searchParams: DashboardParams }) {
-  const context = await requireAccessContext(PERMISSIONS.dashboardView);
+  const context = await getDashboardAccess();
   if (!dashboardAudience(context)) return <AdministrativeReady screen="dashboard" part="birthdays" />;
   return <DashboardBirthdays context={context} searchParams={searchParams} />;
 }

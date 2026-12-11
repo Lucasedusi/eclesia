@@ -10,7 +10,6 @@ import type { MemberStatus, PaginatedTab } from "../types/member.types";
 import { formatDateOnly, formatGender, formatMaritalStatus, formatMemberHistoryValue, memberStatusLabels, receivedByLabels } from "../utils/member-formatters";
 import { createMemberSheetReaders } from "./member.service";
 import { loadMemberExportChurch, SHEET_ROUTE } from "./member-export-church.service";
-import { createMemberSheetPdf } from "./member-sheet-pdf.service";
 
 // Explicit projection: internal notes, document metadata and finance are never loaded.
 const MEMBER_SELECT = [
@@ -34,7 +33,10 @@ const eventDate = new Intl.DateTimeFormat("pt-BR", {
 });
 
 export async function generateMemberSheetDownload(context: AuthContext, memberId: string, options: MemberSheetOptions) {
-  const document = await loadMemberSheetDocument(context, memberId, options);
+  const [document, { createMemberSheetPdf }] = await Promise.all([
+    loadMemberSheetDocument(context, memberId, options),
+    import("./member-sheet-pdf.service"),
+  ]);
   const body = await measureServerOperation("members.sheet.render.pdf", () => createMemberSheetPdf(document, context.church.id), {
     route: SHEET_ROUTE, rows: 1 + (document.history?.length ?? 0) + (document.events?.length ?? 0),
   });

@@ -36,7 +36,7 @@ it("espera os dois painéis e a oportunidade de pintura e envia uma única medi�
   nav.markAdministrativeContent("dashboard", "content");
   paint();
   expect(request).toHaveBeenCalledExactlyOnceWith("/api/telemetry/web-vitals", expect.objectContaining({
-    credentials: "omit", referrerPolicy: "no-referrer",
+    credentials: "same-origin", redirect: "error", referrerPolicy: "no-referrer",
     body: JSON.stringify({ name: "navigation.ready", screen: "dashboard", durationMs: 146 }),
   }));
 });

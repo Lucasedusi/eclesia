@@ -5,12 +5,12 @@ import { createClient } from "@/lib/supabase/server";
 import { hasPermission, PERMISSIONS } from "@/modules/auth/constants/permissions";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { formatBrazilPhone } from "@/utils/input-masks";
+import { BIRTHDAY_PAGE_SIZE } from "../constants/member-birthdays";
 import { MemberReportError } from "../types/member-report.types";
 import { whatsappUrl } from "../utils/member-formatters";
 import { canViewBirthdays } from "../utils/birthday-access";
 import { birthdayCalendar, birthdayFiltersSchema, type BirthdayFilters, type BirthdayRange } from "../validations/member-birthdays";
 
-export const BIRTHDAY_PAGE_SIZE = 20;
 type BirthdayView = "list" | "count" | "notification";
 type Client = Awaited<ReturnType<typeof createClient>>;
 type BirthdayRow = {

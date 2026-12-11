@@ -9,7 +9,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/modules/auth/services/access-context.service", () => ({ requireAccessContext: access }));
 vi.mock("../services/member.service", () => ({ getMemberCapabilities: () => ({ viewFull: false, viewRoles: false }) }));
 vi.mock("../services/member-birthdays.service", () => ({
-  BIRTHDAY_PAGE_SIZE: 20, birthdayCongregations: options,
+  birthdayCongregations: options,
   listBirthdays: async () => ({ total: 1, items: [{}], outOfRange: false }),
 }));
 vi.mock("./birthday-controls", () => ({

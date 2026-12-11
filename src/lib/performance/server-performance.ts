@@ -5,6 +5,7 @@ type PerformanceMeta = {
   cachedFetches?: number;
   route?: string;
   rows?: number;
+  observeRuntime?: boolean;
 };
 
 const isEnabled = process.env.PERFORMANCE_TELEMETRY_ENABLED !== "false";
@@ -23,6 +24,7 @@ export async function measureServerOperation<T>(
   // caches, antes de existir uma navegação real.
   const startedAt = performance.now();
   const cacheState = seenOperations.has(label) ? "warm" : "cold";
+  seenOperations.add(label);
   let status: "success" | "error" = "success";
   let outputBytes: number | undefined;
   try {
@@ -34,7 +36,6 @@ export async function measureServerOperation<T>(
     throw error;
   } finally {
     const duration = performance.now() - startedAt;
-    seenOperations.add(label);
     console.info("[server-performance]", {
       operation: label,
       durationMs: Number(duration.toFixed(1)),
@@ -44,7 +45,9 @@ export async function measureServerOperation<T>(
         : { cachedFetches: meta.cachedFetches }),
       route: meta.route,
       status,
+      // First observation of this operation in the process, not a CDN or data-cache hit.
       cacheState,
+      ...(meta.observeRuntime && status === "success" ? { processAgeAtEndMs: Math.round(process.uptime() * 1000) } : {}),
     });
   }
 }
