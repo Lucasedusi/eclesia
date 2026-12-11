@@ -9,32 +9,35 @@ export type EventRegistrationStatus = "OPEN" | "CLOSED";
 
 export type EventScope = "CHURCH" | "REGION" | "CONGREGATION" | "MINISTRY";
 
-export type EventSummary = {
+export type EventCatalogEntry = {
   id: string;
   name: string;
   slug: string | null;
   publicCode: string;
   eventType: string;
   visibility: string;
-  scope: EventScope;
   status: EventStatus;
   registrationStatus: EventRegistrationStatus;
   registrationsOpenedAt: string | null;
-  registrationsClosedAt: string | null;
   startsAt: string;
-  endsAt: string | null;
   location: string | null;
   city: string | null;
   state: string | null;
   capacity: number | null;
   occupied: number;
-  waitlist: number;
-  bannerUrl: string | null;
   deletedAt: string | null;
 };
 
+export type EventSummary = EventCatalogEntry & {
+  scope: EventScope;
+  registrationsClosedAt: string | null;
+  endsAt: string | null;
+  waitlist: number;
+  bannerUrl: string | null;
+};
+
 export type EventStats = { total: number; draft: number; open: number; upcoming: number; finished: number; cancelled: number };
-export type EventListData = { events: EventSummary[]; total: number; page: number; pageSize: number; stats: EventStats };
+export type EventListData = { events: EventCatalogEntry[]; total: number; page: number; pageSize: number; stats: EventStats };
 
 export type EventDetail = EventSummary & {
   hasRegistrations: boolean;
@@ -212,6 +215,15 @@ export type EventReference = { id: string; name: string };
 export type EventRoleReference = EventReference & { femaleName: string | null };
 export type EventCongregationReference = EventReference & { regionId: string | null; regionName: string | null };
 export type EventMemberReference = { id: string; fullName: string; congregationId: string; congregationName: string; regionId: string | null; regionName: string | null; phone: string | null; gender: string | null; roleId: string | null; roleName: string | null };
+
+export type EventCheckinData = {
+  event: EventReference;
+  registrations: Pick<RegistrationRow,
+    "id" | "registrationNumber" | "participantName" | "participantPhone" | "congregationId" | "congregationName"
+  >[];
+  checkins: CheckinRow[];
+  references: { congregations: EventReference[] };
+};
 
 export type EventWorkspaceData = {
   event: EventDetail;

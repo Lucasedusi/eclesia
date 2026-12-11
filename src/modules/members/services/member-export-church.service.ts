@@ -3,7 +3,6 @@ import "server-only";
 import { measureServerOperation } from "@/lib/performance/server-performance";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { createClient } from "@/lib/supabase/server";
-import { loadChurchLogoDataUri } from "@/modules/auth/services/church-logo.service";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { loadOrganizationReportLogo } from "@/modules/organization/services/organization-report-logo.service";
 import { formatBrazilPhone, formatCnpj } from "@/utils/input-masks";
@@ -50,14 +49,10 @@ export async function loadMemberExportChurch(
 
   async function readLogo() {
     if (format === "xlsx") return { logoDataUri: null };
-    if (format === "birthdays") {
-      const { settings, church } = await header;
-      const source = settings?.logo_url || church.logo_url || context.church.logoUrl;
-      return { logoDataUri: await loadChurchLogoDataUri(source, churchId, client) };
-    }
     // A configured logo takes precedence. Only its fallback depends on the church query.
     const settings = await settingsRequest;
     const source = settings?.logo_url || (await header).church.logo_url || context.church.logoUrl;
+    if (format === "birthdays") return loadOrganizationReportLogo(source, churchId, client, "pdf");
     return measureServerOperation(`${label}.logo`,
       () => loadOrganizationReportLogo(source, churchId, client, "pdf"), { route, supabaseCalls: null });
   }

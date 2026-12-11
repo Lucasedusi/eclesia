@@ -11,13 +11,13 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Toast, ToastViewport } from "@/components/ui/toast";
 import { registerCheckinAction, reverseCheckinAction } from "../actions/event.actions";
 import { CHECKIN_METHODS, eventLabel } from "../constants/events";
-import type { CheckinRow, EventWorkspaceData } from "../types/event.types";
+import type { CheckinRow, EventCheckinData } from "../types/event.types";
 import * as S from "./events.styles";
 
 type Detector = { detect(source: CanvasImageSource): Promise<{ rawValue: string }[]> };
 type DetectorConstructor = new (options: { formats: string[] }) => Detector;
 
-export function EventCheckin({ data }: { data: EventWorkspaceData }) {
+export function EventCheckin({ data }: { data: EventCheckinData }) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -39,7 +39,6 @@ export function EventCheckin({ data }: { data: EventWorkspaceData }) {
     return ids;
   }, [data.checkins, processedRegistrationIds]);
   const eligible = useMemo(() => data.registrations.filter((item) => {
-    if (item.status !== "CONFIRMED") return false;
     if (checkedInRegistrationIds.has(item.id)) return false;
     if (congregationId && item.congregationId !== congregationId) return false;
     if (!normalizedQuery) return true;
@@ -79,7 +78,16 @@ export function EventCheckin({ data }: { data: EventWorkspaceData }) {
       const result = await reverseCheckinAction({ checkinId: reverseTarget.id, reason }, data.event.id);
       setNotice({ message: result.message, danger: result.status === "error" });
       setProcessingId(null);
-      if (result.status === "success") { setReverseTarget(null); setReason(""); router.refresh(); }
+      if (result.status === "success") {
+        setProcessedRegistrationIds((current) => {
+          const next = new Set(current);
+          next.delete(reverseTarget.registrationId);
+          return next;
+        });
+        setReverseTarget(null);
+        setReason("");
+        router.refresh();
+      }
     });
   }
 
@@ -106,7 +114,7 @@ export function EventCheckin({ data }: { data: EventWorkspaceData }) {
     }
   }
 
-  const recent = data.checkins.filter((item) => item.status === "CHECKED_IN").slice(0, 10);
+  const recent = data.checkins;
   return <S.Module>
     <PageHeader title={`Check-in · ${data.event.name}`} subtitle="Leia a credencial QR ou localize a inscrição confirmada." action={<Link className="app-button-secondary" href={`/eventos/${data.event.id}`}><ArrowLeft size={16} />Voltar</Link>} />
     <S.Grid>

@@ -1,11 +1,10 @@
 import "server-only";
 
-import ExcelJS from "exceljs";
+import { startOrganizationReportWorkbook } from "./organization-report-workbook.service";
 import type { RegionReportDocument } from "../types/region-report.types";
 
 export async function createRegionReportWorkbook(data: RegionReportDocument): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Eclésias"; workbook.created = new Date(data.issuedAt);
+  const { workbook, commitRow, finish } = startOrganizationReportWorkbook(data.issuedAt);
   const sheet = workbook.addWorksheet("Regionais", {
     views: [{ state: "frozen", ySplit: 6 }],
     pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "1:6" },
@@ -31,19 +30,13 @@ export async function createRegionReportWorkbook(data: RegionReportDocument): Pr
     cell.font = { name: "Calibri", bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
     cell.alignment = { vertical: "middle", wrapText: true };
   });
+  sheet.getRow(6).commit();
   data.regions.forEach((region, index) => {
     // Strings remain literal cells, including names beginning with '='.
     const row = sheet.addRow([region.name, region.coordinatorName, region.coordinatorPhone]);
     row.height = Math.max(30, Math.ceil(Math.max(region.name.length / 38, region.coordinatorName.length / 34)) * 16 + 12);
-    row.eachCell((cell) => {
-      cell.numFmt = "@";
-      cell.font = { name: "Calibri", size: 11, color: { argb: "FF0A294F" } };
-      cell.alignment = { vertical: "middle", wrapText: true };
-      if (index % 2 === 0) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8F8F9" } };
-    });
+    commitRow(row, index);
   });
   if (!data.regions.length) { sheet.addRow(["Nenhuma regional encontrada para este relatório."]); sheet.mergeCells("A7:C7"); sheet.getRow(7).height = 30; }
-  sheet.autoFilter = { from: { row: 6, column: 1 }, to: { row: Math.max(6, 6 + data.regions.length), column: 3 } };
-  sheet.pageSetup.printArea = `A1:C${sheet.rowCount}`;
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+  return finish(sheet, data.regions.length, 3);
 }

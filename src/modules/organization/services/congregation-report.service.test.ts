@@ -116,12 +116,18 @@ describe("congregation report data", () => {
     database();
     await expect(loadCongregationReportDocument({ ...context, access: { ...context.access, scope } }, simple)).rejects.toThrow("CONGREGATION_REPORT_PERMISSION_DENIED");
   });
-  it("loads all pages beyond 1000 rows", async () => {
-    database({ congregations: Array.from({ length: 1001 }, (_, i) => ({ ...congregation, id: `c${i}` })) });
-    expect((await loadCongregationReportDocument(context, simple)).congregations).toHaveLength(1001);
+  it("reads the header alongside the first page and skips logo storage for spreadsheets", async () => {
+    const db = database({ congregations: Array.from({ length: 1001 }, (_, i) => ({ ...congregation, id: `c${i}` })) });
+    const doc = await loadCongregationReportDocument({ ...context, church: { ...context.church, logoUrl: "logo" } }, { ...simple, format: "xlsx" });
+    expect(doc.congregations).toHaveLength(1001);
+    expect(db.calls.map(call => call.table)).toEqual(["congregations", "churches", "app_settings", "congregations"]);
+    expect(db.calls[0].range).toEqual([0, 999]);
+    expect(db.calls[0].select).not.toMatch(/\b(code|city|created_at|status|is_headquarters)\b/);
+    expect(db.calls.some(call => call.select.includes("logo_url"))).toBe(false);
+    expect(mocks.logo).not.toHaveBeenCalled();
   });
   it.each([{ changedCount: true }, { duplicatePage: true }])("rejects inconsistent pages", async (options) => {
-    database({ congregations: Array.from({ length: 501 }, (_, i) => ({ ...congregation, id: `c${i}` })) }, options);
+    database({ congregations: Array.from({ length: 1001 }, (_, i) => ({ ...congregation, id: `c${i}` })) }, options);
     await expect(loadCongregationReportDocument(context, simple)).rejects.toThrow("CONGREGATION_REPORT_LOAD_FAILED");
   });
   it("rejects oversize reports and query failures", async () => {

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { measureServerOperation } from "@/lib/performance/server-performance";
 import type { PositionPage } from "../types/organization.types";
 import type { positionListSchema } from "../validations/organization.schemas";
+import { organizationCatalogFetch } from "./organization-catalog-fetch";
 import { requireOrganizationAccess } from "./organization-access.service";
 
 const pageResult = z.object({
@@ -26,15 +27,18 @@ const pageResult = z.object({
 
 export async function readPositionPage(filters: z.infer<typeof positionListSchema>): Promise<PositionPage | null> {
   const { context } = await requireOrganizationAccess();
-  const client = await createClient();
+  const initial = filters.page === 1 && !filters.search && filters.status === "ALL" && filters.sort === "ORDER";
+  const client = await createClient(initial ? organizationCatalogFetch(context.church.id, context.access.id) : undefined);
+  const args = {
+    p_church_id: context.church.id,
+    p_search: filters.search,
+    p_status: filters.status,
+    p_sort: filters.sort,
+    p_page: filters.page,
+  };
   const { data, error } = await measureServerOperation("organization.positions", () =>
-    client.rpc("get_organization_position_page", {
-      p_church_id: context.church.id,
-      p_search: filters.search,
-      p_status: filters.status,
-      p_sort: filters.sort,
-      p_page: filters.page,
-    }), { supabaseCalls: 1, route: "/estrutura-eclesiastica/cargos" });
+    initial ? client.rpc("get_organization_position_page", args, { get: true }) : client.rpc("get_organization_position_page", args),
+  { ...(initial ? { cachedFetches: 1 } : { supabaseCalls: 1 }), route: "/estrutura-eclesiastica/cargos" });
   if (error) return null;
   return pageResult.safeParse(data).data ?? null;
 }

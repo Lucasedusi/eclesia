@@ -3,13 +3,14 @@ import "server-only";
 import { formatPersonName } from "@/utils/person-name";
 
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { createChurchPdfAssets, drawChurchHeader, drawChurchWatermark, finishChurchPdf, PAGE_HEIGHT, PAGE_MARGIN, PAGE_WIDTH, PDF_COLORS, wrapPdfText } from "@/lib/pdf/church-document";
+import { createChurchPdfAssets, drawChurchHeader, drawChurchWatermark, finishChurchPdf, PAGE_HEIGHT, PAGE_MARGIN, PAGE_WIDTH, PDF_COLORS, createPdfTextWrapper } from "@/lib/pdf/church-document";
 import type { CongregationReportDocument, ReportCongregation } from "../types/congregation-report.types";
 
 export async function createCongregationReportPdf(data: CongregationReportDocument): Promise<Uint8Array> {
   const document = await PDFDocument.create();
   const assets = await createChurchPdfAssets(document, data.church.logoDataUri, data.church.pdfLogoPng);
   const { regular, bold } = assets;
+  const wrap = createPdfTextWrapper();
   const landscape = data.kind === "simplified" && (data.fields.address || data.fields.energy || data.fields.water);
   const width = landscape ? PAGE_HEIGHT : PAGE_WIDTH, height = landscape ? PAGE_WIDTH : PAGE_HEIGHT;
   const contentWidth = width - PAGE_MARGIN * 2, bottom = height - 57;
@@ -29,7 +30,7 @@ export async function createCongregationReportPdf(data: CongregationReportDocume
     }) + 28;
   }
   function paragraph(text: string, size = 10, font = regular, color = PDF_COLORS.navy, gapAfter = 8) {
-    for (const line of wrapPdfText(text, font, size, contentWidth)) {
+    for (const line of wrap(text, font, size, contentWidth)) {
       if (cursor + size + 5 > bottom) newPage();
       draw(line, PAGE_MARGIN, cursor, size, font, color); cursor += size + 5;
     }
@@ -57,10 +58,10 @@ export async function createCongregationReportPdf(data: CongregationReportDocume
     const weights = columns.reduce((sum, c) => sum + c.weight, 0);
     const widths = columns.map((c) => c.fixed ?? remaining * c.weight / weights);
     const padding = (i: number) => i === 0 ? 4 : 8;
+    const labels = columns.map((c, i) => wrap(c.label.toLocaleUpperCase("pt-BR"), bold, 8, widths[i] - padding(i) * 2));
+    const h = Math.max(...labels.map((l) => l.length)) * 11 + 18;
     function header() {
       if (cursor + 60 > bottom) newPage();
-      const labels = columns.map((c, i) => wrapPdfText(c.label.toLocaleUpperCase("pt-BR"), bold, 8, widths[i] - padding(i) * 2));
-      const h = Math.max(...labels.map((l) => l.length)) * 11 + 18;
       page.drawRectangle({ x: PAGE_MARGIN, y: height - cursor - h, width: contentWidth, height: h, color: PDF_COLORS.navy });
       let x = PAGE_MARGIN;
       labels.forEach((lines, i) => { lines.forEach((line, n) => draw(line, x + padding(i), cursor + 8 + n * 11, 8, bold, PDF_COLORS.white)); x += widths[i]; });
@@ -70,8 +71,8 @@ export async function createCongregationReportPdf(data: CongregationReportDocume
     if (!data.congregations.length) { cursor += 14; paragraph("Nenhuma congregação encontrada para este relatório.", 10, regular, PDF_COLORS.muted); return; }
     data.congregations.forEach((row, index) => {
       const cells = columns.map((column, i): Line[] => {
-        const lines = wrapPdfText(column.value(row, index), regular, 9.5, widths[i] - padding(i) * 2).map((text) => ({ text, size: 9.5, font: regular }));
-        if (i === 1) return [...lines, ...wrapPdfText(row.regionName, regular, 8, widths[i] - 16).map((text) => ({ text, size: 8, font: regular, muted: true }))];
+        const lines = wrap(column.value(row, index), regular, 9.5, widths[i] - padding(i) * 2).map((text) => ({ text, size: 9.5, font: regular }));
+        if (i === 1) return [...lines, ...wrap(row.regionName, regular, 8, widths[i] - 16).map((text) => ({ text, size: 8, font: regular, muted: true }))];
         return lines;
       });
       const fullHeight = Math.max(36, Math.max(...cells.map((c) => c.length)) * 13 + 18);
@@ -94,7 +95,7 @@ export async function createCongregationReportPdf(data: CongregationReportDocume
     heading(section);
     const gap = 20, cellWidth = (contentWidth - gap * 2) / 3;
     for (let index = 0; index < values.length; index += 3) {
-      const cells = values.slice(index, index + 3).map(([label, value]) => ({ label, lines: wrapPdfText(value || "Não informado", regular, 10, cellWidth) }));
+      const cells = values.slice(index, index + 3).map(([label, value]) => ({ label, lines: wrap(value || "Não informado", regular, 10, cellWidth) }));
       const fullHeight = 18 + Math.max(...cells.map((c) => c.lines.length)) * 14 + 16;
       if (cursor + Math.min(fullHeight, 160) > bottom) { newPage(); heading(`${section} · continuação`); }
       while (cells.some((c) => c.lines.length)) {

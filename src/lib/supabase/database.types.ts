@@ -9307,6 +9307,13 @@ export type Database = {
         Args: { p_access_id: string }
         Returns: Json
       }
+      get_event_occupancy: {
+        Args: { p_church_id: string; p_event_ids: string[] }
+        Returns: {
+          event_id: string
+          occupied: number
+        }[]
+      }
       get_event_stats: { Args: { p_church_id: string }; Returns: Json }
       get_finance_bank_import: {
         Args: {
@@ -9435,6 +9442,13 @@ export type Database = {
           p_status: string
         }
         Returns: Json
+      }
+      get_user_access_totals: {
+        Args: { p_church_id: string }
+        Returns: {
+          active: number
+          total: number
+        }[]
       }
       has_permission: {
         Args: { p_church_id: string; p_permission_key: string }
@@ -10275,6 +10289,15 @@ export type Database = {
       }
       update_member_atomic: {
         Args: {
+          p_expected_updated_at: string
+          p_member_id: string
+          p_payload: Json
+        }
+        Returns: string
+      }
+      update_member_form: {
+        Args: {
+          p_church_id: string
           p_expected_updated_at: string
           p_member_id: string
           p_payload: Json

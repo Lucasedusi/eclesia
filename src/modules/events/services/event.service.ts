@@ -9,6 +9,8 @@ import { requireAccessContext } from "@/modules/auth/services/access-context.ser
 import type { z } from "zod";
 import type {
   CheckinRow,
+  EventCatalogEntry,
+  EventCheckinData,
   EventDetail,
   EventDocumentRow,
   EventExpenseRow,
@@ -47,6 +49,7 @@ import { registrationsWithReceiptsUnderReview } from "../utils/registration-paym
 import { createPublicMemberAttemptHash } from "./public-member-link";
 
 type RecordValue = Record<string, unknown>;
+type EventClient = Awaited<ReturnType<typeof createClient>>;
 type EventForm = z.infer<typeof eventFormSchema>;
 type RegistrationForm = z.infer<typeof registrationSchema>;
 type GroupForm = z.infer<typeof groupSchema>;
@@ -172,36 +175,45 @@ export async function resolveEventRoleSnapshot(churchId: string, roleId: string 
   return { id: String(role.id), name: roleDisplayName(role, gender) };
 }
 
-function toSummary(row: RecordValue, counts?: Map<string, number>): EventSummary {
-  const id = String(row.id);
+const catalogColumns = "id,name,slug,public_code,event_type,visibility,status,registration_status,registrations_opened_at,starts_at,location_name,city,state,capacity,deleted_at";
+const detailColumns = `${catalogColumns},event_scope,registrations_closed_at,ends_at,banner_url,church_id,description,
+  timezone,registration_mode,requires_payment,requires_group_responsible,requires_pastor_info,requires_gender_totals,
+  region_id,congregation_id,ministry_id,address,number,complement,district,zip_code,country,notes,settings`;
+const fieldColumns = "id,field_key,field_kind,label,help_text,field_type,visibility,options,sort_order,is_active,system_locked";
+const paymentSettingsColumns = `allow_participant_list,caravan_registration_item_id,pix_enabled,pix_key,pix_holder_name,
+  pix_qr_storage_bucket,pix_qr_storage_path,cash_enabled,whatsapp_number,payment_instructions,individual_pix_mode,
+  individual_pix_key,individual_pix_holder_name,individual_pix_qr_storage_bucket,individual_pix_qr_storage_path,
+  individual_cash_enabled,individual_card_enabled,individual_whatsapp_number,individual_payment_instructions`;
+
+function toCatalogEntry(row: RecordValue, occupied = 0): EventCatalogEntry {
   return {
-    id,
+    id: String(row.id),
     name: String(row.name),
     slug: text(row, "slug"),
     publicCode: String(row.public_code),
     eventType: String(row.event_type),
     visibility: String(row.visibility),
-    scope: String(row.event_scope) as EventSummary["scope"],
     status: String(row.status) as EventSummary["status"],
     registrationStatus: String(row.registration_status ?? "CLOSED") as EventSummary["registrationStatus"],
     registrationsOpenedAt: text(row, "registrations_opened_at"),
-    registrationsClosedAt: text(row, "registrations_closed_at"),
     startsAt: String(row.starts_at),
-    endsAt: text(row, "ends_at"),
     location: text(row, "location_name"),
     city: text(row, "city"),
     state: text(row, "state"),
     capacity: row.capacity === null ? null : number(row, "capacity"),
-    occupied: counts?.get(id) ?? 0,
-    waitlist: 0,
-    bannerUrl: text(row, "banner_url"),
+    occupied,
     deletedAt: text(row, "deleted_at"),
   };
 }
 
-function toDetail(row: RecordValue, counts?: Map<string, number>): EventDetail {
+function toDetail(row: RecordValue, occupied = 0): EventDetail {
   return {
-    ...toSummary(row, counts),
+    ...toCatalogEntry(row, occupied),
+    scope: String(row.event_scope) as EventSummary["scope"],
+    registrationsClosedAt: text(row, "registrations_closed_at"),
+    endsAt: text(row, "ends_at"),
+    waitlist: 0,
+    bannerUrl: text(row, "banner_url"),
     hasRegistrations: false,
     churchId: String(row.church_id),
     description: text(row, "description"),
@@ -227,11 +239,20 @@ function toDetail(row: RecordValue, counts?: Map<string, number>): EventDetail {
   };
 }
 
+async function loadOccupancy(supabase: EventClient, churchId: string, ids: string[]) {
+  const counts = new Map<string, number>();
+  if (!ids.length) return counts;
+  const { data, error } = await supabase.rpc("get_event_occupancy", { p_church_id: churchId, p_event_ids: ids });
+  if (error) fail(error, "Não foi possível calcular a ocupação.");
+  for (const row of data ?? []) counts.set(row.event_id, Number(row.occupied));
+  return counts;
+}
+
 export async function listEvents(input: z.infer<typeof eventListSchema>): Promise<EventListData> {
   const context = await requireAccessContext(PERMISSIONS.eventsView);
   const supabase = await createClient();
   const from = (input.page - 1) * input.pageSize;
-  let query = supabase.from("events").select("*", { count: "exact" }).eq("church_id", context.church.id);
+  let query = supabase.from("events").select(catalogColumns, { count: "exact" }).eq("church_id", context.church.id);
   query = input.status === "DELETED" ? query.not("deleted_at", "is", null) : query.is("deleted_at", null);
   if (input.search) {
     const safeSearch = input.search.replace(/[,%()]/g, "");
@@ -240,39 +261,35 @@ export async function listEvents(input: z.infer<typeof eventListSchema>): Promis
   if (input.status === "OPEN") query = query.eq("registration_status", "OPEN");
   else if (input.status && !["ALL", "DELETED"].includes(input.status)) query = query.eq("status", input.status);
   if (input.type) query = query.eq("event_type", input.type);
-  const [eventResult, statsResult] = await Promise.all([
-    query.order("starts_at", { ascending: false }).range(from, from + input.pageSize - 1),
+  const page = query.order("starts_at", { ascending: false }).order("id").range(from, from + input.pageSize - 1);
+  const [{ events, total }, statsResult] = await Promise.all([
+    page.then(async ({ data, count, error }) => {
+      if (error) fail(error, "Não foi possível carregar os eventos.");
+      const rows = data ?? [];
+      const ids = input.status === "DELETED" ? [] : rows.map((row) => String(row.id));
+      const counts = await loadOccupancy(supabase, context.church.id, ids);
+      return { events: rows.map((row) => toCatalogEntry(row, counts.get(String(row.id)))), total: count ?? 0 };
+    }),
     supabase.rpc("get_event_stats", { p_church_id: context.church.id }),
   ]);
-  if (eventResult.error) fail(eventResult.error, "Não foi possível carregar os eventos.");
-  const rows = (eventResult.data ?? []) as RecordValue[];
-  const ids = rows.map((row) => String(row.id));
-  const counts = new Map<string, number>();
-  if (ids.length) {
-    const [individuals, caravans] = await Promise.all([
-      supabase.from("event_registrations").select("event_id,status").in("event_id", ids).is("event_group_id", null).in("status", ["PENDING", "CONFIRMED", "CHECKED_IN"]).is("deleted_at", null),
-      supabase.from("event_groups").select("event_id,total_registrations").in("event_id", ids).eq("status", "CONFIRMED").is("deleted_at", null),
-    ]);
-    if (individuals.error || caravans.error) fail(individuals.error ?? caravans.error, "Não foi possível calcular a ocupação.");
-    for (const registration of (individuals.data ?? []) as RecordValue[]) counts.set(String(registration.event_id), (counts.get(String(registration.event_id)) ?? 0) + 1);
-    for (const caravan of (caravans.data ?? []) as RecordValue[]) counts.set(String(caravan.event_id), (counts.get(String(caravan.event_id)) ?? 0) + number(caravan, "total_registrations"));
-  }
   const stats = (statsResult.data ?? {}) as RecordValue;
   return {
-    events: rows.map((row) => toSummary(row, counts)),
-    total: eventResult.count ?? 0,
+    events,
+    total,
     page: input.page,
     pageSize: input.pageSize,
     stats: { total: number(stats, "total"), draft: number(stats, "draft"), open: number(stats, "open"), upcoming: number(stats, "upcoming"), finished: number(stats, "finished"), cancelled: number(stats, "cancelled") },
   };
 }
 
-async function getEventRow(eventId: string, permission: string = PERMISSIONS.eventsView) {
+async function getEventRow(eventId: string, permission: string = PERMISSIONS.eventsView, columns = "id,church_id,banner_storage_path") {
   const context = await requireAccessContext(permission);
   const supabase = await createClient();
-  const { data, error } = await supabase.from("events").select("*").eq("church_id", context.church.id).eq("id", eventId).is("deleted_at", null).maybeSingle();
+  const { data, error } = await supabase.from("events").select(columns)
+    .eq("church_id", context.church.id).eq("id", eventId).is("deleted_at", null)
+    .maybeSingle().overrideTypes<RecordValue, { merge: false }>();
   if (error || !data) fail(error, "Evento não encontrado ou indisponível.");
-  return { supabase, row: data as RecordValue };
+  return { context, supabase, row: data };
 }
 
 // These legacy RPCs take only a child ID and enforce their own action permissions.
@@ -292,12 +309,14 @@ async function clientForEventOperation(
   return createClient();
 }
 
-async function loadAllEventExpenses(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string) {
+async function loadAllEventExpenses(supabase: EventClient, churchId: string, eventId: string) {
   const data: RecordValue[] = [];
   const pageSize = 1000;
   for (let from = 0; ; from += pageSize) {
-    const result = await supabase.from("event_expenses").select("*").eq("event_id", eventId).is("deleted_at", null)
-      .order("expense_date", { ascending: false }).order("created_at", { ascending: false }).range(from, from + pageSize - 1);
+    const result = await supabase.from("event_expenses")
+      .select("id,name,expense_date,amount,receipt_file_name,receipt_mime_type,receipt_file_size,receipt_storage_path,upload_status,created_at,updated_at")
+      .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
+      .order("expense_date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(from, from + pageSize - 1);
     if (result.error) return { data: null, error: result.error };
     data.push(...((result.data ?? []) as RecordValue[]));
     if ((result.data?.length ?? 0) < pageSize) return { data, error: null };
@@ -305,16 +324,17 @@ async function loadAllEventExpenses(supabase: Awaited<ReturnType<typeof createCl
 }
 
 export async function getEvent(eventId: string) {
-  const { row, supabase } = await getEventRow(eventId);
+  const { row, supabase, context } = await getEventRow(eventId, PERMISSIONS.eventsView, detailColumns);
+  const churchId = context.church.id;
   const [fields, registrations, paymentSettings] = await Promise.all([
-    supabase.from("event_registration_fields").select("*").eq("event_id", eventId).is("deleted_at", null).order("sort_order").order("id"),
-    supabase.from("event_registrations").select("id", { count: "exact", head: true }).eq("event_id", eventId),
-    supabase.from("event_payment_settings").select("*").eq("event_id", eventId).is("deleted_at", null).maybeSingle(),
+    supabase.from("event_registration_fields").select(fieldColumns).eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null).order("sort_order").order("id"),
+    supabase.from("event_registrations").select("id").eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null).limit(1),
+    supabase.from("event_payment_settings").select(paymentSettingsColumns).eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null).maybeSingle(),
   ]);
   if (fields.error || registrations.error || paymentSettings.error) fail(fields.error ?? registrations.error ?? paymentSettings.error, "Não foi possível carregar o formulário de inscrição.");
   const detail = toDetail(row);
   const setting = paymentSettings.data as RecordValue | null;
-  return { ...detail, hasRegistrations: (registrations.count ?? 0) > 0, registrationFields: ((fields.data ?? []) as RecordValue[]).map(toRegistrationField), paymentSettings: setting ? toPaymentSettings(setting) : detail.paymentSettings };
+  return { ...detail, hasRegistrations: Boolean(registrations.data?.length), registrationFields: ((fields.data ?? []) as RecordValue[]).map(toRegistrationField), paymentSettings: setting ? toPaymentSettings(setting) : detail.paymentSettings };
 }
 
 export async function getEventFormOptions(eventId?: string) {
@@ -324,125 +344,219 @@ export async function getEventFormOptions(eventId?: string) {
     supabase.from("regions").select("id,name").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("name"),
     supabase.from("congregations").select("id,name,region_id").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("name"),
     supabase.from("ministries").select("id,name").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("name"),
-    eventId ? supabase.from("event_items").select("id,name,item_type,price").eq("event_id",eventId).eq("is_active",true).is("deleted_at",null).order("sort_order") : Promise.resolve({data:[],error:null}),
+    eventId ? supabase.from("event_items").select("id,name,item_type,price").eq("church_id", context.church.id).eq("event_id",eventId).eq("is_active",true).is("deleted_at",null).order("sort_order") : Promise.resolve({data:[],error:null}),
   ]);
   const failed = [regions, congregations, ministries, items].find((item) => item.error);
   if (failed?.error) fail(failed.error, "Não foi possível carregar as opções do formulário.");
   return { regions: regions.data ?? [], congregations: congregations.data ?? [], ministries: ministries.data ?? [], items: items.data ?? [] };
 }
 
+function checkinsQuery(supabase: EventClient, churchId: string, eventId: string, includeRegistration: boolean) {
+  const columns = "id,event_registration_id,checkin_method,checked_in_at,status";
+  const registration = "event_registrations!event_checkins_registration_tenant_fkey(registration_number,participant_name)";
+  const table = supabase.from("event_checkins");
+  const rows = includeRegistration ? table.select(`${columns},${registration}`) : table.select(columns);
+  return rows.eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
+    .order("checked_in_at", { ascending: false }).order("id");
+}
+
+function toCheckin(item: RecordValue): CheckinRow {
+  const registration = nested(item, "event_registrations");
+  return {
+    id: String(item.id),
+    registrationId: String(item.event_registration_id),
+    registrationNumber: registration ? text(registration, "registration_number") : null,
+    participantName: String(registration?.participant_name ?? "Participante"),
+    method: String(item.checkin_method),
+    checkedInAt: text(item, "checked_in_at"),
+    status: String(item.status),
+  };
+}
+
+export async function getEventCheckin(eventId: string): Promise<EventCheckinData> {
+  await requireAccessContext(PERMISSIONS.eventCheckin);
+  const { context, supabase, row } = await getEventRow(eventId, PERMISSIONS.eventsView, "id,name");
+  const churchId = context.church.id;
+  const canViewRegistrations = context.permissions.includes(PERMISSIONS.eventRegistrationsView);
+  const [registrations, checkins, congregations] = await Promise.all([
+    canViewRegistrations
+      ? supabase.from("event_registrations").select(`id,registration_number,participant_name,participant_phone,congregation_id,
+          congregations!event_registrations_congregation_tenant_fkey(name),
+          event_checkins!event_checkins_registration_tenant_fkey()`)
+        .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null).eq("status", "CONFIRMED")
+        // Filter out active entries before pagination, including those older than the ten recent check-ins.
+        .eq("event_checkins.status", "CHECKED_IN").is("event_checkins.deleted_at", null).is("event_checkins", null)
+        .order("registered_at", { ascending: false }).order("id").limit(200)
+      : { data: [], error: null },
+    checkinsQuery(supabase, churchId, eventId, canViewRegistrations).eq("status", "CHECKED_IN").limit(10),
+    supabase.from("congregations").select("id,name").eq("church_id", churchId)
+      .eq("status", "ACTIVE").is("deleted_at", null).order("name").limit(1000),
+  ]);
+  const error = registrations.error ?? checkins.error ?? congregations.error;
+  if (error) fail(error, "Não foi possível carregar o check-in.");
+  return {
+    event: { id: String(row.id), name: String(row.name) },
+    registrations: ((registrations.data ?? []) as RecordValue[]).map((item) => ({
+      id: String(item.id), registrationNumber: text(item, "registration_number"),
+      participantName: String(item.participant_name), participantPhone: text(item, "participant_phone"),
+      congregationId: text(item, "congregation_id"), congregationName: text(nested(item, "congregations") ?? {}, "name"),
+    })),
+    checkins: ((checkins.data ?? []) as RecordValue[]).map(toCheckin),
+    references: { congregations: congregations.data ?? [] },
+  };
+}
+
 export async function getEventWorkspace(eventId: string): Promise<EventWorkspaceData> {
-  const context = await requireAccessContext(PERMISSIONS.eventsView);
-  const { supabase, row } = await getEventRow(eventId);
+  const { context, supabase, row } = await getEventRow(eventId, PERMISSIONS.eventsView, detailColumns);
+  const churchId = context.church.id;
   const can = (permission: string) => context.permissions.includes(permission);
   const empty = Promise.resolve({ data: [] as unknown[], error: null });
-  const [registrations, registrationItems, registrationFieldValues, groups, items, goals, payments, checkins, documents, expenses, registrationFields, regions, congregations, roles, paymentSettings] = await Promise.all([
-    can(PERMISSIONS.eventRegistrationsView)
-      ? supabase.from("event_registrations").select("*,congregations!event_registrations_congregation_tenant_fkey(id,name,region_id,regions(name))").eq("event_id", eventId).is("deleted_at", null).order("registered_at", { ascending: false }).limit(200)
+  const canViewRegistrations = can(PERMISSIONS.eventRegistrationsView);
+  const canViewGroups = can(PERMISSIONS.eventGroupsView);
+  const needsRoles = can(PERMISSIONS.eventRegistrationsManage) || can(PERMISSIONS.eventReportsExport);
+  const [registrations, groups, items, goals, payments, checkins, documents, expenses, registrationFields,
+    regions, congregations, roles, paymentSettings, counts] = await Promise.all([
+    canViewRegistrations
+      ? supabase.from("event_registrations").select(`
+          id,registration_number,member_id,participant_name,participant_gender,participant_phone,participant_email,
+          participant_document,participant_birth_date,participant_city,participant_state,responsible_name,responsible_phone,
+          participant_role_id:metadata->>participantRoleId,participant_role_name:metadata->>participantRoleName,
+          congregation_id,preferred_payment_method,status,payment_status,total_amount,paid_amount,remaining_amount,
+          registered_at,updated_at,event_group_id,
+          congregations!event_registrations_congregation_tenant_fkey(name,region_id,regions(name)),
+          event_registration_items!event_registration_items_registration_tenant_fkey(
+            event_item_id,quantity,event_items!event_registration_items_item_tenant_fkey(name)
+          ),
+          event_registration_field_values!event_registration_field_values_registration_tenant_fkey(field_key_snapshot,value)`)
+        .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
+        .is("event_registration_items.deleted_at", null).is("event_registration_field_values.deleted_at", null)
+        .order("registered_at", { ascending: false }).order("id").limit(200)
       : empty,
-    can(PERMISSIONS.eventRegistrationsView) || can(PERMISSIONS.eventGroupsView)
-      ? supabase.from("event_registration_items").select("id,event_registration_id,event_group_id,event_item_id,item_name,quantity,unit_price,total_price,event_items!event_registration_items_event_item_id_fkey(name)").eq("event_id", eventId).is("deleted_at", null).limit(2000)
+    canViewGroups
+      ? supabase.from("event_groups").select(`
+          id,group_number,source,responsible_name,responsible_phone,responsible_email,origin_church_name,origin_city,
+          origin_state,pastor_name,pastor_phone,total_registrations,male_count,female_count,unspecified_count,
+          total_amount,paid_amount,payment_status,status,notes,created_at,updated_at,
+          event_registration_items!event_registration_items_group_tenant_fkey(
+            id,event_item_id,item_name,quantity,unit_price,total_price
+          )`)
+        .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
+        .is("event_registration_items.deleted_at", null)
+        .order("created_at", { ascending: false }).order("id").limit(500)
       : empty,
-    can(PERMISSIONS.eventRegistrationsView)
-      ? supabase.from("event_registration_field_values").select("event_registration_id,field_key_snapshot,value").eq("event_id", eventId).is("deleted_at", null).limit(4000)
+    supabase.from("event_items")
+      .select("id,name,description,item_type,price,is_required,is_active,allow_quantity,min_quantity,max_quantity,available_quantity")
+      .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null).order("sort_order").limit(100),
+    supabase.from("event_congregation_quotas")
+      .select("id,congregation_id,quota_total,congregations!event_congregation_quotas_target_fkey(name)")
+      .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null).limit(500),
+    can(PERMISSIONS.eventPaymentsView)
+      ? supabase.from("event_payments").select(`
+          id,payment_number,event_registration_id,event_group_id,payment_method,payment_status,amount,paid_at,payer_name,
+          receipt_file_name,receipt_mime_type,receipt_file_size,receipt_storage_path,source:metadata->>source,
+          payment_flow:metadata->>paymentFlow,notes,created_at,confirmed_by`)
+        .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
+        .order("created_at", { ascending: false }).limit(300)
       : empty,
-    can(PERMISSIONS.eventGroupsView) ? supabase.from("event_groups").select("*").eq("event_id", eventId).is("deleted_at", null).order("created_at", { ascending: false }).limit(500) : empty,
-    supabase.from("event_items").select("*").eq("event_id", eventId).is("deleted_at", null).order("sort_order").limit(100),
-    supabase.from("event_congregation_quotas").select("*,congregations!event_congregation_quotas_target_fkey(name)").eq("event_id", eventId).is("deleted_at", null).limit(500),
-    can(PERMISSIONS.eventPaymentsView) ? supabase.from("event_payments").select("*").eq("event_id", eventId).is("deleted_at", null).order("created_at", { ascending: false }).limit(300) : empty,
-    can(PERMISSIONS.eventCheckin) || can(PERMISSIONS.eventRegistrationsView) ? supabase.from("event_checkins").select("*,event_registrations!event_checkins_registration_tenant_fkey(registration_number,participant_name)").eq("event_id", eventId).is("deleted_at", null).order("checked_in_at", { ascending: false }).limit(200) : empty,
-    can(PERMISSIONS.eventDocumentsView) ? supabase.from("event_documents").select("*").eq("event_id", eventId).eq("upload_status", "ACTIVE").is("deleted_at", null).order("created_at", { ascending: false }).limit(200) : empty,
-    can(PERMISSIONS.eventExpensesView) ? loadAllEventExpenses(supabase, eventId) : empty,
-    supabase.from("event_registration_fields").select("*").eq("event_id", eventId).is("deleted_at", null).order("sort_order").order("id").limit(100),
-    supabase.from("regions").select("id,name").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("name").limit(200),
-    supabase.from("congregations").select("id,name,region_id,regions(name)").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("name").limit(1000),
-    createAdminClient().from("roles").select("id,name,female_name").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("display_order").order("name").limit(500),
-    supabase.from("event_payment_settings").select("*").eq("event_id",eventId).is("deleted_at",null).maybeSingle(),
+    can(PERMISSIONS.eventCheckin) || canViewRegistrations
+      ? checkinsQuery(supabase, churchId, eventId, canViewRegistrations).limit(200)
+      : empty,
+    can(PERMISSIONS.eventDocumentsView)
+      ? supabase.from("event_documents").select("id,event_group_id,event_payment_id,title,document_type,file_name,mime_type,file_size,uploaded_at")
+        .eq("church_id", churchId).eq("event_id", eventId).eq("upload_status", "ACTIVE").is("deleted_at", null)
+        .order("created_at", { ascending: false }).limit(200)
+      : empty,
+    can(PERMISSIONS.eventExpensesView) ? loadAllEventExpenses(supabase, churchId, eventId) : empty,
+    supabase.from("event_registration_fields").select(fieldColumns).eq("church_id", churchId).eq("event_id", eventId)
+      .is("deleted_at", null).order("sort_order").order("id").limit(100),
+    supabase.from("regions").select("id,name").eq("church_id", churchId).eq("status", "ACTIVE").is("deleted_at", null).order("name").limit(200),
+    supabase.from("congregations").select("id,name,region_id,regions(name)").eq("church_id", churchId).eq("status", "ACTIVE").is("deleted_at", null).order("name").limit(1000),
+    needsRoles
+      ? createAdminClient().from("roles").select("id,name,female_name").eq("church_id", churchId).eq("status", "ACTIVE")
+        .is("deleted_at", null).order("display_order").order("name").limit(500)
+      : empty,
+    supabase.from("event_payment_settings").select(paymentSettingsColumns).eq("church_id", churchId).eq("event_id",eventId).is("deleted_at",null).maybeSingle(),
+    loadOccupancy(supabase, churchId, canViewRegistrations || canViewGroups ? [eventId] : []),
   ]);
-  const failed = [registrations, registrationItems, registrationFieldValues, groups, items, goals, payments, checkins, documents, expenses, registrationFields, regions, congregations, roles, paymentSettings].find((result) => result.error);
+  const failed = [registrations, groups, items, goals, payments, checkins, documents, expenses, registrationFields,
+    regions, congregations, roles, paymentSettings].find((result) => result.error);
   if (failed?.error) fail(failed.error, "Não foi possível carregar o workspace do evento.");
 
   const registrationRows = (registrations.data ?? []) as RecordValue[];
-  const selectedItemsByRegistration = new Map<string, { ids: string[]; names: string[]; quantities: Record<string, number> }>();
-  const selectedItemsByGroup = new Map<string, GroupRow["items"]>();
-  for (const selectedItem of (registrationItems.data ?? []) as RecordValue[]) {
-    const registrationId = text(selectedItem,"event_registration_id");
-    const groupId = text(selectedItem,"event_group_id");
-    if (registrationId) {
-      const current = selectedItemsByRegistration.get(registrationId) ?? { ids: [], names: [], quantities: {} };
-      current.ids.push(String(selectedItem.event_item_id));
-      current.quantities[String(selectedItem.event_item_id)] = number(selectedItem, "quantity");
-      const selectedItemReference = nested(selectedItem, "event_items");
-      if (selectedItemReference?.name) current.names.push(String(selectedItemReference.name));
-      selectedItemsByRegistration.set(registrationId, current);
-    }
-    if (groupId) {
-      const current = selectedItemsByGroup.get(groupId) ?? [];
-      current.push({ id:String(selectedItem.id), itemId:String(selectedItem.event_item_id), name:String(selectedItem.item_name), quantity:number(selectedItem,"quantity"), unitPrice:number(selectedItem,"unit_price"), totalPrice:number(selectedItem,"total_price") });
-      selectedItemsByGroup.set(groupId,current);
-    }
-  }
-  const customValuesByRegistration = new Map<string, Record<string, unknown>>();
-  for (const fieldValue of (registrationFieldValues.data ?? []) as RecordValue[]) {
-    const registrationId = String(fieldValue.event_registration_id);
-    const current = customValuesByRegistration.get(registrationId) ?? {};
-    current[String(fieldValue.field_key_snapshot)] = fieldValue.value;
-    customValuesByRegistration.set(registrationId, current);
-  }
+  const fields = ((registrationFields.data ?? []) as RecordValue[]).map(toRegistrationField);
   const activeRows = registrationRows.filter((item) => ["PENDING", "CONFIRMED", "CHECKED_IN"].includes(String(item.status)));
   const usedByCongregation = new Map<string, number>();
   for (const item of activeRows) if (item.congregation_id) usedByCongregation.set(String(item.congregation_id), (usedByCongregation.get(String(item.congregation_id)) ?? 0) + 1);
-  const activeGroupParticipants = ((groups.data ?? []) as RecordValue[]).filter((item)=>item.status==="CONFIRMED").reduce((sum,item)=>sum+number(item,"total_registrations"),0);
-  const counts = new Map([[eventId, activeRows.filter((item)=>!item.event_group_id).length+activeGroupParticipants]]);
   const documentRows = (documents.data ?? []) as RecordValue[];
   const participantLists = new Map(documentRows.filter((item)=>item.document_type==="CARAVAN_PARTICIPANT_LIST" && item.event_group_id).map((item)=>[String(item.event_group_id),item]));
   const setting = paymentSettings.data as RecordValue | null;
-  const baseDetail = toDetail(row,counts);
+  const baseDetail = toDetail(row, counts.get(eventId));
   const paymentRows = ((payments.data ?? []) as RecordValue[]).map((item): PaymentRow => {
-    const metadata = (item.metadata ?? {}) as RecordValue;
     return {
       id: String(item.id), paymentNumber: text(item, "payment_number"), registrationId: text(item, "event_registration_id"), groupId: text(item, "event_group_id"),
       method: String(item.payment_method), status: String(item.payment_status), amount: number(item, "amount"), paidAt: text(item, "paid_at"), payerName: text(item, "payer_name"),
       receiptFileName: text(item, "receipt_file_name"), receiptMimeType: text(item, "receipt_mime_type"), receiptFileSize: item.receipt_file_size === null ? null : number(item, "receipt_file_size"),
-      receiptStoragePath: text(item, "receipt_storage_path"), source: metadata.source === "PUBLIC" ? "PUBLIC" : "INTERNAL", paymentFlow: text(metadata, "paymentFlow"),
+      receiptStoragePath: text(item, "receipt_storage_path"), source: item.source === "PUBLIC" ? "PUBLIC" : "INTERNAL", paymentFlow: text(item, "payment_flow"),
       notes: text(item, "notes"), createdAt: String(item.created_at), confirmedBy: text(item, "confirmed_by"),
     };
   });
   const registrationsUnderReview = registrationsWithReceiptsUnderReview(paymentRows);
 
   return {
-    event: { ...baseDetail, hasRegistrations: registrationRows.length > 0 || ((groups.data ?? []).length > 0), registrationFields: ((registrationFields.data ?? []) as RecordValue[]).map(toRegistrationField), paymentSettings: setting ? toPaymentSettings(setting) : baseDetail.paymentSettings },
+    event: { ...baseDetail, hasRegistrations: registrationRows.length > 0 || ((groups.data ?? []).length > 0), registrationFields: fields, paymentSettings: setting ? toPaymentSettings(setting) : baseDetail.paymentSettings },
     permissions: context.permissions,
     registrations: registrationRows.map((item): RegistrationRow => {
       const congregation = nested(item, "congregations");
       const region = congregation ? nested(congregation, "regions") : null;
-      const metadata = (item.metadata ?? {}) as RecordValue;
+      const selectedItems = (item.event_registration_items ?? []) as RecordValue[];
+      const answers = (item.event_registration_field_values ?? []) as RecordValue[];
       return {
         id: String(item.id), registrationNumber: text(item, "registration_number"), memberId: text(item, "member_id"), participantName: String(item.participant_name),
         participantType: item.member_id ? "MEMBER" : "VISITOR", participantGender: text(item, "participant_gender"), participantPhone: text(item, "participant_phone"),
         participantEmail: text(item, "participant_email"), participantDocument: text(item, "participant_document"), participantBirthDate: text(item, "participant_birth_date"),
         participantCity: text(item, "participant_city"), participantState: text(item, "participant_state"), responsibleName: text(item, "responsible_name"), responsiblePhone: text(item, "responsible_phone"),
-        participantRoleId: text(metadata, "participantRoleId"), participantRoleName: text(metadata, "participantRoleName"),
+        participantRoleId: text(item, "participant_role_id"), participantRoleName: text(item, "participant_role_name"),
         congregationId: text(item, "congregation_id"), congregationName: congregation ? text(congregation, "name") : null,
         regionId: congregation ? text(congregation, "region_id") : null, regionName: region ? text(region, "name") : null,
         preferredPaymentMethod: text(item, "preferred_payment_method"), status: String(item.status), paymentStatus: String(item.payment_status),
         paymentReceiptUnderReview: registrationsUnderReview.has(String(item.id)),
         totalAmount: number(item, "total_amount"), paidAmount: number(item, "paid_amount"), remainingAmount: number(item, "remaining_amount"),
         registeredAt: String(item.registered_at), updatedAt: String(item.updated_at), groupId: text(item, "event_group_id"),
-        itemIds: selectedItemsByRegistration.get(String(item.id))?.ids ?? [],
-        itemNames: selectedItemsByRegistration.get(String(item.id))?.names ?? [],
-        itemQuantities: selectedItemsByRegistration.get(String(item.id))?.quantities ?? {},
-        customFieldValues: customValuesByRegistration.get(String(item.id)) ?? {},
+        itemIds: selectedItems.map((entry) => String(entry.event_item_id)),
+        itemNames: selectedItems.flatMap((entry) => {
+          const name = nested(entry, "event_items")?.name;
+          return name ? [String(name)] : [];
+        }),
+        itemQuantities: Object.fromEntries(selectedItems.map((entry) => [String(entry.event_item_id), number(entry, "quantity")])),
+        customFieldValues: Object.fromEntries(answers.map((answer) => [String(answer.field_key_snapshot), answer.value])),
       };
     }),
-    groups: ((groups.data ?? []) as RecordValue[]).map((item): GroupRow => { const list=participantLists.get(String(item.id)); return { id:String(item.id),groupNumber:String(item.group_number??"Caravana"),source:String(item.source??"INTERNAL") as GroupRow["source"],responsibleName:String(item.responsible_name),responsiblePhone:String(item.responsible_phone??""),responsibleEmail:text(item,"responsible_email"),originChurchName:String(item.origin_church_name??""),originCity:String(item.origin_city),originState:String(item.origin_state),pastorName:String(item.pastor_name??""),pastorPhone:text(item,"pastor_phone"),total:number(item,"total_registrations"),maleCount:number(item,"male_count"),femaleCount:number(item,"female_count"),unspecifiedCount:number(item,"unspecified_count"),totalAmount:number(item,"total_amount"),paidAmount:number(item,"paid_amount"),remainingAmount:Math.max(number(item,"total_amount")-number(item,"paid_amount"),0),paymentStatus:String(item.payment_status??"PENDING"),status:String(item.status),notes:text(item,"notes"),createdAt:String(item.created_at),updatedAt:String(item.updated_at),items:selectedItemsByGroup.get(String(item.id))??[],listDocumentId:list?String(list.id):null,listFileName:list?String(list.file_name):null }; }),
+    groups: ((groups.data ?? []) as RecordValue[]).map((item): GroupRow => {
+      const list = participantLists.get(String(item.id));
+      return {
+        id: String(item.id), groupNumber: String(item.group_number ?? "Caravana"), source: String(item.source ?? "INTERNAL") as GroupRow["source"],
+        responsibleName: String(item.responsible_name), responsiblePhone: String(item.responsible_phone ?? ""), responsibleEmail: text(item, "responsible_email"),
+        originChurchName: String(item.origin_church_name ?? ""), originCity: String(item.origin_city), originState: String(item.origin_state),
+        pastorName: String(item.pastor_name ?? ""), pastorPhone: text(item, "pastor_phone"), total: number(item, "total_registrations"),
+        maleCount: number(item, "male_count"), femaleCount: number(item, "female_count"), unspecifiedCount: number(item, "unspecified_count"),
+        totalAmount: number(item, "total_amount"), paidAmount: number(item, "paid_amount"),
+        remainingAmount: Math.max(number(item, "total_amount") - number(item, "paid_amount"), 0),
+        paymentStatus: String(item.payment_status ?? "PENDING"), status: String(item.status), notes: text(item, "notes"),
+        createdAt: String(item.created_at), updatedAt: String(item.updated_at),
+        items: ((item.event_registration_items ?? []) as RecordValue[]).map((entry) => ({
+          id: String(entry.id), itemId: String(entry.event_item_id), name: String(entry.item_name),
+          quantity: number(entry, "quantity"), unitPrice: number(entry, "unit_price"), totalPrice: number(entry, "total_price"),
+        })),
+        listDocumentId: list ? String(list.id) : null, listFileName: list ? String(list.file_name) : null,
+      };
+    }),
     items: ((items.data ?? []) as RecordValue[]).map((item): EventItemRow => ({ id: String(item.id), name: String(item.name), description: text(item, "description"), type: String(item.item_type), price: number(item, "price"), required: bool(item, "is_required"), active: bool(item, "is_active"), allowQuantity: bool(item, "allow_quantity"), minQuantity: number(item, "min_quantity") || 1, maxQuantity: item.max_quantity === null ? null : number(item, "max_quantity"), availableQuantity: item.available_quantity === null ? null : number(item, "available_quantity") })),
     quotas: ((goals.data ?? []) as RecordValue[]).map((item): EventQuotaRow => ({ id: String(item.id), label: String(nested(item, "congregations")?.name ?? "Congregação"), quotaTotal: number(item, "quota_total"), used: usedByCongregation.get(String(item.congregation_id)) ?? 0, targetId: String(item.congregation_id) })),
     payments: paymentRows,
-    checkins: ((checkins.data ?? []) as RecordValue[]).map((item): CheckinRow => { const registration = nested(item, "event_registrations"); return { id: String(item.id), registrationId: String(item.event_registration_id), registrationNumber: registration ? text(registration, "registration_number") : null, participantName: String(registration?.participant_name ?? "Participante"), method: String(item.checkin_method), checkedInAt: text(item, "checked_in_at"), status: String(item.status) }; }),
+    checkins: ((checkins.data ?? []) as RecordValue[]).map(toCheckin),
     documents: documentRows.map((item): EventDocumentRow => ({ id:String(item.id),groupId:text(item,"event_group_id"),paymentId:text(item,"event_payment_id"),title:String(item.title),type:String(item.document_type),fileName:String(item.file_name),mimeType:text(item,"mime_type"),fileSize:item.file_size===null?null:number(item,"file_size"),uploadedAt:String(item.uploaded_at) })),
     expenses: ((expenses.data ?? []) as RecordValue[]).map((item): EventExpenseRow => ({ id: String(item.id), name: String(item.name), expenseDate: String(item.expense_date), amount: number(item, "amount"), receiptFileName: text(item, "receipt_file_name"), receiptMimeType: text(item, "receipt_mime_type"), receiptFileSize: item.receipt_file_size === null ? null : number(item, "receipt_file_size"), receiptStoragePath: text(item, "receipt_storage_path"), uploadStatus: String(item.upload_status) as EventExpenseRow["uploadStatus"], createdAt: String(item.created_at), updatedAt: String(item.updated_at) })),
-    registrationFields: ((registrationFields.data ?? []) as RecordValue[]).map(toRegistrationField),
+    registrationFields: fields,
     references: {
       regions: ((regions.data ?? []) as RecordValue[]).map((item) => ({ id: String(item.id), name: String(item.name) })),
       congregations: ((congregations.data ?? []) as RecordValue[]).map((item) => ({ id: String(item.id), name: String(item.name), regionId: text(item, "region_id"), regionName: text(nested(item, "regions") ?? {}, "name") })),

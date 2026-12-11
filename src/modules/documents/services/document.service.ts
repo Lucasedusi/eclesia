@@ -42,67 +42,8 @@ type FileCandidate = {
   size: number;
 };
 
-type DocumentRow = {
-  id: string;
-  church_id: string;
-  folder_id: string;
-  title: string;
-  description: string | null;
-  document_date: string | null;
-  reference_number: string | null;
-  physical_location: string | null;
-  notes: string | null;
-  original_file_name: string;
-  storage_bucket: string;
-  storage_path: string;
-  mime_type: string;
-  file_extension: string;
-  file_size: number;
-  upload_status: "PENDING" | "ACTIVE";
-  status: DocumentContainerStatus;
-  uploaded_by: string;
-  uploaded_at: string;
-  updated_at: string;
-  deleted_at: string | null;
-  pending_storage_path: string | null;
-  pending_original_file_name: string | null;
-  pending_mime_type: string | null;
-  pending_file_extension: string | null;
-  pending_file_size: number | null;
-  pending_started_at: string | null;
-  pending_by: string | null;
-};
-
-const DOCUMENT_SELECT = [
-  "id",
-  "church_id",
-  "folder_id",
-  "title",
-  "description",
-  "document_date",
-  "reference_number",
-  "physical_location",
-  "notes",
-  "original_file_name",
-  "storage_bucket",
-  "storage_path",
-  "mime_type",
-  "file_extension",
-  "file_size",
-  "upload_status",
-  "status",
-  "uploaded_by",
-  "uploaded_at",
-  "updated_at",
-  "deleted_at",
-  "pending_storage_path",
-  "pending_original_file_name",
-  "pending_mime_type",
-  "pending_file_extension",
-  "pending_file_size",
-  "pending_started_at",
-  "pending_by",
-].join(", ");
+const DOCUMENT_SELECT = "id, folder_id, title, original_file_name, storage_bucket, storage_path, mime_type, file_size, deleted_at, pending_storage_path, pending_original_file_name";
+type DocumentRow = Awaited<ReturnType<typeof loadDocument>>;
 
 export class DocumentServiceError extends Error {
   constructor(message: string) {
@@ -111,17 +52,10 @@ export class DocumentServiceError extends Error {
   }
 }
 
-function logServiceError(
-  operation: string,
-  error: { code?: string; message?: string } | unknown,
-) {
-  const detail = error && typeof error === "object"
-    ? {
-        code: "code" in error ? String(error.code ?? "") : undefined,
-        message: "message" in error ? String(error.message ?? "") : undefined,
-      }
-    : { message: String(error) };
-  console.error(`[administrative-documents] ${operation} failed`, detail);
+function logServiceError(operation: string, error: unknown) {
+  // Validation messages can contain filenames and provider messages can contain object paths.
+  const code = error && typeof error === "object" && "code" in error ? String(error.code) : undefined;
+  console.error(`[administrative-documents] ${operation} failed`, { code });
 }
 
 function translateDatabaseError(error: { code?: string; message?: string }, fallback: string) {
@@ -237,9 +171,11 @@ function validateFileContent(buffer: Buffer, candidate: FileCandidate) {
 async function loadFolder(access: DocumentAccess, folderId: string, activeOnly = true) {
   let query = access.supabase
     .from("document_folders")
-    .select("id, church_id, category_id, name, status, deleted_at")
+    .select("id, category_id, category:document_categories!document_folders_category_same_church_fk(id, status)")
     .eq("id", folderId)
     .eq("church_id", access.context.church.id)
+    .eq("category.church_id", access.context.church.id)
+    .is("category.deleted_at", null)
     .is("deleted_at", null);
   if (activeOnly) query = query.eq("status", "ACTIVE");
   const { data: folder, error } = await query.maybeSingle();
@@ -249,17 +185,11 @@ async function loadFolder(access: DocumentAccess, folderId: string, activeOnly =
   }
   if (!folder) throw new DocumentServiceError("A pasta selecionada não está disponível.");
 
-  const { data: category } = await access.supabase
-    .from("document_categories")
-    .select("id, status, deleted_at")
-    .eq("id", folder.category_id)
-    .eq("church_id", access.context.church.id)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (!category || (activeOnly && category.status !== "ACTIVE")) {
+  const category = Array.isArray(folder.category) ? folder.category[0] : folder.category;
+  if (!category || category.id !== folder.category_id || (activeOnly && category.status !== "ACTIVE")) {
     throw new DocumentServiceError("A categoria da pasta não está disponível.");
   }
-  return { ...folder, category };
+  return folder;
 }
 
 async function loadDocument(
@@ -280,7 +210,7 @@ async function loadDocument(
     throw new DocumentServiceError("Não foi possível localizar o documento.");
   }
   if (!data) throw new DocumentServiceError("Documento não encontrado.");
-  return data as unknown as DocumentRow;
+  return data;
 }
 
 async function removeStorageObject(
@@ -401,12 +331,8 @@ function mapCategory(row: Record<string, unknown>): DocumentCategoryItem {
     name: String(row.name),
     description: row.description ? String(row.description) : null,
     color: row.color ? String(row.color) : null,
-    icon: row.icon ? String(row.icon) : null,
     status: row.status as DocumentContainerStatus,
-    archivedAt: row.archived_at ? String(row.archived_at) : null,
     deletedAt: row.deleted_at ? String(row.deleted_at) : null,
-    createdAt: String(row.created_at),
-    updatedAt: String(row.updated_at),
   };
 }
 
@@ -418,10 +344,7 @@ function mapFolder(row: Record<string, unknown>): DocumentFolderItem {
     description: row.description ? String(row.description) : null,
     physicalLocation: row.physical_location ? String(row.physical_location) : null,
     status: row.status as DocumentContainerStatus,
-    archivedAt: row.archived_at ? String(row.archived_at) : null,
     deletedAt: row.deleted_at ? String(row.deleted_at) : null,
-    createdAt: String(row.created_at),
-    updatedAt: String(row.updated_at),
   };
 }
 
@@ -429,9 +352,7 @@ function mapDocument(row: Record<string, unknown>): AdministrativeDocumentItem {
   const tags = Array.isArray(row.tags) ? row.tags : [];
   return {
     id: String(row.id),
-    folderId: String(row.folder_id),
     folderName: String(row.folder_name),
-    categoryId: String(row.category_id),
     categoryName: String(row.category_name),
     title: String(row.title),
     description: row.description ? String(row.description) : null,
@@ -443,9 +364,7 @@ function mapDocument(row: Record<string, unknown>): AdministrativeDocumentItem {
     mimeType: String(row.mime_type),
     fileExtension: String(row.file_extension),
     fileSize: Number(row.file_size),
-    status: row.status as DocumentContainerStatus,
     effectiveStatus: row.effective_status as AdministrativeDocumentItem["effectiveStatus"],
-    uploadedBy: String(row.uploaded_by),
     uploadedByName: String(row.uploaded_by_name ?? "Usuário"),
     uploadedAt: String(row.uploaded_at),
     updatedAt: String(row.updated_at),
@@ -499,12 +418,12 @@ async function listReferenceData(access: DocumentAccess) {
   const [categories, folders, tags, accessRows] = await Promise.all([
     access.supabase
       .from("document_categories")
-      .select("id, name, description, color, icon, status, archived_at, deleted_at, created_at, updated_at")
+      .select("id, name, description, color, status, deleted_at")
       .eq("church_id", access.context.church.id)
       .order("name"),
     access.supabase
       .from("document_folders")
-      .select("id, category_id, name, description, physical_location, status, archived_at, deleted_at, created_at, updated_at")
+      .select("id, category_id, name, description, physical_location, status, deleted_at")
       .eq("church_id", access.context.church.id)
       .order("name"),
     access.supabase
@@ -661,18 +580,15 @@ async function loadDocumentStats(churchId: string) {
 export async function getDocumentWorkspace(
   params: DocumentListParams,
 ): Promise<DocumentWorkspaceData> {
-  const [core, stats] = await Promise.all([
-    getDocumentWorkspaceCore(params),
-    getDocumentWorkspaceStats(),
-  ]);
+  const { corePromise, statsPromise } = getDocumentWorkspaceParts(params);
+  const [core, stats] = await Promise.all([corePromise, statsPromise]);
   return { ...core, stats };
 }
 
-export async function getDocumentWorkspaceCore(
-  params: DocumentListParams,
-): Promise<Omit<DocumentWorkspaceData, "stats">> {
-  const access = await requireDocumentAccess(false);
-  return measureServerOperation(
+export function getDocumentWorkspaceParts(params: DocumentListParams) {
+  // Share authorization only within this request. The list can stream before the stats.
+  const authorized = requireDocumentAccess(false);
+  const corePromise = authorized.then(access => measureServerOperation(
     "documents.workspace-core",
     async () => {
       const [references, documents] = await Promise.all([
@@ -682,16 +598,13 @@ export async function getDocumentWorkspaceCore(
       return { ...references, documents, params };
     },
     { route: "/documentos", supabaseCalls: 2 },
-  );
-}
-
-export async function getDocumentWorkspaceStats(): Promise<DocumentStats> {
-  const access = await requireDocumentAccess(false);
-  return measureServerOperation(
+  ));
+  const statsPromise = authorized.then(access => measureServerOperation(
     "documents.workspace-stats",
     () => getDocumentStats(access),
     { route: "/documentos", supabaseCalls: 1 },
-  );
+  ));
+  return { corePromise, statsPromise };
 }
 
 export async function createDocumentCategory(input: {
@@ -984,15 +897,22 @@ export async function deleteUnusedDocumentTag(id: string) {
   if (error || changed !== 1) throw new DocumentServiceError("Não foi possível excluir a tag.");
 }
 
+// Keep at most two files (up to 10 MB each) in validation and preserve the caller's order.
+async function mapUploads<T, Result>(items: T[], processFile: (item: T) => Promise<Result>) {
+  const results: Result[] = [];
+  for (let i = 0; i < items.length; i += 2) {
+    results.push(...await Promise.all(items.slice(i, i + 2).map(processFile)));
+  }
+  return results;
+}
+
 export async function prepareDocumentUploads(input: {
   folderId: string;
   files: Array<{ clientId: string; title: string; originalFileName: string; fileSize: number }>;
 }): Promise<PreparedDocumentUpload[]> {
   const access = await requireDocumentAccess(true);
   const folder = await loadFolder(access, input.folderId);
-  const results: PreparedDocumentUpload[] = [];
-
-  for (const file of input.files) {
+  return mapUploads(input.files, async (file): Promise<PreparedDocumentUpload> => {
     let documentId: string | null = null;
     try {
       const candidate = validateUploadCandidate(file.originalFileName, file.fileSize);
@@ -1027,7 +947,7 @@ export async function prepareDocumentUploads(input: {
         .from(ADMINISTRATIVE_DOCUMENT_BUCKET)
         .createSignedUploadUrl(path, { upsert: false });
       if (signedError || !data) throw signedError ?? new Error("SIGNED_UPLOAD_UNAVAILABLE");
-      results.push({
+      return {
         clientId: file.clientId,
         documentId,
         path,
@@ -1035,7 +955,7 @@ export async function prepareDocumentUploads(input: {
         contentType: candidate.mimeType,
         status: "success",
         message: "Pronto para envio.",
-      });
+      };
     } catch (error) {
       logServiceError("prepare upload", error);
       if (documentId) {
@@ -1046,24 +966,37 @@ export async function prepareDocumentUploads(input: {
           // A preparação pode falhar antes da criação dos metadados.
         }
       }
-      results.push({
+      return {
         clientId: file.clientId,
         status: "error",
         message: error instanceof DocumentServiceError
           ? error.message
           : "Não foi possível preparar este arquivo.",
-      });
+      };
     }
-  }
-  return results;
+  });
 }
 
 export async function finalizeDocumentUploads(ids: string[]): Promise<UploadFinalizationResult[]> {
   const access = await requireDocumentAccess(true);
-  const results: UploadFinalizationResult[] = [];
-  for (const id of ids) {
+  const { data, error } = await access.supabase
+    .from("administrative_documents")
+    .select("id, original_file_name, storage_bucket, storage_path")
+    .eq("church_id", access.context.church.id)
+    .eq("upload_status", "PENDING")
+    .is("deleted_at", null)
+    .in("id", ids);
+  if (error) {
+    logServiceError("load pending uploads", error);
+    throw new DocumentServiceError("Não foi possível localizar os documentos.");
+  }
+  const pendingUploads = new Map(data.map(item => [item.id, item]));
+  return mapUploads(ids, async (id): Promise<UploadFinalizationResult> => {
+    const document = pendingUploads.get(id.toLowerCase());
+    if (!document) return { documentId: id, status: "error", message: "Documento não encontrado." };
+    // A second occurrence must never validate or discard the same object concurrently.
+    pendingUploads.delete(document.id);
     try {
-      const document = await loadDocument(access, id, { uploadStatus: "PENDING" });
       const { data, error: downloadError } = await access.supabase.storage
         .from(document.storage_bucket)
         .download(document.storage_path);
@@ -1085,7 +1018,7 @@ export async function finalizeDocumentUploads(ids: string[]): Promise<UploadFina
         .eq("upload_status", "PENDING")
         .is("deleted_at", null);
       if (error || count !== 1) throw new DocumentServiceError("O arquivo não pôde ser confirmado.");
-      results.push({ documentId: id, status: "success", message: "Documento enviado." });
+      return { documentId: id, status: "success", message: "Documento enviado." };
     } catch (error) {
       logServiceError("finalize upload", error);
       try {
@@ -1094,14 +1027,13 @@ export async function finalizeDocumentUploads(ids: string[]): Promise<UploadFina
       } catch {
         // O registro pode já ter sido descartado.
       }
-      results.push({
+      return {
         documentId: id,
         status: "error",
         message: error instanceof DocumentServiceError ? error.message : "Falha ao validar o arquivo.",
-      });
+      };
     }
-  }
-  return results;
+  });
 }
 
 export async function cancelDocumentUploads(ids: string[]) {

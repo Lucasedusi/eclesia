@@ -3,10 +3,7 @@ import { redirect } from "next/navigation";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { DocumentManagement } from "@/modules/documents/components/document-management";
-import {
-  getDocumentWorkspaceCore,
-  getDocumentWorkspaceStats,
-} from "@/modules/documents/services/document.service";
+import { getDocumentWorkspaceParts } from "@/modules/documents/services/document.service";
 import {
   DEFAULT_DOCUMENT_LIST_PARAMS,
   type DocumentListParams,
@@ -41,10 +38,7 @@ function normalizeParams(query: Record<string, string | string[] | undefined>): 
 async function DocumentsContent({
   corePromise,
   statsPromise,
-}: {
-  corePromise: ReturnType<typeof getDocumentWorkspaceCore>;
-  statsPromise: ReturnType<typeof getDocumentWorkspaceStats>;
-}) {
+}: ReturnType<typeof getDocumentWorkspaceParts>) {
   const core = await corePromise;
   return <DocumentManagement initial={{
     ...core,
@@ -58,12 +52,11 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
     redirect("/acesso-negado");
   }
   const params = normalizeParams(await searchParams);
-  const corePromise = getDocumentWorkspaceCore(params);
-  const statsPromise = getDocumentWorkspaceStats();
+  const workspace = getDocumentWorkspaceParts(params);
 
   return (
     <Suspense fallback={<LoadingDocuments />}>
-      <DocumentsContent corePromise={corePromise} statsPromise={statsPromise} />
+      <DocumentsContent {...workspace} />
     </Suspense>
   );
 }

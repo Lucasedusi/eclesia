@@ -2,13 +2,14 @@ import "server-only";
 import { formatPersonName } from "@/utils/person-name";
 
 import { PDFDocument, type PDFFont, type PDFPage } from "pdf-lib";
-import { CONTENT_BOTTOM, CONTENT_WIDTH, createChurchPdfAssets, drawChurchHeader, drawChurchWatermark, finishChurchPdf, PAGE_HEIGHT, PAGE_MARGIN, PAGE_WIDTH, PDF_COLORS, wrapPdfText } from "@/lib/pdf/church-document";
+import { CONTENT_BOTTOM, CONTENT_WIDTH, createChurchPdfAssets, drawChurchHeader, drawChurchWatermark, finishChurchPdf, PAGE_HEIGHT, PAGE_MARGIN, PAGE_WIDTH, PDF_COLORS, createPdfTextWrapper } from "@/lib/pdf/church-document";
 import type { RegionReportDocument } from "../types/region-report.types";
 
 export async function createRegionReportPdf(data: RegionReportDocument): Promise<Uint8Array> {
   const document = await PDFDocument.create();
   const assets = await createChurchPdfAssets(document, data.church.logoDataUri, data.church.pdfLogoPng);
   const { regular, bold } = assets;
+  const wrap = createPdfTextWrapper();
   const title = data.kind === "simplified" ? "Lista de Regionais" : data.region?.name ?? "Regional";
   const presidents = (data.church.pastorNames ?? []).map((name) => formatPersonName(name.trim())).filter(Boolean);
   const detailLines = [
@@ -30,7 +31,7 @@ export async function createRegionReportPdf(data: RegionReportDocument): Promise
     }) + 28;
   }
   function paragraph(text: string, size = 10, font: PDFFont = regular, color = PDF_COLORS.navy, gapAfter = 8) {
-    for (const line of wrapPdfText(text, font, size, CONTENT_WIDTH)) {
+    for (const line of wrap(text, font, size, CONTENT_WIDTH)) {
       if (cursor + size + 5 > CONTENT_BOTTOM) newPage();
       draw(line, PAGE_MARGIN, cursor, size, font, color); cursor += size + 5;
     }
@@ -40,10 +41,10 @@ export async function createRegionReportPdf(data: RegionReportDocument): Promise
     const dataWidth = CONTENT_WIDTH - 44;
     const widths = [44, dataWidth * 0.38, dataWidth * 0.36, dataWidth * 0.26];
     const padding = (column: number) => column === 0 ? 6 : 10;
+    const labels = ["Nº", ...headers].map((label, i) => wrap(label.toLocaleUpperCase("pt-BR"), bold, 8, widths[i] - padding(i) * 2));
+    const height = Math.max(...labels.map((lines) => lines.length)) * 11 + 18;
     function header() {
       if (cursor + 65 > CONTENT_BOTTOM) newPage();
-      const labels = ["Nº", ...headers].map((label, i) => wrapPdfText(label.toLocaleUpperCase("pt-BR"), bold, 8, widths[i] - padding(i) * 2));
-      const height = Math.max(...labels.map((lines) => lines.length)) * 11 + 18;
       page.drawRectangle({ x: PAGE_MARGIN, y: PAGE_HEIGHT - cursor - height, width: CONTENT_WIDTH, height, color: PDF_COLORS.navy });
       let x = PAGE_MARGIN;
       labels.forEach((lines, i) => { lines.forEach((line, n) => draw(line, x + padding(i), cursor + 8 + n * 11, 8, bold, PDF_COLORS.white)); x += widths[i]; });
@@ -52,7 +53,7 @@ export async function createRegionReportPdf(data: RegionReportDocument): Promise
     header();
     if (!rows.length) { cursor += 14; paragraph(empty, 10, regular, PDF_COLORS.muted); return; }
     rows.forEach((row, index) => {
-      const cells = [String(index + 1), ...row].map((value, i) => wrapPdfText(value, regular, 9.5, widths[i] - padding(i) * 2));
+      const cells = [String(index + 1), ...row].map((value, i) => wrap(value, regular, 9.5, widths[i] - padding(i) * 2));
       const height = Math.max(36, Math.max(...cells.map((cell) => cell.length)) * 13 + 18);
       if (cursor + Math.min(height, 160) > CONTENT_BOTTOM) { newPage(); header(); }
       while (cells.some((cell) => cell.length)) {

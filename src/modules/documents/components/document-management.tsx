@@ -88,6 +88,7 @@ import type {
   DocumentStats,
   DocumentWorkspaceData,
 } from "../types/document.types";
+import { indexDocumentReferences } from "./document-references";
 import * as S from "./documents.styles";
 
 type Props = {
@@ -143,14 +144,6 @@ const statusLabels = {
   ARCHIVED: "Arquivado",
   DELETED: "Na lixeira",
 } as const;
-
-function matchesContainerState(
-  item: Pick<DocumentCategoryItem | DocumentFolderItem, "status" | "deletedAt">,
-  state: ContainerListState,
-) {
-  if (state === "DELETED") return Boolean(item.deletedAt);
-  return !item.deletedAt && item.status === state;
-}
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -290,28 +283,21 @@ export function DocumentManagement({ initial, initialStats }: Props) {
     };
   }, [documentActionMenu]);
 
-  const activeCategories = useMemo(
-    () => data.categories.filter((item) => !item.deletedAt && item.status === "ACTIVE"),
-    [data.categories],
+  const { categoryIndex, folderIndex, folderCounts, uploadFolders } = useMemo(
+    () => indexDocumentReferences(data.categories, data.folders),
+    [data.categories, data.folders],
   );
+  const activeCategories = categoryIndex.byState.ACTIVE;
   const activeFolders = useMemo(
-    () => data.folders.filter((item) =>
-      !item.deletedAt &&
-      item.status === "ACTIVE" &&
-      (!params.categoryId || item.categoryId === params.categoryId)
-    ),
-    [data.folders, params.categoryId],
+    () => params.categoryId
+      ? folderIndex.byState.ACTIVE.filter(item => item.categoryId === params.categoryId)
+      : folderIndex.byState.ACTIVE,
+    [folderIndex, params.categoryId],
   );
-  const visibleCategories = useMemo(
-    () => data.categories.filter((item) => matchesContainerState(item, categoryListState)),
-    [categoryListState, data.categories],
-  );
-  const visibleFolders = useMemo(
-    () => data.folders.filter((item) => matchesContainerState(item, folderListState)),
-    [data.folders, folderListState],
-  );
-  const selectedCategory = data.categories.find((item) => item.id === params.categoryId) ?? null;
-  const selectedFolder = data.folders.find((item) => item.id === params.folderId) ?? null;
+  const visibleCategories = categoryIndex.byState[categoryListState];
+  const visibleFolders = folderIndex.byState[folderListState];
+  const selectedCategory = categoryIndex.byId.get(params.categoryId) ?? null;
+  const selectedFolder = folderIndex.byId.get(params.folderId) ?? null;
   const hasAdvancedFilters = Boolean(
     params.tagId || params.format || params.dateFrom || params.dateTo || params.uploadedBy,
   );
@@ -474,7 +460,7 @@ export function DocumentManagement({ initial, initialStats }: Props) {
     event.preventDefault();
     if (!folderDraft) return;
     const categoryChanged = Boolean(
-      folderDraft.id && data.folders.find((item) => item.id === folderDraft.id)?.categoryId !== folderDraft.categoryId,
+      folderDraft.id && folderIndex.byId.get(folderDraft.id)?.categoryId !== folderDraft.categoryId,
     );
     const save = async () => runMutation(
       () => saveDocumentFolderAction(folderDraft),
@@ -583,7 +569,7 @@ export function DocumentManagement({ initial, initialStats }: Props) {
         setUploadOpen(false);
         setUploadFiles([]);
         setUploadProgress(0);
-        await reloadAll({ ...params, folderId: uploadFolderId, categoryId: data.folders.find((item) => item.id === uploadFolderId)?.categoryId ?? params.categoryId, page: 1 });
+        await reloadAll({ ...params, folderId: uploadFolderId, categoryId: folderIndex.byId.get(uploadFolderId)?.categoryId ?? params.categoryId, page: 1 });
       }
     } finally {
       setBusy(false);
@@ -736,7 +722,7 @@ export function DocumentManagement({ initial, initialStats }: Props) {
             <Button onClick={() => {
               setUploadFolderId(params.folderId || activeFolders[0]?.id || "");
               setUploadOpen(true);
-            }} disabled={!data.folders.some((item) => !item.deletedAt && item.status === "ACTIVE")}><Upload size={16} /> Enviar documentos</Button>
+            }} disabled={!folderIndex.byState.ACTIVE.length}><Upload size={16} /> Enviar documentos</Button>
           </S.HeaderActions>
         }
       />
@@ -775,7 +761,7 @@ export function DocumentManagement({ initial, initialStats }: Props) {
                 <S.RailItem key={category.id} $active={params.categoryId === category.id} onClick={() => changeParams({ categoryId: category.id, folderId: "" })}>
                   <S.RailIcon $color={category.color ?? undefined}><FolderOpen /></S.RailIcon>
                   <S.RailText><strong>{category.name}</strong><small>{category.description || "Sem descrição"}</small></S.RailText>
-                  <S.RailCount>{data.folders.filter((folder) => !folder.deletedAt && folder.categoryId === category.id).length}</S.RailCount>
+                  <S.RailCount>{folderCounts.get(category.id) ?? 0}</S.RailCount>
                 </S.RailItem>
               ))}
             </S.RailList>
@@ -787,7 +773,7 @@ export function DocumentManagement({ initial, initialStats }: Props) {
               <S.RailItem $active={!params.folderId} onClick={() => changeParams({ folderId: "" })}><S.RailIcon><FileArchive /></S.RailIcon><S.RailText><strong>Todas as pastas</strong><small>{selectedCategory ? `Em ${selectedCategory.name}` : "De todas as categorias"}</small></S.RailText></S.RailItem>
               {activeFolders.map((folder) => (
                 <S.RailItem key={folder.id} $active={params.folderId === folder.id} onClick={() => changeParams({ categoryId: folder.categoryId, folderId: folder.id })}>
-                  <S.RailIcon $color={data.categories.find((category) => category.id === folder.categoryId)?.color ?? undefined}><Folder /></S.RailIcon>
+                  <S.RailIcon $color={categoryIndex.byId.get(folder.categoryId)?.color ?? undefined}><Folder /></S.RailIcon>
                   <S.RailText><strong>{folder.name}</strong><small>{folder.physicalLocation || folder.description || "Dossiê digital"}</small></S.RailText>
                 </S.RailItem>
               ))}
@@ -869,7 +855,7 @@ export function DocumentManagement({ initial, initialStats }: Props) {
                     {(["ACTIVE", "ARCHIVED", "DELETED"] as const).map((state) => (
                       <button key={state} type="button" data-active={categoryListState === state} onClick={() => setCategoryListState(state)}>
                         {state === "ACTIVE" ? "Ativas" : state === "ARCHIVED" ? "Arquivadas" : "Lixeira"}
-                        <span>{data.categories.filter((item) => matchesContainerState(item, state)).length}</span>
+                        <span>{categoryIndex.byState[state].length}</span>
                       </button>
                     ))}
                   </S.ContainerStateTabs>
@@ -918,7 +904,7 @@ export function DocumentManagement({ initial, initialStats }: Props) {
                     {(["ACTIVE", "ARCHIVED", "DELETED"] as const).map((state) => (
                       <button key={state} type="button" data-active={folderListState === state} onClick={() => setFolderListState(state)}>
                         {state === "ACTIVE" ? "Ativas" : state === "ARCHIVED" ? "Arquivadas" : "Lixeira"}
-                        <span>{data.folders.filter((item) => matchesContainerState(item, state)).length}</span>
+                        <span>{folderIndex.byState[state].length}</span>
                       </button>
                     ))}
                   </S.ContainerStateTabs>
@@ -926,7 +912,7 @@ export function DocumentManagement({ initial, initialStats }: Props) {
                 </S.ManagerToolbar>
                 <S.ManagerList>
                   {visibleFolders.length ? visibleFolders.map((folder) => {
-                    const category = data.categories.find((item) => item.id === folder.categoryId);
+                    const category = categoryIndex.byId.get(folder.categoryId);
                     return (
                       <S.ManagerItem key={folder.id}>
                         <S.RailIcon $color={category?.color ?? undefined}><Folder /></S.RailIcon>
@@ -951,7 +937,7 @@ export function DocumentManagement({ initial, initialStats }: Props) {
 
       {uploadOpen && (
         <Modal title="Enviar documentos" description="Envie um ou vários arquivos para a mesma pasta" icon={<HardDriveUpload />} size="lg" onClose={() => { if (!busy) { setUploadOpen(false); setUploadFiles([]); setUploadProgress(0); } }} busy={busy}>
-          <form onSubmit={submitUpload}><S.ModalContent><S.Field><span>Pasta ou dossiê *</span><S.Select value={uploadFolderId} onChange={(event) => setUploadFolderId(event.target.value)} required><option value="">Selecione uma pasta</option>{data.folders.filter((folder) => !folder.deletedAt && folder.status === "ACTIVE" && data.categories.some((category) => category.id === folder.categoryId && !category.deletedAt && category.status === "ACTIVE")).map((folder) => <option key={folder.id} value={folder.id}>{data.categories.find((category) => category.id === folder.categoryId)?.name} — {folder.name}</option>)}</S.Select></S.Field><S.DropZone><input type="file" multiple accept={ADMINISTRATIVE_DOCUMENT_ACCEPT} onChange={(event) => chooseFiles(event.target.files)} disabled={busy} /><div><Upload /><strong>Selecione ou arraste os arquivos</strong><small>PDF, JPG, PNG, WEBP, DOC, DOCX, XLS ou XLSX. Até 10 MB por arquivo e no máximo {ADMINISTRATIVE_DOCUMENT_MAX_FILES} arquivos por envio.</small></div></S.DropZone>{uploadFiles.length > 0 && <S.UploadList>{uploadFiles.map((entry) => <S.UploadItem key={entry.clientId}><DocumentIcon document={{ mimeType: entry.file.type || "application/octet-stream", fileExtension: entry.file.name.split(".").pop()?.toLowerCase() ?? "" }} /><div><S.Input value={entry.title} onChange={(event) => setUploadFiles((current) => current.map((item) => item.clientId === entry.clientId ? { ...item, title: event.target.value } : item))} aria-label={`Título de ${entry.file.name}`} required /><small>{entry.file.name} · {formatBytes(entry.file.size)}</small></div><S.IconButton type="button" aria-label={`Remover ${entry.file.name}`} onClick={() => setUploadFiles((current) => current.filter((item) => item.clientId !== entry.clientId))}><X /></S.IconButton></S.UploadItem>)}</S.UploadList>}{busy && uploadProgress > 0 && <S.Progress aria-label={`Envio ${uploadProgress}%`}><span style={{ width: `${uploadProgress}%` }} /></S.Progress>}<S.ModalFooter><Button variant="outline" onClick={() => { setUploadOpen(false); setUploadFiles([]); }} disabled={busy}>Cancelar</Button><Button type="submit" loading={busy} disabled={!uploadFolderId || !uploadFiles.length}>Enviar {uploadFiles.length ? `${uploadFiles.length} arquivo(s)` : "documentos"}</Button></S.ModalFooter></S.ModalContent></form>
+          <form onSubmit={submitUpload}><S.ModalContent><S.Field><span>Pasta ou dossiê *</span><S.Select value={uploadFolderId} onChange={(event) => setUploadFolderId(event.target.value)} required><option value="">Selecione uma pasta</option>{uploadFolders.map((folder) => <option key={folder.id} value={folder.id}>{categoryIndex.byId.get(folder.categoryId)?.name} — {folder.name}</option>)}</S.Select></S.Field><S.DropZone><input type="file" multiple accept={ADMINISTRATIVE_DOCUMENT_ACCEPT} onChange={(event) => chooseFiles(event.target.files)} disabled={busy} /><div><Upload /><strong>Selecione ou arraste os arquivos</strong><small>PDF, JPG, PNG, WEBP, DOC, DOCX, XLS ou XLSX. Até 10 MB por arquivo e no máximo {ADMINISTRATIVE_DOCUMENT_MAX_FILES} arquivos por envio.</small></div></S.DropZone>{uploadFiles.length > 0 && <S.UploadList>{uploadFiles.map((entry) => <S.UploadItem key={entry.clientId}><DocumentIcon document={{ mimeType: entry.file.type || "application/octet-stream", fileExtension: entry.file.name.split(".").pop()?.toLowerCase() ?? "" }} /><div><S.Input value={entry.title} onChange={(event) => setUploadFiles((current) => current.map((item) => item.clientId === entry.clientId ? { ...item, title: event.target.value } : item))} aria-label={`Título de ${entry.file.name}`} required /><small>{entry.file.name} · {formatBytes(entry.file.size)}</small></div><S.IconButton type="button" aria-label={`Remover ${entry.file.name}`} onClick={() => setUploadFiles((current) => current.filter((item) => item.clientId !== entry.clientId))}><X /></S.IconButton></S.UploadItem>)}</S.UploadList>}{busy && uploadProgress > 0 && <S.Progress aria-label={`Envio ${uploadProgress}%`}><span style={{ width: `${uploadProgress}%` }} /></S.Progress>}<S.ModalFooter><Button variant="outline" onClick={() => { setUploadOpen(false); setUploadFiles([]); }} disabled={busy}>Cancelar</Button><Button type="submit" loading={busy} disabled={!uploadFolderId || !uploadFiles.length}>Enviar {uploadFiles.length ? `${uploadFiles.length} arquivo(s)` : "documentos"}</Button></S.ModalFooter></S.ModalContent></form>
         </Modal>
       )}
 

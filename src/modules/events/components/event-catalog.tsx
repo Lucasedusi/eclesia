@@ -28,7 +28,7 @@ import { Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { Toast, ToastViewport } from "@/components/ui/toast";
-import type { EventListData, EventSummary } from "../types/event.types";
+import type { EventCatalogEntry, EventListData } from "../types/event.types";
 import { EVENT_REGISTRATION_STATUSES, EVENT_STATUSES, EVENT_TYPES, eventLabel } from "../constants/events";
 import {
   changeEventDeletionStateAction,
@@ -50,9 +50,9 @@ type CatalogMenuState = {
   top?: number;
 };
 type Confirmation =
-  | { kind: "trash"; event: EventSummary }
-  | { kind: "permanent"; event: EventSummary }
-  | { kind: "lifecycle"; event: EventSummary; option: LifecycleOption };
+  | { kind: "trash"; event: EventCatalogEntry }
+  | { kind: "permanent"; event: EventCatalogEntry }
+  | { kind: "lifecycle"; event: EventCatalogEntry; option: LifecycleOption };
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(value));
@@ -65,7 +65,7 @@ function tone(status: string): "success" | "warning" | "danger" | "neutral" {
   return "neutral";
 }
 
-function lifecycleOptions(event: EventSummary): LifecycleOption[] {
+function lifecycleOptions(event: EventCatalogEntry): LifecycleOption[] {
   if (["FINISHED", "CANCELLED"].includes(event.status)) return [];
   const options: LifecycleOption[] = [];
   if (event.status === "DRAFT") options.push({ action: "PUBLISH", label: "Publicar evento" });
@@ -183,7 +183,7 @@ export function EventCatalog({ data, canManage, canPublish }: Props) {
     setConfirmation(next);
   }
 
-  function openPublicPage(event: EventSummary) {
+  function openPublicPage(event: EventCatalogEntry) {
     setMenu(null);
     if (!event.slug) {
       setNotice({ message: "Defina o link amigável do evento antes de abrir a página pública.", danger: true });

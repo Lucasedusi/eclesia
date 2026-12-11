@@ -1,7 +1,9 @@
-import { Activity, AlertTriangle, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { Activity, AlertTriangle, ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { getAuditLogs, type AuditItem } from "@/modules/audit/services/audit.service";
-import { Empty, MobileCard, MobileList, MobileMeta, Panel, Table, TableWrap } from "@/modules/members/components/members.styles";
+import { AUDIT_PAGE_SIZE, getAuditLogs, type AuditItem, type AuditSearchParams } from "@/modules/audit/services/audit.service";
+import { Empty, MobileCard, MobileList, MobileMeta, Pagination, Panel, Table, TableWrap } from "@/modules/members/components/members.styles";
 
 const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo",
@@ -26,26 +28,37 @@ function Timestamp({ value }: { value: string }) {
   return <time className="whitespace-nowrap" dateTime={value}>{dateFormatter.format(new Date(value))}</time>;
 }
 
-export default async function AuditPage() {
-  const logs = await getAuditLogs();
+function PageLink({ cursor, direction }: { cursor: string | null; direction: "antes" | "depois" }) {
+  const content = direction === "depois" ? <><ArrowLeft aria-hidden /> Anterior</> : <>Próxima <ArrowRight aria-hidden /></>;
+  if (!cursor) return <Button variant="secondary" size="sm" disabled>{content}</Button>;
+  return <Link className="app-button-secondary" href={{ pathname: "/auditoria", query: { [direction]: cursor }, hash: "registros" }}
+    prefetch={false}>{content}</Link>;
+}
+
+export default async function AuditPage({ searchParams }: { searchParams: Promise<AuditSearchParams> }) {
+  const page = await getAuditLogs(await searchParams);
   return <>
-    <PageHeader title="Auditoria" subtitle="Acompanhe ações administrativas e alterações sensíveis realizadas na igreja." badge="Últimos 100 registros" />
-    <Panel>
-      {logs.length === 0 ? <Empty>Nenhuma ação de auditoria registrada.</Empty> : <>
+    <PageHeader title="Auditoria" subtitle="Acompanhe ações administrativas e alterações sensíveis realizadas na igreja." badge={`${AUDIT_PAGE_SIZE} registros por página`} />
+    <Panel id="registros" className="scroll-mt-24" tabIndex={-1}>
+      {!page ? <Empty role="alert">Não foi possível carregar os registros de auditoria.</Empty> :
+        page.items.length === 0 ? <Empty>
+          {page.hasCursor ? <div>Não há registros nesta página.<Link href="/auditoria" className="underline">Ver registros mais recentes</Link></div>
+            : "Nenhuma ação de auditoria registrada."}
+        </Empty> : <>
         <TableWrap>
           <Table aria-label="Registros de auditoria" $lastColumnAlign="left" className="[overflow-wrap:anywhere]">
             <thead><tr>
               <th scope="col">Responsável</th><th scope="col">Módulo e ação</th><th scope="col">Entidade</th>
               <th scope="col" className="w-[32%]">Descrição</th><th scope="col">Data</th>
             </tr></thead>
-            <tbody>{logs.map((log) => <tr key={log.id}>
+            <tbody>{page.items.map((log) => <tr key={log.id}>
               <td><Actor log={log} /></td>
               <td><strong>{log.module}</strong><br />{log.action}</td>
               <td>{log.entity}</td><td>{log.description}</td><td><Timestamp value={log.createdAt} /></td>
             </tr>)}</tbody>
           </Table>
         </TableWrap>
-        <MobileList>{logs.map((log) => <MobileCard key={log.id} className="min-w-0 [overflow-wrap:anywhere]">
+        <MobileList>{page.items.map((log) => <MobileCard key={log.id} className="min-w-0 [overflow-wrap:anywhere]">
           <Actor log={log} />
           <MobileMeta>
             <div><span>Módulo e ação</span><strong>{log.module} · {log.action}</strong></div>
@@ -54,6 +67,13 @@ export default async function AuditPage() {
             <div className="col-span-2"><span>Data</span><strong><Timestamp value={log.createdAt} /></strong></div>
           </MobileMeta>
         </MobileCard>)}</MobileList>
+        {(page.previous || page.next) && <Pagination className="flex-wrap">
+          <span>{page.items.length} {page.items.length === 1 ? "registro" : "registros"} nesta página</span>
+          <nav aria-label="Páginas de auditoria" className="flex flex-wrap gap-2">
+            <PageLink cursor={page.previous} direction="depois" />
+            <PageLink cursor={page.next} direction="antes" />
+          </nav>
+        </Pagination>}
       </>}
     </Panel>
   </>;

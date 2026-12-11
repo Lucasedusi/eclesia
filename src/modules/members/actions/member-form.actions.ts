@@ -4,8 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { isValidCpf, normalizeBrazilPhone } from "@/utils/input-masks";
-import { memberFormSteps } from "../constants/member-form-options";
-import type { MemberFormData, MemberFormErrors, MemberFormStepId } from "../types/member-form.types";
+import { initialMemberFormData, memberFormSteps } from "../constants/member-form-options";
+import type { MemberEditSubmission, MemberFormData, MemberFormErrors, MemberFormStepId } from "../types/member-form.types";
 import { hasValidationErrors, validateAllMemberFormSteps } from "../utils/member-form-validation";
 import { getMemberFormCatalog } from "../services/member-form-options.service";
 import type { MemberFormCatalog } from "../types/member-form.types";
@@ -40,10 +40,14 @@ function errorMessage(error: { message?: string; code?: string }) {
   return "Não foi possível salvar o membro agora. Tente novamente.";
 }
 
-function securePayload(data: MemberFormData, permissions: readonly string[], includeRole = true) {
-  const payload: Record<string, string | boolean> = { ...data };
+function securePayload(data: MemberEditSubmission, permissions: readonly string[], includeRole = true) {
+  const payload: Record<string, string | boolean> = {};
+  for (const key of Object.keys(initialMemberFormData) as (keyof MemberFormData)[]) {
+    const value = data[key];
+    if (value !== undefined) payload[key] = value;
+  }
   payload.whatsapp = data.whatsapp ? normalizeBrazilPhone(data.whatsapp) : "";
-  payload.cpf = data.cpf ? data.cpf.replace(/\D/g, "") : "";
+  if (data.cpf !== undefined) payload.cpf = data.cpf.replace(/\D/g, "");
   if (!hasPermission(permissions, PERMISSIONS.membersManageSensitiveIdentity)) {
     delete payload.cpf;
     delete payload.rg;
@@ -69,9 +73,9 @@ export async function getNewMemberCatalogAction(expectedAccessId: string): Promi
   return getMemberFormCatalog(context);
 }
 
-export async function checkMemberCpfAvailabilityAction(cpf: string, memberId?: string, expectedAccessId?: string) {
+export async function checkMemberCpfAvailabilityAction(cpf: string, memberId: string | undefined, expectedAccessId: string) {
   const context = await requireAccessContext(PERMISSIONS.membersManageSensitiveIdentity);
-  if (!memberId && (context.access.id !== expectedAccessId || !hasPermission(context.permissions, PERMISSIONS.membersCreate))) {
+  if (context.access.id !== expectedAccessId || !hasPermission(context.permissions, memberId ? PERMISSIONS.membersUpdate : PERMISSIONS.membersCreate)) {
     return { success: false as const, message: accessChanged };
   }
   const normalizedCpf = cpf.replace(/\D/g, "");
@@ -121,16 +125,23 @@ export async function createMemberAction(data: MemberFormData, expectedAccessId:
 export async function updateMemberAction(
   memberId: string,
   expectedUpdatedAt: string,
-  data: MemberFormData,
+  data: MemberEditSubmission,
+  expectedAccessId: string,
 ): Promise<MemberFormActionResult> {
   const context = await requireAccessContext(PERMISSIONS.membersUpdate);
-  const fieldErrors = validate(data);
+  if (context.access.id !== expectedAccessId) return { success: false, message: accessChanged };
+  const identity = [data.cpf, data.rg, data.issuing_agency];
+  if (identity.some(value => value !== undefined) && !identity.every(value => typeof value === "string")) {
+    return { success: false, message: "Revise os dados de identificação antes de salvar." };
+  }
+  const fieldErrors = validate({ cpf: "", rg: "", issuing_agency: "", pastoral_notes: "", ...data });
   if (hasValidationErrors(fieldErrors)) {
     return { success: false, message: "Revise os campos destacados antes de salvar.", fieldErrors };
   }
 
   const supabase = await createClient();
-  const { data: updatedAt, error } = await supabase.rpc("update_member_atomic", {
+  const { data: updatedAt, error } = await supabase.rpc("update_member_form", {
+    p_church_id: context.church.id,
     p_member_id: memberId,
     p_expected_updated_at: expectedUpdatedAt,
     p_payload: securePayload(data, context.permissions, false),

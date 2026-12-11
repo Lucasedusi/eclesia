@@ -28,12 +28,15 @@ test("o nome fica editável enquanto a permissão do catálogo é confirmada", a
 });
 
 test("permite preencher o nome e navegar enquanto as opções de vínculo carregam", async ({ page, baseURL }) => {
-  const gate = process.env.E2E_MEMBER_FORM_GATE;
-  test.skip(!gate || !baseURL || !["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname) ||
-    !process.env.E2E_MEMBER_REPORT_FIXTURE || !process.env.E2E_STORAGE_STATE, "Requer a igreja fictícia e o controle de opções do servidor local.");
-  if (!gate) return;
+  test.skip(!baseURL || !["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname) ||
+    !process.env.E2E_MEMBER_REPORT_FIXTURE || !process.env.E2E_STORAGE_STATE, "Requer a igreja fictícia local.");
 
-  await writeFile(gate, "", { flag: "wx" });
+  // The list and form share their cache. Hold only the form action, including on cache hits.
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/membros/novo", async route => {
+    if (route.request().headers()["next-action"]) await gate.promise;
+    await route.continue();
+  });
   const name = page.getByRole("textbox", { name: "Nome completo *", exact: true });
   const bond = page.getByRole("button", { name: /Etapa 4: Vínculo/ });
   const personal = page.getByRole("button", { name: /Etapa 1:/ });
@@ -48,7 +51,7 @@ test("permite preencher o nome e navegar enquanto as opções de vínculo carreg
     await expect(name).toHaveValue("Pessoa de Teste");
     await bond.click();
   } finally {
-    await rm(gate, { force: true });
+    gate.resolve();
   }
   await page.locator("#congregation_id").selectOption({ label: "Congregação de Teste 1" });
   await page.locator("#main_role_id").selectOption({ label: "Diácono / Diaconisa" });

@@ -2,15 +2,12 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
-import { loadOrganizationReportLogo } from "./organization-report-logo.service";
+import { loadOrganizationReportChurch, loadOrganizationReportRows } from "./organization-report-data.service";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
-import { formatBrazilPhone, formatCnpj } from "@/utils/input-masks";
+import { formatBrazilPhone } from "@/utils/input-masks";
 import { CongregationReportError, type CongregationReportDocument, type CongregationReportOptions, type ReportCongregation } from "../types/congregation-report.types";
 import { createCongregationReportPdf } from "./congregation-report-pdf.service";
-import { createCongregationReportWorkbook } from "./congregation-report-workbook.service";
 
-const PAGE_SIZE = 500;
-const LIMIT = 10_000;
 type Row = Record<string, unknown> & { id: string };
 const value = (row: Record<string, unknown>, key: string) => typeof row[key] === "string" ? row[key].trim() : "";
 const text = (input: string) => input || "Não informado";
@@ -19,21 +16,6 @@ function regionName(row: Row, churchId: string) {
   const region = row.regions as { name?: string; church_id?: string; deleted_at?: string | null } | null;
   return region?.church_id === churchId && region.deleted_at === null ? region.name?.trim() || "Regional não informada" : row.region_id ? "Regional indisponível" : "Sem regional";
 }
-async function allRows(load: (start: number, end: number) => PromiseLike<{ data: unknown; count: number | null; error: unknown }>): Promise<Row[]> {
-  const rows: Row[] = [];
-  let total: number | undefined;
-  do {
-    const result = await load(rows.length, rows.length + PAGE_SIZE - 1);
-    if (result.error || !Array.isArray(result.data) || result.count === null) throw new CongregationReportError("CONGREGATION_REPORT_LOAD_FAILED");
-    if (result.count > LIMIT) throw new CongregationReportError("CONGREGATION_REPORT_TOO_LARGE");
-    total ??= result.count;
-    if (result.count !== total || (rows.length < total && !result.data.length)) throw new CongregationReportError("CONGREGATION_REPORT_LOAD_FAILED");
-    rows.push(...result.data as Row[]);
-    if (rows.length > total || new Set(rows.map((row) => row.id)).size !== rows.length) throw new CongregationReportError("CONGREGATION_REPORT_LOAD_FAILED");
-  } while (rows.length < total);
-  return rows;
-}
-
 export async function loadCongregationReportDocument(context: AuthContext, options: CongregationReportOptions): Promise<CongregationReportDocument> {
   if (![PERMISSIONS.organizationView, PERMISSIONS.congregationsReportsExport].every((p) => hasPermission(context.permissions, p))) throw new CongregationReportError("CONGREGATION_REPORT_PERMISSION_DENIED");
   const { scope, regionId, congregationId } = context.access;
@@ -44,11 +26,15 @@ export async function loadCongregationReportDocument(context: AuthContext, optio
     const client = await createClient();
     const churchId = context.church.id;
     const utilityColumns = [fields.energy && "energy_unit", fields.water && "water_account"].filter(Boolean);
-    const columns = ["id, region_id, name, code, pastor_name, city, is_headquarters, status, display_order, created_at, regions(name, church_id, deleted_at)",
+    const search = !individual && normalize(options.search);
+    const columns = ["id, region_id, name, pastor_name, regions(name, church_id, deleted_at)",
+      ...(search ? ["code"] : []), ...(search || fields.address ? ["city"] : []),
+      ...(!individual && options.sort === "ORDER" ? ["display_order"] : []),
+      ...(!individual && options.sort === "CREATED" ? ["created_at"] : []),
       ...(utilityColumns.length ? [`congregation_utility_accounts(${utilityColumns.join(", ")})`] : []),
       ...(fields.spouse ? ["pastor_spouse_name"] : []), ...(fields.phone ? ["whatsapp"] : []),
       ...(fields.address ? ["address, number, complement, district, state, zip_code"] : []), ...(individual ? ["notes"] : [])].join(", ");
-    const rows = await allRows((start, end) => {
+    const selection = loadOrganizationReportRows("congregation", (start, end) => {
       let query = client.from("congregations").select(columns, { count: "exact" }).eq("church_id", churchId).is("deleted_at", null);
       if (scope === "REGION") query = query.eq("region_id", regionId!);
       if (scope === "CONGREGATION") query = query.eq("id", congregationId!);
@@ -61,11 +47,11 @@ export async function loadCongregationReportDocument(context: AuthContext, optio
       }
       return query.order("display_order").order("name").order("id").range(start, end);
     });
+    const [rows, church] = await Promise.all([selection, loadOrganizationReportChurch(client, context, options.format)]);
     if (individual && rows.length !== 1) throw new CongregationReportError("CONGREGATION_REPORT_NOT_FOUND");
     let selected = rows;
     if (!individual) {
-      const needle = normalize(options.search);
-      selected = rows.filter((r) => !needle || normalize(`${value(r, "name")} ${value(r, "code")} ${value(r, "pastor_name")} ${value(r, "city")} ${regionName(r, churchId)}`).includes(needle));
+      selected = rows.filter((r) => !search || normalize(`${value(r, "name")} ${value(r, "code")} ${value(r, "pastor_name")} ${value(r, "city")} ${regionName(r, churchId)}`).includes(search));
       selected.sort((a, b) => {
         const name = value(a, "name").localeCompare(value(b, "name"), "pt-BR") || a.id.localeCompare(b.id);
         if (options.sort === "NAME") return name;
@@ -74,12 +60,6 @@ export async function loadCongregationReportDocument(context: AuthContext, optio
         return Number(a.display_order ?? 0) - Number(b.display_order ?? 0) || name;
       });
     }
-    const [churchResult, settingsResult] = await Promise.all([
-      client.from("churches").select("name, logo_url, address, number, district, city, state, phone, document, senior_pastor_name, senior_pastor_spouse_name").eq("id", churchId).is("deleted_at", null).maybeSingle(),
-      client.from("app_settings").select("display_church_name, logo_url").eq("church_id", churchId).is("deleted_at", null).maybeSingle(),
-    ]);
-    if (churchResult.error || !churchResult.data || settingsResult.error) throw new CongregationReportError("CONGREGATION_REPORT_LOAD_FAILED");
-    const church = churchResult.data, settings = settingsResult.data;
     const congregations = selected.map((row): ReportCongregation => {
       const item: ReportCongregation = { id: row.id, name: value(row, "name"), regionName: regionName(row, churchId), pastorName: text(value(row, "pastor_name")) };
       const accounts = row.congregation_utility_accounts as Record<string, unknown> | null;
@@ -106,10 +86,7 @@ export async function loadCongregationReportDocument(context: AuthContext, optio
     }
     return { kind: options.kind, issuedAt: new Date().toISOString(), fields, filters, congregations,
       scopeLabel: scope === "CHURCH" ? "" : "Visão restrita: somente registros autorizados para o seu acesso.",
-      church: { name: settings?.display_church_name?.trim() || church.name || context.church.name,
-        pastorNames: [church.senior_pastor_name, church.senior_pastor_spouse_name].map((name) => name?.trim() || "").filter(Boolean),
-        ...await loadOrganizationReportLogo(settings?.logo_url || church.logo_url || context.church.logoUrl, churchId, client, options.format),
-        address: [church.address, church.number, church.district, church.city, church.state].filter(Boolean).join(", "), phone: formatBrazilPhone(church.phone ?? ""), document: formatCnpj(church.document ?? "") },
+      church,
     };
   } catch (error) {
     if (error instanceof CongregationReportError) throw error;
@@ -119,7 +96,9 @@ export async function loadCongregationReportDocument(context: AuthContext, optio
 
 export async function generateCongregationReportDownload(context: AuthContext, options: CongregationReportOptions) {
   const document = await loadCongregationReportDocument(context, options);
-  const body = options.format === "pdf" ? await createCongregationReportPdf(document) : await createCongregationReportWorkbook(document);
+  const body = options.format === "pdf"
+    ? await createCongregationReportPdf(document)
+    : await (await import("./congregation-report-workbook.service")).createCongregationReportWorkbook(document);
   try {
     const client = await createClient();
     const { error } = await client.rpc("log_audit", { p_church_id: context.church.id, p_module: "organization", p_action: "EXPORT_CONGREGATION_REPORT", p_entity_type: "congregation",

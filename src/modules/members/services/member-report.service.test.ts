@@ -78,7 +78,7 @@ function database(rows: Row[] = [member], mode: "normal" | "error" | "changed" |
     return q;
   }
   const rpc = vi.fn(async () => ({ error: mode === "audit" ? { message: "PRIVATE" } : null }));
-  mocks.client.mockResolvedValue({ from, rpc }); return { calls, rpc };
+  mocks.client.mockResolvedValue({ from, rpc }); return { calls, rpc, from };
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -211,11 +211,23 @@ describe("member report data", () => {
     } finally { info.mockRestore(); }
   });
 
+  it("denies malformed birthday scopes before starting the report header", async () => {
+    database();
+    const options = birthdayReportSchema.parse({ kind: "birthdays", format: "pdf", filters: { period: "all" } });
+    const denied = { ...context, access: { ...context.access, scope: "CONGREGATION" as const, congregationId: null } };
+    await expect(generateMemberReportDownload(denied, options)).rejects.toThrow("MEMBER_REPORT_PERMISSION_DENIED");
+    expect(mocks.client).not.toHaveBeenCalled();
+    expect(mocks.preparedLogo).not.toHaveBeenCalled();
+  });
+
   it("counts birthday exports once and still rejects missing or duplicate members", async () => {
     const rows = Array.from({ length: 1001 }, (_, i) => ({ ...member, id: `m${i}`, birthday_mmdd: 210 }));
     const db = database(rows);
     const options = birthdayReportSchema.parse({ kind: "birthdays", format: "pdf", filters: { period: "all" } });
-    await generateMemberReportDownload(context, options);
+    await generateMemberReportDownload({ ...context, church: { ...context.church, logoUrl: "logo" } }, options);
+    expect(db.calls.slice(0, 4).map(call => call.table)).toEqual(["members", "churches", "app_settings", "members"]);
+    expect(mocks.preparedLogo).toHaveBeenCalledWith("logo", church, expect.anything(), "pdf");
+    expect(mocks.logo).not.toHaveBeenCalled();
     expect(db.calls.filter((call) => call.table === "members").map((call) => call.count)).toEqual(["exact", undefined, undefined]);
     const [document] = mocks.pdf.mock.calls[0] as [MemberReportDocument];
     expect(document.rows).toHaveLength(1001);
@@ -293,6 +305,34 @@ describe("member report data", () => {
       expect(doc.rows[0].values.role).toBe("Diaconisa");
     }
   });
+  it.each(["simplified", "complete"] as const)("keeps two detail reads in flight and the original order for %s", async (kind) => {
+    const rows = Array.from({ length: 1201 }, (_, i) => ({
+      ...member, id: `m${i}`, identity: { ...member.identity as Row, member_id: `m${i}`, rg: `RG-${i}` },
+    }));
+    const db = database(rows);
+    let pending = 0, peak = 0;
+    mocks.client.mockResolvedValue({
+      from(table: string) {
+        const query = db.from(table);
+        if (table === "member_roles" || table === "member_sensitive_identity") {
+          const then = query.then;
+          query.then = async (resolve) => {
+            peak = Math.max(peak, ++pending);
+            await new Promise<void>(done => setImmediate(done));
+            pending--;
+            return then(resolve);
+          };
+        }
+        return query;
+      },
+    });
+    const doc = await loadMemberReportDocument(context, memberReportSchema.parse({ kind, format: "xlsx" }));
+    expect(peak).toBe(2);
+    expect(doc.rows.map(row => row.id)).toEqual(rows.map(row => row.id));
+    expect(doc.rows.at(-1)?.values.role).toBe("Diaconisa");
+    if (kind === "complete") expect(doc.rows.at(-1)?.values.rg).toBe("RG-1200");
+  });
+
   it("loads complete Excel details only for selected members, in bounded batches and in member order", async () => {
     const rows = Array.from({ length: 101 }, (_, i) => ({
       ...member, id: `m${i}`, identity: i === 1 ? null : { ...member.identity as Row, member_id: `m${i}`, rg: `RG-${i}` },

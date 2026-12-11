@@ -85,13 +85,15 @@ describe("regional reports authorization and data", () => {
     expect((await loadRegionReportDocument(context, { ...simple, search: "sao jose", status: "ACTIVE", sort: "NAME" })).regions.map((r) => r.id)).toEqual([regionId]);
   });
   it("loads more than 1000 records without truncation", async () => {
-    database({ regions: Array.from({ length: 1001 }, (_, i) => ({ ...region, id: `r${i}`, name: `Regional ${i}` })) });
+    const db = database({ regions: Array.from({ length: 1001 }, (_, i) => ({ ...region, id: `r${i}`, name: `Regional ${i}` })) });
     const doc = await loadRegionReportDocument(context, simple);
     expect(doc.regions).toHaveLength(1001);
     expect(doc.regions.some((r) => r.id === "r1000")).toBe(true);
+    expect(db.calls.map(call => call.table)).toEqual(["regions", "churches", "app_settings", "regions"]);
+    expect(db.calls[0].range).toEqual([0, 999]);
   });
   it.each([{ changedCount: true }, { duplicatePage: true }])("rejects inconsistent pages %j", async (options) => {
-    database({ regions: Array.from({ length: 501 }, (_, i) => ({ ...region, id: `r${i}` })) }, options);
+    database({ regions: Array.from({ length: 1001 }, (_, i) => ({ ...region, id: `r${i}` })) }, options);
     await expect(loadRegionReportDocument(context, simple)).rejects.toThrow("REGION_REPORT_LOAD_FAILED");
   });
   it("rejects collections above the limit", async () => {
@@ -138,8 +140,10 @@ describe("regional reports authorization and data", () => {
     await expect(generateRegionReportDownload(context, simple)).rejects.toThrow("REGION_REPORT_AUDIT_FAILED");
   });
   it("uses the workbook generator for xlsx", async () => {
-    database();
-    const result = await generateRegionReportDownload(context, { ...simple, format: "xlsx" });
+    const db = database();
+    const result = await generateRegionReportDownload({ ...context, church: { ...context.church, logoUrl: "logo" } }, { ...simple, format: "xlsx" });
+    expect(db.calls.some(call => call.select.includes("logo_url"))).toBe(false);
+    expect(mocks.logo).not.toHaveBeenCalled();
     expect(result.contentType).toContain("spreadsheetml.sheet");
     expect(result.fileName).toMatch(/\.xlsx$/);
     expect(mocks.pdf).not.toHaveBeenCalled();

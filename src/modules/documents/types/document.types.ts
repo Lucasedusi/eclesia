@@ -12,12 +12,8 @@ export type DocumentCategoryItem = {
   name: string;
   description: string | null;
   color: string | null;
-  icon: string | null;
   status: DocumentContainerStatus;
-  archivedAt: string | null;
   deletedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
 };
 
 export type DocumentFolderItem = {
@@ -27,10 +23,7 @@ export type DocumentFolderItem = {
   description: string | null;
   physicalLocation: string | null;
   status: DocumentContainerStatus;
-  archivedAt: string | null;
   deletedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
 };
 
 export type DocumentTagItem = {
@@ -45,9 +38,7 @@ export type DocumentUploaderItem = {
 
 export type AdministrativeDocumentItem = {
   id: string;
-  folderId: string;
   folderName: string;
-  categoryId: string;
   categoryName: string;
   title: string;
   description: string | null;
@@ -59,9 +50,7 @@ export type AdministrativeDocumentItem = {
   mimeType: string;
   fileExtension: string;
   fileSize: number;
-  status: DocumentContainerStatus;
   effectiveStatus: DocumentEffectiveStatus;
-  uploadedBy: string;
   uploadedByName: string;
   uploadedAt: string;
   updatedAt: string;

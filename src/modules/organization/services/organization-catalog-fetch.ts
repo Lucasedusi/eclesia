@@ -1,10 +1,11 @@
 import "server-only";
 import { cacheTags } from "@/lib/cache-tags";
 
-// Used only after resolving church-wide admin access. The Next fetch key also
-// includes the full URL and the authenticated headers that Supabase supplies.
-export function organizationCatalogFetch(churchId: string): typeof fetch {
+// The key includes the full request URL and Supabase authorization headers.
+// Scoped catalogs also distinguish the selected access within the same session.
+export function organizationCatalogFetch(churchId: string, accessKey?: string): typeof fetch {
   const rest = new URL("/rest/v1/", process.env.NEXT_PUBLIC_SUPABASE_URL!);
+  const positionPath = new URL("rpc/get_organization_position_page", rest).pathname;
   const tags = new Map([
     [new URL("regions", rest).pathname, cacheTags.regions(churchId)],
     [new URL("congregations", rest).pathname, cacheTags.congregations(churchId)],
@@ -13,14 +14,30 @@ export function organizationCatalogFetch(churchId: string): typeof fetch {
 
   return (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    const tag = tags.get(url.pathname);
-    if (
-      init?.method !== "GET" || !tag || url.origin !== rest.origin ||
-      url.searchParams.get("church_id") !== `eq.${churchId}` ||
-      url.searchParams.get("deleted_at") !== "is.null" ||
-      !new Headers(init.headers).get("authorization")?.startsWith("Bearer ")
-    ) return fetch(input, init);
+    const headers = new Headers(init?.headers);
+    if (init?.method !== "GET" || url.origin !== rest.origin ||
+      !headers.get("authorization")?.startsWith("Bearer ")) return fetch(input, init);
 
-    return fetch(input, { ...init, cache: "force-cache", next: { tags: [tag], revalidate: 60 } });
+    const params = url.searchParams;
+    const positions = url.pathname === positionPath;
+    const tag = positions ? cacheTags.roles(churchId) : tags.get(url.pathname);
+    if (!tag) return fetch(input, init);
+    if (positions) {
+      if (!accessKey || params.get("p_church_id") !== churchId || params.get("p_page") !== "1" ||
+        params.get("p_search") !== "" || params.get("p_status") !== "ALL" || params.get("p_sort") !== "ORDER") {
+        return fetch(input, init);
+      }
+    } else if (params.get("church_id") !== `eq.${churchId}` || params.get("deleted_at") !== "is.null") {
+      return fetch(input, init);
+    }
+
+    if (accessKey) headers.set("X-Eklesias-Access", accessKey);
+    const resourceTags = accessKey && !positions ? [tag, cacheTags.memberFilters(churchId)] : [tag];
+    return fetch(input, {
+      ...init,
+      headers: accessKey ? headers : init.headers,
+      cache: "force-cache",
+      next: { tags: resourceTags, revalidate: 60 },
+    });
   };
 }

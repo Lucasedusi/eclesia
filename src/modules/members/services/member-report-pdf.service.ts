@@ -9,7 +9,7 @@ import type { MemberReportDocument } from "../types/member-report.types";
 export async function createMemberReportPdf(data: MemberReportDocument, churchId?: string): Promise<Uint8Array> {
   const document = await PDFDocument.create();
   const assets = await createMemberPdfAssets(document, data.church, churchId);
-  const wrap = data.kind === "birthdays" ? wrapPdfText : createPdfTextWrapper();
+  const wrap = createPdfTextWrapper();
   const { regular, bold } = assets;
   const landscape = data.kind === "birthdays" || data.kind === "custom" && (data.columns.length === 6 || data.columns.some((c) => ["full_address", "notes", "inactive_reason"].includes(c.key)));
   const width = landscape ? PAGE_HEIGHT : PAGE_WIDTH, height = landscape ? PAGE_WIDTH : PAGE_HEIGHT;

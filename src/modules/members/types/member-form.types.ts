@@ -84,3 +84,6 @@ export type MemberFormInitialData = MemberFormData & {
   id: string;
   updated_at: string;
 };
+
+type ProtectedFields = "cpf" | "rg" | "issuing_agency" | "pastoral_notes";
+export type MemberEditSubmission = Omit<MemberFormData, ProtectedFields> & Partial<Pick<MemberFormData, ProtectedFields>>;

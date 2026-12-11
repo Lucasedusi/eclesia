@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { PDFDocument, PDFPage } from "pdf-lib";
+import { PDFDocument, PDFFont, PDFPage } from "pdf-lib";
 import ExcelJS from "exceljs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCongregationReportPdf } from "./congregation-report-pdf.service";
@@ -98,12 +98,14 @@ describe("congregation report documents", () => {
   });
   it("paginates dynamic columns and maintains all indices", async () => {
     const drawn = vi.spyOn(PDFPage.prototype, "drawText");
+    const widths = vi.spyOn(PDFFont.prototype, "widthOfTextAtSize");
     const data = congregationReportFixture("simplified", { spouse: true, phone: true, address: true });
     data.congregations = Array.from({ length: 90 }, (_, i) => ({ ...data.congregations[0], name: `Congregação ${i + 1}` }));
     const bytes = await createCongregationReportPdf(data);
     expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(2);
     const indices = drawn.mock.calls.filter(([s]) => /^\d+$/.test(s)).map(([s]) => Number(s));
     expect(indices).toEqual(Array.from({ length: 90 }, (_, i) => i + 1));
+    expect(widths.mock.calls.filter(([text, size]) => text === "Regional São José" && size === 8)).toHaveLength(1);
     await save("lista-longa.pdf", bytes);
   });
   it.each(["individual", "simplified"] as const)("keeps long %s content within page bounds", async (kind) => {
@@ -117,6 +119,22 @@ describe("congregation report documents", () => {
     const width = kind === "individual" ? 595.28 : 841.89;
     for (const [value, opts] of drawn.mock.calls) { expect(opts!.y, value).toBeGreaterThanOrEqual(20); expect(opts!.x! + opts!.font!.widthOfTextAtSize(value, opts!.size!), value).toBeLessThanOrEqual(width - 35); }
     await save(`${kind}-longo.pdf`, bytes);
+  });
+  it("streams the full export with numbering, text columns and printing preserved", async () => {
+    const data = congregationReportFixture("simplified", { spouse: true, phone: true, address: true, energy: true, water: true });
+    data.congregations = Array.from({ length: 1001 }, (_, i) => ({ ...data.congregations[0], water: `000${i}` }));
+    const commit = vi.spyOn(ExcelJS.stream.xlsx.WorkbookWriter.prototype, "commit");
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await createCongregationReportWorkbook(data) as never);
+    expect(commit).toHaveBeenCalledOnce();
+    const sheet = book.worksheets[0];
+    expect(sheet.pageSetup).toMatchObject({ printArea: "A1:I1007", printTitlesRow: "1:6", orientation: "landscape" });
+    expect(sheet.autoFilter).toBe("A6:I1007");
+    expect(sheet.views[0]).toMatchObject({ state: "frozen", ySplit: 6 });
+    expect(sheet.getCell("A1007").value).toBe(1001);
+    expect(sheet.getCell("I1007").value).toBe("0001000");
+    expect(sheet.getCell("I1007").numFmt).toBe("@");
+    expect(sheet.getCell("I1007").fill).toMatchObject({ fgColor: { argb: "FFF8F8F9" } });
   });
   it("keeps workbook values literal and handles empty exports", async () => {
     const data = congregationReportFixture(); data.congregations[0].name = '=HYPERLINK("https://example.invalid")';

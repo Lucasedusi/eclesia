@@ -36,3 +36,18 @@ describe("cache das leituras administrativas da Organização", () => {
     expect(request).toHaveBeenCalledWith(url, init);
   });
 });
+
+it("armazena somente a primeira página padrão de cargos para o vínculo e igreja atuais", async () => {
+  const url = origin + "/rest/v1/rpc/get_organization_position_page?p_church_id=church-a&p_page=1&p_search=&p_status=ALL&p_sort=ORDER";
+  const catalog = organizationCatalogFetch("church-a", "access-a");
+  const init = { method: "GET", headers };
+  await catalog(url, init);
+  expect(request.mock.calls[0][1]).toMatchObject({
+    cache: "force-cache", next: { tags: ["roles:church-a"], revalidate: 60 },
+  });
+  expect(new Headers(request.mock.calls[0][1]?.headers).get("X-Eklesias-Access")).toBe("access-a");
+  for (const other of [url.replace("church-a", "church-b"), url.replace("p_page=1", "p_page=2"), url.replace("p_search=", "p_search=abc")]) {
+    await catalog(other, init);
+    expect(request).toHaveBeenLastCalledWith(other, init);
+  }
+});

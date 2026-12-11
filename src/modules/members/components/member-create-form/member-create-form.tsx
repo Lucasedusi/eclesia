@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Toast, ToastViewport } from "@/components/ui/toast";
 import { useNavigationFeedback } from "@/components/navigation/navigation-feedback";
 import { formatBrazilPhone, formatCpf, isValidCpf } from "@/utils/input-masks";
+import { memberEditSubmission } from "../../utils/member-form-options";
 import { checkMemberCpfAvailabilityAction, createMemberAction, updateMemberAction } from "../../actions/member-form.actions";
 import {
   brazilianStateOptions,
@@ -152,7 +153,8 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
     const requestId = ++cpfRequest.current;
     setCpfChecking(true);
     setCpfMessage("");
-    const result = await checkMemberCpfAvailabilityAction(cpf, mode === "edit" ? initialData?.id : undefined, options.accessId);
+    const result = await checkMemberCpfAvailabilityAction(cpf, initialData?.id, options.accessId)
+      .catch(() => ({ success: false as const, message: "Não foi possível verificar o CPF agora." }));
     if (requestId !== cpfRequest.current) return;
     setCpfChecking(false);
     if (!result.success) {
@@ -174,7 +176,7 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
     cpfRequest.current += 1;
     if (cpfTimer.current) clearTimeout(cpfTimer.current);
     const clean = digits(value);
-    if (clean.length !== 11) return;
+    if (clean.length !== 11 || value === initialData?.cpf) return;
     if (!isValidCpf(clean)) {
       setErrors((current) => ({ ...current, cpf: "Informe um CPF válido." }));
       return;
@@ -276,9 +278,13 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
     }
 
     setSaving(true);
-    const result = mode === "edit" && initialData
-      ? await updateMemberAction(initialData.id, initialData.updated_at, data)
-      : await createMemberAction(data, options.accessId);
+    const save = mode === "edit" && initialData
+      ? updateMemberAction(initialData.id, initialData.updated_at, memberEditSubmission(data, initialData), options.accessId)
+      : createMemberAction(data, options.accessId);
+    const result = await save.catch(() => ({
+      success: false, message: "Não foi possível confirmar a gravação. Confira o cadastro antes de tentar novamente.",
+      fieldErrors: undefined,
+    }));
     if (!result.success) {
       setSaving(false);
       setErrors(result.fieldErrors ?? {});

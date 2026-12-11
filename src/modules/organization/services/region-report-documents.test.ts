@@ -130,6 +130,20 @@ describe("regional report documents", () => {
     expect(sheet.pageSetup.printTitlesRow).toBe("1:6");
     await saveQa("lista.xlsx", bytes);
   });
+  it("streams rows with their styles and print settings through the last record", async () => {
+    const data = regionReportFixture();
+    data.regions = Array.from({ length: 1001 }, (_, i) => ({ ...data.regions[0], name: `Regional ${i}` }));
+    const commit = vi.spyOn(ExcelJS.stream.xlsx.WorkbookWriter.prototype, "commit");
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await createRegionReportWorkbook(data) as never);
+    expect(commit).toHaveBeenCalledOnce();
+    const sheet = book.worksheets[0];
+    expect(sheet.pageSetup.printArea).toBe("A1:C1007");
+    expect(sheet.autoFilter).toBe("A6:C1007");
+    expect(sheet.getCell("A1007").value).toBe("Regional 1000");
+    expect(sheet.getCell("A1007").fill).toMatchObject({ fgColor: { argb: "FFF8F8F9" } });
+    expect(sheet.getCell("C1007").numFmt).toBe("@");
+  });
   it("keeps the workbook headers and empty state without records", async () => {
     const input = regionReportFixture(); input.regions = [];
     const workbook = new ExcelJS.Workbook(); await workbook.xlsx.load(await createRegionReportWorkbook(input) as never);

@@ -60,12 +60,17 @@ test("indica a busca e o carregamento do editor até a resposta chegar", async (
 });
 
 test("pagina os acessos, pesquisa além do limite da API e abre a observação apenas no editor", async ({ page }) => {
-  test.skip(!process.env.E2E_STORAGE_STATE || !process.env.E2E_FINANCE_FIXTURE, "Requer a igreja e a sessão do ambiente local.");
+  const fixturePath = process.env.E2E_MEMBER_REPORT_FIXTURE ?? process.env.E2E_FINANCE_FIXTURE;
+  test.skip(!process.env.E2E_STORAGE_STATE || !fixturePath, "Requer a igreja e a sessão do ambiente local.");
   test.setTimeout(120_000);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   expect(new URL(url).hostname).toBe("127.0.0.1");
-  expect(new URL(process.env.E2E_BASE_URL!).hostname).toBe("127.0.0.1");
-  const fixture = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
+  expect(["localhost", "127.0.0.1"]).toContain(new URL(process.env.E2E_BASE_URL!).hostname);
+  const local = JSON.parse(readFileSync(fixturePath!, "utf8"));
+  const fixture = local.churches ? {
+    churchId: local.churches[0], unitId: local.congregations[1], headquartersId: local.congregations[0],
+    sessions: { admin: local.users.find((user: { name: string }) => user.name === "full").id },
+  } : local;
   const admin = createClient(url, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
   const suffix = randomUUID();
   const note = "Observação de teste " + suffix;
@@ -126,6 +131,15 @@ test("pagina os acessos, pesquisa além do limite da API e abre a observação a
     await expect(page.getByText("Convite de teste 22", { exact: true })).toHaveCount(0);
 
     const search = page.getByRole("searchbox", { name: "Buscar nome ou e-mail" });
+    await search.fill("aa-" + suffix);
+    await expect(nav).toContainText("Página 1");
+    await expect(edit).toHaveCount(20);
+    await nav.getByRole("button", { name: "Próxima" }).click();
+    await expect(nav).toContainText("Página 2");
+    await expect(edit).toHaveCount(20);
+    await page.getByLabel("Filtrar por situação").selectOption("ACTIVE");
+    await expect(page.getByText("Nenhum usuário encontrado com estes filtros.")).toBeVisible();
+    await page.getByLabel("Filtrar por papel").selectOption("ACCOUNTANT");
     await search.fill("zz-" + suffix);
     await expect(edit).toHaveCount(1);
     await expect(nav).toHaveCount(0);

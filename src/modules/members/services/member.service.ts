@@ -29,6 +29,7 @@ import type {
   PaginatedTab,
 } from "../types/member.types";
 import { toMemberEventItem } from "../utils/member-events";
+import { memberCatalogQueries, memberCatalogScope } from "./member-form-options.service";
 import { memberSearchQuery } from "./member-search-query";
 
 // Supabase returns relation shapes dynamically because this project does not yet
@@ -233,11 +234,12 @@ export async function getMemberStats(context: AuthContext): Promise<MemberStats 
 }
 
 export async function getMemberFilters(context: AuthContext): Promise<MemberFilters> {
-  return loadMemberFilters(context.church.id);
+  return loadMemberFilters(memberCatalogScope(context));
 }
 
-async function loadMemberFilters(churchId: string): Promise<MemberFilters> {
+async function loadMemberFilters(scope: ReturnType<typeof memberCatalogScope>): Promise<MemberFilters> {
   "use cache: private";
+  const { churchId } = scope;
   cacheLife("minutes");
   cacheTag(
     cacheTags.memberFilters(churchId),
@@ -245,47 +247,52 @@ async function loadMemberFilters(churchId: string): Promise<MemberFilters> {
     cacheTags.congregations(churchId),
     cacheTags.roles(churchId),
   );
-  const supabase = await createClient();
+  const queries = await memberCatalogQueries(scope);
   const [congregations, regions, roles] = await measureServerOperation(
     "members.filters",
-    () => Promise.all([
-      supabase.from("congregations").select("id, name").eq("church_id", churchId).eq("status", "ACTIVE").is("deleted_at", null).order("name"),
-      supabase.from("regions").select("id, name").eq("church_id", churchId).eq("status", "ACTIVE").is("deleted_at", null).order("name"),
-      supabase.from("roles").select("id, name").eq("church_id", churchId).eq("status", "ACTIVE").is("deleted_at", null).order("display_order").order("name"),
-    ]),
-    { supabaseCalls: 3, route: "/membros" },
+    () => Promise.all([queries.congregations, queries.regions, queries.roles]),
+    { cachedFetches: 3, route: "/membros" },
   );
   const map = (rows: { id: string; name: string }[] | null) => (rows ?? []).map((row) => ({ value: row.id, label: row.name }));
   return { congregations: map(congregations.data), regions: map(regions.data), roles: map(roles.data) };
 }
 
 export async function getMemberEditData(context: AuthContext, memberId: string): Promise<MemberFormInitialData | null> {
+  if (!z.uuid().safeParse(memberId).success) return null;
   const supabase = await createClient();
-  const { data: row } = await supabase.from("members").select(MEMBER_EDIT_SELECT).eq("id", memberId).eq("church_id", context.church.id).is("deleted_at", null).maybeSingle();
+  const { church, access } = context;
+  const { manageSensitiveIdentity, editPastoralNotes } = getMemberCapabilities(context);
+  const fields = [MEMBER_EDIT_SELECT];
+  if (manageSensitiveIdentity) fields.push("identity:member_sensitive_identity!member_sensitive_identity_member_id_fkey(cpf,rg,issuing_agency)");
+  if (editPastoralNotes) fields.push("pastoral:member_pastoral_notes!member_pastoral_notes_member_id_fkey(notes)");
+  let query = supabase.from("members").select(fields.join(","))
+    .eq("church_id", church.id).eq("id", memberId).is("deleted_at", null);
+  if (access.scope === "CONGREGATION") query = query.eq("congregation_id", access.congregationId);
+  if (manageSensitiveIdentity) query = query.eq("identity.church_id", church.id).is("identity.deleted_at", null);
+  if (editPastoralNotes) query = query.eq("pastoral.church_id", church.id).is("pastoral.deleted_at", null);
+  const { data: row, error } = await measureServerOperation("members.edit", () => query.maybeSingle(),
+    { supabaseCalls: 1, route: "/membros/[memberId]/editar" });
+  if (error) throw new Error("MEMBER_EDIT_LOAD_FAILED");
   if (!row) return null;
-  const capabilities = getMemberCapabilities(context);
-  const [identity, pastoral, role] = await Promise.all([
-    capabilities.manageSensitiveIdentity ? supabase.from("member_sensitive_identity").select("cpf, rg, issuing_agency").eq("member_id", memberId).is("deleted_at", null).maybeSingle() : Promise.resolve({ data: null }),
-    capabilities.editPastoralNotes ? supabase.from("member_pastoral_notes").select("notes").eq("member_id", memberId).is("deleted_at", null).maybeSingle() : Promise.resolve({ data: null }),
-    capabilities.manageRoles ? supabase.from("member_roles").select("role_id, start_date").eq("member_id", memberId).eq("status", "ACTIVE").is("deleted_at", null).maybeSingle() : Promise.resolve({ data: null }),
-  ]);
   const value = row as AnyRow;
+  const identity = first<AnyRow>(value.identity);
+  const pastoral = first<AnyRow>(value.pastoral);
   const text = (key: string) => String(value[key] ?? "");
   return {
     id: value.id, updated_at: value.updated_at, full_name: text("full_name"),
     gender: text("gender"), birth_date: text("birth_date"), marital_status: text("marital_status"),
     nationality: text("nationality") || "Brasileira", natural_city: text("natural_city"), natural_state: text("natural_state"),
-    cpf: formatCpf(String((identity.data as AnyRow | null)?.cpf ?? "")), rg: String((identity.data as AnyRow | null)?.rg ?? ""),
-    issuing_agency: String((identity.data as AnyRow | null)?.issuing_agency ?? ""), profession: text("profession"), education_level: text("education_level"),
+    cpf: formatCpf(String(identity?.cpf ?? "")), rg: String(identity?.rg ?? ""),
+    issuing_agency: String(identity?.issuing_agency ?? ""), profession: text("profession"), education_level: text("education_level"),
     whatsapp: formatBrazilPhone(text("whatsapp")), email: text("email"), zip_code: text("zip_code"),
     address: text("address"), number: text("number"), complement: text("complement"), district: text("district"), city: text("city"),
     state: text("state"), country: text("country") || "Brasil", father_name: text("father_name"), mother_name: text("mother_name"),
     spouse_name: text("spouse_name"), congregation_id: text("congregation_id"), member_type: text("member_type"),
-    main_role_id: String((role.data as AnyRow | null)?.role_id ?? ""), role_start_date: String((role.data as AnyRow | null)?.start_date ?? ""),
+    main_role_id: "", role_start_date: "",
     conversion_date: text("conversion_date"), baptism_date: text("baptism_date"), baptism_church: text("baptism_church"),
     has_holy_spirit_baptism: Boolean(value.has_holy_spirit_baptism), holy_spirit_baptism_date: text("holy_spirit_baptism_date"),
     previous_church: text("previous_church"), received_by: text("received_by"), received_date: text("received_date"),
-    letter_origin_church: text("letter_origin_church"), notes: text("notes"), pastoral_notes: String((pastoral.data as AnyRow | null)?.notes ?? ""),
+    letter_origin_church: text("letter_origin_church"), notes: text("notes"), pastoral_notes: String(pastoral?.notes ?? ""),
   };
 }
 

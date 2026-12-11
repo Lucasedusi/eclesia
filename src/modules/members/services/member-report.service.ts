@@ -1,4 +1,5 @@
 import "server-only";
+import { canViewBirthdays } from "../utils/birthday-access";
 import { normalizeMemberSearch } from "../utils/member-list-search";
 
 import { measureServerOperation } from "@/lib/performance/server-performance";
@@ -32,6 +33,18 @@ function activeRoleLink(row: Row, churchId: string) {
   return link.church_id === churchId && link.status === "ACTIVE" && link.deleted_at === null ? link : {};
 }
 
+async function readReportBatches<T>(
+  items: T[], start: number, concurrency: 1 | 2, read: (batch: T[]) => Promise<void>,
+) {
+  for (let i = start; i < items.length; i += ID_BATCH_SIZE * concurrency) {
+    const tasks = [read(items.slice(i, i + ID_BATCH_SIZE))];
+    if (concurrency === 2 && i + ID_BATCH_SIZE < items.length) {
+      tasks.push(read(items.slice(i + ID_BATCH_SIZE, i + ID_BATCH_SIZE * 2)));
+    }
+    await Promise.all(tasks);
+  }
+}
+
 async function loadReportRoles(
   client: Awaited<ReturnType<typeof createClient>>, churchId: string, rows: Row[], withTitles: boolean,
 ) {
@@ -39,8 +52,7 @@ async function loadReportRoles(
   const ids = [...new Set(rows.map((row) => value(activeRoleLink(row, churchId), "role_id")).filter(Boolean))];
   const roles = new Map<string, ReportRole>();
   const fields = withTitles ? "id,church_id,deleted_at,name,female_name" : "id,church_id,deleted_at";
-  for (let i = 0; i < ids.length; i += ID_BATCH_SIZE) {
-    const batch = ids.slice(i, i + ID_BATCH_SIZE);
+  await readReportBatches(ids, 0, 2, async batch => {
     const data = await measureServerOperation("members.report.read-roles", async () => {
       const result = await client.from("roles").select<string, ReportRole>(fields)
         .eq("church_id", churchId).is("deleted_at", null).in("id", batch);
@@ -50,7 +62,7 @@ async function loadReportRoles(
     for (const role of data) {
       if (role.church_id === churchId && role.deleted_at === null) roles.set(role.id, role);
     }
-  }
+  });
   return roles;
 }
 
@@ -59,9 +71,9 @@ async function attachReportDetails(
   start: number, identityKeys: string[], roleFields: string[],
 ) {
   if (!identityKeys.length && !roleFields.length) return rows;
-  // Only enrich the authorized selection. Keep at most two detail requests in flight.
-  for (let i = start; i < rows.length; i += ID_BATCH_SIZE) {
-    const batch = rows.slice(i, i + ID_BATCH_SIZE);
+  // A batch with both fields already uses two parallel queries.
+  const concurrency = identityKeys.length && roleFields.length ? 1 : 2;
+  await readReportBatches(rows, start, concurrency, async batch => {
     const ids = batch.map((row) => value(row, "id"));
     const meta = { route: REPORT_ROUTE, supabaseCalls: 1, rows: ids.length };
     const [identities, links] = await Promise.all([
@@ -85,7 +97,7 @@ async function attachReportDetails(
       if (identities) row.identity = identities.get(id);
       if (links) row.active_roles = links.get(id);
     }
-  }
+  });
   return rows;
 }
 
@@ -258,18 +270,19 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
 }
 
 async function birthdayDocument(context: AuthContext, options: BirthdayReportOptions): Promise<MemberReportDocument> {
-  if (![PERMISSIONS.membersExport, PERMISSIONS.membersViewBasic, PERMISSIONS.membersViewFull]
+  if (!canViewBirthdays(context) || ![PERMISSIONS.membersExport, PERMISSIONS.membersViewFull]
     .every((key) => hasPermission(context.permissions, key))) throw new MemberReportError("MEMBER_REPORT_PERMISSION_DENIED");
   const { filters } = options;
   const issuedAt = new Date();
   const calendar = birthdayCalendar(filters, issuedAt);
   const client = await createClient();
-  const rows = await allRows("birthdays", (start, end, needCount) =>
+  const selection = allRows("birthdays", (start, end, needCount) =>
     measureServerOperation("members.birthdays.report.read-batch", async () => {
       const batch = await birthdayQuery(client, context, filters, calendar.ranges, "list", needCount).range(start, end);
       if (batch.error || !batch.data || (needCount && batch.count === null)) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
       return batch;
     }, { route: "/api/members/reports", supabaseCalls: 1 }));
+  const [rows, church] = await Promise.all([selection, loadMemberExportChurch(client, context, "birthdays")]);
   // All batches are now available. Move December ahead of January without reordering ties.
   if (crossesNewYear(calendar.ranges)) {
     const december = rows.findIndex((row) => row.birth_date.slice(5, 7) === "12");
@@ -284,7 +297,7 @@ async function birthdayDocument(context: AuthContext, options: BirthdayReportOpt
   if (filters.regionId) labels.push(congregation?.regions?.name ? `Regional: ${congregation.regions.name}` : "Regional selecionada");
   if (filters.congregationId) labels.push(congregation?.name ? `Congregação: ${congregation.name}` : "Congregação selecionada");
   return {
-    kind: "birthdays", issuedAt: issuedAt.toISOString(), church: await loadMemberExportChurch(client, context, "birthdays"),
+    kind: "birthdays", issuedAt: issuedAt.toISOString(), church,
     scopeLabel: context.access.scope === "CHURCH" ? "" : "Visão restrita ao seu acesso.",
     filters: labels, columns: keys.map((key) => MEMBER_REPORT_FIELDS.find((field) => field.key === key)!),
     rows: rows.map((row) => {
