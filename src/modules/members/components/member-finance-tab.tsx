@@ -226,8 +226,10 @@ export function MemberFinanceTab({
         data && (
           <>
             <S.TabHeader>
-              <p>
-                {data.period} · {data.total} {mobile ? (data.total === 1 ? "entrada" : "entradas") : "lançamento(s)"}
+              <p role="status" aria-atomic="true">
+                {downloadFormat
+                  ? (downloadFormat === "pdf" ? "Preparando o PDF…" : "Preparando a planilha…")
+                  : data.period} · {data.total} {mobile ? (data.total === 1 ? "entrada" : "entradas") : "lançamento(s)"}
                 {data.category && ` · Categoria: ${data.category}`}
               </p>
               {!mobile && canExport && (

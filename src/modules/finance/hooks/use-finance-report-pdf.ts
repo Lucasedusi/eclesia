@@ -41,6 +41,8 @@ export function useFinanceReportPdf(payload: unknown, filename: string) {
     setBusy(false);
   }
   async function generate() {
+    // Two activations can arrive before React renders the busy state.
+    if (isPending || controller.current) return;
     invalidate();
     // Reserve the tab during the click; opening after fetch may be blocked.
     let tab: Window | null = null;

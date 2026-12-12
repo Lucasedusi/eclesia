@@ -51,10 +51,11 @@ export function FinanceDailyReportDialog({
         <Button
           onClick={report.generate}
           loading={report.busy}
+          aria-busy={report.busy}
           disabled={report.busy || report.isPending || (!balances && boxIds?.length === 0)}
         >
-          <FileText size={16} />
-          Gerar PDF
+          {!report.busy && <FileText size={16} />}
+          {report.busy ? "Gerando PDF…" : "Gerar PDF"}
         </Button>
       }
     >

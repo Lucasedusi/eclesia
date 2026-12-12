@@ -119,6 +119,7 @@ function FinanceReportsContent({
   const generateButton = (
     <Button
       onClick={() => void generate()}
+      aria-busy={busy}
       disabled={
         busy ||
         isPending ||

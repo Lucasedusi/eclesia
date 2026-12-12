@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-12",
+  "dataset": "synthetic",
+  "node": "24.21.0",
+  "vcpus": 2,
+  "order": [
+    "after",
+    "before",
+    "before",
+    "after"
+  ],
+  "warmupPerFormatAndRound": 1,
+  "timedPerFormatAndRound": 5,
+  "units": {
+    "ms": "elapsed_ms",
+    "cpu": "process_cpu_ms"
+  },
+  "before": {
+    "commit": "f9254e8605cb3ec6bd43405238c330a7d36e2d96",
+    "monthly": {
+      "ms": [1292, 1210, 1303, 1246, 1180, 1324, 1192, 1171, 1241, 1300],
+      "cpu": [1439, 1301, 1407, 1312, 1250, 1468, 1260, 1245, 1286, 1336],
+      "pages": 32,
+      "rows": null
+    },
+    "daily": {
+      "ms": [199, 196, 218, 193, 191, 222, 239, 224, 214, 209],
+      "cpu": [212, 211, 249, 197, 198, 257, 280, 244, 223, 219],
+      "pages": 5,
+      "rows": null
+    },
+    "member": {
+      "ms": [736, 785, 978, 771, 893, 814, 772, 860, 795, 872],
+      "cpu": [773, 807, 1018, 835, 964, 866, 801, 891, 825, 940],
+      "pages": 39,
+      "rows": null
+    },
+    "xlsx": {
+      "ms": [59, 52, 51, 54, 49, 63, 53, 52, 55, 50],
+      "cpu": [81, 72, 68, 79, 63, 90, 69, 69, 75, 60],
+      "pages": null,
+      "rows": 501
+    }
+  },
+  "after": {
+    "commit": "104be1f305777f9898c639da30166134a8a93b11",
+    "monthly": {
+      "ms": [448, 414, 377, 374, 387, 469, 415, 393, 387, 390],
+      "cpu": [582, 553, 452, 411, 439, 603, 553, 466, 422, 446],
+      "pages": 32,
+      "rows": null
+    },
+    "daily": {
+      "ms": [102, 99, 111, 97, 93, 114, 117, 106, 99, 98],
+      "cpu": [113, 117, 130, 103, 96, 153, 160, 118, 103, 113],
+      "pages": 5,
+      "rows": null
+    },
+    "member": {
+      "ms": [277, 295, 317, 299, 265, 286, 286, 276, 279, 281],
+      "cpu": [318, 327, 385, 323, 281, 327, 303, 318, 305, 296],
+      "pages": 39,
+      "rows": null
+    },
+    "xlsx": {
+      "ms": [35, 36, 32, 33, 34, 38, 33, 38, 32, 31],
+      "cpu": [56, 54, 49, 56, 44, 59, 45, 61, 52, 33],
+      "pages": null,
+      "rows": 501
+    }
+  },
+  "validation": {
+    "sameDrawTextAndCoordinates": true,
+    "sameSpreadsheetValues": true,
+    "numericAmountsCompared": 501,
+    "literalDescriptionsCompared": 501
+  }
+}
