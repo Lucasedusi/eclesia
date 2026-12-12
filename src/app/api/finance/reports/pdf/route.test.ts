@@ -16,7 +16,7 @@ vi.mock("@/modules/auth/services/access-context.service", () => ({
   resolveAccessContext: m.access,
 }));
 vi.mock("@/modules/finance/services/finance-access.service", () => ({
-  requireFinanceContext: m.context,
+  financeContextForAccess: m.context,
 }));
 vi.mock("@/modules/finance/services/finance-report.service", () => ({
   getFinanceReport: m.report,
@@ -113,9 +113,10 @@ it("rejects reversed ranges and cashbox filters for the informative report", asy
 it("returns private PDF after checking congregation scope", async () => {
   const response = await request();
   expect(response.status).toBe(200);
+  expect(m.access).toHaveBeenCalledOnce();
   expect(response.headers.get("Content-Type")).toBe("application/pdf");
   expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-  expect(m.context).toHaveBeenCalledWith({
+  expect(m.context).toHaveBeenCalledWith({ permissions: ["finance.view"] }, {
     congregationId: unit,
     permission: "finance.view",
   });
@@ -232,7 +233,7 @@ it("allows a treasurer category report with validated scope and period filename"
   expect(result.headers.get("Content-Disposition")).toContain(
     "categorias-2026-01-01-a-2026-12-31",
   );
-  expect(m.context).toHaveBeenCalledWith({
+  expect(m.context).toHaveBeenCalledWith({ permissions: ["finance.view"] }, {
     congregationId: unit,
     permission: "finance.view",
   });

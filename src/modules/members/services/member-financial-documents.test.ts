@@ -23,7 +23,6 @@ const data: MemberFinancialDocument = {
   member: { id: "m", name: "MARIA DE SOUZA", code: "001", congregationName: "Congregação de Teste" },
   period: "01/11/2026 a 30/11/2026",
   category: null,
-  categories: [],
   summary: {
     incomeCents: 10000,
     expenseCents: 0,
@@ -169,4 +168,19 @@ it("centers the short header, aligns the summary and emphasizes amounts and expe
       bytes,
     );
   }
+});
+
+it("keeps all 501 numeric amounts and literal descriptions beyond the first data batch", async () => {
+  const items = Array.from({ length: 501 }, (_, i) => ({
+    ...data.items[0], id: String(i), amount: (i + 1) / 100, description: `=TESTE(${i})`,
+  }));
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load((await createMemberFinancialWorkbook({
+    ...data, items, summary: { ...data.summary, incomeCents: 125751, cancelledCents: 0 },
+  })) as never);
+  const sheet = book.worksheets[0];
+  expect(sheet.rowCount).toBe(508);
+  expect(items.map((_, i) => sheet.getCell(i + 8, 7).value)).toEqual(items.map(i => i.amount));
+  expect(sheet.getCell("D508").value).toBe("=TESTE(500)");
+  expect(sheet.getCell("G508").numFmt).toContain("0.00");
 });

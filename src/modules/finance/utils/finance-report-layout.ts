@@ -17,7 +17,13 @@ export function wrapReportText(
         line = next;
         continue;
       }
-      if (line) lines.push(line);
+      if (line) {
+        lines.push(line);
+        if (measure(word) <= width) {
+          line = word;
+          continue;
+        }
+      }
       line = "";
       for (const letter of word) {
         if (line && measure(line + letter) > width) {

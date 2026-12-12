@@ -19,10 +19,11 @@ export async function loadMemberExportChurch(
   client: Awaited<ReturnType<typeof createClient>>,
   context: AuthContext,
   format: "sheet" | "pdf" | "xlsx" | "birthdays",
+  source: "members" | "finance" = "members",
 ): Promise<MemberReportDocument["church"]> {
   const churchId = context.church.id;
-  const route = format === "sheet" ? SHEET_ROUTE : REPORT_ROUTE;
-  const label = format === "sheet" ? "members.sheet" : "members.report";
+  const route = source === "finance" ? "/api/members/finance/reports" : format === "sheet" ? SHEET_ROUTE : REPORT_ROUTE;
+  const label = source === "finance" ? "members.finance" : format === "sheet" ? "members.sheet" : "members.report";
   const fields = ["name", "senior_pastor_name", "senior_pastor_spouse_name"];
   if (format !== "xlsx") fields.push("logo_url");
   if (format === "sheet") fields.push("address", "number", "district", "city", "state", "phone", "document");

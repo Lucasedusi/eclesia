@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { resolveAccessContext } from "@/modules/auth/services/access-context.service";
-import { requireFinanceContext } from "@/modules/finance/services/finance-access.service";
+import { measureServerOperation } from "@/lib/performance/server-performance";
+import { financeContextForAccess } from "@/modules/finance/services/finance-access.service";
 import { FINANCE_PERMISSIONS } from "@/modules/finance/constants/finance-permissions";
 import { getFinanceReport } from "@/modules/finance/services/finance-report.service";
 import { createFinanceReportPdf } from "@/modules/finance/services/finance-report-pdf.service";
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
       ...parsed.data,
     };
     daily = options.type === "DAILY";
-    const context = await requireFinanceContext({
+    const context = await financeContextForAccess(access.context, {
       congregationId,
       permission: FINANCE_PERMISSIONS.view,
     });
@@ -104,7 +105,11 @@ export async function POST(request: Request) {
               : options.type === "INFORMATIVE"
                 ? await getFinanceInformativeReport(context, options)
                 : await getFinanceReport(context, options);
-    const bytes = await createFinanceReportPdf(report);
+    const bytes = await measureServerOperation(
+      "finance.report.render.pdf",
+      () => createFinanceReportPdf(report),
+      { route: "/api/finance/reports/pdf" },
+    );
     const name =
       options.type === "DAILY"
         ? dailyReportFilename(options.date, options.presentation)

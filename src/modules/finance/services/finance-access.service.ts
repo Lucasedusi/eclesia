@@ -20,11 +20,22 @@ const loadUnits = cache(async (churchId: string): Promise<FinanceUnit[]> => {
 export async function listFinanceUnits(auth: AuthContext) {
   return loadUnits(auth.church.id);
 }
-export async function requireFinanceContext(input: {
+type FinanceAccessRequest = {
   congregationId?: string;
   permission: PermissionKey;
-}): Promise<FinanceContext> {
-  const auth = await requireAccessContext(input.permission);
+};
+
+export async function requireFinanceContext(input: FinanceAccessRequest): Promise<FinanceContext> {
+  return financeContextForAccess(await requireAccessContext(input.permission), input);
+}
+
+// Route handlers already resolved this session to return 401/403 instead of a redirect.
+// Only accept the server-resolved context from the same request.
+export async function financeContextForAccess(
+  auth: AuthContext,
+  input: FinanceAccessRequest,
+): Promise<FinanceContext> {
+  if (!auth.permissions.includes(input.permission)) throw new Error("FORBIDDEN");
   const requested =
     input.congregationId === undefined
       ? undefined

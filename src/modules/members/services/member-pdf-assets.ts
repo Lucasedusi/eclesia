@@ -5,7 +5,7 @@ import { PDFContext, type PDFDocument, PDFImage, PDFObjectCopier, PngEmbedder } 
 import { createChurchPdfAssets } from "@/lib/pdf/church-document";
 import { measureServerOperation } from "@/lib/performance/server-performance";
 
-import { memberSheetFontkit, configureMemberPdfCompression } from "./member-pdf-rendering";
+import { documentFontkit, configurePdfCompression } from "@/lib/pdf/document-rendering";
 
 // A prepared PNG is at most 600 × 600. Bound both decoded pixels and compressed streams.
 const MAX_LOGOS = 4;
@@ -15,7 +15,7 @@ const logos = new Map<string, PreparedLogo | Promise<PreparedLogo>>();
 async function prepareLogo(png: Uint8Array) {
   // This context contains only the image and its transparency mask, never a member PDF.
   const context = PDFContext.create();
-  configureMemberPdfCompression(context);
+  configurePdfCompression(context);
   const embedder = await PngEmbedder.for(png);
   const ref = await embedder.embedIntoContext(context);
   return { context, ref, embedder };
@@ -57,7 +57,7 @@ export async function createMemberPdfAssets(
   document: PDFDocument, church: { logoDataUri: string | null; pdfLogoPng?: Uint8Array }, churchId?: string,
   reuseSheetLayout = false,
 ) {
-  const engine = reuseSheetLayout ? memberSheetFontkit : undefined;
+  const engine = reuseSheetLayout ? documentFontkit : undefined;
   const { logoDataUri, pdfLogoPng } = church;
   if (!churchId || !pdfLogoPng) return createChurchPdfAssets(document, logoDataUri, pdfLogoPng, engine);
 

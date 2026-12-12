@@ -18,12 +18,12 @@ vi.mock("./member-financial-documents.service", () => ({
   createMemberFinancialPdf: m.pdf,
   createMemberFinancialWorkbook: m.excel,
 }));
-vi.mock("@/modules/auth/services/church-logo.service", () => ({
-  loadChurchLogoDataUri: m.logo,
+vi.mock("@/modules/organization/services/organization-report-logo.service", () => ({
+  loadOrganizationReportLogo: m.logo,
 }));
 const context = {
   church: { id: "church", logoUrl: null },
-  permissions: ["members.export", "members.view_full"],
+  permissions: ["members.export", "members.view_full", "members.view_basic", "finance.view"],
 } as AuthContext;
 const input = {
   memberId: "00000000-0000-4000-8000-000000000001",
@@ -66,7 +66,7 @@ beforeEach(() => {
     summary: {},
     period: "Novembro",
   });
-  m.logo.mockResolvedValue(null);
+  m.logo.mockResolvedValue({ logoDataUri: null });
   m.pdf.mockResolvedValue(new Uint8Array([37, 80, 68, 70]));
   m.excel.mockResolvedValue(new Uint8Array([1]));
 });
@@ -101,7 +101,9 @@ it("uses authorized data, church identity and audits the complete download", asy
         pastorNames: ["Paulo", "Ana"],
       }),
     }),
+    context.church.id,
   );
+  expect(m.logo).toHaveBeenCalledWith(null, context.church.id, expect.anything(), "pdf");
   expect(m.audit).toHaveBeenCalledWith(
     "log_audit",
     expect.objectContaining({
@@ -123,6 +125,9 @@ it("exports Excel through the same authorized data source", async () => {
     format: "xlsx",
   });
   expect(result.fileName).toBe("financeiro-membro.xlsx");
+  expect(m.logo).not.toHaveBeenCalled();
+  expect(churchQuery.select.mock.calls.every(([fields]) => !fields.includes("logo_url"))).toBe(true);
+  expect(m.audit).toHaveBeenCalledOnce();
   expect(m.excel).toHaveBeenCalledOnce();
   expect(m.pdf).not.toHaveBeenCalled();
 });
@@ -148,3 +153,11 @@ it.each(["pdf", "xlsx"])(
     );
   },
 );
+
+it("never renders or audits a denied member, even if the header is available", async () => {
+  m.load.mockRejectedValueOnce(new Error("NOT_FOUND"));
+  await expect(generateMemberFinancialDownload(context, input)).rejects.toThrow("NOT_FOUND");
+  expect(m.pdf).not.toHaveBeenCalled();
+  expect(m.excel).not.toHaveBeenCalled();
+  expect(m.audit).not.toHaveBeenCalled();
+});

@@ -12,7 +12,7 @@ import type {
 import { deliverySourceLabel, deliveryTimeliness } from "../utils/finance-administrative";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import fontkit from "@pdf-lib/fontkit";
+import { configurePdfCompression, documentFontkit } from "@/lib/pdf/document-rendering";
 import { PDFDocument, rgb, type PDFPage, type PDFImage } from "pdf-lib";
 import sharp from "sharp";
 import type { FinanceInformativeReportDocument } from "../types/finance-informative-report.types";
@@ -53,7 +53,8 @@ export async function createFinanceReportPdf(
   const CW = W - M * 2;
   const BOTTOM = H - 49;
   const doc = await PDFDocument.create();
-  doc.registerFontkit(fontkit);
+  configurePdfCompression(doc.context);
+  doc.registerFontkit(documentFontkit);
   const [r, b] = await fonts();
   const regular = await doc.embedFont(r, { subset: true }),
     bold = await doc.embedFont(b, { subset: true });
@@ -1057,10 +1058,10 @@ export async function createFinanceReportPdf(
         rows,
       );
     } else {
+      const rowsByCategory = Map.groupBy(data.rows, (row) => row.categoryId);
       for (const category of data.categories) {
         groupHeading(categoryName(category), 9, 6);
-        const rows: Cell[][] = data.rows
-          .filter((r) => r.categoryId === category.id)
+        const rows: Cell[][] = (rowsByCategory.get(category.id) ?? [])
           .map((r) => [
             r.date.split("-").reverse().join("/"),
             [
@@ -1317,6 +1318,10 @@ export async function createFinanceReportPdf(
   indicators();
   y += 20;
   const directions = ["INCOME", "EXPENSE"] as const;
+  const sectionKey = (row: { cashboxId: string; direction: string }) =>
+    `${row.cashboxId}:${row.direction}`;
+  const analyticRows = data.type === "ANALYTIC" ? Map.groupBy(data.rows, sectionKey) : null;
+  const syntheticRows = data.type === "SYNTHETIC" ? Map.groupBy(data.cashboxCategories, sectionKey) : null;
   const sections = data.cashboxes.flatMap((box) =>
     directions.map((direction) => ({ direction, box })),
   );
@@ -1342,10 +1347,10 @@ export async function createFinanceReportPdf(
     if (!divideBefore) y += direction === "EXPENSE" ? (analytic ? 16 : 12) : 8;
     const totalLabel = `TOTAL DE ${name.toLocaleUpperCase("pt-BR")}`;
     const amount = direction === "INCOME" ? box.incomeCents : box.expenseCents;
-    const populated = (
-      data.type === "ANALYTIC" ? data.rows : data.cashboxCategories
-    ).some((row) => row.direction === direction && row.cashboxId === box.id);
-    if (!populated) {
+    const section = sectionKey({ cashboxId: box.id, direction });
+    const categories = syntheticRows?.get(section);
+    const rows = analyticRows?.get(section);
+    if (!categories && !rows) {
       sectionBand(44);
       paragraph(
         `Nenhuma ${direction === "INCOME" ? "entrada registrada" : "saída registrada"} no período.`,
@@ -1356,113 +1361,94 @@ export async function createFinanceReportPdf(
       subtotal(totalLabel, amount, muted);
       continue;
     }
-    if (data.type === "SYNTHETIC") {
-      const categories = data.cashboxCategories.filter(
-        (c) => c.direction === direction && c.cashboxId === box.id,
-      );
-      if (!categories.length) {
-        sectionBand();
-        paragraph(
-          `Nenhuma ${direction === "INCOME" ? "entrada registrada" : "saída registrada"} no período.`,
-          9,
+    if (categories) {
+      const categoryRows: Cell[][] = [];
+      const rowStyles: NonNullable<TableOptions["rowStyles"]> = [];
+      for (const group of Map.groupBy(
+        categories,
+        (c) => c.categoryId,
+      ).values()) {
+        const names = [...new Set(group.map((c) => c.categoryName))].join(
+          " / ",
         );
-      } else {
-        const categoryRows: Cell[][] = [];
-        const rowStyles: NonNullable<TableOptions["rowStyles"]> = [];
-        for (const group of Map.groupBy(
-          categories,
-          (c) => c.categoryId,
-        ).values()) {
-          const names = [...new Set(group.map((c) => c.categoryName))].join(
-            " / ",
-          );
-          const amount = group.reduce((sum, c) => sum + c.amountCents, 0);
-          const classified = group.some(
-            (c) => c.classificationId || c.classificationName,
-          );
-          const gap = categoryRows.length ? 10 : 0;
-          if (classified) {
-            categoryRows.push([[{ text: names, bold: true }], ""]);
-            rowStyles.push({ gap, keepNext: true });
-            const classifications = groupReportClassifications(group);
-            for (const [index, classification] of classifications.entries()) {
-              categoryRows.push([
-                classification.name,
-                formatMoney(classification.totalCents),
-              ]);
-              rowStyles.push({
-                indent: 12,
-                keepNext: index === classifications.length - 1,
-                continuationGroup: names,
-              });
-            }
+        const amount = group.reduce((sum, c) => sum + c.amountCents, 0);
+        const classified = group.some(
+          (c) => c.classificationId || c.classificationName,
+        );
+        const gap = categoryRows.length ? 10 : 0;
+        if (classified) {
+          categoryRows.push([[{ text: names, bold: true }], ""]);
+          rowStyles.push({ gap, keepNext: true });
+          const classifications = groupReportClassifications(group);
+          for (const [index, classification] of classifications.entries()) {
             categoryRows.push([
-              [{ text: `Subtotal ${names}`, bold: true }],
-              [{ text: formatMoney(amount), bold: true }],
+              classification.name,
+              formatMoney(classification.totalCents),
             ]);
-            rowStyles.push({ continuationGroup: names, subtotal: true });
-          } else {
-            categoryRows.push([
-              [{ text: names, bold: true }],
-              [{ text: formatMoney(amount), bold: true }],
-            ]);
-            rowStyles.push({ gap });
+            rowStyles.push({
+              indent: 12,
+              keepNext: index === classifications.length - 1,
+              continuationGroup: names,
+            });
           }
+          categoryRows.push([
+            [{ text: `Subtotal ${names}`, bold: true }],
+            [{ text: formatMoney(amount), bold: true }],
+          ]);
+          rowStyles.push({ continuationGroup: names, subtotal: true });
+        } else {
+          categoryRows.push([
+            [{ text: names, bold: true }],
+            [{ text: formatMoney(amount), bold: true }],
+          ]);
+          rowStyles.push({ gap });
         }
-        // Reserve the section header together with the first category and its
-        // first classification (and subtotal when it is a single-row group).
-        let firstRowsHeight = 8 + 17; // band gap + table header
-        for (let i = 0; i < categoryRows.length; i++) {
-          const height =
-            Math.max(
-              ...categoryRows[i].map((cell, column) =>
-                (typeof cell === "string" ? [{ text: cell }] : cell).reduce(
-                  (lines, part) =>
-                    lines +
-                    wrap(
-                      part.text,
-                      (column === 0
-                        ? CW - 110 - (rowStyles[i]?.indent ?? 0)
-                        : 110) - 12,
-                      7.5,
-                      "bold" in part && part.bold ? bold : regular,
-                    ).length,
-                  0,
-                ),
-              ),
-            ) *
-              10 +
-            6;
-          firstRowsHeight +=
-            height +
-            (rowStyles[i]?.gap ?? 0) +
-            (i === categoryRows.length - 1 ? 32 : 0);
-          if (!rowStyles[i]?.keepNext) break;
-        }
-        sectionBand(firstRowsHeight);
-        table(
-          {
-            title: `${box.name} · ${name}`,
-            headers: ["Categoria / classificação", "Total"],
-            widths: [CW - 110, 110],
-            right: [1],
-            color,
-            rowStyles,
-            keepAfter: 32,
-          },
-          categoryRows,
-        );
       }
-    } else {
-      sectionBand();
-      const rows = data.rows.filter(
-        (r) => r.direction === direction && r.cashboxId === box?.id,
+      // Reserve the section header together with the first category and its
+      // first classification (and subtotal when it is a single-row group).
+      let firstRowsHeight = 8 + 17; // band gap + table header
+      for (let i = 0; i < categoryRows.length; i++) {
+        const height =
+          Math.max(
+            ...categoryRows[i].map((cell, column) =>
+              (typeof cell === "string" ? [{ text: cell }] : cell).reduce(
+                (lines, part) =>
+                  lines +
+                  wrap(
+                    part.text,
+                    (column === 0
+                      ? CW - 110 - (rowStyles[i]?.indent ?? 0)
+                      : 110) - 12,
+                    7.5,
+                    "bold" in part && part.bold ? bold : regular,
+                  ).length,
+                0,
+              ),
+            ),
+          ) *
+            10 +
+          6;
+        firstRowsHeight +=
+          height +
+          (rowStyles[i]?.gap ?? 0) +
+          (i === categoryRows.length - 1 ? 32 : 0);
+        if (!rowStyles[i]?.keepNext) break;
+      }
+      sectionBand(firstRowsHeight);
+      table(
+        {
+          title: `${box.name} · ${name}`,
+          headers: ["Categoria / classificação", "Total"],
+          widths: [CW - 110, 110],
+          right: [1],
+          color,
+          rowStyles,
+          keepAfter: 32,
+        },
+        categoryRows,
       );
-      if (!rows.length)
-        paragraph(
-          `Nenhuma ${direction === "INCOME" ? "entrada registrada" : "saída registrada"} no período.`,
-          9,
-        );
+    } else if (rows) {
+      sectionBand();
       const categoryGroups = [
         ...Map.groupBy(rows, (r) => r.categoryId).values(),
       ];

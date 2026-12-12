@@ -4,7 +4,5 @@ export const financeStatusLabel = (value: string) =>
   ({ CONFIRMED: "Confirmado", CANCELLED: "Cancelado", PENDING: "Pendente" })[
     value
   ] ?? "Não confirmado";
-export const formatMemberMoney = (value: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
-    value,
-  );
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+export const formatMemberMoney = (value: number) => currency.format(value);

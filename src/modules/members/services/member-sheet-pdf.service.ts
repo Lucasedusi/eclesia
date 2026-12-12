@@ -2,7 +2,7 @@ import "server-only";
 
 import { PDFDocument, type PDFPage, rgb } from "pdf-lib";
 import { CONTENT_BOTTOM as BOTTOM, CONTENT_WIDTH, churchPastorsLabel, createPdfTextWrapper, drawChurchHeader, drawChurchWatermark, finishChurchPdf, PAGE_HEIGHT as HEIGHT, PAGE_MARGIN as MARGIN, PAGE_WIDTH as WIDTH, PDF_COLORS } from "@/lib/pdf/church-document";
-import { configureMemberPdfCompression } from "./member-pdf-rendering";
+import { configurePdfCompression } from "@/lib/pdf/document-rendering";
 import { createMemberPdfAssets } from "./member-pdf-assets";
 import type { MemberSheetDocument } from "../types/member-sheet.types";
 
@@ -12,7 +12,7 @@ const VALUE = rgb(0.08, 0.10, 0.14);
 
 export async function createMemberSheetPdf(data: MemberSheetDocument, churchId?: string): Promise<Uint8Array> {
   const document = await PDFDocument.create();
-  configureMemberPdfCompression(document.context);
+  configurePdfCompression(document.context);
   const assets = await createMemberPdfAssets(document, data.church, churchId, true);
   const wrap = createPdfTextWrapper();
   const { regular, bold } = assets;

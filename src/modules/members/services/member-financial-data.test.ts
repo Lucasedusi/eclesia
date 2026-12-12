@@ -19,6 +19,7 @@ function database(
   options: {
     missing?: boolean;
     foreign?: boolean;
+    foreignCategory?: boolean;
     duplicate?: boolean;
     noMembership?: boolean;
     count?: number;
@@ -72,23 +73,6 @@ function database(
       },
       order: () => q,
       range: async (a: number, b: number) => {
-        if (table === "financial_categories")
-          return {
-            data: [
-              {
-                id: categoryId,
-                church_id: "church",
-                name: "Ofertas missionárias",
-              },
-              {
-                id: otherCategoryId,
-                church_id: "church",
-                name: "Outras ofertas",
-              },
-            ].slice(a, b + 1),
-            count: 2,
-            error: null,
-          };
         const selected = call.filters.find(([k]) => k === "category_id")?.[1];
         let filtered = selected
           ? rows.filter((r) => r.category_id === selected)
@@ -103,10 +87,18 @@ function database(
           error: null,
         };
       },
-      maybeSingle: async () => ({
-        data:
-          options.missing ||
-          (table === "member_ministries" && options.noMembership)
+      maybeSingle: async () => {
+        if (table === "financial_categories") {
+          const id = call.filters.find(([k]) => k === "id")?.[1];
+          return {
+            data: id === otherCategoryId
+              ? { id, church_id: options.foreignCategory ? "other" : "church", name: "Outras ofertas" }
+              : null,
+            error: null,
+          };
+        }
+        return {
+          data: options.missing || (table === "member_ministries" && options.noMembership)
             ? null
             : {
                 id: memberId,
@@ -115,8 +107,9 @@ function database(
                 congregation_id: "unit",
                 congregation: { region_id: "region" },
               },
-        error: null,
-      }),
+          error: null,
+        };
+      },
     };
     return q;
   });
@@ -178,12 +171,13 @@ describe("member financial data", () => {
       pendingCents: 0,
     });
     expect(result.category).toBe("Outras ofertas");
-    expect(result.categories).toHaveLength(2);
+    expect(result).not.toHaveProperty("categories");
     expect(
       calls.find((c) => c.table === "financial_categories")?.filters,
     ).toEqual(
       expect.arrayContaining([
         ["church_id", "church"],
+        ["id", otherCategoryId],
         ["deleted_at", null],
       ]),
     );
@@ -209,6 +203,13 @@ describe("member financial data", () => {
     ).rejects.toThrow("NOT_FOUND");
     expect(calls.some((c) => c.table === "financial_transactions")).toBe(false);
   });
+  it("fails closed when a category belongs to another church", async () => {
+    const calls = database({ foreignCategory: true });
+    await expect(loadMemberFinancialData(context, memberId, {
+      categoryId: otherCategoryId,
+    })).rejects.toThrow("UNAVAILABLE");
+    expect(calls.some((c) => c.table === "financial_transactions")).toBe(false);
+  });
   it("rejects malformed category identifiers before database access", async () => {
     database();
     await expect(
@@ -219,6 +220,7 @@ describe("member financial data", () => {
   it("reads all pages, uses unambiguous category relation and totals confirmed movements in cents", async () => {
     const calls = database();
     const result = await loadMemberFinancialData(context, memberId, {});
+    expect(calls.some((c) => c.table === "financial_categories")).toBe(false);
     expect(result.items).toHaveLength(501);
     expect(result.summary).toMatchObject({
       incomeCents: 4990,

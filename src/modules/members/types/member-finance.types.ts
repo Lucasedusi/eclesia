@@ -17,12 +17,13 @@ export type MemberFinancialData = {
   summary: MemberFinanceSummary;
   period: string;
   category: string | null;
-  categories: { id: string; name: string }[];
 };
 export type MemberFinancialPage = PaginatedTab<MemberFinanceItem> &
-  Pick<MemberFinancialData, "summary" | "period" | "category" | "categories">;
+  Pick<MemberFinancialData, "summary" | "period" | "category"> & {
+    categories: { id: string; name: string }[];
+  };
 export type MemberFinancialDocument = MemberFinancialData & {
-  church: ChurchDocumentIdentity;
+  church: ChurchDocumentIdentity & { pdfLogoPng?: Uint8Array };
   issuedAt: string;
 };
 export class MemberFinanceError extends Error {

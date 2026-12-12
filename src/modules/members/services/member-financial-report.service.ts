@@ -2,7 +2,8 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
-import { loadChurchLogoDataUri } from "@/modules/auth/services/church-logo.service";
+import { measureServerOperation } from "@/lib/performance/server-performance";
+import { loadMemberExportChurch } from "./member-export-church.service";
 import { memberFinanceExportSchema } from "../validations/member-finance.schemas";
 import {
   MemberFinanceError,
@@ -18,59 +19,37 @@ export async function generateMemberFinancialDownload(
   input: unknown,
 ) {
   if (
-    ![PERMISSIONS.membersExport, PERMISSIONS.membersViewFull].every((p) =>
-      context.permissions.includes(p),
-    )
+    ![
+      PERMISSIONS.membersExport,
+      PERMISSIONS.membersViewFull,
+      PERMISSIONS.membersViewBasic,
+      PERMISSIONS.financeView,
+    ].every((p) => context.permissions.includes(p))
   )
     throw new MemberFinanceError("FORBIDDEN");
-  const options = memberFinanceExportSchema.parse(input),
-    data = await loadMemberFinancialData(
-      context,
-      options.memberId,
-      options.filters,
-    ),
-    c = await createClient();
-  const [churchResult, settingsResult] = await Promise.all([
-    c
-      .from("churches")
-      .select("name,logo_url,senior_pastor_name,senior_pastor_spouse_name")
-      .eq("id", context.church.id)
-      .is("deleted_at", null)
-      .maybeSingle(),
-    c
-      .from("app_settings")
-      .select("display_church_name,logo_url")
-      .eq("church_id", context.church.id)
-      .is("deleted_at", null)
-      .maybeSingle(),
+  const options = memberFinanceExportSchema.parse(input);
+  const route = "/api/members/finance/reports";
+  const c = await createClient();
+  // The church header is independent of the member. Authorization for the
+  // member, selected filters and financial units stays in the data service.
+  const [data, church] = await Promise.all([
+    measureServerOperation("members.finance.data", () =>
+      loadMemberFinancialData(context, options.memberId, options.filters),
+    { route, supabaseCalls: null }),
+    loadMemberExportChurch(c, context, options.format, "finance"),
   ]);
-  if (churchResult.error || !churchResult.data || settingsResult.error)
-    throw new MemberFinanceError("UNAVAILABLE");
-  const church = churchResult.data,
-    settings = settingsResult.data;
   const document: MemberFinancialDocument = {
     ...data,
     issuedAt: new Date().toISOString(),
-    church: {
-      name: settings?.display_church_name?.trim() || church.name,
-      pastorNames: [
-        church.senior_pastor_name,
-        church.senior_pastor_spouse_name,
-      ].filter((s): s is string => typeof s === "string" && !!s.trim()),
-      logoDataUri: await loadChurchLogoDataUri(
-        settings?.logo_url || church.logo_url || context.church.logoUrl,
-        context.church.id,
-        c,
-      ),
-      address: "",
-      phone: "",
-      document: "",
-    },
+    church,
   };
-  const body =
-    options.format === "pdf"
-      ? await createMemberFinancialPdf(document)
-      : await createMemberFinancialWorkbook(document);
+  const body = await measureServerOperation(
+    `members.finance.render.${options.format}`,
+    () => options.format === "pdf"
+      ? createMemberFinancialPdf(document, context.church.id)
+      : createMemberFinancialWorkbook(document),
+    { route, rows: data.items.length },
+  );
   const audit = await c.rpc("log_audit", {
     p_church_id: context.church.id,
     p_module: "members",

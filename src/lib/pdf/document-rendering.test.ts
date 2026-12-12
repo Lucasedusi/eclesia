@@ -2,14 +2,14 @@ import { readFile } from "node:fs/promises";
 import { inflateSync } from "node:zlib";
 import { PDFContext, PDFName } from "pdf-lib";
 import { expect, it, vi } from "vitest";
-import { memberSheetFontkit, configureMemberPdfCompression } from "./member-pdf-rendering";
+import { documentFontkit, configurePdfCompression } from "@/lib/pdf/document-rendering";
 
 vi.mock("server-only", () => ({}));
 
 it("reutiliza o texto somente na fonte atual, preservando acentos e opções", async () => {
   const bytes = await readFile("public/fonts/credential/Rubik-400.ttf");
-  const first = memberSheetFontkit.create(bytes);
-  const other = memberSheetFontkit.create(bytes);
+  const first = documentFontkit.create(bytes);
+  const other = documentFontkit.create(bytes);
   const text = "Organização e filiação";
   const shaped = first.layout(text);
   expect(first.layout(text)).toBe(shaped);
@@ -23,7 +23,7 @@ it("comprime sem perdas e mantém canais, máscaras e demais contextos independe
   const context = PDFContext.create();
   const other = PDFContext.create();
   const original = other.flateStream;
-  configureMemberPdfCompression(context);
+  configurePdfCompression(context);
   for (const value of [new Uint8Array([0, 255, 10, 128]), "é\u0000ÿ"]) {
     const stream = context.flateStream(value, { Subtype: "Image" });
     expect(inflateSync(stream.getContents())).toEqual(typeof value === "string" ? Buffer.from(value, "latin1") : Buffer.from(value));

@@ -169,7 +169,6 @@ export async function loadMemberFinancialData(
     },
     items: [],
     category: null,
-    categories: [],
     summary: {
       incomeCents: 0,
       expenseCents: 0,
@@ -182,47 +181,23 @@ export async function loadMemberFinancialData(
     if (filters.categoryId) throw new MemberFinanceError("NOT_FOUND");
     return result;
   }
-  let categoryCount: number | undefined;
-  const categoryIds = new Set<string>();
-  do {
-    const page = await c
-      .from("financial_categories")
-      .select("id,name,church_id", { count: "exact" })
-      .eq("church_id", context.church.id)
-      .is("deleted_at", null)
-      .order("name")
-      .order("id")
-      .range(result.categories.length, result.categories.length + 499);
-    if (
-      page.error ||
-      page.count === null ||
-      !Array.isArray(page.data) ||
-      page.count > 10000
-    )
-      throw new MemberFinanceError("UNAVAILABLE");
-    categoryCount ??= page.count;
-    if (
-      page.count !== categoryCount ||
-      (result.categories.length < categoryCount && !page.data.length)
-    )
-      throw new MemberFinanceError("UNAVAILABLE");
-    for (const category of page.data) {
-      if (
-        category.church_id !== context.church.id ||
-        categoryIds.has(category.id)
-      )
-        throw new MemberFinanceError("UNAVAILABLE");
-      categoryIds.add(category.id);
-      result.categories.push({ id: category.id, name: category.name });
-    }
-  } while (result.categories.length < categoryCount);
+  // Only the interactive page needs the catalog. A filtered file still needs
+  // its category label, even when no transaction matches the period.
   if (filters.categoryId) {
-    const category = result.categories.find(
-      (item) => item.id === filters.categoryId,
-    );
+    const { data: category, error } = await c
+      .from("financial_categories")
+      .select("id,name,church_id")
+      .eq("church_id", context.church.id)
+      .eq("id", filters.categoryId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (error) throw new MemberFinanceError("UNAVAILABLE");
     if (!category) throw new MemberFinanceError("NOT_FOUND");
+    if (category.church_id !== context.church.id || category.id !== filters.categoryId)
+      throw new MemberFinanceError("UNAVAILABLE");
     result.category = category.name;
   }
+  const authorizedUnits = new Set(units);
   const seen = new Set<string>();
   let total: number | undefined;
   do {
@@ -263,7 +238,7 @@ export async function loadMemberFinancialData(
         (filters.categoryId && row.category_id !== filters.categoryId) ||
         (incomeOnly && row.transaction_type !== "INCOME") ||
         (options.confirmedIncomeOnly && row.status !== "CONFIRMED") ||
-        !units.includes(String(row.congregation_id))
+        !authorizedUnits.has(String(row.congregation_id))
       )
         throw new MemberFinanceError("UNAVAILABLE");
       seen.add(row.id);

@@ -43,11 +43,9 @@ export function percentageCents(base: number, percentage: string): number {
   if (scaled > BigInt(1000000)) throw new Error("INVALID_INPUT");
   return Number((BigInt(base) * scaled + BigInt(500000)) / BigInt(1000000));
 }
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 export function formatMoney(cents: number) {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(cents / 100);
+  return currency.format(cents / 100);
 }
 
 export function parseMoneyInput(value: string): number {

@@ -6,7 +6,7 @@ import type { PDFContext } from "pdf-lib";
 
 // Each call to create opens a new face for a single embedded font and document.
 // pdf-lib measures and then encodes many of the same labels and values.
-export const memberSheetFontkit: Pick<typeof fontkit, "create"> = {
+export const documentFontkit: Pick<typeof fontkit, "create"> = {
   create(bytes, name) {
     const face = fontkit.create(bytes, name);
     const layout = face.layout.bind(face);
@@ -25,7 +25,7 @@ export const memberSheetFontkit: Pick<typeof fontkit, "create"> = {
 
 // Use Node's lossless DEFLATE for the image channels and embedded font subsets.
 // Only this private context is changed. Other PDF generators retain their defaults.
-export function configureMemberPdfCompression(context: PDFContext) {
+export function configurePdfCompression(context: PDFContext) {
   context.flateStream = (contents, dict = {}) => context.stream(
     deflateSync(typeof contents === "string" ? Buffer.from(contents, "latin1") : contents),
     { ...dict, Filter: "FlateDecode" },

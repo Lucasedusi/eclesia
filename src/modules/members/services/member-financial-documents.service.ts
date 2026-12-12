@@ -1,12 +1,12 @@
 import "server-only";
-import ExcelJS from "exceljs";
+import { configurePdfCompression } from "@/lib/pdf/document-rendering";
+import { createMemberPdfAssets } from "./member-pdf-assets";
 import { PDFDocument, type PDFPage } from "pdf-lib";
 import {
-  createChurchPdfAssets,
+  createPdfTextWrapper,
   drawChurchHeader,
   drawChurchWatermark,
   finishChurchPdf,
-  wrapPdfText,
   PDF_COLORS,
 } from "@/lib/pdf/church-document";
 import { formatPersonName } from "@/utils/person-name";
@@ -26,21 +26,22 @@ const labels = [
   "Situação",
   "Valor",
 ];
-const values = (row: MemberFinancialDocument["items"][number]) => [
+const textValues = (row: MemberFinancialDocument["items"][number]) => [
   formatDateOnly(row.transactionDate),
   financeDirectionLabel(row.transactionType),
   row.category,
   row.description || row.transactionNumber || "—",
   row.paymentMethod || "Não informado",
   financeStatusLabel(row.status),
-  formatMemberMoney(row.amount),
 ];
 const summary = (data: MemberFinancialDocument) =>
   `Entradas confirmadas: ${formatMemberMoney(data.summary.incomeCents / 100)} · Saídas confirmadas: ${formatMemberMoney(data.summary.expenseCents / 100)} · Cancelados: ${formatMemberMoney(data.summary.cancelledCents / 100)} · Não confirmados: ${formatMemberMoney(data.summary.pendingCents / 100)}`;
-export async function createMemberFinancialPdf(data: MemberFinancialDocument) {
-  const doc = await PDFDocument.create(),
-    assets = await createChurchPdfAssets(doc, data.church.logoDataUri),
-    { regular, bold } = assets;
+export async function createMemberFinancialPdf(data: MemberFinancialDocument, churchId?: string) {
+  const doc = await PDFDocument.create();
+  configurePdfCompression(doc.context);
+  const assets = await createMemberPdfAssets(doc, data.church, churchId, true);
+  const { regular, bold } = assets;
+  const wrap = createPdfTextWrapper();
   const width = 841.89,
     height = 595.28,
     margin = 36,
@@ -57,7 +58,7 @@ export async function createMemberFinancialPdf(data: MemberFinancialDocument) {
     color = PDF_COLORS.navy,
   ) => page.drawText(text, { x, y: height - top - size, size, font, color });
   function paragraph(text: string, size = 10, font = regular) {
-    for (const line of wrapPdfText(text, font, size, width - 2 * margin)) {
+    for (const line of wrap(text, font, size, width - 2 * margin)) {
       if (y + size + 5 > bottom) newPage();
       draw(line, margin, y, size, font);
       y += size + 5;
@@ -158,8 +159,8 @@ export async function createMemberFinancialPdf(data: MemberFinancialDocument) {
     paragraph("Nenhum lançamento encontrado para o período.");
   }
   data.items.forEach((row, index) => {
-    const cells = values(row).map((text, i) =>
-      wrapPdfText(text, i === 6 ? bold : regular, 9, widths[i] - 12),
+    const cells = [...textValues(row), formatMemberMoney(row.amount)].map((text, i) =>
+      wrap(text, i === 6 ? bold : regular, 9, widths[i] - 12),
     );
     const fullHeight = Math.max(...cells.map((c) => c.length)) * 12 + 18;
     if (y + Math.min(fullHeight, 140) > bottom) {
@@ -211,6 +212,7 @@ export async function createMemberFinancialPdf(data: MemberFinancialDocument) {
 export async function createMemberFinancialWorkbook(
   data: MemberFinancialDocument,
 ) {
+  const { default: ExcelJS } = await import("exceljs");
   const wb = new ExcelJS.Workbook();
   wb.creator = "Eklesias";
   wb.created = new Date(data.issuedAt);
@@ -265,15 +267,17 @@ export async function createMemberFinancialWorkbook(
       fgColor: { argb: "FF0A294F" },
     };
   });
+  const alignment = { vertical: "middle", wrapText: true } as const;
+  const font = { name: "Calibri", size: 11 };
   data.items.forEach((item) => {
-    const row = sheet.addRow([...values(item).slice(0, 6), item.amount]);
+    const row = sheet.addRow([...textValues(item), item.amount]);
     row.height = Math.min(
       409,
       Math.max(30, Math.ceil((item.description?.length ?? 0) / 50) * 15 + 12),
     );
     row.eachCell((c) => {
-      c.alignment = { vertical: "middle", wrapText: true };
-      c.font = { name: "Calibri", size: 11 };
+      c.alignment = alignment;
+      c.font = font;
     });
     row.getCell(7).numFmt = '"R$" #,##0.00';
   });
