@@ -2,13 +2,13 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ context: vi.fn(), rpc: vi.fn() }));
-vi.mock("./finance-access.service", () => ({ requireFinanceContext: mocks.context }));
+vi.mock("@/modules/auth/services/access-context.service", () => ({ requireAccessContext: mocks.context }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc: mocks.rpc }) }));
 import { getDailyCashFlow } from "./finance-daily-cash-flow.service";
 
 const context = {
-  churchId: "church-a", congregationId: "some-unit", capabilities: { view: true },
-  auth: { profile: { status: "ACTIVE" }, access: { role: "ADMIN", scope: "CHURCH", status: "ACTIVE" } },
+  church: { id: "church-a" }, profile: { status: "ACTIVE" },
+  access: { role: "ADMIN", scope: "CHURCH", status: "ACTIVE" },
 };
 const date = "2026-11-12";
 const data = { date, box: null, summary: { opening: 200, income: 0, expense: 0, closing: 200 },
@@ -22,7 +22,8 @@ beforeEach(() => {
 
 it("uses the authenticated church and sends no client unit or reference month", async () => {
   expect((await getDailyCashFlow({ date })).data).toEqual(data);
-  expect(mocks.context).toHaveBeenCalledWith({ permission: "finance.view" });
+  expect(mocks.context).toHaveBeenCalledWith("finance.view");
+  expect(mocks.rpc).toHaveBeenCalledTimes(1);
   expect(mocks.rpc).toHaveBeenCalledWith("get_finance_daily_cash_flow", {
     p_church_id: "church-a", p_filters: expect.objectContaining({ date }),
   });
@@ -30,7 +31,7 @@ it("uses the authenticated church and sends no client unit or reference month", 
 });
 it("requires active church-wide administrator access before querying", async () => {
   for (const access of [{ role: "TREASURER" }, { scope: "REGION" }, { status: "INACTIVE" }]) {
-    mocks.context.mockResolvedValueOnce({ ...context, auth: { ...context.auth, access: { ...context.auth.access, ...access } } });
+    mocks.context.mockResolvedValueOnce({ ...context, access: { ...context.access, ...access } });
     await expect(getDailyCashFlow({ date })).rejects.toThrow("FORBIDDEN");
   }
   expect(mocks.rpc).not.toHaveBeenCalled();
@@ -45,4 +46,18 @@ it("rejects a mismatched financial day or malformed amount", async () => {
   await expect(getDailyCashFlow({ date })).rejects.toThrow("UNAVAILABLE");
   mocks.rpc.mockResolvedValueOnce({ data: { ...data, summary: { ...data.summary, opening: 1.5 } }, error: null });
   await expect(getDailyCashFlow({ date })).rejects.toThrow("UNAVAILABLE");
+});
+it("requires the accountant's headquarters authorization from the database", async () => {
+  mocks.context.mockResolvedValue({ ...context, access: { role: "ACCOUNTANT", scope: "CONGREGATION", status: "ACTIVE" } });
+  mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: "FORBIDDEN" } });
+  await expect(getDailyCashFlow({ date })).rejects.toThrow("FORBIDDEN");
+  expect((await getDailyCashFlow({ date })).data).toEqual(data);
+});
+it("rejects inconsistent pages and preserves the reconciliation failure", async () => {
+  for (const patch of [{ total: 1 }, { page: 2 }]) {
+    mocks.rpc.mockResolvedValueOnce({ data: { ...data, ...patch }, error: null });
+    await expect(getDailyCashFlow({ date })).rejects.toThrow("UNAVAILABLE");
+  }
+  mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: "REPORT_RECONCILIATION_REQUIRED" } });
+  await expect(getDailyCashFlow({ date })).rejects.toThrow("REPORT_RECONCILIATION_REQUIRED");
 });

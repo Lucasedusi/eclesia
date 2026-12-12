@@ -9393,6 +9393,16 @@ export type Database = {
         Args: { p_member_id: string; p_preferred_church_id: string }
         Returns: Json
       }
+      get_member_finance_page: {
+        Args: {
+          p_church_id: string
+          p_filters: Json
+          p_income_only: boolean
+          p_member_id: string
+          p_page: number
+        }
+        Returns: Json
+      }
       get_member_import_cpf_matches: {
         Args: { p_church_id: string; p_cpfs: string[] }
         Returns: {

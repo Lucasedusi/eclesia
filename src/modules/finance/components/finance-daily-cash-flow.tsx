@@ -10,6 +10,7 @@ import { FinanceSummaryCards } from "./finance-summary-cards";
 import { useFinanceNavigation } from "./finance-shell";
 import { FinanceEmpty } from "./finance-empty";
 import { FinanceListResults } from "./finance-list-results";
+import { FinanceSkeletonRows } from "./finance-skeleton";
 import { formatMoney } from "../utils/finance-money";
 import { isLocalDate, shiftCivilDate } from "../utils/finance-period";
 import type { DailyCashFlowPage, DailyCashFlowQuery } from "../validations/finance-daily-cash-flow.schemas";
@@ -95,7 +96,7 @@ function MovementFilters({ data, filters, apply, busy }: {
 }
 
 export function FinanceDailyCashFlow({ data, filters, today }: Props) {
-  const { navigate, isPending } = useFinanceNavigation();
+  const { navigate, isPending, filtering } = useFinanceNavigation();
   const [reportOpen, setReportOpen] = useState(false);
   const { summary } = data;
   function update(changes: Partial<DailyCashFlowQuery>) {
@@ -104,7 +105,9 @@ export function FinanceDailyCashFlow({ data, filters, today }: Props) {
       if (value !== undefined && value !== "" && !(key === "direction" && value === "ALL") && !(key === "page" && value === 1))
         query.set(key, String(value));
     }
-    navigate(`${path}?${query}`);
+    // Only a date or account change affects the summary cards.
+    const changesSummary = "date" in changes || "box" in changes;
+    navigate(`${path}?${query}`, changesSummary ? undefined : "results");
   }
   const pages = Math.max(1, Math.ceil(data.total / 20));
   const filtered = Boolean(filters.search || filters.direction !== "ALL" || filters.department || filters.category || filters.method);
@@ -139,7 +142,11 @@ export function FinanceDailyCashFlow({ data, filters, today }: Props) {
       <h2>Movimentações do dia</h2>
       <MovementFilters key={JSON.stringify(filters)} data={data} filters={filters} apply={update} busy={isPending} />
       <FinanceListResults busy={isPending}>
-        {data.items.length ? <MovementList items={data.items} date={filters.date} /> :
+        {filtering ? (
+          <div role="status" aria-label="Buscando movimentações do dia">
+            <FinanceSkeletonRows amounts count={data.items.length || 3} />
+          </div>
+        ) : data.items.length ? <MovementList items={data.items} date={filters.date} /> :
           <FinanceEmpty>{filtered ? "Nenhuma movimentação corresponde aos filtros." : "Nenhuma movimentação nesta data."}</FinanceEmpty>}
       </FinanceListResults>
       {pages > 1 && <div className="row spread">

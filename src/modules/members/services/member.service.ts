@@ -6,7 +6,7 @@ import { requireAccessContext } from "@/modules/auth/services/access-context.ser
 import { cacheLife, cacheTag } from "next/cache";
 import { cacheTags } from "@/lib/cache-tags";
 import { createClient } from "@/lib/supabase/server";
-import { loadMemberFinancialData } from "./member-financial-data.service";
+import { loadMemberFinancePage } from "./member-financial-data.service";
 import type { MemberFinancialPage } from "../types/member-finance.types";
 import { measureServerOperation } from "@/lib/performance/server-performance";
 import { normalizeMemberSearch } from "../utils/member-list-search";
@@ -449,11 +449,7 @@ async function readHistoryPage(
 }
 
 export async function getMemberFinance(context: AuthContext, memberId: string, page = 1, filters: unknown = {}, incomeOnly = false): Promise<MemberFinancialPage> {
-  const data = await loadMemberFinancialData(context, memberId, filters, { incomeOnly });
-  page = Number.isSafeInteger(page) ? Math.max(1, page) : 1;
-  const pageCount = Math.ceil(data.items.length / 20);
-  page = Math.min(page, pageCount || 1);
-  return { items: data.items.slice((page - 1) * 20, page * 20), total: data.items.length, page, pageCount, summary: data.summary, period: data.period, category: data.category, categories: data.categories };
+  return loadMemberFinancePage(context, memberId, page, filters, incomeOnly);
 }
 
 export async function getMemberEvents(context: AuthContext, memberId: string, page = 1): Promise<PaginatedTab<MemberEventItem>> {

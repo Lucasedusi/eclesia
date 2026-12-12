@@ -942,7 +942,7 @@ export function MemberDetailsContent({
         </S.Section>
       )}
 
-      {financeVisited && <div hidden={tab !== "finance"}><MemberFinanceTab key={mobile ? "mobile" : "desktop"} mobile={mobile} memberId={memberId} canExport={capabilities.exportSheet} /></div>}
+      {financeVisited && <div hidden={tab !== "finance"}><MemberFinanceTab key={`${memberId}-${mobile}`} mobile={mobile} memberId={memberId} canExport={capabilities.exportSheet} /></div>}
 
       {!tabLoading && tab === "events" && (
         <S.Section>

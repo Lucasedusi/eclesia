@@ -305,6 +305,7 @@ test.describe("ajustes de membros", () => {
       await expect(card.locator("svg")).toBeVisible();
     }
     await expect(summary).not.toContainText("Não confirmados");
+    const fullPeriodSummary = await summary.innerText();
     await expect(dialog.locator("tbody tr")).toHaveCount(20);
     await expect(
       dialog.getByText("Entrada", { exact: true }).first(),
@@ -314,6 +315,8 @@ test.describe("ajustes de membros", () => {
     ).toHaveCSS("background-color", "rgb(231, 248, 239)");
     await dialog.getByRole("button", { name: "Próxima", exact: true }).click();
     await expect(dialog.locator("tbody tr")).toHaveCount(5);
+    await expect(summary).toHaveText(fullPeriodSummary, { useInnerText: true });
+    await expect(dialog.getByText("Todo o período · 25 lançamento(s)")).toBeVisible();
     for (const format of ["Excel", "PDF"]) {
       const promise = page.waitForEvent("download");
       await dialog.getByRole("button", { name: format, exact: true }).click();

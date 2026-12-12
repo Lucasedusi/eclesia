@@ -8,18 +8,15 @@ import { memberFinanceFiltersSchema } from "../validations/member-finance.schema
 import {
   MemberFinanceError,
   type MemberFinancialData,
+  type MemberFinancialPage,
 } from "../types/member-finance.types";
 import { formatDateOnly } from "../utils/member-formatters";
 
 type Row = Record<string, unknown>;
 const first = (value: unknown): Row =>
   ((Array.isArray(value) ? value[0] : value) as Row) ?? {};
-export async function loadMemberFinancialData(
-  context: AuthContext,
-  memberId: string,
-  input: unknown,
-  options: { incomeOnly?: boolean; confirmedIncomeOnly?: boolean } = {},
-): Promise<MemberFinancialData> {
+
+async function requireFinancialMember(context: AuthContext, memberId: string, input: unknown) {
   if (
     ![PERMISSIONS.financeView, PERMISSIONS.membersViewBasic].every((p) =>
       context.permissions.includes(p),
@@ -27,7 +24,6 @@ export async function loadMemberFinancialData(
   )
     throw new MemberFinanceError("FORBIDDEN");
   z.uuid().parse(memberId);
-  const incomeOnly = options.incomeOnly || options.confirmedIncomeOnly;
   const filters = memberFinanceFiltersSchema.parse(input);
   const c = await createClient();
   let memberQuery = c
@@ -70,6 +66,97 @@ export async function loadMemberFinancialData(
     if (membership.error) throw new MemberFinanceError("UNAVAILABLE");
     if (!membership.data) throw new MemberFinanceError("NOT_FOUND");
   }
+  return { c, member, filters };
+}
+
+function describePeriod({ dateFrom, dateTo }: { dateFrom: string; dateTo: string }) {
+  if (dateFrom && dateTo) return `${formatDateOnly(dateFrom)} a ${formatDateOnly(dateTo)}`;
+  if (dateFrom) return `A partir de ${formatDateOnly(dateFrom)}`;
+  if (dateTo) return `Até ${formatDateOnly(dateTo)}`;
+  return "Todo o período";
+}
+
+const cents = z.int().nonnegative();
+const pageSchema = z.object({
+  churchId: z.uuid(),
+  memberId: z.uuid(),
+  page: z.int().positive(),
+  total: z.int().min(0).max(10000),
+  categories: z.array(z.object({ id: z.uuid(), name: z.string() })).max(10000),
+  summary: z.object({
+    incomeCents: cents, expenseCents: cents, cancelledCents: cents, pendingCents: cents,
+  }),
+  items: z.array(z.object({
+    id: z.uuid(),
+    transactionNumber: z.string().nullable(),
+    transactionType: z.enum(["INCOME", "EXPENSE"]),
+    transactionDate: z.iso.date(),
+    description: z.string().nullable(),
+    status: z.enum(["DRAFT", "CONFIRMED", "CANCELLED", "REVERSED"]),
+    amountCents: cents,
+    category: z.string(),
+    paymentMethod: z.string().nullable(),
+  })).max(20),
+});
+
+// Screen reads are bounded. Downloads and thermal statements still use the full dataset.
+export async function loadMemberFinancePage(
+  context: AuthContext, memberId: string, page: number, input: unknown, incomeOnly: boolean,
+): Promise<MemberFinancialPage> {
+  const { c, filters } = await requireFinancialMember(context, memberId, input);
+  const requested = Number.isSafeInteger(page) ? Math.max(1, Math.min(page, 500)) : 1;
+  const { data, error } = await c.rpc("get_member_finance_page", {
+    p_church_id: context.church.id,
+    p_member_id: memberId,
+    p_page: requested,
+    p_filters: filters,
+    p_income_only: incomeOnly,
+  });
+  if (error) {
+    const code = error.message;
+    throw new MemberFinanceError(
+      code === "TOO_LARGE" || code === "NOT_FOUND" || code === "FORBIDDEN" ? code : "UNAVAILABLE",
+    );
+  }
+
+  const parsed = pageSchema.safeParse(data);
+  if (!parsed.success) throw new MemberFinanceError("UNAVAILABLE");
+  const result = parsed.data;
+  const { items, categories, summary, total } = result;
+  const pageCount = Math.ceil(total / 20);
+  const expectedPage = Math.min(requested, pageCount || 1);
+  const category = categories.find((item) => item.id === filters.categoryId)?.name ?? null;
+  if (
+    result.churchId !== context.church.id ||
+    result.memberId !== memberId ||
+    result.page !== expectedPage ||
+    items.length !== Math.min(20, total - (expectedPage - 1) * 20) ||
+    new Set(items.map((item) => item.id)).size !== items.length ||
+    new Set(categories.map((item) => item.id)).size !== categories.length ||
+    (filters.categoryId && category === null) ||
+    (incomeOnly && summary.expenseCents !== 0) ||
+    items.some((item) =>
+      (incomeOnly && item.transactionType !== "INCOME") ||
+      (filters.dateFrom && item.transactionDate < filters.dateFrom) ||
+      (filters.dateTo && item.transactionDate > filters.dateTo),
+    )
+  ) throw new MemberFinanceError("UNAVAILABLE");
+
+  return {
+    items: items.map(({ amountCents, ...item }) => ({ ...item, amount: amountCents / 100 })),
+    total, page: result.page, pageCount, summary, category, categories,
+    period: describePeriod(filters),
+  };
+}
+
+export async function loadMemberFinancialData(
+  context: AuthContext,
+  memberId: string,
+  input: unknown,
+  options: { incomeOnly?: boolean; confirmedIncomeOnly?: boolean } = {},
+): Promise<MemberFinancialData> {
+  const incomeOnly = options.incomeOnly || options.confirmedIncomeOnly;
+  const { c, member, filters } = await requireFinancialMember(context, memberId, input);
   const units = (await listFinanceUnits(context))
     .filter((u) => u.capabilities?.view)
     .map((u) => u.id);
@@ -89,14 +176,7 @@ export async function loadMemberFinancialData(
       cancelledCents: 0,
       pendingCents: 0,
     },
-    period:
-      filters.dateFrom && filters.dateTo
-        ? `${formatDateOnly(filters.dateFrom)} a ${formatDateOnly(filters.dateTo)}`
-        : filters.dateFrom
-          ? `A partir de ${formatDateOnly(filters.dateFrom)}`
-          : filters.dateTo
-            ? `Até ${formatDateOnly(filters.dateTo)}`
-            : "Todo o período",
+    period: describePeriod(filters),
   };
   if (!units.length) {
     if (filters.categoryId) throw new MemberFinanceError("NOT_FOUND");

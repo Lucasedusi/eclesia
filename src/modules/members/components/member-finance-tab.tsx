@@ -104,10 +104,11 @@ export function MemberFinanceTab({
   }, [memberId, mobile]);
   function filter(event: FormEvent) {
     event.preventDefault();
+    if (loading || downloading) return;
     const parsed = memberFinanceFiltersSchema.safeParse(filters);
     if (!parsed.success) {
       setError(
-        "Revise a categoria e as datas; o início deve ser anterior ao fim.",
+        "Revise a categoria e as datas. A data inicial deve ser anterior ou igual à final.",
       );
       return;
     }
@@ -165,6 +166,7 @@ export function MemberFinanceTab({
           <span>Data inicial</span>
           <DateField
             label="Data inicial" hideLabel
+            disabled={loading || downloading}
             value={filters.dateFrom}
             onChange={(value) =>
               setFilters({ ...filters, dateFrom: value })
@@ -175,6 +177,7 @@ export function MemberFinanceTab({
           <span>Data final</span>
           <DateField
             label="Data final" hideLabel
+            disabled={loading || downloading}
             value={filters.dateTo}
             onChange={(value) => setFilters({ ...filters, dateTo: value })}
           />

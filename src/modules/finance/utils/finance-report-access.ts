@@ -1,17 +1,24 @@
 import type { FinanceContext } from "../types/finance.types";
+import type { AuthContext } from "@/modules/auth/types/auth.types";
 
-export function hasFinanceAdminAccess(context: FinanceContext) {
+function isActiveFinanceAdmin(auth: AuthContext) {
   return (
-    context.capabilities.view &&
-    context.auth.profile.status === "ACTIVE" &&
-    context.auth.access.status === "ACTIVE" &&
-    context.auth.access.role === "ADMIN" &&
-    context.auth.access.scope === "CHURCH"
+    auth.profile.status === "ACTIVE" &&
+    auth.access.status === "ACTIVE" &&
+    auth.access.role === "ADMIN" &&
+    auth.access.scope === "CHURCH"
   );
 }
 
+export function hasFinanceAdminAccess(context: FinanceContext) {
+  return context.capabilities.view && isActiveFinanceAdmin(context.auth);
+}
+
+export function hasInformativeReportRole(auth: AuthContext) {
+  return isActiveFinanceAdmin(auth) || (auth.profile.status === "ACTIVE" &&
+    auth.access.status === "ACTIVE" && auth.access.role === "ACCOUNTANT");
+}
+
 export function canViewInformativeReport(context: FinanceContext) {
-  return hasFinanceAdminAccess(context) || (context.capabilities.view &&
-    context.auth.profile.status === "ACTIVE" && context.auth.access.status === "ACTIVE" &&
-    context.auth.access.role === "ACCOUNTANT");
+  return context.capabilities.view && hasInformativeReportRole(context.auth);
 }
