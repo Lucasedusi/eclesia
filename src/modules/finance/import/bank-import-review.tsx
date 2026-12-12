@@ -22,7 +22,7 @@ import { newEntryState } from "../utils/finance-entry-session";
 import { centsToDecimal, formatMoney } from "../utils/finance-money";
 import { financeLocation } from "../utils/finance-navigation";
 import type { FinanceCapabilities } from "../types/finance.types";
-import type { FinanceCatalogs } from "../types/finance-catalog.types";
+import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import { bankImportDraftSchema, type BankImportMutation } from "./schemas";
 import type {
   BankImportBatch,
@@ -68,7 +68,7 @@ export function BankImportReview({
   month: string;
   batch: BankImportBatch;
   item: BankImportItem;
-  catalogs: FinanceCatalogs;
+  catalogs: FinanceEntryCatalogs;
   capabilities: FinanceCapabilities;
   onResult: (
     item: BankImportItem,

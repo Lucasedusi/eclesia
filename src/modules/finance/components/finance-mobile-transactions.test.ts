@@ -82,7 +82,7 @@ function renderTransactions(activeFilter = false, unnamedExpense = false, expens
           categories: [],
           classifications: [],
           paymentMethods: [{ id: "cash", name: "Dinheiro", kind: "CASH", status: "ACTIVE" }],
-          cashboxes: [{ id: "box-1", name: "Caixa central", congregationId: "unit-1", kind: "CASH", status: "ACTIVE", openingDate: null, openingCents: 0, balanceCents: 0, paymentMethodIds: ["cash"], bankName: null, agency: null, accountNumber: null }],
+          cashboxes: [{ id: "box-1", name: "Caixa central", kind: "CASH", status: "ACTIVE", paymentMethodIds: ["cash"] }],
         },
         filters: {
           month: "2026-10",

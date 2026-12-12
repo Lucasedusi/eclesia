@@ -29,6 +29,15 @@ export type Cashbox = CatalogItem & {
   agency: string | null;
   accountNumber: string | null;
 };
+export type ImportAccount = Pick<Cashbox, "id" | "name" | "bankName" | "accountNumber">;
+export type EntryCashbox = Pick<Cashbox, "id" | "name" | "status" | "kind" | "paymentMethodIds">;
+export type FinanceEntryCatalogs = {
+  departments: CatalogItem[];
+  categories: Category[];
+  classifications: Classification[];
+  paymentMethods: PaymentMethod[];
+  cashboxes: EntryCashbox[];
+};
 export type FinanceCatalogs = {
   departments: Department[];
   categories: Category[];

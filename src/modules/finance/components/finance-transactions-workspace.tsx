@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { financeLocation } from "../utils/finance-navigation";
 import { Plus, ArrowUpRight, ArrowLeftRight, FileInput, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { FinanceCatalogs } from "../types/finance-catalog.types";
+import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type { FinanceCapabilities } from "../types/finance.types";
 import type {
   FinanceTransactionDetail,
@@ -38,7 +38,7 @@ export function FinanceTransactionsWorkspace({
   date: string;
   canIssueReceipts: boolean;
   initialDetail?: FinanceTransactionDetail | null;
-  catalogs: FinanceCatalogs;
+  catalogs: FinanceEntryCatalogs;
   capabilities: FinanceCapabilities;
   result: FinanceTransactionPage;
   filters: FinanceFilters;

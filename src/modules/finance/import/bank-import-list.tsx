@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useFinanceNavigation } from "../components/finance-shell";
 import { financeLocation } from "../utils/finance-navigation";
-import type { FinanceCatalogs } from "../types/finance-catalog.types";
+import type { ImportAccount } from "../types/finance-catalog.types";
 import type { BankImportBatch } from "./types";
 import { prepareBankImportAction } from "./actions";
 import { BankImportLifecycleButton } from "./bank-import-lifecycle";
@@ -48,18 +48,15 @@ export function BankImportMobile({
 export function BankImportList({
   unit,
   month,
-  catalogs,
+  accounts,
   history,
 }: {
   unit: string;
   month: string;
-  catalogs: FinanceCatalogs;
+  accounts: ImportAccount[];
   history: { batches: BankImportBatch[]; page: number; pageCount: number };
 }) {
-  const navigation = useFinanceNavigation(),
-    accounts = catalogs.cashboxes.filter(
-      (b) => b.kind === "BANK_ACCOUNT" && b.status === "ACTIVE",
-    );
+  const navigation = useFinanceNavigation();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [file, setFile] = useState<File | null>(null),

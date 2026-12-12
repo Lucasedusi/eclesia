@@ -13,7 +13,7 @@ import {
 
 import { Printer, Save, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { FinanceCatalogs } from "../types/finance-catalog.types";
+import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type { FinanceCapabilities } from "../types/finance.types";
 import type { FinanceTransactionDetail } from "../types/finance-query.types";
 import type {
@@ -102,7 +102,7 @@ export function FinanceEntryForm({
   unit: string;
   month: string;
   date: string;
-  catalogs: FinanceCatalogs;
+  catalogs: FinanceEntryCatalogs;
   capabilities: FinanceCapabilities;
   direction?: "INCOME" | "EXPENSE";
   initialTransaction?: FinanceTransactionDetail;

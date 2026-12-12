@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FileDown, FileText, Pencil, Printer } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import type { FinanceCatalogs } from "../types/finance-catalog.types";
+import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type { FinanceTransactionDetail, FinanceTransactionRow } from "../types/finance-query.types";
 import { formatMoney } from "../utils/finance-money";
 import { financeLocation } from "../utils/finance-navigation";
@@ -42,7 +42,7 @@ export function FinanceTransactionDetails({
   summary: FinanceTransactionRow;
   loadError?: string;
   onRetry?: () => void;
-  catalogs: FinanceCatalogs;
+  catalogs: FinanceEntryCatalogs;
   unit: string;
   month: string;
   onClose: () => void;

@@ -18,7 +18,7 @@ import { useFinanceNavigation } from "../components/finance-shell";
 import { financeLocation } from "../utils/finance-navigation";
 import { formatMoney } from "../utils/finance-money";
 import type { FinanceCapabilities } from "../types/finance.types";
-import type { FinanceCatalogs } from "../types/finance-catalog.types";
+import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type { BankImportItem, BankImportWorkspace as Workspace } from "./types";
 import type { BankImportFilters } from "./schemas";
 import { BankImportLayout } from "./bank-import.styles";
@@ -37,7 +37,7 @@ export function BankImportWorkspace({
   month: string;
   workspace: Workspace;
   filters: BankImportFilters;
-  catalogs: FinanceCatalogs;
+  catalogs: FinanceEntryCatalogs;
   capabilities: FinanceCapabilities;
 }) {
   const navigation = useFinanceNavigation(),

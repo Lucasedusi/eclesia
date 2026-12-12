@@ -6,7 +6,7 @@ import {
   resolveFinancePage,
   type FinanceSearchParams,
 } from "@/modules/finance/services/finance-page.service";
-import { listFinanceCatalogs } from "@/modules/finance/services/finance-catalog.service";
+import { listFinanceEntryCatalogs } from "@/modules/finance/services/finance-catalog.service";
 import {
   getFinanceTransaction,
   listFinanceTransactions,
@@ -29,7 +29,7 @@ async function Content({
     ),
   );
   const [catalogs, result, transfers, detail] = await Promise.all([
-    listFinanceCatalogs(context),
+    listFinanceEntryCatalogs(context),
     listFinanceTransactions(context, filters).catch((error: unknown) => {
       if (error instanceof Error && error.message === "FINANCE_DATE_RANGE_UNAVAILABLE") return null;
       throw error;

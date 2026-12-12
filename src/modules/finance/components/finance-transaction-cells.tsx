@@ -1,4 +1,4 @@
-import type { FinanceCatalogs } from "../types/finance-catalog.types";
+import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type { FinanceTransactionRow } from "../types/finance-query.types";
 import { formatMoney } from "../utils/finance-money";
 import { financeTransactionStatusLabel } from "../utils/finance-transaction-status";
@@ -6,7 +6,7 @@ import { FinancePaymentIcon } from "./finance-payment-icon";
 
 export function FinanceTransactionPayment({ item, catalogs }: {
   item: FinanceTransactionRow;
-  catalogs: FinanceCatalogs;
+  catalogs: FinanceEntryCatalogs;
 }) {
   const cashbox = catalogs.cashboxes.find((box) => box.id === item.cashboxId);
   return (
@@ -19,7 +19,7 @@ export function FinanceTransactionPayment({ item, catalogs }: {
 
 export function FinancePaymentBadge({ item, catalogs }: {
   item: FinanceTransactionRow;
-  catalogs: FinanceCatalogs;
+  catalogs: FinanceEntryCatalogs;
 }) {
   const method = catalogs.paymentMethods.find((option) => option.id === item.paymentMethodId);
   return (

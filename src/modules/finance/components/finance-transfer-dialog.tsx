@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 import { ArrowLeftRight, Save } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import type { Cashbox } from "../types/finance-catalog.types";
+import type { EntryCashbox } from "../types/finance-catalog.types";
 import { submitFinanceCommand } from "../actions/finance-command.actions";
 import { parseMoneyInput, centsToDecimal } from "../utils/finance-money";
 export type TransferRow = {
@@ -30,7 +30,7 @@ export function FinanceTransferDialog({
 }: {
   unit: string;
   date: string;
-  boxes: Cashbox[];
+  boxes: EntryCashbox[];
   existing?: TransferRow;
   onClose: () => void;
 }) {

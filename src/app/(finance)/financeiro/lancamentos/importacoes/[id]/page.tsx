@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { resolveFinancePage, type FinanceSearchParams } from "@/modules/finance/services/finance-page.service";
-import { listFinanceCatalogs } from "@/modules/finance/services/finance-catalog.service";
+import { listFinanceEntryCatalogs } from "@/modules/finance/services/finance-catalog.service";
 import { FinanceSkeleton } from "@/modules/finance/components/finance-skeleton";
 import { getBankImport } from "@/modules/finance/import/service";
 import { bankImportFiltersSchema } from "@/modules/finance/import/schemas";
@@ -14,7 +14,7 @@ async function Content({ params, searchParams }: Props) {
   if (!context.capabilities.create || !parsedId.success) notFound();
   const parsedFilters = bankImportFiltersSchema.safeParse(Object.fromEntries(Object.entries(search).filter(([key]) => key in bankImportFiltersSchema.shape)));
   const filters = parsedFilters.success ? parsedFilters.data : bankImportFiltersSchema.parse({});
-  const [catalogs, workspace] = await Promise.all([listFinanceCatalogs(context), getBankImport(context, parsedId.data, filters).catch((error: unknown) => {
+  const [catalogs, workspace] = await Promise.all([listFinanceEntryCatalogs(context), getBankImport(context, parsedId.data, filters).catch((error: unknown) => {
     if (error instanceof Error && error.message === "FORBIDDEN") notFound();
     throw error;
   })]);

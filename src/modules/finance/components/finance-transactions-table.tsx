@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { FinanceCatalogs } from "../types/finance-catalog.types";
+import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type {
   FinanceTransactionPage,
   FinanceTransactionRow,
@@ -42,7 +42,7 @@ export function FinanceTransactionsTable({
   result: FinanceTransactionPage;
   canIssueReceipts: boolean;
   initialDetail?: FinanceTransactionDetail | null;
-  catalogs: FinanceCatalogs;
+  catalogs: FinanceEntryCatalogs;
   unit: string;
   month: string;
   filters: FinanceFilters;

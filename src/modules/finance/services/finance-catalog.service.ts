@@ -3,11 +3,50 @@ import { createClient } from "@/lib/supabase/server";
 import type { FinanceContext } from "../types/finance.types";
 import type {
   FinanceCatalogs,
+  FinanceEntryCatalogs,
+  ImportAccount,
   FinanceCatalogMutation,
 } from "../types/finance-catalog.types";
 import { financeCatalogSchema } from "../validations/finance-catalog.schemas";
 import { decimalToCents } from "../utils/finance-money";
 import { throwFinanceDatabaseError } from "../utils/finance-errors";
+export async function listFinanceEntryCatalogs(
+  context: FinanceContext,
+): Promise<FinanceEntryCatalogs> {
+  if (!context.capabilities.view) throw new Error("FORBIDDEN");
+  const client = await createClient();
+  const { data, error } = await client.rpc("get_finance_entry_catalogs", {
+    p_church_id: context.churchId,
+    p_unit: context.congregationId,
+  });
+  if (error) throwFinanceDatabaseError(error);
+  if (!data) throw new Error("UNAVAILABLE");
+  return data as FinanceEntryCatalogs;
+}
+
+export async function listImportAccounts(
+  context: FinanceContext,
+): Promise<ImportAccount[]> {
+  if (!context.capabilities.view || !context.capabilities.create) throw new Error("FORBIDDEN");
+  const client = await createClient();
+  const { data, error } = await client
+    .from("financial_cashboxes")
+    .select("id,name,bank_name,account_number")
+    .eq("church_id", context.churchId)
+    .eq("congregation_id", context.congregationId)
+    .eq("cashbox_type", "BANK_ACCOUNT")
+    .eq("status", "ACTIVE")
+    .is("deleted_at", null)
+    .order("name");
+  if (error) throwFinanceDatabaseError(error);
+  return (data ?? []).map((box) => ({
+    id: box.id,
+    name: box.name,
+    bankName: box.bank_name,
+    accountNumber: box.account_number,
+  }));
+}
+
 export async function listFinanceCatalogs(
   context: FinanceContext,
 ): Promise<FinanceCatalogs> {

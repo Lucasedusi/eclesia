@@ -3,7 +3,7 @@
 import { ArrowDownLeft, ArrowUpRight, Ban, Ellipsis, Pencil } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import type { FinanceCatalogs } from "../types/finance-catalog.types";
+import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type { FinanceTransactionDetail, FinanceTransactionRow } from "../types/finance-query.types";
 import { formatMoney } from "../utils/finance-money";
 import { financeTransactionStatusLabel } from "../utils/finance-transaction-status";
@@ -58,7 +58,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 export function TransactionDetailBody({ summary, transaction, catalogs, error, onRetry }: {
   summary: FinanceTransactionRow;
   transaction: FinanceTransactionDetail | null;
-  catalogs: FinanceCatalogs;
+  catalogs: FinanceEntryCatalogs;
   error?: string;
   onRetry?: () => void;
 }) {

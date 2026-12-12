@@ -9361,6 +9361,10 @@ export type Database = {
         }
         Returns: Json
       }
+      get_finance_entry_catalogs: {
+        Args: { p_church_id: string; p_unit: string }
+        Returns: Json
+      }
       get_finance_informative_report: {
         Args: { p_church_id: string; p_options: Json; p_unit: string }
         Returns: Json
