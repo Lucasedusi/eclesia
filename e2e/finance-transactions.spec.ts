@@ -7,7 +7,7 @@ test("continuous entry preserves defaults, then supports correction and cancella
   test.skip(!process.env.E2E_FINANCE_FIXTURE, "Local fixture required");
   const f = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8")),
     name = `Visitante ${Date.now()}`;
-  await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-10`);
+  await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-10&search=${encodeURIComponent(name)}`);
   await page.getByRole("button", { name: "Nova entrada", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Data", { exact: true }).fill("2026-10-04");
@@ -22,10 +22,36 @@ test("continuous entry preserves defaults, then supports correction and cancella
     .getByRole("combobox", { name: "Categoria", exact: true })
     .selectOption(f.offeringId);
   await dialog.getByLabel("Valor (R$)", { exact: true }).fill("150,00");
-  await dialog
-    .getByRole("button", { name: "Salvar e continuar", exact: true })
-    .click();
+  const save = dialog.getByRole("button", { name: "Salvar e continuar", exact: true });
+  const release = Promise.withResolvers<void>();
+  let writes = 0;
+  let extraReads = 0;
+  const route = "**/financeiro/lancamentos?**";
+  await page.route(route, async (requestRoute) => {
+    const request = requestRoute.request();
+    const headers = request.headers();
+    if (request.method() === "POST" && headers["next-action"]) {
+      writes++;
+      await release.promise;
+    }
+    if (request.method() === "GET" && headers.rsc && !headers["next-router-prefetch"]) {
+      extraReads++;
+    }
+    await requestRoute.continue();
+  });
+  try {
+    await save.click();
+    await expect.poll(() => writes).toBe(1);
+    await expect(save).toHaveAttribute("aria-busy", "true");
+    await expect(save).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Salvar", exact: true })).toBeDisabled();
+    await expect(dialog.getByRole("status")).toHaveCount(0);
+    await dialog.locator("form").evaluate((form: HTMLFormElement) => form.requestSubmit());
+  } finally {
+    release.resolve();
+  }
   await expect(dialog.getByRole("status")).toContainText("confirmado");
+  await expect(dialog.getByRole("textbox", { name: "Nome para busca" })).toBeFocused();
   await expect(
     dialog.getByRole("combobox", { name: "Categoria", exact: true }),
   ).toHaveValue(f.offeringId);
@@ -34,8 +60,10 @@ test("continuous entry preserves defaults, then supports correction and cancella
   );
   page.on("dialog", (d) => d.accept());
   await page.getByLabel("Fechar modal").click();
-  await page.getByLabel("Buscar", { exact: true }).fill(name);
-  await page.getByRole("button", { name: "Filtrar", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(1);
+  await page.unroute(route);
+  expect(writes).toBe(1);
+  expect(extraReads).toBe(0);
   await page
     .getByRole("button", {
       name: `Detalhes Oferta de culto ${name}`,

@@ -1,6 +1,6 @@
 "use client";
+import { useFinanceSubmission } from "../hooks/use-finance-submission";
 import { FinanceDateField } from "./finance-date-field";
-import { useFinanceNavigation } from "./finance-shell";
 import { FinanceMoneyInput } from "./finance-money-input";
 import { useRef, useState } from "react";
 
@@ -23,16 +23,14 @@ function Adjustment({
   month: string;
   onClose: () => void;
 }) {
-  const financeNavigation = useFinanceNavigation(),
-    form = useRef<HTMLFormElement>(null),
+  const { busy, begin, finish } = useFinanceSubmission();
+  const form = useRef<HTMLFormElement>(null),
     key = useRef<string | null>(null),
     pending = useRef<unknown>(null),
     [uncertain, setUncertain] = useState(false),
-    [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   async function save() {
-    if (busy || !form.current?.reportValidity()) return;
-    setBusy(true);
+    if (busy || !form.current?.reportValidity() || !begin("SAVE")) return;
     setError("");
     try {
       if (!pending.current) {
@@ -55,7 +53,6 @@ function Adjustment({
         if (result.code !== "UNAVAILABLE") pending.current = null;
         return;
       }
-      financeNavigation.refresh();
       onClose();
     } catch {
       if (pending.current) setUncertain(true);
@@ -63,7 +60,7 @@ function Adjustment({
         "Confira o valor do ajuste. Para retirar saldo, use um valor negativo.",
       );
     } finally {
-      setBusy(false);
+      finish();
     }
   }
   return (

@@ -1,7 +1,7 @@
 "use client";
+import { useFinanceSubmission } from "../hooks/use-finance-submission";
 import { FinanceSelect } from "./finance-select";
 import { FinanceDateField } from "./finance-date-field";
-import { useFinanceNavigation } from "./finance-shell";
 import { FinanceMoneyInput } from "./finance-money-input";
 import { useRef, useState } from "react";
 
@@ -34,16 +34,14 @@ export function FinanceTransferDialog({
   existing?: TransferRow;
   onClose: () => void;
 }) {
+  const { busy, begin, finish } = useFinanceSubmission();
   const form = useRef<HTMLFormElement>(null),
     key = useRef<string | null>(null),
     pending = useRef<unknown>(null),
     [uncertain, setUncertain] = useState(false),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    financeNavigation = useFinanceNavigation();
+    [error, setError] = useState("");
   async function save() {
-    if (busy || !form.current?.reportValidity()) return;
-    setBusy(true);
+    if (busy || !form.current?.reportValidity() || !begin("SAVE")) return;
     setError("");
     try {
       if (!pending.current) {
@@ -81,7 +79,6 @@ export function FinanceTransferDialog({
         if (result.code !== "UNAVAILABLE") pending.current = null;
         return;
       }
-      financeNavigation.refresh();
       onClose();
     } catch {
       if (pending.current) setUncertain(true);
@@ -89,7 +86,7 @@ export function FinanceTransferDialog({
         "Confira o valor e os caixas. Em caso de falha de conexão, tente novamente com os mesmos dados.",
       );
     } finally {
-      setBusy(false);
+      finish();
     }
   }
   return (

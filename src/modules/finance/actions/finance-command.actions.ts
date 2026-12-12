@@ -30,7 +30,8 @@ export async function submitFinanceCommand(
     });
     const data = await executeFinanceCommand(context, command);
     updateTag(cacheTags.financeUnit(context.churchId, context.congregationId));
-    // Unit invalidation covers both old and new months of retroactive corrections.
+    // A ação já atualiza a rota ativa e invalida ambos os meses de uma correção retroativa.
+    // Um router.refresh() adicional nos formulários repetiria as leituras da tela.
     revalidatePath("/financeiro", "layout");
     revalidatePath("/membros", "layout");
     return { ok: true, data };

@@ -1,4 +1,5 @@
 "use client";
+import { useFinanceSubmission } from "../hooks/use-finance-submission";
 import { FinanceDateField } from "./finance-date-field";
 import { FinanceSelect } from "./finance-select";
 import { FinanceMoneyInput } from "./finance-money-input";
@@ -43,6 +44,7 @@ import {
 import { useFinanceDirtyGuard, useFinanceNavigation } from "./finance-shell";
 import type { BankImportDraft } from "../import/schemas";
 import type { FinanceActionResult } from "../types/finance.types";
+type SaveAction = "SAVE" | "CONTINUE" | "PRINT";
 export type BankImportDraftControl = { saveDraft: () => Promise<boolean> };
 export type BankImportEntry = {
   draftControl: Ref<BankImportDraftControl>;
@@ -111,6 +113,7 @@ export function FinanceEntryForm({
   onStatusChange?: (status: { dirty: boolean; busy: boolean }) => void;
   bankImport?: BankImportEntry;
 }) {
+  const { active, busy, begin, finish } = useFinanceSubmission<SaveAction | "DRAFT">();
   const financeNavigation = useFinanceNavigation(),
     form = useRef<HTMLFormElement>(null),
     pending = useRef<FinanceCommand | null>(null),
@@ -127,7 +130,6 @@ export function FinanceEntryForm({
     ),
     [files, setFiles] = useState<AttachedDocument[]>([]),
     [dirty, setDirty] = useState(false),
-    [busy, setBusy] = useState(false),
     [uploading, setUploading] = useState(false),
     [ambiguous, setAmbiguous] = useState(false),
     [error, setError] = useState(""),
@@ -187,17 +189,12 @@ export function FinanceEntryForm({
     onClose?.();
     return true;
   }
-  async function save(
-    action: "SAVE" | "CONTINUE" | "PRINT" = "SAVE",
-  ): Promise<boolean> {
+  async function save(action: SaveAction = "SAVE"): Promise<boolean> {
     if (busy || uploading || (!ambiguous && !form.current?.reportValidity()))
       return false;
+    if (!begin(action)) return false;
     let popup: Window | null = null;
-    if (action === "PRINT") {
-      popup = window.open("about:blank", "_blank");
-      if (popup) popup.opener = null;
-    }
-    setBusy(true);
+    setConfirmation(null);
     setError("");
     try {
       if (!pending.current) {
@@ -257,7 +254,6 @@ export function FinanceEntryForm({
             };
         const parsed = financeCommandSchema.safeParse(input);
         if (!parsed.success) {
-          popup?.close();
           setError(
             parsed.error.issues
               .map((i) =>
@@ -270,6 +266,10 @@ export function FinanceEntryForm({
           return false;
         }
         pending.current = parsed.data;
+      }
+      if (action === "PRINT") {
+        popup = window.open("about:blank", "_blank");
+        if (popup) popup.opener = null;
       }
       const result = bankImport
         ? await bankImport.submit(pending.current)
@@ -292,7 +292,6 @@ export function FinanceEntryForm({
       if (bankImport) return true;
       setConfirmation(result.data);
       onConfirmed?.(result.data);
-      financeNavigation.refresh();
       if (action === "PRINT" && result.data.receiptId) {
         const url =
           financeLocation(
@@ -308,6 +307,7 @@ export function FinanceEntryForm({
         setState(nextEntryDefaults(state, "", direction));
         setExtra([]);
         setFiles([]);
+        setSavedDocumentIds([]);
         setIdentityVersion((v) => v + 1);
       }
       return true;
@@ -316,24 +316,24 @@ export function FinanceEntryForm({
       if (pending.current) setAmbiguous(true);
       setError(
         pending.current
-          ? "Não foi possível confirmar. Tente novamente; a mesma operação será conferida antes de gravar."
+          ? "Não foi possível confirmar. Tente de novo para conferir a mesma operação."
           : "Confira os valores. Use vírgula para os centavos, por exemplo 200,00.",
       );
       return false;
     } finally {
-      setBusy(false);
+      finish();
     }
   }
   async function saveDraft() {
     if (!bankImport || busy || uploading || ambiguous) return false;
-    setBusy(true);
+    if (!begin("DRAFT")) return false;
     setError("");
     try {
       const saved = await bankImport.saveDraft({ state, extra });
       if (saved) setDirty(false);
       return saved;
     } finally {
-      setBusy(false);
+      finish();
     }
   }
   useImperativeHandle(bankImport?.draftControl, () => ({ saveDraft }));
@@ -346,7 +346,7 @@ export function FinanceEntryForm({
   useEffect(() => {
     if (identityVersion > 0)
       form.current
-        ?.querySelector<HTMLInputElement>("[data-person-search]")
+        ?.querySelector<HTMLInputElement>("[data-person-search], [data-entry-amount]")
         ?.focus();
   }, [identityVersion]);
   useEffect(() => {
@@ -639,6 +639,7 @@ export function FinanceEntryForm({
                 <label>
                   Valor (R$)
                   <FinanceMoneyInput
+                    data-entry-amount
                     readOnly={Boolean(bankImport) && extra.length === 0}
                     inputMode="decimal"
                     value={line.amount}
@@ -872,11 +873,11 @@ export function FinanceEntryForm({
             <Button
               type="submit"
               variant={direction === "EXPENSE" ? "danger" : "primary"}
-              aria-busy={busy}
+              aria-busy={active === "SAVE"}
               disabled={busy || uploading}
             >
               <span className="finance-action-icon">
-                {busy ? (
+                {active === "SAVE" ? (
                   <span className="finance-spinner" aria-hidden="true" />
                 ) : (
                   <Save size={16} aria-hidden="true" />
@@ -899,20 +900,30 @@ export function FinanceEntryForm({
               <Button
                 variant="outline"
                 disabled={busy || uploading}
+                aria-busy={active === "CONTINUE"}
                 onClick={() => void save("CONTINUE")}
               >
                 <span className="finance-action-icon">
-                  <ArrowRight size={16} aria-hidden="true" />
+                  {active === "CONTINUE" ? (
+                    <span className="finance-spinner" aria-hidden="true" />
+                  ) : (
+                    <ArrowRight size={16} aria-hidden="true" />
+                  )}
                 </span>
                 <span className="finance-action-label">Salvar e continuar</span>
               </Button>
               <Button
                 variant="outline"
                 disabled={busy || uploading}
+                aria-busy={active === "PRINT"}
                 onClick={() => void save("PRINT")}
               >
                 <span className="finance-action-icon">
-                  <Printer size={16} aria-hidden="true" />
+                  {active === "PRINT" ? (
+                    <span className="finance-spinner" aria-hidden="true" />
+                  ) : (
+                    <Printer size={16} aria-hidden="true" />
+                  )}
                 </span>
                 <span className="finance-action-label">Salvar e imprimir</span>
               </Button>

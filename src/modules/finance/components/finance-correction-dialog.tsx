@@ -1,11 +1,12 @@
 "use client";
-import { useFinanceNavigation } from "./finance-shell";
+import { useFinanceSubmission } from "../hooks/use-finance-submission";
 import { useRef, useState } from "react";
 
 import { ArrowLeft, Check } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { submitFinanceCommand } from "../actions/finance-command.actions";
+import type { FinanceCommand } from "../types/finance-command.types";
 export function FinanceCancellationDialog({
   unit,
   id,
@@ -26,12 +27,11 @@ export function FinanceCancellationDialog({
   const target = canChooseScope && scope === "ATTENDANCE"
     ? { kind: "CANCEL_ATTENDANCE" as const, id: attendance.id, revision: attendance.revision }
     : { kind, id, revision };
+  const { busy, begin, finish } = useFinanceSubmission();
   const [reason, setReason] = useState(""),
-    [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [uncertain, setUncertain] = useState(false),
-    key = useRef<string | null>(null),
-    financeNavigation = useFinanceNavigation();
+    pending = useRef<FinanceCommand | null>(null);
   return (
     <Modal
       className="finance-cancellation-dialog"
@@ -58,24 +58,24 @@ export function FinanceCancellationDialog({
             loading={busy}
             disabled={reason.trim().length < 5}
             onClick={async () => {
-              key.current ??= crypto.randomUUID();
-              setBusy(true);
+              if (!begin("SAVE")) return;
               setError("");
               try {
-                const result = await submitFinanceCommand({
+                pending.current ??= {
                   kind: target.kind,
-                  operationKey: key.current,
+                  operationKey: crypto.randomUUID(),
                   congregationId: unit,
                   id: target.id,
                   expectedRevision: target.revision,
                   reason,
-                });
+                };
+                const result = await submitFinanceCommand(pending.current);
                 if (!result.ok) {
                   setError(result.message);
                   setUncertain(result.code === "UNAVAILABLE");
+                  if (result.code !== "UNAVAILABLE") pending.current = null;
                   return;
                 }
-                financeNavigation.refresh();
                 onClose();
               } catch {
                 setUncertain(true);
@@ -83,7 +83,7 @@ export function FinanceCancellationDialog({
                   "Não foi possível confirmar. Tente novamente com a mesma justificativa.",
                 );
               } finally {
-                setBusy(false);
+                finish();
               }
             }}
           >
@@ -108,7 +108,6 @@ export function FinanceCancellationDialog({
                   aria-describedby="finance-cancellation-impact"
                   onChange={() => {
                     setScope(value);
-                    key.current = null;
                     setError("");
                   }}
                 />
