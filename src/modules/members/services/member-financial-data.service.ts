@@ -149,6 +149,15 @@ export async function loadMemberFinancePage(
   };
 }
 
+const exportSchema = pageSchema.pick({ churchId: true, memberId: true, total: true }).extend({
+  categoryId: z.uuid().nullable(),
+  category: z.string().nullable(),
+  items: z.array(pageSchema.shape.items.element.extend({
+    unitId: z.uuid(),
+    categoryId: z.uuid().nullable(),
+  })).max(10000),
+});
+
 export async function loadMemberFinancialData(
   context: AuthContext,
   memberId: string,
@@ -181,101 +190,49 @@ export async function loadMemberFinancialData(
     if (filters.categoryId) throw new MemberFinanceError("NOT_FOUND");
     return result;
   }
-  // Only the interactive page needs the catalog. A filtered file still needs
-  // its category label, even when no transaction matches the period.
-  if (filters.categoryId) {
-    const { data: category, error } = await c
-      .from("financial_categories")
-      .select("id,name,church_id")
-      .eq("church_id", context.church.id)
-      .eq("id", filters.categoryId)
-      .is("deleted_at", null)
-      .maybeSingle();
-    if (error) throw new MemberFinanceError("UNAVAILABLE");
-    if (!category) throw new MemberFinanceError("NOT_FOUND");
-    if (category.church_id !== context.church.id || category.id !== filters.categoryId)
-      throw new MemberFinanceError("UNAVAILABLE");
-    result.category = category.name;
+  // A concurrent correction can change values without changing the row count.
+  // Read all movements and their labels in one PostgreSQL statement snapshot.
+  const { data, error } = await c.rpc("get_member_finance_export", {
+    p_church_id: context.church.id,
+    p_member_id: memberId,
+    p_filters: filters,
+    p_income_only: Boolean(incomeOnly),
+    p_confirmed_only: Boolean(options.confirmedIncomeOnly),
+  });
+  if (error) {
+    const code = error.message;
+    throw new MemberFinanceError(
+      code === "TOO_LARGE" || code === "NOT_FOUND" || code === "FORBIDDEN" ? code : "UNAVAILABLE",
+    );
   }
+  const parsed = exportSchema.safeParse(data);
+  if (!parsed.success) throw new MemberFinanceError("UNAVAILABLE");
+  const snapshot = parsed.data;
+  if (
+    snapshot.churchId !== context.church.id || snapshot.memberId !== memberId ||
+    snapshot.total !== snapshot.items.length ||
+    snapshot.categoryId !== (filters.categoryId || null) ||
+    (snapshot.category === null) !== (snapshot.categoryId === null)
+  ) throw new MemberFinanceError("UNAVAILABLE");
+  result.category = snapshot.category;
   const authorizedUnits = new Set(units);
   const seen = new Set<string>();
-  let total: number | undefined;
-  do {
-    let q = c
-      .from("financial_transactions")
-      .select(
-        "id,church_id,member_id,congregation_id,transaction_number,transaction_type,description,amount,transaction_date,status,category_id,category_name,category:financial_categories!finance_tx_category(name),method:financial_payment_methods!financial_transactions_payment_method_id_fkey(name)",
-        { count: "exact" },
-      )
-      .eq("church_id", context.church.id)
-      .eq("member_id", memberId)
-      .in("congregation_id", units)
-      .is("deleted_at", null);
-    if (filters.dateFrom) q = q.gte("transaction_date", filters.dateFrom);
-    if (filters.dateTo) q = q.lte("transaction_date", filters.dateTo);
-    if (filters.categoryId) q = q.eq("category_id", filters.categoryId);
-    if (incomeOnly) q = q.eq("transaction_type", "INCOME");
-    if (options.confirmedIncomeOnly) q = q.eq("status", "CONFIRMED");
-    const page = await q
-      .order("transaction_date", { ascending: false })
-      .order("id", { ascending: false })
-      .range(result.items.length, result.items.length + 499);
-    if (page.error || page.count === null || !Array.isArray(page.data))
-      throw new MemberFinanceError("UNAVAILABLE");
-    if (page.count > 10000) throw new MemberFinanceError("TOO_LARGE");
-    total ??= page.count;
+  for (const { unitId, categoryId, amountCents, ...item } of snapshot.items) {
     if (
-      page.count !== total ||
-      (result.items.length < total && !page.data.length)
-    )
-      throw new MemberFinanceError("UNAVAILABLE");
-    for (const row of page.data as Row[]) {
-      if (
-        typeof row.id !== "string" ||
-        seen.has(row.id) ||
-        row.church_id !== context.church.id ||
-        row.member_id !== memberId ||
-        (filters.categoryId && row.category_id !== filters.categoryId) ||
-        (incomeOnly && row.transaction_type !== "INCOME") ||
-        (options.confirmedIncomeOnly && row.status !== "CONFIRMED") ||
-        !authorizedUnits.has(String(row.congregation_id))
-      )
-        throw new MemberFinanceError("UNAVAILABLE");
-      seen.add(row.id);
-      const amount = Number(row.amount),
-        cents = Math.round(amount * 100);
-      if (!Number.isSafeInteger(cents) || cents < 0)
-        throw new MemberFinanceError("UNAVAILABLE");
-      const key =
-        row.status === "CANCELLED"
-          ? "cancelledCents"
-          : row.status !== "CONFIRMED"
-            ? "pendingCents"
-            : row.transaction_type === "INCOME"
-              ? "incomeCents"
-              : row.transaction_type === "EXPENSE"
-                ? "expenseCents"
-                : null;
-      if (!key) throw new MemberFinanceError("UNAVAILABLE");
-      result.summary[key] += cents;
-      if (!Number.isSafeInteger(result.summary[key]))
-        throw new MemberFinanceError("UNAVAILABLE");
-      result.items.push({
-        id: row.id,
-        transactionNumber: row.transaction_number as string | null,
-        transactionType: String(row.transaction_type),
-        description: row.description as string | null,
-        amount,
-        transactionDate: String(row.transaction_date),
-        status: String(row.status),
-        category: String(
-          row.category_name || first(row.category).name || "Sem categoria",
-        ),
-        paymentMethod: (first(row.method).name as string) || null,
-      });
-    }
-  } while (result.items.length < total);
-  if (result.items.length !== total)
-    throw new MemberFinanceError("UNAVAILABLE");
+      seen.has(item.id) || !authorizedUnits.has(unitId) ||
+      (filters.categoryId && categoryId !== filters.categoryId) ||
+      (incomeOnly && item.transactionType !== "INCOME") ||
+      (options.confirmedIncomeOnly && item.status !== "CONFIRMED") ||
+      (filters.dateFrom && item.transactionDate < filters.dateFrom) ||
+      (filters.dateTo && item.transactionDate > filters.dateTo)
+    ) throw new MemberFinanceError("UNAVAILABLE");
+    seen.add(item.id);
+    const key = item.status === "CANCELLED" ? "cancelledCents"
+      : item.status !== "CONFIRMED" ? "pendingCents"
+      : item.transactionType === "INCOME" ? "incomeCents" : "expenseCents";
+    result.summary[key] += amountCents;
+    if (!Number.isSafeInteger(result.summary[key])) throw new MemberFinanceError("UNAVAILABLE");
+    result.items.push({ ...item, amount: amountCents / 100 });
+  }
   return result;
 }

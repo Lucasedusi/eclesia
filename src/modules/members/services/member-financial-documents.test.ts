@@ -1,4 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { parseMoneyInput, percentageCents, sumCents, MAX_AMOUNT_CENTS } from "@/modules/finance/utils/finance-money";
+import { maskCurrencyInput } from "@/modules/finance/utils/finance-money-mask";
+import { renderMemberThermalStatement } from "./member-thermal-statement-html";
 import { PDFDocument, PDFPage } from "pdf-lib";
 import ExcelJS from "exceljs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -183,4 +186,35 @@ it("keeps all 501 numeric amounts and literal descriptions beyond the first data
   expect(items.map((_, i) => sheet.getCell(i + 8, 7).value)).toEqual(items.map(i => i.amount));
   expect(sheet.getCell("D508").value).toBe("=TESTE(500)");
   expect(sheet.getCell("G508").numFmt).toContain("0.00");
+});
+
+it("preserves cent, limit and rounded percentage from the form through PDF, Excel and thermal statements", async () => {
+  const amounts = ["1", "999999999999", String(percentageCents(105, "10"))]
+    .map(digits => parseMoneyInput(maskCurrencyInput(digits)));
+  expect(amounts).toEqual([1, MAX_AMOUNT_CENTS, 11]);
+  const incomeCents = sumCents(...amounts);
+  const input = {
+    ...data,
+    items: amounts.map((cents, index) => ({ ...data.items[0], id: String(index), amount: cents / 100 })),
+    summary: { ...data.summary, incomeCents, cancelledCents: 0 },
+  };
+  const draw = vi.spyOn(PDFPage.prototype, "drawText");
+  await createMemberFinancialPdf(input);
+  const pdf = draw.mock.calls.map(([text]) => text).join(" ").replace(/\s/g, "");
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load((await createMemberFinancialWorkbook(input)) as never);
+  const sheet = workbook.worksheets[0];
+  expect(amounts.map((_, i) => sheet.getCell("G" + (8 + i)).value)).toEqual([0.01, 9999999999.99, 0.11]);
+  for (const width of [58, 80] as const) {
+    const thermal = renderMemberThermalStatement({
+      churchName: data.church.name, logoDataUri: null, congregationName: null,
+      memberName: data.member.name, period: data.period, category: null, issuedAt: data.issuedAt,
+      totalCents: incomeCents,
+      items: amounts.map(amountCents => ({ amountCents, category: "Oferta", date: "2026-11-01" })),
+    }, width).replace(/\s/g, "");
+    for (const value of ["0,01", "9.999.999.999,99", "0,11", "10.000.000.000,11"]) {
+      expect(pdf).toContain(value);
+      expect(thermal).toContain(value);
+    }
+  }
 });

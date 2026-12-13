@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { FinanceShell } from "./finance-shell";
 import { FinanceEntryForm } from "./finance-entry-form";
 
+vi.mock("../actions/finance-recovery.actions", () => ({
+  checkFinanceOperation: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/financeiro/lancamentos",
   useSearchParams: () => new URLSearchParams("unidade=unit-1&mes=2026-10"),

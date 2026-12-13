@@ -1,4 +1,5 @@
 "use client";
+import { useTrackedFinanceAction } from "../components/finance-recovery";
 import { FinanceSelect } from "../components/finance-select";
 import Link from "next/link";
 import {
@@ -78,6 +79,8 @@ export function BankImportReview({
 }) {
   const navigation = useFinanceNavigation(),
     pending = useRef<{ input: BankImportMutation } | null>(null);
+  const submitTracked = useTrackedFinanceAction(mutateBankImportAction);
+  const inFlight = useRef(false);
   const draftControl = useRef<BankImportDraftControl>(null);
   const [busy, setBusy] = useState(false),
     [uncertain, setUncertain] = useState(false),
@@ -148,18 +151,19 @@ export function BankImportReview({
     } as BankImportMutation;
   }
   async function apply(input: BankImportMutation) {
-    if (busy)
+    if (inFlight.current)
       return {
         ok: false as const,
         code: "UNAVAILABLE" as const,
         message: "Aguarde a confirmação em andamento.",
       };
     pending.current ??= { input };
+    inFlight.current = true;
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      const result = await mutateBankImportAction(pending.current.input);
+      const result = await submitTracked(pending.current.input);
       if (!result.ok) {
         setError(result.message);
         if (result.code === "UNAVAILABLE") setUncertain(true);
@@ -186,6 +190,7 @@ export function BankImportReview({
       setError(message);
       return { ok: false as const, code: "UNAVAILABLE" as const, message };
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }

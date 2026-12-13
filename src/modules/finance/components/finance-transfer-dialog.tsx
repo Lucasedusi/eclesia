@@ -1,4 +1,5 @@
 "use client";
+import { useTrackedFinanceAction } from "../components/finance-recovery";
 import { useFinanceSubmission } from "../hooks/use-finance-submission";
 import { FinanceSelect } from "./finance-select";
 import { FinanceDateField } from "./finance-date-field";
@@ -34,6 +35,7 @@ export function FinanceTransferDialog({
   existing?: TransferRow;
   onClose: () => void;
 }) {
+  const submitTracked = useTrackedFinanceAction(submitFinanceCommand);
   const { busy, begin, finish } = useFinanceSubmission();
   const form = useRef<HTMLFormElement>(null),
     key = useRef<string | null>(null),
@@ -72,7 +74,7 @@ export function FinanceTransferDialog({
             };
         pending.current = input;
       }
-      const result = await submitFinanceCommand(pending.current);
+      const result = await submitTracked(pending.current);
       if (!result.ok) {
         setError(result.message);
         setUncertain(result.code === "UNAVAILABLE");
@@ -83,7 +85,9 @@ export function FinanceTransferDialog({
     } catch {
       if (pending.current) setUncertain(true);
       setError(
-        "Confira o valor e os caixas. Em caso de falha de conexão, tente novamente com os mesmos dados.",
+        pending.current
+          ? "Não foi possível confirmar a transferência. Tente novamente para conferir a mesma operação."
+          : "Confira o valor e os caixas.",
       );
     } finally {
       finish();

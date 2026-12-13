@@ -1,4 +1,5 @@
 "use client";
+import { useTrackedFinanceAction } from "../components/finance-recovery";
 import { useFinanceSubmission } from "../hooks/use-finance-submission";
 import { FinanceDateField } from "./finance-date-field";
 import { FinanceMoneyInput } from "./finance-money-input";
@@ -23,6 +24,7 @@ function Adjustment({
   month: string;
   onClose: () => void;
 }) {
+  const submitTracked = useTrackedFinanceAction(submitFinanceCommand);
   const { busy, begin, finish } = useFinanceSubmission();
   const form = useRef<HTMLFormElement>(null),
     key = useRef<string | null>(null),
@@ -46,7 +48,7 @@ function Adjustment({
           reason: String(d.get("reason")),
         };
       }
-      const result = await submitFinanceCommand(pending.current);
+      const result = await submitTracked(pending.current);
       if (!result.ok) {
         setError(result.message);
         setUncertain(result.code === "UNAVAILABLE");
@@ -57,7 +59,9 @@ function Adjustment({
     } catch {
       if (pending.current) setUncertain(true);
       setError(
-        "Confira o valor do ajuste. Para retirar saldo, use um valor negativo.",
+        pending.current
+          ? "Não foi possível confirmar o ajuste. Tente novamente para conferir a mesma operação."
+          : "Confira o valor do ajuste. Para retirar saldo, use um valor negativo.",
       );
     } finally {
       finish();
@@ -92,7 +96,8 @@ function Adjustment({
           style={{ border: 0, padding: 0, minWidth: 0 }}
         >
           <p className="notice">
-            Saldo atual: {formatMoney(box.balanceCents)}. O ajuste fica no
+            O saldo exibido ao abrir o formulário era {formatMoney(box.balanceCents)}.
+            O valor informado será somado ao saldo na confirmação. O ajuste fica no
             histórico e não conta como entrada ou despesa.
           </p>
           <FinanceDateField label="Data do ajuste"

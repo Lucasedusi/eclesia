@@ -5,6 +5,9 @@ import { FinanceStatementDetail } from "./finance-statement-detail";
 import { FinanceCashboxes } from "./finance-cashboxes";
 import type { StatementVersionDTO } from "../types/finance-statement.types";
 
+vi.mock("../actions/finance-recovery.actions", () => ({
+  checkFinanceOperation: vi.fn(),
+}));
 vi.mock("./finance-shell", () => ({
   useFinanceNavigation: () => ({ refresh: () => {} }),
 }));

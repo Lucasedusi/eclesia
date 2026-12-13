@@ -61,6 +61,7 @@ export function BankImportList({
     [error, setError] = useState("");
   const [file, setFile] = useState<File | null>(null),
     [dragging, setDragging] = useState(false);
+  const inFlight = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     const input = fileInput.current;
@@ -88,11 +89,13 @@ export function BankImportList({
     setError("");
   }
   async function upload(form: FormData) {
+    if (inFlight.current) return;
     if (!file) {
       setError("Selecione o extrato para continuar.");
       return;
     }
     form.set("file", file);
+    inFlight.current = true;
     setBusy(true);
     setError("");
     form.set("unit", unit);
@@ -115,6 +118,7 @@ export function BankImportList({
         "Não foi possível confirmar o envio. Envie o mesmo arquivo novamente para retomar a importação.",
       );
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }

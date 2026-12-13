@@ -1,4 +1,5 @@
 "use client";
+import { useTrackedFinanceAction } from "../components/finance-recovery";
 import { useFinanceSubmission } from "../hooks/use-finance-submission";
 import { useRef, useState } from "react";
 
@@ -27,6 +28,7 @@ export function FinanceCancellationDialog({
   const target = canChooseScope && scope === "ATTENDANCE"
     ? { kind: "CANCEL_ATTENDANCE" as const, id: attendance.id, revision: attendance.revision }
     : { kind, id, revision };
+  const submitTracked = useTrackedFinanceAction(submitFinanceCommand);
   const { busy, begin, finish } = useFinanceSubmission();
   const [reason, setReason] = useState(""),
     [error, setError] = useState(""),
@@ -69,7 +71,7 @@ export function FinanceCancellationDialog({
                   expectedRevision: target.revision,
                   reason,
                 };
-                const result = await submitFinanceCommand(pending.current);
+                const result = await submitTracked(pending.current);
                 if (!result.ok) {
                   setError(result.message);
                   setUncertain(result.code === "UNAVAILABLE");

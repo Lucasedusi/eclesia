@@ -1,4 +1,5 @@
 "use client";
+import { useTrackedFinanceAction } from "../components/finance-recovery";
 import { useFinanceSubmission } from "../hooks/use-finance-submission";
 import { FinanceDateField } from "./finance-date-field";
 import { FinanceSelect } from "./finance-select";
@@ -113,6 +114,7 @@ export function FinanceEntryForm({
   onStatusChange?: (status: { dirty: boolean; busy: boolean }) => void;
   bankImport?: BankImportEntry;
 }) {
+  const submitTracked = useTrackedFinanceAction(submitFinanceCommand);
   const { active, busy, begin, finish } = useFinanceSubmission<SaveAction | "DRAFT">();
   const financeNavigation = useFinanceNavigation(),
     form = useRef<HTMLFormElement>(null),
@@ -273,7 +275,7 @@ export function FinanceEntryForm({
       }
       const result = bankImport
         ? await bankImport.submit(pending.current)
-        : await submitFinanceCommand(pending.current);
+        : await submitTracked(pending.current);
       if (!result.ok) {
         popup?.close();
         setError(result.message);

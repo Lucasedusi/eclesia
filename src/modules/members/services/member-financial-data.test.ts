@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { loadMemberFinancialData } from "./member-financial-data.service";
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ client: vi.fn(), units: vi.fn() }));
+const mocks = vi.hoisted(() => ({ client: vi.fn(), units: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.client }));
 vi.mock("@/modules/finance/services/finance-access.service", () => ({
   listFinanceUnits: mocks.units,
@@ -10,8 +10,10 @@ vi.mock("@/modules/finance/services/finance-access.service", () => ({
 const memberId = "00000000-0000-4000-8000-000000000001";
 const categoryId = "00000000-0000-4000-8000-000000000002";
 const otherCategoryId = "00000000-0000-4000-8000-000000000003";
+const churchId = "00000000-0000-4000-8000-000000000004";
+const unitId = "00000000-0000-4000-8000-000000000005";
 const context = {
-  church: { id: "church" },
+  church: { id: churchId },
   access: { scope: "CHURCH" },
   permissions: ["finance.view", "members.view_basic"],
 } as AuthContext;
@@ -23,6 +25,7 @@ function database(
     duplicate?: boolean;
     noMembership?: boolean;
     count?: number;
+    wrongUnit?: boolean;
   } = {},
 ) {
   const calls: {
@@ -33,19 +36,6 @@ function database(
   const from = vi.fn((table: string) => {
     const call = { table, columns: "", filters: [] as [string, unknown][] };
     calls.push(call);
-    const rows = Array.from({ length: 501 }, (_, i) => ({
-      id: String(options.duplicate ? 0 : i),
-      church_id: options.foreign ? "other" : "church",
-      member_id: memberId,
-      congregation_id: "unit",
-      transaction_type: i === 1 ? "EXPENSE" : "INCOME",
-      status: i === 2 ? "CANCELLED" : "CONFIRMED",
-      amount: "0.10",
-      transaction_date: "2026-11-01",
-      category_name: "Dízimo",
-      category_id: i === 1 || i === 2 ? otherCategoryId : categoryId,
-      category: { name: "Categoria renomeada" },
-    }));
     const q = {
       select: (c: string) => {
         call.columns = c;
@@ -59,44 +49,7 @@ function database(
         call.filters.push([k, v]);
         return q;
       },
-      in: (k: string, v: unknown) => {
-        call.filters.push([k, v]);
-        return q;
-      },
-      gte: (k: string, v: unknown) => {
-        call.filters.push([k, v]);
-        return q;
-      },
-      lte: (k: string, v: unknown) => {
-        call.filters.push([k, v]);
-        return q;
-      },
-      order: () => q,
-      range: async (a: number, b: number) => {
-        const selected = call.filters.find(([k]) => k === "category_id")?.[1];
-        let filtered = selected
-          ? rows.filter((r) => r.category_id === selected)
-          : rows;
-        if (call.filters.some(([k]) => k === "transaction_type"))
-          filtered = filtered.filter((r) => r.transaction_type === "INCOME");
-        if (call.filters.some(([k]) => k === "status"))
-          filtered = filtered.filter((r) => r.status === "CONFIRMED");
-        return {
-          data: filtered.slice(a, b + 1),
-          count: options.count ?? filtered.length,
-          error: null,
-        };
-      },
       maybeSingle: async () => {
-        if (table === "financial_categories") {
-          const id = call.filters.find(([k]) => k === "id")?.[1];
-          return {
-            data: id === otherCategoryId
-              ? { id, church_id: options.foreignCategory ? "other" : "church", name: "Outras ofertas" }
-              : null,
-            error: null,
-          };
-        }
         return {
           data: options.missing || (table === "member_ministries" && options.noMembership)
             ? null
@@ -104,7 +57,7 @@ function database(
                 id: memberId,
                 full_name: "Ana",
                 member_code: "001",
-                congregation_id: "unit",
+                congregation_id: unitId,
                 congregation: { region_id: "region" },
               },
           error: null,
@@ -113,27 +66,52 @@ function database(
     };
     return q;
   });
-  mocks.client.mockResolvedValue({ from });
+  mocks.rpc.mockImplementation(async (_, args) => {
+    const selected = args.p_filters.categoryId;
+    if (selected && selected !== otherCategoryId) return { error: { message: "NOT_FOUND" } };
+    if (options.count && options.count > 10000) return { error: { message: "TOO_LARGE" } };
+    const items = Array.from({ length: 501 }, (_, i) => ({
+      id: `00000000-0000-4000-8000-${String(options.duplicate ? 0 : i).padStart(12, "0")}`,
+      unitId: options.wrongUnit ? memberId : unitId,
+      transactionNumber: null, description: null, paymentMethod: null,
+      transactionType: i === 1 ? "EXPENSE" : "INCOME",
+      status: i === 2 ? "CANCELLED" : "CONFIRMED",
+      amountCents: 10,
+      transactionDate: "2026-11-01",
+      category: "Dízimo",
+      categoryId: i === 1 || i === 2 ? otherCategoryId : categoryId,
+    })).filter(item =>
+      (!selected || item.categoryId === selected) &&
+      (!args.p_income_only || item.transactionType === "INCOME") &&
+      (!args.p_confirmed_only || item.status === "CONFIRMED"),
+    );
+    return { data: {
+      churchId: options.foreign || options.foreignCategory ? memberId : churchId,
+      memberId, items, total: options.count ?? items.length,
+      categoryId: selected || null, category: selected ? "Outras ofertas" : null,
+    }, error: null };
+  });
+  mocks.client.mockResolvedValue({ from, rpc: mocks.rpc });
   return calls;
 }
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.units.mockResolvedValue([
-    { id: "unit", capabilities: { view: true } },
+    { id: unitId, capabilities: { view: true } },
     { id: "hidden", capabilities: { view: false } },
   ]);
 });
 describe("member financial data", () => {
-  it("filters mobile cards to income before pagination and keeps cancelled income out of the KPI", async () => {
-    const calls = database();
+  it("filters mobile cards to income in the snapshot and keeps cancelled income out of the KPI", async () => {
+    database();
     const data = await loadMemberFinancialData(context, memberId, {}, { incomeOnly: true });
-    expect(calls.find(call => call.table === "financial_transactions")?.filters).toContainEqual(["transaction_type", "INCOME"]);
+    expect(mocks.rpc).toHaveBeenCalledWith("get_member_finance_export", expect.objectContaining({ p_income_only: true }));
     expect(data.items).toHaveLength(500);
     expect(data.items.every(item => item.transactionType === "INCOME")).toBe(true);
     expect(data.summary).toMatchObject({ incomeCents: 4990, cancelledCents: 10, expenseCents: 0 });
   });
-  it("limits contributor statements to confirmed income at the database before pagination", async () => {
-    const calls = database();
+  it("limits contributor statements to confirmed income at the database in the snapshot", async () => {
+    database();
     const result = await loadMemberFinancialData(
       context,
       memberId,
@@ -147,17 +125,10 @@ describe("member financial data", () => {
       cancelledCents: 0,
       pendingCents: 0,
     });
-    expect(
-      calls.find((c) => c.table === "financial_transactions")?.filters,
-    ).toEqual(
-      expect.arrayContaining([
-        ["transaction_type", "INCOME"],
-        ["status", "CONFIRMED"],
-      ]),
-    );
+    expect(mocks.rpc).toHaveBeenCalledWith("get_member_finance_export", expect.objectContaining({ p_income_only: true, p_confirmed_only: true }));
   });
-  it("combines category and dates before paging and calculating totals", async () => {
-    const calls = database();
+  it("combines category and dates before export and calculating totals", async () => {
+    database();
     const result = await loadMemberFinancialData(context, memberId, {
       categoryId: otherCategoryId,
       dateFrom: "2026-11-01",
@@ -172,27 +143,10 @@ describe("member financial data", () => {
     });
     expect(result.category).toBe("Outras ofertas");
     expect(result).not.toHaveProperty("categories");
-    expect(
-      calls.find((c) => c.table === "financial_categories")?.filters,
-    ).toEqual(
-      expect.arrayContaining([
-        ["church_id", "church"],
-        ["id", otherCategoryId],
-        ["deleted_at", null],
-      ]),
-    );
-    expect(
-      calls.find((c) => c.table === "financial_transactions")?.filters,
-    ).toEqual(
-      expect.arrayContaining([
-        ["church_id", "church"],
-        ["member_id", memberId],
-        ["congregation_id", ["unit"]],
-        ["category_id", otherCategoryId],
-        ["transaction_date", "2026-11-01"],
-        ["transaction_date", "2026-11-30"],
-      ]),
-    );
+    expect(mocks.rpc).toHaveBeenCalledWith("get_member_finance_export", {
+      p_church_id: churchId, p_member_id: memberId, p_income_only: false, p_confirmed_only: false,
+      p_filters: { categoryId: otherCategoryId, dateFrom: "2026-11-01", dateTo: "2026-11-30" },
+    });
   });
   it("rejects a foreign or unavailable category without reading transactions", async () => {
     const calls = database();
@@ -217,10 +171,10 @@ describe("member financial data", () => {
     ).rejects.toThrow();
     expect(mocks.client).not.toHaveBeenCalled();
   });
-  it("reads all pages, uses unambiguous category relation and totals confirmed movements in cents", async () => {
-    const calls = database();
+  it("reads a single snapshot and totals confirmed movements in cents", async () => {
+    database();
     const result = await loadMemberFinancialData(context, memberId, {});
-    expect(calls.some((c) => c.table === "financial_categories")).toBe(false);
+    expect(mocks.rpc).toHaveBeenCalledWith("get_member_finance_export", expect.objectContaining({ p_church_id: churchId, p_member_id: memberId }));
     expect(result.items).toHaveLength(501);
     expect(result.summary).toMatchObject({
       incomeCents: 4990,
@@ -228,16 +182,7 @@ describe("member financial data", () => {
       cancelledCents: 10,
     });
     expect(result.items[0].category).toBe("Dízimo");
-    const query = calls.find((c) => c.table === "financial_transactions")!;
-    expect(query.columns).toContain("financial_categories!finance_tx_category");
-    expect(query.filters).toEqual(
-      expect.arrayContaining([
-        ["church_id", "church"],
-        ["member_id", memberId],
-        ["congregation_id", ["unit"]],
-        ["deleted_at", null],
-      ]),
-    );
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
   });
   it("denies access before financial reads when permission or member scope is missing", async () => {
     await expect(
@@ -250,7 +195,7 @@ describe("member financial data", () => {
     ).rejects.toThrow("NOT_FOUND");
     expect(calls.some((c) => c.table === "financial_transactions")).toBe(false);
   });
-  it.each([{ foreign: true }, { duplicate: true }])(
+  it.each([{ foreign: true }, { duplicate: true }, { count: 502 }, { wrongUnit: true }])(
     "rejects inconsistent results %j",
     async (options) => {
       database(options);
@@ -301,7 +246,7 @@ it("checks the active ministry link before allowing a member finance read", asyn
   ).resolves.toMatchObject({ member: { id: memberId } });
   expect(calls.find((c) => c.table === "member_ministries")?.filters).toEqual(
     expect.arrayContaining([
-      ["church_id", "church"],
+      ["church_id", churchId],
       ["member_id", memberId],
       ["ministry_id", "ministry"],
       ["status", "ACTIVE"],

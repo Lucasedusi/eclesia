@@ -9,6 +9,7 @@ const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 export function phase1Target(project) {
   if (project === "eclesiaf1a") return { app: "3266", api: "56121", db: "56122" };
   if (project === "eclesiaf1b") return { app: "3267", api: "56221", db: "56222" };
+  if (project === "eclesiaf3") return { app: "3268", api: "56321", db: "56322" };
   return null;
 }
 

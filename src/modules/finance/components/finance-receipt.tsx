@@ -22,6 +22,7 @@ export function FinanceReceipt({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     started = useRef(false);
+  const inFlight = useRef(false);
   const logo = useRef<HTMLImageElement>(null);
   // The 58 mm printer has a 48 mm head. A driver may report either width.
   const printableWidth = width === 58 ? 48 : width;
@@ -31,6 +32,8 @@ export function FinanceReceipt({
     hourCycle: "h23",
   }).format(new Date(receipt.registeredAt));
   const requestPrint = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError("");
     try {
@@ -47,6 +50,7 @@ export function FinanceReceipt({
         "Não foi possível abrir a impressão. O lançamento continua confirmado; tente novamente.",
       );
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }, [unit, receipt.id]);

@@ -22,6 +22,7 @@ const phase1Specs = [
   "query", "transactions", "mobile-entry", "reports", "mobile-documents",
   "mobile-overview", "mobile-pwa", "shell",
 ].map(name => `e2e/finance-${name}.spec.ts`);
+if (project === "eclesiaf3") phase1Specs.push("e2e/finance-recovery.spec.ts");
 if (phase1 && command === "e2e" && process.argv.length > 3)
   throw new Error("Phase 1 runs its fixed single-worker Playwright selection");
 process.umask(0o077);
@@ -347,7 +348,7 @@ if (command === "setup") {
   writeFileSync(env.E2E_FINANCE_FIXTURE, JSON.stringify(fixture), { mode: 0o600 });
   console.log("Local financial users and catalogs prepared.");
 } else if (command === "phase2" || command === "phase2-login" || command === "phase2-receipts") {
-  if (project !== "eclesiaf1b") throw new Error("Phase 2 requires the disposable B archive");
+  if (!["eclesiaf1b", "eclesiaf3"].includes(project)) throw new Error("Expected isolated finance lab B or C");
   const { runPhase2 } = await import("./finance-phase2-local.mjs");
   await runPhase2(env, command);
 } else if (phase1 && ["populate", "check", "measure"].includes(command)) {

@@ -1,9 +1,11 @@
 "use client";
+import { useTrackedFinanceAction } from "../components/finance-recovery";
 import { useRef, useState } from "react";
 import { submitFinancePayableAction } from "../actions/finance-payable.actions";
 import type { PayableResult } from "../types/finance-payable.types";
 
 export function usePayableMutation(onSuccess: (result: PayableResult) => void) {
+  const submitTracked = useTrackedFinanceAction(submitFinancePayableAction);
   const lock = useRef(false), pending = useRef<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [uncertain, setUncertain] = useState(false), [needsRefresh, setNeedsRefresh] = useState(false);
   async function run(input: Record<string, unknown>) {
@@ -11,7 +13,7 @@ export function usePayableMutation(onSuccess: (result: PayableResult) => void) {
     lock.current = true; setBusy(true); setError("");
     pending.current ??= { ...input, requestId: crypto.randomUUID() };
     try {
-      const result = await submitFinancePayableAction(pending.current);
+      const result = await submitTracked(pending.current);
       if (!result.ok) {
         setError(result.message);
         const unknown = result.code === "UNAVAILABLE";

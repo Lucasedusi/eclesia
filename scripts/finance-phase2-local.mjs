@@ -8,19 +8,22 @@ import { createClient } from "@supabase/supabase-js";
 export const json = path => JSON.parse(readFileSync(path, "utf8"));
 
 export function assertLab(env) {
-  assert.ok(env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:56221" &&
-    env.E2E_BASE_URL === "http://127.0.0.1:3267" &&
+  const config = readFileSync("supabase/config.toml", "utf8");
+  const phase3 = /^project_id\s*=\s*"eclesiaf3"/m.test(config);
+  assert.ok(env.NEXT_PUBLIC_SUPABASE_URL === (phase3 ? "http://127.0.0.1:56321" : "http://127.0.0.1:56221") &&
+    env.E2E_BASE_URL === (phase3 ? "http://127.0.0.1:3268" : "http://127.0.0.1:3267") &&
     env.E2E_FINANCE_FIXTURE === "tmp/finance-e2e-fixture.json" &&
     !existsSync("supabase/.temp/project-ref") &&
-    /^project_id\s*=\s*"eclesiaf1b"/m.test(readFileSync("supabase/config.toml", "utf8")),
-  "Expected unlinked finance lab B");
+    (phase3 || /^project_id\s*=\s*"eclesiaf1b"/m.test(config)),
+  "Expected unlinked finance lab B or C");
+  return phase3 ? "supabase_db_eclesiaf3" : "supabase_db_eclesiaf1b";
 }
 
 export function localSql(input) {
-  assertLab(process.env);
+  const container = assertLab(process.env);
   try {
     return execFileSync("docker", [
-      "--context", "colima-eclesia", "exec", "-i", "supabase_db_eclesiaf1b",
+      "--context", "colima-eclesia", "exec", "-i", container,
       "psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=sqlstate",
       "-U", "postgres", "-d", "postgres",
     ], { input, encoding: "utf8", stdio: "pipe" }).trim();

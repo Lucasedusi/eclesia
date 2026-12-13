@@ -1,0 +1,556 @@
+{
+  "data": "2026-12-13",
+  "ambiente": "eclesiaf3",
+  "base": "3840d7e",
+  "migracao": "20261213171857",
+  "postgres": "17.6",
+  "dados": "Exclusivamente sintéticos. Deltas da igreja A por janela de observação.",
+  "unidades": {
+    "blockedMs": "Espera já decorrida em pg_locks quando a sessão observadora confirmou o bloqueio. A barreira é artificial.",
+    "firstMs": "Primeiro comando até a resposta, com transporte local e sem commit.",
+    "elapsedMs": "Par até encerrar as transações, incluindo a barreira e transporte local.",
+    "balanceCents": "Variação da soma de saldos em centavos.",
+    "ledgerCents": "Variação líquida no razão em centavos.",
+    "operations": "Operações financeiras concluídas. Não inclui comandos administrativos.",
+    "receipts": "Novos comprovantes, inclusive substitutos.",
+    "liveReceipts": "Variação da quantidade de comprovantes vigentes.",
+    "revisions": "Novas revisões de transações ou transferências.",
+    "commands": "Comandos lógicos da janela. Exclui preparação, leituras auxiliares e verificações posteriores."
+  },
+  "casos": [
+    {
+      "name": "credits",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "OK"
+      ],
+      "firstMs": 12.46,
+      "blockedMs": 0.76,
+      "elapsedMs": 36.81,
+      "operations": 2,
+      "ledger": 2,
+      "reversals": 0,
+      "liveReceipts": 2,
+      "receipts": 2,
+      "revisions": 2,
+      "balanceCents": 100,
+      "ledgerCents": 100
+    },
+    {
+      "name": "debits",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "OK"
+      ],
+      "firstMs": 6.04,
+      "blockedMs": 0.55,
+      "elapsedMs": 15.35,
+      "operations": 2,
+      "ledger": 2,
+      "reversals": 0,
+      "liveReceipts": 2,
+      "receipts": 2,
+      "revisions": 2,
+      "balanceCents": -101,
+      "ledgerCents": -101
+    },
+    {
+      "name": "mixed",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "OK"
+      ],
+      "firstMs": 5.33,
+      "blockedMs": 1.05,
+      "elapsedMs": 14.86,
+      "operations": 2,
+      "ledger": 2,
+      "reversals": 0,
+      "liveReceipts": 2,
+      "receipts": 2,
+      "revisions": 2,
+      "balanceCents": 101,
+      "ledgerCents": 101
+    },
+    {
+      "name": "boxes",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "OK"
+      ],
+      "firstMs": 6.52,
+      "blockedMs": 1.14,
+      "elapsedMs": 16.24,
+      "operations": 2,
+      "ledger": 2,
+      "reversals": 0,
+      "liveReceipts": 2,
+      "receipts": 2,
+      "revisions": 2,
+      "balanceCents": 90,
+      "ledgerCents": 90
+    },
+    {
+      "name": "churches",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "OK"
+      ],
+      "firstMs": 6.15,
+      "blockedMs": null,
+      "elapsedMs": 14.15,
+      "operations": 1,
+      "ledger": 1,
+      "reversals": 0,
+      "liveReceipts": 1,
+      "receipts": 1,
+      "revisions": 1,
+      "balanceCents": 200,
+      "ledgerCents": 200
+    },
+    {
+      "name": "opposite-transfers",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "OK"
+      ],
+      "firstMs": 4.82,
+      "blockedMs": 0.71,
+      "elapsedMs": 12.74,
+      "operations": 2,
+      "ledger": 4,
+      "reversals": 0,
+      "liveReceipts": 0,
+      "receipts": 0,
+      "revisions": 2,
+      "balanceCents": 0,
+      "ledgerCents": 0
+    },
+    {
+      "name": "transfer-correction-cancel",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "CONFLICT"
+      ],
+      "firstMs": 5.01,
+      "blockedMs": 0.96,
+      "elapsedMs": 11.1,
+      "operations": 1,
+      "ledger": 4,
+      "reversals": 2,
+      "liveReceipts": 0,
+      "receipts": 0,
+      "revisions": 1,
+      "balanceCents": 0,
+      "ledgerCents": 0
+    },
+    {
+      "name": "two-editors-cross-year",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "CONFLICT"
+      ],
+      "firstMs": 7.5,
+      "blockedMs": 0.82,
+      "elapsedMs": 12.55,
+      "operations": 1,
+      "ledger": 2,
+      "reversals": 1,
+      "liveReceipts": 0,
+      "receipts": 1,
+      "revisions": 1,
+      "balanceCents": 1,
+      "ledgerCents": 1
+    },
+    {
+      "name": "cancel-read-edit",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "CONFLICT"
+      ],
+      "firstMs": 5.12,
+      "blockedMs": 0.21,
+      "elapsedMs": 12.99,
+      "operations": 1,
+      "ledger": 1,
+      "reversals": 1,
+      "liveReceipts": -1,
+      "receipts": 0,
+      "revisions": 1,
+      "balanceCents": -99,
+      "ledgerCents": -99
+    },
+    {
+      "name": "item-attendance",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "CONFLICT"
+      ],
+      "firstMs": 4.31,
+      "blockedMs": 0.83,
+      "elapsedMs": 9.87,
+      "operations": 1,
+      "ledger": 1,
+      "reversals": 1,
+      "liveReceipts": 0,
+      "receipts": 1,
+      "revisions": 1,
+      "balanceCents": -5,
+      "ledgerCents": -5
+    },
+    {
+      "name": "same-key",
+      "intentions": 1,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "REPLAY"
+      ],
+      "firstMs": 4.23,
+      "blockedMs": 0.89,
+      "elapsedMs": 9.96,
+      "operations": 1,
+      "ledger": 1,
+      "reversals": 0,
+      "liveReceipts": 1,
+      "receipts": 1,
+      "revisions": 1,
+      "balanceCents": 77,
+      "ledgerCents": 77
+    },
+    {
+      "name": "different-body",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "IDEMPOTENCY_CONFLICT"
+      ],
+      "firstMs": 4.22,
+      "blockedMs": 1.01,
+      "elapsedMs": 10.73,
+      "operations": 1,
+      "ledger": 1,
+      "reversals": 0,
+      "liveReceipts": 1,
+      "receipts": 1,
+      "revisions": 1,
+      "balanceCents": 78,
+      "ledgerCents": 78
+    },
+    {
+      "name": "two-equal-offers",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "OK"
+      ],
+      "firstMs": 4.18,
+      "blockedMs": 0.18,
+      "elapsedMs": 12.22,
+      "operations": 2,
+      "ledger": 2,
+      "reversals": 0,
+      "liveReceipts": 2,
+      "receipts": 2,
+      "revisions": 2,
+      "balanceCents": 200,
+      "ledgerCents": 200
+    },
+    {
+      "name": "adjustment",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "OK"
+      ],
+      "firstMs": 4.38,
+      "blockedMs": 1.07,
+      "elapsedMs": 11.05,
+      "operations": 2,
+      "ledger": 2,
+      "reversals": 0,
+      "liveReceipts": 1,
+      "receipts": 1,
+      "revisions": 1,
+      "balanceCents": 41,
+      "ledgerCents": 41
+    },
+    {
+      "name": "receipt-rollback",
+      "intentions": 1,
+      "commands": 1,
+      "outcomes": [
+        "TEST_RECEIPT"
+      ],
+      "operations": 0,
+      "ledger": 0,
+      "reversals": 0,
+      "liveReceipts": 0,
+      "receipts": 0,
+      "revisions": 0,
+      "balanceCents": 0,
+      "ledgerCents": 0
+    },
+    {
+      "name": "pay",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "CONFLICT"
+      ],
+      "firstMs": 3.54,
+      "blockedMs": 1.27,
+      "elapsedMs": 10.94,
+      "operations": 0,
+      "ledger": 0,
+      "reversals": 0,
+      "liveReceipts": 0,
+      "receipts": 0,
+      "revisions": 0,
+      "balanceCents": 0,
+      "ledgerCents": 0
+    },
+    {
+      "name": "reopen",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "CONFLICT"
+      ],
+      "firstMs": 3.87,
+      "blockedMs": 0.17,
+      "elapsedMs": 9.17,
+      "operations": 0,
+      "ledger": 0,
+      "reversals": 0,
+      "liveReceipts": 0,
+      "receipts": 0,
+      "revisions": 0,
+      "balanceCents": 0,
+      "ledgerCents": 0
+    },
+    {
+      "name": "monthly-copy",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "OK"
+      ],
+      "firstMs": 3.54,
+      "blockedMs": 0.3,
+      "elapsedMs": 10.27,
+      "operations": 0,
+      "ledger": 0,
+      "reversals": 0,
+      "liveReceipts": 0,
+      "receipts": 0,
+      "revisions": 0,
+      "balanceCents": 0,
+      "ledgerCents": 0
+    },
+    {
+      "name": "manual-during-batch",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "OK"
+      ],
+      "firstMs": 7.23,
+      "blockedMs": 0.91,
+      "elapsedMs": 15.7,
+      "operations": 1,
+      "ledger": 1,
+      "reversals": 0,
+      "liveReceipts": 1,
+      "receipts": 1,
+      "revisions": 1,
+      "balanceCents": 31,
+      "ledgerCents": 31
+    },
+    {
+      "name": "same-file",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "REPLAY"
+      ],
+      "firstMs": 5.39,
+      "blockedMs": 0.73,
+      "elapsedMs": 15.03,
+      "operations": 0,
+      "ledger": 0,
+      "reversals": 0,
+      "liveReceipts": 0,
+      "receipts": 0,
+      "revisions": 0,
+      "balanceCents": 0,
+      "ledgerCents": 0
+    },
+    {
+      "name": "same-item",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "BANK_IMPORT_CONFLICT"
+      ],
+      "firstMs": 17.17,
+      "blockedMs": 1.21,
+      "elapsedMs": 28.98,
+      "operations": 1,
+      "ledger": 1,
+      "reversals": 0,
+      "liveReceipts": 1,
+      "receipts": 1,
+      "revisions": 1,
+      "balanceCents": 1234,
+      "ledgerCents": 1234
+    },
+    {
+      "name": "equal-lines-confirmed",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "OK"
+      ],
+      "firstMs": 10.24,
+      "blockedMs": 0.37,
+      "elapsedMs": 26.36,
+      "operations": 2,
+      "ledger": 2,
+      "reversals": 0,
+      "liveReceipts": 2,
+      "receipts": 2,
+      "revisions": 2,
+      "balanceCents": 2468,
+      "ledgerCents": 2468
+    },
+    {
+      "name": "post-delete-batch",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "BANK_IMPORT_DELETE_BLOCKED"
+      ],
+      "firstMs": 12.94,
+      "blockedMs": 0.56,
+      "elapsedMs": 20.97,
+      "operations": 1,
+      "ledger": 1,
+      "reversals": 0,
+      "liveReceipts": 1,
+      "receipts": 1,
+      "revisions": 1,
+      "balanceCents": 1234,
+      "ledgerCents": 1234
+    },
+    {
+      "name": "export-correction-501",
+      "intentions": 3,
+      "commands": 3,
+      "outcomes": [
+        "SNAPSHOT",
+        "OK",
+        "OK"
+      ],
+      "blockedMs": 0.09,
+      "operations": 2,
+      "ledger": 4,
+      "reversals": 2,
+      "liveReceipts": 0,
+      "receipts": 2,
+      "revisions": 2,
+      "balanceCents": 0,
+      "ledgerCents": 0
+    },
+    {
+      "name": "export-correction-1001",
+      "intentions": 3,
+      "commands": 3,
+      "outcomes": [
+        "SNAPSHOT",
+        "OK",
+        "OK"
+      ],
+      "blockedMs": 0.73,
+      "operations": 2,
+      "ledger": 4,
+      "reversals": 2,
+      "liveReceipts": 0,
+      "receipts": 2,
+      "revisions": 2,
+      "balanceCents": 0,
+      "ledgerCents": 0
+    },
+    {
+      "name": "accounting-generate",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "ACCOUNTING_REPEAT"
+      ],
+      "firstMs": 9.82,
+      "blockedMs": 0.43,
+      "elapsedMs": 25.7,
+      "operations": 0,
+      "ledger": 0,
+      "reversals": 0,
+      "liveReceipts": 0,
+      "receipts": 0,
+      "revisions": 0,
+      "balanceCents": 0,
+      "ledgerCents": 0
+    },
+    {
+      "name": "accounting-confirm",
+      "intentions": 2,
+      "commands": 2,
+      "outcomes": [
+        "OK",
+        "OK"
+      ],
+      "firstMs": 5.19,
+      "blockedMs": 0.69,
+      "elapsedMs": 13.36,
+      "operations": 0,
+      "ledger": 0,
+      "reversals": 0,
+      "liveReceipts": 0,
+      "receipts": 0,
+      "revisions": 0,
+      "balanceCents": 0,
+      "ledgerCents": 0
+    }
+  ]
+}

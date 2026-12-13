@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { FinanceRecovery } from "@/modules/finance/components/finance-recovery";
 import { AppShell } from "@/components/layout/app-shell";
 import { AdministrativeSkeleton } from "@/components/ui/administrative-skeleton";
 import { logoutAction } from "@/modules/auth/actions/auth.actions";
@@ -39,6 +41,9 @@ async function AuthenticatedFinance({
     permission: PERMISSIONS.financeView,
   });
   const units = await listFinanceUnits(context.auth);
+  const recoveryScope = createHash("sha256")
+    .update(JSON.stringify([context.auth.profile.id, context.churchId]))
+    .digest("hex");
   const financeOnly = context.auth.access.role === "ACCOUNTANT";
   const mobileDevice = await isFinanceMobileRequest();
   return (
@@ -75,7 +80,7 @@ async function AuthenticatedFinance({
               ))),
       }}
     >
-      {children}
+      <FinanceRecovery key={recoveryScope} scope={recoveryScope}>{children}</FinanceRecovery>
     </FinanceShell>
   );
 }

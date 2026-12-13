@@ -1,4 +1,5 @@
 "use client";
+import { useTrackedFinanceAction } from "../components/finance-recovery";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { MoreVertical, Trash2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,8 @@ export function BankImportLifecycleButton({
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const submitTracked = useTrackedFinanceAction(manageBankImportAction);
+  const inFlight = useRef(false);
   const attempt = useRef<BankImportLifecycle | null>(null);
   const menuId = useId(),
     menu = useRef<HTMLDivElement>(null);
@@ -51,12 +54,13 @@ export function BankImportLifecycleButton({
       ? "Excluir importação"
       : "Excluir item";
   async function confirm() {
-    if (busy) return;
+    if (inFlight.current) return;
     attempt.current ??= { ...target, operationKey: crypto.randomUUID() };
+    inFlight.current = true;
     setBusy(true);
     setError("");
     try {
-      const result = await manageBankImportAction(attempt.current);
+      const result = await submitTracked(attempt.current);
       if (!result.ok) {
         setError(result.message);
         if (result.code !== "UNAVAILABLE") attempt.current = null;
@@ -70,6 +74,7 @@ export function BankImportLifecycleButton({
         "A resposta não chegou. Tente novamente para conferir a mesma operação.",
       );
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
