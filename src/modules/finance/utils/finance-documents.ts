@@ -17,17 +17,18 @@ export function validateFinanceUpload(input: unknown) {
       .pop()
       ?.replace(/[\x00-\x1f\x7f]/g, "")
       .trim() ?? "";
-  const extension = name.split(".").pop()?.toLowerCase();
+  const dot = name.lastIndexOf(".");
+  const extension = name.slice(dot + 1).toLowerCase();
   if (
-    !name ||
+    dot < 1 || !name.slice(0, dot).trim() ||
     !(value.type === "application/pdf"
       ? extension === "pdf"
       : value.type === "image/jpeg"
-        ? ["jpg", "jpeg"].includes(extension ?? "")
+        ? ["jpg", "jpeg"].includes(extension)
         : extension === "png")
   )
     throw new Error("INVALID_INPUT");
-  return { ...value, name, extension: extension! };
+  return { ...value, name, extension };
 }
 export function verifyFinanceFile(bytes: Uint8Array, mimeType: string) {
   const signature =

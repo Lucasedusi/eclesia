@@ -346,6 +346,10 @@ if (command === "setup") {
     });
   writeFileSync(env.E2E_FINANCE_FIXTURE, JSON.stringify(fixture), { mode: 0o600 });
   console.log("Local financial users and catalogs prepared.");
+} else if (command === "phase2" || command === "phase2-login" || command === "phase2-receipts") {
+  if (project !== "eclesiaf1b") throw new Error("Phase 2 requires the disposable B archive");
+  const { runPhase2 } = await import("./finance-phase2-local.mjs");
+  await runPhase2(env, command);
 } else if (phase1 && ["populate", "check", "measure"].includes(command)) {
   await runPhase1(env, command, project);
 } else {

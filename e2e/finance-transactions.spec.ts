@@ -1,6 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { seedLegacyGroup } from "./finance-legacy-group";
 import { readFileSync } from "node:fs";
+
+// These tests pause Server Actions via page.route. A controlling service
+// worker can handle the request first. The PWA suite runs with its own worker.
+test.use({ serviceWorkers: "block" });
+
 test("continuous entry preserves defaults, then supports correction and cancellation", async ({
   page,
 }) => {
@@ -116,12 +121,18 @@ test("desktop abre o painel da linha enquanto os detalhes carregam", async ({ pa
   const amount = (await row.locator("td.money .positive").innerText()).replace(/^[+−-]\s*/, "");
   const dialog = page.getByRole("dialog", { name: "Detalhes do lançamento" });
   const hold = Promise.withResolvers<void>();
+  let intercepted = false;
   await page.route("**/financeiro/lancamentos?**", async route => {
-    if (route.request().method() === "POST") await hold.promise;
+    const request = route.request();
+    if (request.method() === "POST" && request.headers()["next-action"]) {
+      intercepted = true;
+      await hold.promise;
+    }
     await route.continue();
   });
   try {
     await row.getByText("Oferta de missões", { exact: true }).click();
+    await expect.poll(() => intercepted).toBe(true);
     await expect(dialog.getByRole("heading", { name: "Oferta de missões" })).toBeVisible();
     await expect(dialog.getByText(amount, { exact: true })).toBeVisible();
     await expect(dialog.getByRole("status", { name: "Carregando detalhes" })).toBeAttached();

@@ -113,8 +113,17 @@ export async function finalizeFinanceDocument(
     .is("deleted_at", null)
     .select("id")
     .maybeSingle();
-  if (marked.error || !marked.data) {
-    // Never remove a verified file after an ambiguous metadata response; a retry resolves its state.
+  if (marked.error) throw new Error("UNAVAILABLE");
+  if (!marked.data) {
+    // A competing finalizer or a discard can win while the bytes are in flight.
+    const latest = await loadUpload(context, uploadId);
+    if (["READY", "LINKED"].includes(latest.status) && latest.content_hash === hash)
+      return { documentId: upload.id };
+    if (latest.status === "DISCARDED") {
+      // The discard RPC rechecks ownership and locks the row before cleanup.
+      await discardFinanceDocument(context, uploadId);
+      throw new Error("CONFLICT");
+    }
     throw new Error("UNAVAILABLE");
   }
   return { documentId: upload.id };

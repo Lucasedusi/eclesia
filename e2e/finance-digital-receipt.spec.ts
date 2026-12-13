@@ -4,6 +4,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { PDFDocument } from "pdf-lib";
 
+// Ensure the simulated WhatsApp destination and failed request are intercepted.
+test.use({ serviceWorkers: "block" });
+
 test.beforeEach(() => {
   test.skip(!process.env.E2E_STORAGE_STATE || !process.env.E2E_FINANCE_FIXTURE, "Requires local financial fixture");
 });
@@ -11,7 +14,7 @@ test.beforeEach(() => {
 async function createEntry(page: Page) {
   const f = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
   const name = `Pessoa Comprovante Digital ${randomUUID()}`;
-  await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-11`);
+  await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-11&search=${encodeURIComponent(name)}`);
   await page.getByRole("button", { name: "Nova entrada", exact: true }).click();
   const form = page.getByRole("dialog");
   await expect(form.getByRole("button", { name: "Comprovante digital", exact: true })).toHaveCount(0);
@@ -130,7 +133,7 @@ test("grouped attendance keeps all contributions in the shared document", async 
   const f = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
   const name = `Atendimento Digital ${Date.now()}`;
   await seedLegacyGroup(name, "2026-11-02");
-  await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-11`);
+  await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-11&search=${encodeURIComponent(name)}`);
   await details(page, name);
   await page.getByRole("button", { name: "Comprovante digital", exact: true }).click();
   await expect(page.getByText("Reúne todas as contribuições deste atendimento.")).toBeVisible();

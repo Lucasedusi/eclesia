@@ -1,4 +1,5 @@
 import { beforeEach, it, expect, vi } from "vitest";
+import { createHash } from "node:crypto";
 import type { FinanceContext } from "../types/finance.types";
 vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ client: vi.fn(), admin: vi.fn() }));
@@ -13,7 +14,7 @@ const context = {
   capabilities: { create: true, update: false },
 } as FinanceContext;
 beforeEach(() => vi.resetAllMocks());
-it("recovers a verified object when its first upload response was lost", async () => {
+function storageFixture() {
   const row = {
     id,
     created_by: id,
@@ -32,7 +33,12 @@ it("recovers a verified object when its first upload response was lost", async (
     is: vi.fn().mockReturnThis(),
     maybeSingle: vi.fn().mockResolvedValue({ data: row, error: null }),
   };
+  const rpc = vi.fn().mockResolvedValue({
+    data: { pendingPath: row.pending_path, storagePath: row.storage_path },
+    error: null,
+  });
   mocks.client.mockResolvedValue({
+    rpc,
     from: () => query,
     storage: {
       from: () => ({
@@ -47,21 +53,62 @@ it("recovers a verified object when its first upload response was lost", async (
     maybeSingle: vi.fn().mockResolvedValue({ data: { id }, error: null }),
   };
   const update = vi.fn().mockReturnValue(marked);
+  const remove = vi.fn().mockResolvedValue({ error: null });
+  const upload = vi.fn().mockResolvedValue({ error: null });
   mocks.admin.mockReturnValue({
     from: () => ({ update }),
     storage: {
       from: () => ({
-        upload: async () => ({ error: { message: "already exists" } }),
+        upload,
+        remove,
         download: async () => ({ data: new Blob([bytes]), error: null }),
       }),
     },
   });
+  return { row, bytes, query, marked, update, remove, upload, rpc };
+}
+it("recovers a verified object when its first upload response was lost", async () => {
+  const { update, upload } = storageFixture();
+  upload.mockResolvedValue({ error: { message: "already exists" } });
   await expect(finalizeFinanceDocument(context, id)).resolves.toEqual({
     documentId: id,
   });
   expect(update).toHaveBeenCalledWith(
     expect.objectContaining({ status: "READY" }),
   );
+});
+it("rechecks a concurrent discard before removing a late copy", async () => {
+  const { query, row, marked, rpc, remove } = storageFixture();
+  query.maybeSingle
+    .mockResolvedValueOnce({ data: row, error: null })
+    .mockResolvedValueOnce({ data: { ...row, status: "DISCARDED" }, error: null });
+  marked.maybeSingle.mockResolvedValue({ data: null, error: null });
+  await expect(finalizeFinanceDocument(context, id)).rejects.toThrow("CONFLICT");
+  expect(rpc).toHaveBeenCalledWith("discard_finance_upload", {
+    p_church_id: id, p_unit: id, p_upload_id: id,
+  });
+  expect(remove).toHaveBeenCalledWith([row.pending_path, row.storage_path]);
+});
+it.each(["READY", "LINKED"])("accepts matching bytes after another finalizer reached %s", async status => {
+  const { query, row, bytes, marked, remove } = storageFixture();
+  const content_hash = createHash("sha256").update(bytes).digest("hex");
+  query.maybeSingle
+    .mockResolvedValueOnce({ data: row, error: null })
+    .mockResolvedValueOnce({ data: { ...row, status, content_hash }, error: null });
+  marked.maybeSingle.mockResolvedValue({ data: null, error: null });
+  await expect(finalizeFinanceDocument(context, id)).resolves.toEqual({ documentId: id });
+  expect(remove).not.toHaveBeenCalled();
+});
+it("keeps verified bytes on an ambiguous update or a mismatched hash", async () => {
+  const { query, row, marked, remove } = storageFixture();
+  marked.maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "timeout" } })
+    .mockResolvedValueOnce({ data: null, error: null });
+  await expect(finalizeFinanceDocument(context, id)).rejects.toThrow("UNAVAILABLE");
+  query.maybeSingle
+    .mockResolvedValueOnce({ data: row, error: null })
+    .mockResolvedValueOnce({ data: { ...row, status: "LINKED", content_hash: "0".repeat(64) }, error: null });
+  await expect(finalizeFinanceDocument(context, id)).rejects.toThrow("UNAVAILABLE");
+  expect(remove).not.toHaveBeenCalled();
 });
 it("rejects document writes before using privileged storage", async () => {
   await expect(

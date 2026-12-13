@@ -1,0 +1,609 @@
+{
+  "environment": "eclesiaf1b",
+  "migrations": 152,
+  "latest": "20261212114632",
+  "baseline": [
+    {
+      "name": "accounts_payable_cashbox_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "accounts_payable_department_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "accounts_payable_financial_transaction_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "accounts_payable_payment_method_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "finance_cashbox_unit_fk",
+      "validated": false,
+      "nullable": true,
+      "rows": 40,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "finance_category_department_fk",
+      "validated": false,
+      "nullable": true,
+      "rows": 6,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "finance_category_parent_fk",
+      "validated": false,
+      "nullable": true,
+      "rows": 6,
+      "incomplete": 6,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "finance_document_receipt_fk",
+      "validated": false,
+      "nullable": true,
+      "rows": 5,
+      "incomplete": 5,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "finance_document_tx_fk",
+      "validated": false,
+      "nullable": true,
+      "rows": 5,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "finance_document_unit_fk",
+      "validated": false,
+      "nullable": true,
+      "rows": 5,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "finance_receipt_transaction",
+      "validated": false,
+      "nullable": true,
+      "rows": 100,
+      "incomplete": 4,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "finance_tx_box_method",
+      "validated": false,
+      "nullable": true,
+      "rows": 1199,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "finance_tx_category",
+      "validated": false,
+      "nullable": false,
+      "rows": 1199,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "finance_tx_department",
+      "validated": false,
+      "nullable": true,
+      "rows": 1199,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "finance_tx_member",
+      "validated": false,
+      "nullable": true,
+      "rows": 1199,
+      "incomplete": 1175,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "finance_tx_unit",
+      "validated": false,
+      "nullable": true,
+      "rows": 1199,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "financial_departments_congregation_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 2,
+      "incomplete": 2,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "financial_documents_accounts_payable_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 5,
+      "incomplete": 5,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "financial_receipts_congregation_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 100,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "financial_transactions_cashbox_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 1199,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "financial_transactions_payment_method_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 1199,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "payable_category_tenant",
+      "validated": false,
+      "nullable": true,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "payable_copy_tenant",
+      "validated": false,
+      "nullable": true,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "payable_unit_tenant",
+      "validated": false,
+      "nullable": true,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "report_deliveries_congregation_id_fkey",
+      "validated": true,
+      "nullable": false,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "report_delivery_items_category_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "report_delivery_items_central_transaction_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "report_delivery_items_congregation_id_fkey",
+      "validated": true,
+      "nullable": false,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "report_delivery_items_congregation_transaction_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "report_delivery_items_report_delivery_id_fkey",
+      "validated": true,
+      "nullable": false,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "report_delivery_items_report_delivery_rule_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "report_delivery_rules_category_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 12,
+      "incomplete": 12,
+      "missing": 0,
+      "archivedTarget": 0
+    },
+    {
+      "name": "report_delivery_rules_congregation_id_fkey",
+      "validated": true,
+      "nullable": true,
+      "rows": 12,
+      "incomplete": 0,
+      "missing": 0,
+      "archivedTarget": 0
+    }
+  ],
+  "additionalBeforeRollback": [
+    {
+      "test": "finance_payables.sql",
+      "changes": [
+        {
+          "name": "accounts_payable_cashbox_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 5,
+          "incomplete": 5,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "accounts_payable_department_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 5,
+          "incomplete": 5,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "accounts_payable_financial_transaction_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 5,
+          "incomplete": 5,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "accounts_payable_payment_method_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 5,
+          "incomplete": 5,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "finance_category_department_fk",
+          "validated": false,
+          "nullable": true,
+          "rows": 7,
+          "incomplete": 1,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "finance_category_parent_fk",
+          "validated": false,
+          "nullable": true,
+          "rows": 7,
+          "incomplete": 7,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "payable_category_tenant",
+          "validated": false,
+          "nullable": true,
+          "rows": 5,
+          "incomplete": 1,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "payable_copy_tenant",
+          "validated": false,
+          "nullable": true,
+          "rows": 5,
+          "incomplete": 4,
+          "missing": 0,
+          "archivedTarget": 1
+        },
+        {
+          "name": "payable_unit_tenant",
+          "validated": false,
+          "nullable": true,
+          "rows": 5,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        }
+      ]
+    },
+    {
+      "test": "finance_statements_verification.sql",
+      "changes": [
+        {
+          "name": "finance_cashbox_unit_fk",
+          "validated": false,
+          "nullable": true,
+          "rows": 41,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "finance_category_department_fk",
+          "validated": false,
+          "nullable": true,
+          "rows": 8,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "finance_category_parent_fk",
+          "validated": false,
+          "nullable": true,
+          "rows": 8,
+          "incomplete": 8,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "finance_tx_box_method",
+          "validated": false,
+          "nullable": true,
+          "rows": 1203,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "finance_tx_category",
+          "validated": false,
+          "nullable": false,
+          "rows": 1203,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "finance_tx_department",
+          "validated": false,
+          "nullable": true,
+          "rows": 1203,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "finance_tx_member",
+          "validated": false,
+          "nullable": true,
+          "rows": 1203,
+          "incomplete": 1179,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "finance_tx_unit",
+          "validated": false,
+          "nullable": true,
+          "rows": 1203,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "financial_departments_congregation_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 4,
+          "incomplete": 4,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "financial_transactions_cashbox_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 1203,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "financial_transactions_payment_method_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 1203,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "report_deliveries_congregation_id_fkey",
+          "validated": true,
+          "nullable": false,
+          "rows": 3,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "report_delivery_items_category_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 30,
+          "incomplete": 30,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "report_delivery_items_central_transaction_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 30,
+          "incomplete": 30,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "report_delivery_items_congregation_id_fkey",
+          "validated": true,
+          "nullable": false,
+          "rows": 30,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "report_delivery_items_congregation_transaction_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 30,
+          "incomplete": 30,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "report_delivery_items_report_delivery_id_fkey",
+          "validated": true,
+          "nullable": false,
+          "rows": 30,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "report_delivery_items_report_delivery_rule_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 30,
+          "incomplete": 30,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "report_delivery_rules_category_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 42,
+          "incomplete": 42,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "report_delivery_rules_congregation_id_fkey",
+          "validated": true,
+          "nullable": true,
+          "rows": 42,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        }
+      ]
+    },
+    {
+      "test": "finance_administrative_reports.sql",
+      "changes": [
+        {
+          "name": "finance_category_department_fk",
+          "validated": false,
+          "nullable": true,
+          "rows": 8,
+          "incomplete": 2,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "finance_category_parent_fk",
+          "validated": false,
+          "nullable": true,
+          "rows": 8,
+          "incomplete": 8,
+          "missing": 0,
+          "archivedTarget": 0
+        },
+        {
+          "name": "report_deliveries_congregation_id_fkey",
+          "validated": true,
+          "nullable": false,
+          "rows": 1,
+          "incomplete": 0,
+          "missing": 0,
+          "archivedTarget": 0
+        }
+      ]
+    }
+  ]
+}

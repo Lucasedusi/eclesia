@@ -1,5 +1,11 @@
 import { it, expect } from "vitest";
 import { validateFinanceUpload, verifyFinanceFile } from "./finance-documents";
+it("requires an actual filename and extension after path normalization", () => {
+  for (const name of ["pdf", "dir/.pdf", "   .pdf", "file.jpg"]) {
+    expect(() => validateFinanceUpload({ name, type: "application/pdf", size: 12 })).toThrow("INVALID_INPUT");
+  }
+  expect(validateFinanceUpload({ name: "dir/A.1.PDF", type: "application/pdf", size: 10485760 }).name).toBe("A.1.PDF");
+});
 it("accepts only bounded PDF JPEG PNG with matching signatures", () => {
   expect(
     validateFinanceUpload({
