@@ -1,4 +1,5 @@
 import "server-only";
+import { readFinanceRows } from "./finance-rows";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -13,6 +14,27 @@ import { monthSchema } from "../validations/finance-catalog.schemas";
 import { decimalToCents } from "../utils/finance-money";
 import { throwFinanceDatabaseError } from "../utils/finance-errors";
 import { financeQueryRange } from "../utils/finance-period";
+const value = z.int();
+const text = z.string().nullable();
+const direction = z.enum(["INCOME", "EXPENSE"]);
+const overviewSchema = z.object({
+  openingCents: value, openingMovementCents: value, incomeCents: value, expenseCents: value,
+  adjustmentCents: value, closingCents: value,
+  dailySeries: z.array(z.object({ date: z.iso.date(), incomeCents: value, expenseCents: value })),
+  categorySeries: z.array(z.object({ id: z.uuid(), name: z.string(), direction, amountCents: value })),
+});
+const pageSchema = z.object({
+  totalCount: value.nonnegative(), filteredIncomeCents: value, filteredExpenseCents: value,
+  page: value.positive(), pageCount: value.positive(),
+  items: z.array(z.object({
+    id: z.uuid(), date: z.iso.date(), direction, amountCents: value, status: z.string(),
+    revision: value.positive(), personName: text, beneficiaryName: text,
+    contributorCongregationId: z.uuid().nullable().optional(), contributorKind: text.optional(),
+    categoryName: text, departmentName: text, classificationName: text, description: text,
+    documentNumber: text, attendanceId: z.uuid().nullable(), cashboxId: z.uuid(), paymentMethodId: z.uuid(),
+  })).max(20),
+});
+
 export async function getFinanceOverview(
   context: FinanceContext,
   input: { month: string },
@@ -26,7 +48,9 @@ export async function getFinanceOverview(
     p_month: month,
   });
   if (error) throwFinanceDatabaseError(error);
-  return data as FinanceOverview;
+  const parsed = overviewSchema.safeParse(data);
+  if (!parsed.success) throw new Error("UNAVAILABLE");
+  return parsed.data;
 }
 export async function listFinanceTransactions(
   context: FinanceContext,
@@ -41,15 +65,25 @@ export async function listFinanceTransactions(
     p_filters: filters,
   });
   if (error) throwFinanceDatabaseError(error);
-  const result = data as FinanceTransactionPage & { dateFrom?: string; dateTo?: string };
+  const response = z.object({
+    dateFrom: z.string().optional(), dateTo: z.string().optional(), contributorCongregationId: text.optional(),
+  }).safeParse(data);
+  if (!response.success) throw new Error("UNAVAILABLE");
+  const result = response.data;
   // An older database ignores unknown JSON filters. Never present its monthly
   // results as if they belonged to a requested cross-month interval.
   if (filters.dateFrom && (result.dateFrom !== filters.dateFrom || result.dateTo !== filters.dateTo))
     throw new Error("FINANCE_DATE_RANGE_UNAVAILABLE");
   if (filters.contributorCongregationId &&
-    (result as FinanceTransactionPage & { contributorCongregationId?: string }).contributorCongregationId !== filters.contributorCongregationId)
+    result.contributorCongregationId !== filters.contributorCongregationId)
     throw new Error("CONFIGURATION_REQUIRED");
-  return result;
+  const parsed = pageSchema.safeParse(data);
+  if (!parsed.success) throw new Error("UNAVAILABLE");
+  const { page, pageCount, totalCount, items } = parsed.data;
+  if (page !== filters.page || pageCount !== Math.max(1, Math.ceil(totalCount / 20)) ||
+      items.length !== Math.max(0, Math.min(20, totalCount - (page - 1) * 20)) ||
+      new Set(items.map(item => item.id)).size !== items.length) throw new Error("UNAVAILABLE");
+  return { ...parsed.data, ...result };
 }
 export async function getFinanceTransaction(
   context: FinanceContext,
@@ -70,33 +104,37 @@ export async function getFinanceTransaction(
     .maybeSingle();
   if (error) throwFinanceDatabaseError(error);
   if (!t) throw new Error("FORBIDDEN");
-  let receiptQuery = c
-    .from("financial_receipts")
-    .select("id,receipt_number,revision,receipt_status")
-    .eq("church_id", context.churchId)
-    .eq("congregation_id", context.congregationId)
-    .is("deleted_at", null);
-  receiptQuery = t.attendance_id
-    ? receiptQuery.eq("attendance_id", t.attendance_id)
-    : receiptQuery.eq("financial_transaction_id", id);
-  const [receipts, documents, history, attendance] = await Promise.all([
-    receiptQuery.order("revision", { ascending: false }),
-    c
+  const receiptsForItem = (from: number, to: number) => {
+    let receiptQuery = c
+      .from("financial_receipts")
+      .select("id,receipt_number,revision,receipt_status", { count: "exact" })
+      .eq("church_id", context.churchId)
+      .eq("congregation_id", context.congregationId)
+      .is("deleted_at", null);
+    receiptQuery = t.attendance_id
+      ? receiptQuery.eq("attendance_id", t.attendance_id)
+      : receiptQuery.eq("financial_transaction_id", id);
+    return receiptQuery.order("revision", { ascending: false }).order("id").range(from, to);
+  };
+  const [receipts, documents, revisions, attendance] = await Promise.all([
+    readFinanceRows(receiptsForItem, row => row.id),
+    readFinanceRows((from, to) => c
       .from("financial_documents")
-      .select("id,file_name")
+      .select("id,file_name", { count: "exact" })
       .eq("church_id", context.churchId)
       .eq("congregation_id", context.congregationId)
       .eq("financial_transaction_id", id)
       .eq("status", "ACTIVE")
-      .is("deleted_at", null),
-    c
+      .is("deleted_at", null)
+      .order("id").range(from, to), row => row.id),
+    readFinanceRows((from, to) => c
       .from("financial_transaction_revisions")
-      .select("revision,reason,created_by,created_at,previous_values,new_values")
+      .select("revision,reason,created_by,created_at,previous_values,new_values", { count: "exact" })
       .eq("church_id", context.churchId)
       .eq("congregation_id", context.congregationId)
       .eq("transaction_id", id)
       .is("deleted_at", null)
-      .order("revision", { ascending: false }),
+      .order("revision", { ascending: false }).order("id").range(from, to), row => row.revision),
     t.attendance_id
       ? c
           .from("financial_attendances")
@@ -108,8 +146,12 @@ export async function getFinanceTransaction(
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ]);
-  for (const r of [receipts, documents, history, attendance])
-    if (r.error) throwFinanceDatabaseError(r.error);
+  if (attendance.error) throwFinanceDatabaseError(attendance.error);
+  // Legacy records can lack a creation event. A missing later revision or a
+  // concurrent edit must never look like a complete transaction history.
+  if (revisions.length < t.revision - 1 || revisions.length > t.revision ||
+      revisions.some((row, index) => row.revision !== t.revision - index))
+    throw new Error("UNAVAILABLE");
   const amount = (value: unknown) => {
     if (
       !value ||
@@ -120,18 +162,17 @@ export async function getFinanceTransaction(
       return null;
     return decimalToCents(String(value.amount));
   };
-  const revisions = history.data ?? [];
   const actorIds = [t.created_by, ...revisions.map((revision) => revision.created_by)];
   const ids = [...new Set(actorIds.filter((actor) => actor !== null))];
   const names = new Map<string, string>();
-  if (ids.length) {
+  for (let start = 0; start < ids.length; start += 50) {
     // Finance readers may not browse profiles. Only resolve actors of this
     // RLS-authorized transaction, including past memberships in its church.
     const { data: authors, error: authorError } = await createAdminClient()
       .from("profiles")
       .select("id,full_name,display_name,user_church_access!user_church_access_profile_id_fkey!inner(church_id)")
       .eq("user_church_access.church_id", context.churchId)
-      .in("id", ids);
+      .in("id", ids.slice(start, start + 50));
     if (authorError) throwFinanceDatabaseError(authorError);
     for (const profile of authors ?? []) {
       const name = profile.full_name?.trim() || profile.display_name?.trim();
@@ -189,13 +230,13 @@ export async function getFinanceTransaction(
     notes: t.notes,
     paymentReference: t.payment_reference,
     attendanceRevision: attendance.data?.revision ?? null,
-    receipts: (receipts.data ?? []).map((r) => ({
+    receipts: receipts.map((r) => ({
       id: r.id,
       number: r.receipt_number,
       revision: r.revision,
       status: r.receipt_status,
     })),
-    documents: (documents.data ?? []).map((d) => ({
+    documents: documents.map((d) => ({
       id: d.id,
       name: d.file_name,
     })),
@@ -228,9 +269,11 @@ export async function listFinanceTransfers(
     .order("id", { ascending: false })
     .range((page - 1) * 20, page * 20 - 1);
   if (error) throwFinanceDatabaseError(error);
+  if (count === null || !data || data.length !== Math.max(0, Math.min(20, count - (page - 1) * 20)))
+    throw new Error("UNAVAILABLE");
   return {
     page,
-    pageCount: Math.max(1, Math.ceil((count ?? 0) / 20)),
+    pageCount: Math.max(1, Math.ceil(count / 20)),
     items: (data ?? []).map((t) => ({
       id: t.id,
       date: t.transaction_date,

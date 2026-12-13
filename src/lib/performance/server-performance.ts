@@ -29,7 +29,7 @@ export async function measureServerOperation<T>(
   let outputBytes: number | undefined;
   try {
     const result = await operation();
-    if (meta.rows !== undefined && result instanceof Uint8Array) outputBytes = result.byteLength;
+    if (result instanceof Uint8Array) outputBytes = result.byteLength;
     return result;
   } catch (error) {
     status = "error";
@@ -39,10 +39,10 @@ export async function measureServerOperation<T>(
     console.info("[server-performance]", {
       operation: label,
       durationMs: Number(duration.toFixed(1)),
-      ...(meta.rows === undefined ? {} : { rows: meta.rows, outputBytes }),
-      ...(meta.supabaseCalls === null ? {} : meta.cachedFetches === undefined
-        ? { supabaseCalls: meta.supabaseCalls ?? 0 }
-        : { cachedFetches: meta.cachedFetches }),
+      ...(meta.rows === undefined ? {} : { rows: meta.rows }),
+      ...(outputBytes === undefined ? {} : { outputBytes }),
+      ...(meta.supabaseCalls == null ? {} : { supabaseCalls: meta.supabaseCalls }),
+      ...(meta.cachedFetches === undefined ? {} : { cachedFetches: meta.cachedFetches }),
       route: meta.route,
       status,
       // First observation of this operation in the process, not a CDN or data-cache hit.

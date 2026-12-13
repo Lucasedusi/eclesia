@@ -101,7 +101,7 @@ export function FinanceSettings({
     return "Classificação ajustável no lançamento";
   }
   return (
-    <div className="stack">
+    <div className="stack" data-finance-dirty={tab === "DELIVERY" && rulesDirty}>
       <div className="row spread finance-mobile-page-heading">
         <div>
           <h1>Configurações financeiras</h1>
@@ -119,8 +119,8 @@ export function FinanceSettings({
             key={t.id}
             aria-pressed={tab === t.id}
             onClick={() => {
+              if (t.id === tab) return;
               if (
-                t.id !== tab &&
                 rulesDirty &&
                 !window.confirm("Descartar as alterações nas regras?")
               )

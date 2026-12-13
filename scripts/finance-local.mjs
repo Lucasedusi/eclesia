@@ -347,6 +347,19 @@ if (command === "setup") {
     });
   writeFileSync(env.E2E_FINANCE_FIXTURE, JSON.stringify(fixture), { mode: 0o600 });
   console.log("Local financial users and catalogs prepared.");
+} else if (command === "phase4-e2e") {
+  if (project !== "eclesiaf3") throw new Error("Expected the isolated finance lab C");
+  const specs = ["e2e/finance-resume.spec.ts", "e2e/finance-mobile-update.spec.ts"];
+  const child = spawn("npm", ["run", "test:e2e", "--", ...specs, "--workers=1", "--retries=0"], { env, stdio: "inherit" });
+  child.on("exit", code => process.exit(code ?? 1));
+} else if (command === "phase4-members") {
+  if (project !== "eclesiaf3") throw new Error("Expected the isolated finance lab C");
+  const { prepareMemberStatement } = await import("./finance-phase4-local.mjs");
+  prepareMemberStatement(env);
+} else if (command === "phase4") {
+  if (project !== "eclesiaf3") throw new Error("Expected the isolated finance lab C");
+  const { measureFinance } = await import("./finance-phase4-local.mjs");
+  await measureFinance(env);
 } else if (command === "phase2" || command === "phase2-login" || command === "phase2-receipts") {
   if (!["eclesiaf1b", "eclesiaf3"].includes(project)) throw new Error("Expected isolated finance lab B or C");
   const { runPhase2 } = await import("./finance-phase2-local.mjs");

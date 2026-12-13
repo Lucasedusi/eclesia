@@ -1,4 +1,5 @@
 "use client";
+import { announceFinanceChange } from "../hooks/use-finance-resume";
 import { FinanceDateField } from "./finance-date-field";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -58,6 +59,7 @@ export function FinanceDeliveryDeadline({
             }
             setSaved(true);
             onDirtyChange(false);
+            announceFinanceChange();
             router.refresh();
           } catch {
             setError(

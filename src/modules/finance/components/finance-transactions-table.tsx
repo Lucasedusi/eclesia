@@ -1,4 +1,5 @@
 "use client";
+import { useFinanceReview } from "../hooks/use-finance-resume";
 import { FinanceSelect } from "./finance-select";
 import { FinanceEmpty } from "./finance-empty";
 import { useFinanceNavigation } from "./finance-shell";
@@ -129,6 +130,9 @@ export function FinanceTransactionsTable({
     }
   }
   const selectedTransaction = detail ?? preview;
+  useFinanceReview(() => {
+    if (selectedTransaction && !loading) void openDetail(selectedTransaction);
+  });
   const resetButtons = <>
     <Button className="finance-desktop-only finance-filter-reset" variant="ghost" size="sm" onClick={() => filter(new FormData())}>
       <X size={14} />Limpar filtros

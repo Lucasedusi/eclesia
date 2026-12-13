@@ -1,4 +1,5 @@
 import "server-only";
+import { readFinanceRows } from "./finance-rows";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
 import type { FinanceContext } from "../types/finance.types";
@@ -8,6 +9,7 @@ import type {
   StatementListItem,
 } from "../types/finance-statement.types";
 import {
+  storedStatementRuleSchema,
   statementRulesSchema,
   copyStatementRulesSchema,
   generateStatementSchema,
@@ -98,22 +100,20 @@ export async function listStatementRules(
   context: FinanceContext,
 ): Promise<StatementRuleSet[]> {
   const c = await createClient();
-  const { data, error } = await c
-    .from("report_delivery_rule_sets")
-    .select("id,effective_month,revision,items")
+  const data = await readFinanceRows((from, to) => c.from("report_delivery_rule_sets")
+    .select("id,effective_month,revision,items", { count: "exact" })
     .eq("church_id", context.churchId)
     .eq("congregation_id", context.congregationId)
     .is("deleted_at", null)
     .order("effective_month", { ascending: false })
     .order("revision", { ascending: false })
-    .limit(100);
-  if (error) throwFinanceDatabaseError(error);
-  return (data ?? []).map((v) => ({
-    id: v.id,
-    effectiveMonth: v.effective_month.slice(0, 7),
-    revision: v.revision,
-    items: v.items as StatementRuleSet["items"],
-  }));
+      .order("id").range(from, to), row => row.id);
+  const itemsSchema = z.array(storedStatementRuleSchema);
+  return data.map(v => {
+    const items = itemsSchema.safeParse(v.items);
+    if (!items.success) throw new Error("UNAVAILABLE");
+    return { id: v.id, effectiveMonth: v.effective_month.slice(0, 7), revision: v.revision, items: items.data };
+  });
 }
 export async function listStatements(
   context: FinanceContext,

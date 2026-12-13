@@ -15,7 +15,8 @@ import type {
   FinanceCatalogMutation,
 } from "../types/finance-catalog.types";
 import { parseMoneyInput, formatMoney } from "../utils/finance-money";
-import { useFinanceDirtyGuard, useFinanceNavigation } from "./finance-shell";
+import { announceFinanceChange } from "../hooks/use-finance-resume";
+import { useFinanceDirtyGuard } from "./finance-shell";
 export type CatalogEntity = FinanceCatalogMutation["entity"];
 export const catalogLabels: Record<CatalogEntity, string> = {
   DEPARTMENT: "Departamento",
@@ -53,8 +54,7 @@ export function FinanceCatalogForm({
   onClose: () => void;
   defaultDirection?: "INCOME" | "EXPENSE";
 }) {
-  const financeNavigation = useFinanceNavigation(),
-    form = useRef<HTMLFormElement>(null),
+  const form = useRef<HTMLFormElement>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [dirty, setDirty] = useState(false);
@@ -139,7 +139,7 @@ export function FinanceCatalogForm({
         return false;
       }
       setDirty(false);
-      financeNavigation.refresh();
+      announceFinanceChange();
       onClose();
       return true;
     } catch {

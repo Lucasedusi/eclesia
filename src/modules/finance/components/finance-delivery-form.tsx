@@ -1,4 +1,5 @@
 "use client";
+import { announceFinanceChange } from "../hooks/use-finance-resume";
 import { FinanceDateField } from "./finance-date-field";
 import { useRef, useState } from "react";
 import { Modal } from "@/components/ui/modal";
@@ -73,6 +74,7 @@ export function FinanceDeliveryForm({
               setError(result.message);
               return;
             }
+            announceFinanceChange();
             await onSaved();
           } catch {
             setError("Não foi possível confirmar a entrega. Tente novamente.");

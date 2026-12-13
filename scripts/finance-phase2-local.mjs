@@ -19,8 +19,8 @@ export function assertLab(env) {
   return phase3 ? "supabase_db_eclesiaf3" : "supabase_db_eclesiaf1b";
 }
 
-export function localSql(input) {
-  const container = assertLab(process.env);
+export function localSql(input, env = process.env) {
+  const container = assertLab(env);
   try {
     return execFileSync("docker", [
       "--context", "colima-eclesia", "exec", "-i", container,
@@ -91,7 +91,8 @@ export async function runPhase2(env, command) {
     return;
   }
   const selection = process.argv[3];
-  assert.ok(!selection || ["documents", "access", "receipts", "members"].includes(selection));
+  if (selection === "limits") assert.equal(assertLab(env), "supabase_db_eclesiaf3");
+  else assert.ok(!selection || ["documents", "access", "receipts", "members"].includes(selection));
   // Keep provider messages and request URLs out of logs, including on failure.
   const args = ["run", "--config", "scripts/finance-phase2.config.mjs"];
   if (selection) args.push("-t", selection);

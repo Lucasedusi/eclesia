@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { announceFinanceChange } from "../hooks/use-finance-resume";
 import { Button } from "@/components/ui/button";
 import { checkFinanceOperation } from "../actions/finance-recovery.actions";
 import type { FinanceActionResult } from "../types/finance.types";
@@ -89,6 +90,7 @@ export function useTrackedFinanceAction<T, R>(action: (input: T) => Promise<Fina
       if (!window.confirm("Este navegador não permite recuperar a tentativa. Confira o histórico se a resposta falhar. Deseja continuar?")) return blocked;
     }
     const result = await action(input);
+    if (result.ok) announceFinanceChange();
     if (result.ok || result.code !== "UNAVAILABLE") forget(key);
     return result;
   };

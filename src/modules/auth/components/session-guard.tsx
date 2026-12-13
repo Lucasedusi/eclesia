@@ -11,8 +11,19 @@ import styles from "./session-guard.module.css";
 
 export function SessionGuard() {
   const pathname = usePathname();
+  const visitedFinance = useRef(false);
   useEffect(() => {
     if (pathname === "/login") notifyLoginPage();
+    if (pathname === "/financeiro" || pathname.startsWith("/financeiro/")) {
+      visitedFinance.current = true;
+    } else if (visitedFinance.current && [
+      "/login", "/acesso-indisponivel", "/acesso-negado", "/aguardando-liberacao", "/onboarding",
+    ].includes(pathname)) {
+      // A soft redirect can retain the original financial RSC payload in the
+      // document even after the visible page and previous layout are gone.
+      visitedFinance.current = false;
+      window.location.reload();
+    }
   }, [pathname]);
   return isPublicPath(pathname) ? null : <ProtectedSession />;
 }

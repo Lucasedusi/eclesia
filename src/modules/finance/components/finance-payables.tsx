@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useFinanceReview } from "../hooks/use-finance-resume";
 import { useSearchParams } from "next/navigation";
 import { Check, Copy, Ellipsis, Eye, Loader2, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ export function FinancePayables({ result, query, catalogs, canCreateCategory, re
     setMenu(null); setError(""); navigation.navigate(`/financeiro/contas-a-pagar?${params}`);
   }
   function closeDialog(reconcile = false) { setDialog(null); if (reconcile) navigation.refresh(); }
-  function saved(message = "Conta atualizada.") { setDialog(null); setNotice({ message }); setError(""); navigation.refresh(); }
+  function saved(message = "Conta atualizada.") { setDialog(null); setNotice({ message }); setError(""); }
   async function details(item: PayableRow) {
     const ticket = ++sequence.current; setLoading(item.id); setError("");
     try { const response = await getFinancePayableAction(item.id);
@@ -51,6 +52,12 @@ export function FinancePayables({ result, query, catalogs, canCreateCategory, re
     } catch { setError("Não foi possível carregar os detalhes. Tente novamente."); }
     finally { if (ticket === sequence.current) setLoading(null); }
   }
+  useFinanceReview(() => {
+    if (dialog?.kind === "DETAIL") {
+      setDialog(null);
+      void details(dialog.detail.item);
+    }
+  });
   async function copy() {
     setLoading("copy"); setError("");
     try { const response = await queryFinancePayablesAction({ month: query.month, status: "ALL" });

@@ -348,6 +348,21 @@ test.describe("ajustes de membros", () => {
       dialog.getByText("Nenhum lançamento encontrado para o período."),
     ).toBeVisible();
   });
+  test("extrato na retomada conserva página e filtros em edição", async ({ page }) => {
+    const dialog = await openMember(page);
+    await dialog.getByRole("button", { name: "Financeiro", exact: true }).click();
+    await expect(dialog.locator("tbody tr")).toHaveCount(20);
+    await dialog.getByRole("button", { name: "Próxima", exact: true }).click();
+    await expect(dialog.locator("tbody tr")).toHaveCount(5);
+    const date = dialog.getByLabel("Data inicial", { exact: true });
+    await date.fill("2026-11-02");
+    const refreshed = page.waitForResponse(r => Boolean(r.request().headers()["next-action"]) && r.ok());
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await refreshed;
+    await expect(dialog.locator("tbody tr")).toHaveCount(5);
+    await expect(date).toHaveValue("02/11/2026");
+    await expect(dialog.getByText("Todo o período · 25 lançamento(s)", { exact: true })).toBeVisible();
+  });
   test("exportação financeira mostra carregamento no botão acionado e permite tentar novamente", async ({
     page,
   }) => {

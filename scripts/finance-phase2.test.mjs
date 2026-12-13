@@ -1,4 +1,4 @@
-// Only executed with the disposable B fixture and the separate Vitest config.
+// Only executed with the disposable B or C fixture and the separate Vitest config.
 // The server cookie adapter is replaced by the current local Auth session.
 // PostgreSQL, RLS, Storage, HTTP handlers and the production build are real.
 import { randomUUID } from "node:crypto";
@@ -6,6 +6,11 @@ import { setTimeout as delay } from "node:timers/promises";
 import { PDFDocument } from "pdf-lib";
 import { chromium } from "playwright";
 import { it, vi } from "vitest";
+import { createClient as createLocalClient } from "@supabase/supabase-js";
+import { listFinanceCatalogs } from "@/modules/finance/services/finance-catalog.service";
+import { listFinanceReportCategories } from "@/modules/finance/services/finance-category-report.service";
+import { getFinanceTransaction } from "@/modules/finance/services/finance-query.service";
+import { listStatementRules } from "@/modules/finance/services/finance-statement.service";
 import { createServerClient } from "@supabase/ssr";
 import { z } from "zod";
 import { assertLab, json, localSql as sql } from "./finance-phase2-local.mjs";
@@ -454,8 +459,28 @@ it("access / revoke assignment with a valid open form, block profile and revoke 
         check(await report(path, unit) === 403, "BLOCK_PDF_" + status);
         check((await as("operator")).units.length === 0, "BLOCK_UNITS_" + status);
         await command(record(), true);
-        await page.goto("/financeiro/relatorios");
+        if (base === "http://127.0.0.1:3268") {
+          await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        } else await page.goto("/financeiro/relatorios");
         await page.waitForURL(url => !url.pathname.startsWith("/financeiro"));
+        if (base === "http://127.0.0.1:3268") {
+          const destination = new URL(page.url()).pathname;
+          const tag = ["/login", "/acesso-indisponivel", "/acesso-negado", "/aguardando-liberacao", "/onboarding"].includes(destination)
+            ? destination.slice(1).replaceAll("-", "_").toUpperCase() : "OTHER";
+          for (let i = 0; i < 30; i++) {
+            if (await page.evaluate(() => document.readyState === "complete" &&
+              !document.documentElement.outerHTML.includes("Oferta de culto")).catch(() => false)) break;
+            await delay(100);
+          }
+          const surface = await page.evaluate(() => [
+            document.body.innerText.includes("Oferta de culto"),
+            Array.from(document.querySelectorAll("main")).some(m => m.textContent.includes("Oferta de culto")),
+            document.documentElement.outerHTML.includes("Oferta de culto"),
+          ]);
+          check(!surface[0], "REVOKE_VISIBLE");
+          check(!surface[1], "REVOKE_HIDDEN");
+          check(!surface[2], "REVOKE_HTML_" + tag);
+        }
         check(!(await page.content()).includes("Oferta de culto"), "REVOKE_PAGE");
       } finally {
         sql(`update public.${table} set status='ACTIVE' where ${where}`);
@@ -513,4 +538,61 @@ it("access / two churches in one session, switch back without shared filters or 
     sql(`delete from public.user_church_access where church_id='${other}' and id='${accessId}' and profile_id='${actor}'`);
   }
   check(snapshot() === start, "SWITCH_NO_WRITE");
+});
+
+// A separate synthetic church keeps these boundary cases outside the reference dataset.
+if (assertLab(env) === "supabase_db_eclesiaf3") it("limits / real API cap, history, ties and legacy rules", async () => {
+  const email = `finance-${randomUUID()}@example.invalid`, password = randomUUID() + "Aa1!";
+  const created = await localAdmin.auth.admin.createUser({ email, password, email_confirm: true });
+  check(!created.error, "CREATE_LOCAL");
+  const actor = uuid(created.data.user.id), c = randomUUID(), u = randomUUID();
+  const tx = randomUUID(), category = randomUUID(), past = randomUUID();
+  sql(`begin;
+    insert into public.profiles(id,full_name,status) values ('${actor}','Finance test','ACTIVE')
+      on conflict(id) do update set status='ACTIVE';
+    insert into auth.users(id,email) values ('${past}','finance-${past}@example.invalid');
+    insert into public.profiles(id,full_name,status) values ('${past}','Autor antigo','INACTIVE')
+      on conflict(id) do update set status='INACTIVE',full_name=excluded.full_name;
+    insert into public.churches(id,name) values ('${c}','Fase 4 ${c}');
+    insert into public.congregations(id,church_id,name,is_headquarters) values ('${u}','${c}','Sede',true);
+    insert into public.user_church_access(profile_id,church_id,role,access_scope,status)
+      values ('${actor}','${c}','ADMIN','CHURCH','ACTIVE'), ('${past}','${c}','ADMIN','CHURCH','INACTIVE');
+    insert into public.financial_categories(id,church_id,name,category_type)
+      select case when n=1 then '${category}'::uuid else gen_random_uuid() end, '${c}','Oferta '||n,'INCOME'
+      from generate_series(1,1001) n;
+    insert into public.financial_transactions(id,church_id,congregation_id,category_id,transaction_type,
+      amount,transaction_date,status,revision,created_by) values
+      ('${tx}','${c}','${u}','${category}','INCOME',1,'2026-10-01','DRAFT',1001,'${past}');
+    insert into public.financial_transaction_revisions(church_id,congregation_id,transaction_id,revision,
+      reason,new_values,created_by,created_at)
+      select '${c}','${u}','${tx}',n,'Fictício','{"amount":1}',case when n=1 then '${past}'::uuid else '${actor}'::uuid end,now()
+      from generate_series(1,1001) n;
+    commit;`);
+  current = createLocalClient(api, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const login = await current.auth.signInWithPassword({ email, password });
+  check(login.data.user?.id === actor, "SIGNIN");
+  const units = await current.rpc("list_finance_units", { p_church_id: c });
+  const capabilities = units.data?.find(row => row.id === u)?.capabilities;
+  check(capabilities?.view, "ACCESS");
+  const ctx = { churchId: c, congregationId: u, capabilities };
+  const raw = await current.from("financial_categories").select("id", { count: "exact" }).eq("church_id", c).is("deleted_at", null);
+  check(raw.count === 1001 && raw.data?.length === 1000, "API_CAP");
+  const categories = await listFinanceReportCategories(ctx);
+  check(categories.length === 1001 && new Set(categories.map(r => r.id)).size === 1001, "CATEGORIES");
+  check((await listFinanceCatalogs(ctx)).categories.length === 1001, "CATALOG");
+  const detail = await getFinanceTransaction(ctx, tx);
+  check(detail.history.length === 1001 && detail.history.every((r, i) => r.revision === 1001 - i), "REVISIONS");
+  check(detail.history.at(-1).actorName === "Autor antigo" && detail.history.at(-1).afterAmountCents === 100, "CREATION");
+  let previous = 0;
+  for (const count of [99, 100, 101]) {
+    sql(`insert into public.report_delivery_rule_sets(church_id,congregation_id,effective_month,revision,items)
+      select '${c}','${u}','2026-10-01',n,
+        '[{"role":"GROSS_PREBEND","destination":"LOCAL_PASTOR","calculation":"ELIGIBLE_INCOME_PERCENT","name":"Regra antiga","percentage":"15"}]'
+      from generate_series(${previous + 1},${count}) n;`);
+    const rules = await listStatementRules(ctx);
+    check(rules.length === count && rules[0].revision === count && rules.at(-1).revision === 1, "RULES");
+    previous = count;
+  }
 });

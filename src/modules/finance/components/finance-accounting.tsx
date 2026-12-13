@@ -1,4 +1,5 @@
 "use client";
+import { announceFinanceChange } from "../hooks/use-finance-resume";
 
 import { useRef, useState, useTransition } from "react";
 import {
@@ -95,7 +96,7 @@ function AccountingCodes({
             });
             setMessage(r.ok ? "Código salvo." : r.message);
             refresh();
-            if (r.ok) onSaved();
+            if (r.ok) { announceFinanceChange(); onSaved(); }
           });
         }}
       >
@@ -357,6 +358,7 @@ export function FinanceAccounting({
         setMessage(r.message);
         return;
       }
+      announceFinanceChange();
       const bytes = Uint8Array.from(atob(r.data.file), (c) => c.charCodeAt(0));
       const url = URL.createObjectURL(
         new Blob([bytes], { type: "text/csv;charset=windows-1252" }),
@@ -758,7 +760,7 @@ export function FinanceAccounting({
                                     ? "Importação confirmada pelo usuário."
                                     : r.message,
                                 );
-                                if (r.ok) showHistory(batchAnchors.length);
+                                if (r.ok) { announceFinanceChange(); showHistory(batchAnchors.length); }
                               })
                             }
                           >

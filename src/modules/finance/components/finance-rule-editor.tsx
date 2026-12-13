@@ -17,6 +17,7 @@ import type {
 } from "../types/finance-statement.types";
 import type { FinanceUnit } from "../types/finance.types";
 import { parseMoneyInput, centsToDecimal } from "../utils/finance-money";
+import { announceFinanceChange } from "../hooks/use-finance-resume";
 import { useFinanceDirtyGuard, useFinanceNavigation } from "./finance-shell";
 type DraftRule = {
   key: number;
@@ -115,7 +116,7 @@ export function FinanceRuleEditor({
       }
       setDirty(false);
       setMessage(`Regras salvas. Revisão ${result.data.revision}.`);
-      financeNavigation.refresh();
+      announceFinanceChange();
       return true;
     } catch {
       setError("Confira os valores e percentuais de cada item.");
@@ -320,6 +321,7 @@ export function FinanceRuleEditor({
               setMessage(
                 "Regras copiadas. Abra novamente a aba para editar a cópia.",
               );
+              announceFinanceChange();
               financeNavigation.refresh();
             }
           } catch {

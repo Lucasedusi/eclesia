@@ -1,4 +1,5 @@
 import "server-only";
+import { readFinanceRows } from "./finance-rows";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { loadChurchLogoDataUri } from "@/modules/auth/services/church-logo.service";
@@ -176,13 +177,12 @@ export async function loadFinanceReportIdentity(context: FinanceContext) {
 export async function listFinanceReportCashboxes(context: FinanceContext) {
   if (!context.capabilities.view) throw new FinanceReportError("FORBIDDEN");
   const client = await createClient();
-  const { data, error } = await client
-    .from("financial_cashboxes")
-    .select("id,name,status")
+  const data = await readFinanceRows((from, to) => client.from("financial_cashboxes")
+    .select("id,name,status", { count: "exact" })
     .eq("church_id", context.churchId)
     .eq("congregation_id", context.congregationId)
     .is("deleted_at", null)
-    .order("name");
-  if (error) throw new FinanceReportError("UNAVAILABLE");
+    .order("name")
+      .order("id").range(from, to), row => row.id).catch(() => { throw new FinanceReportError("UNAVAILABLE"); });
   return data ?? [];
 }

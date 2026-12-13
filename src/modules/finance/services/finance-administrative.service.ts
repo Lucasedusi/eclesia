@@ -1,4 +1,5 @@
 import "server-only";
+import { readFinanceRows } from "./finance-rows";
 import { z } from "zod";
 import { deliveryRuleSchema } from "../validations/finance-administrative.schemas";
 import { randomUUID } from "node:crypto";
@@ -199,14 +200,13 @@ export async function saveFinanceDeliveryDeadline(
 export async function listFinanceDeliveryRules(context: FinanceContext) {
   assertAdministrativeReports(context);
   const client = await createClient();
-  const { data, error } = await client
-    .from("finance_delivery_deadlines")
-    .select("effective_month,due_day,revision")
+  const data = await readFinanceRows((from, to) => client.from("finance_delivery_deadlines")
+    .select("id,effective_month,due_day,revision", { count: "exact" })
     .eq("church_id", context.churchId)
     .is("deleted_at", null)
     .order("effective_month", { ascending: false })
-    .order("revision", { ascending: false });
-  if (error) throwFinanceDatabaseError(error);
+    .order("revision", { ascending: false })
+      .order("id").range(from, to), row => row.id);
   return z
     .array(deliveryRuleSchema)
     .parse(

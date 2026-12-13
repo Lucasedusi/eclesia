@@ -13,6 +13,7 @@ import {
   Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useFinanceResume } from "@/modules/finance/hooks/use-finance-resume";
 import { getMemberFinanceAction } from "../actions/member.actions";
 import type { MemberFinancialPage } from "../types/member-finance.types";
 import { memberFinanceFiltersSchema } from "../validations/member-finance.schemas";
@@ -27,10 +28,12 @@ import { MemberThermalStatementModal } from "./member-thermal-statement-modal";
 const shortDate = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "UTC" });
 
 export function MemberFinanceTab({
+  active = true,
   memberId,
   canExport,
   mobile,
 }: {
+  active?: boolean;
   mobile: boolean;
   memberId: string;
   canExport: boolean;
@@ -102,6 +105,11 @@ export function MemberFinanceTab({
       counter.current++;
     };
   }, [memberId, mobile]);
+  useFinanceResume(
+    () => { void load(data?.page ?? 1, applied); },
+    () => loading || downloading || thermalFilters !== null,
+    { active },
+  );
   function filter(event: FormEvent) {
     event.preventDefault();
     if (loading || downloading) return;

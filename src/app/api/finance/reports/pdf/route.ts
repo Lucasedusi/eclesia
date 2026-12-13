@@ -108,7 +108,7 @@ export async function POST(request: Request) {
     const bytes = await measureServerOperation(
       "finance.report.render.pdf",
       () => createFinanceReportPdf(report),
-      { route: "/api/finance/reports/pdf" },
+      { route: "/api/finance/reports/pdf", observeRuntime: true, supabaseCalls: 0 },
     );
     const name =
       options.type === "DAILY"

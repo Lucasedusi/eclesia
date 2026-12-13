@@ -1,4 +1,6 @@
 import "server-only";
+import { z } from "zod";
+import { readFinanceRows } from "./finance-rows";
 import { createClient } from "@/lib/supabase/server";
 import type { FinanceContext } from "../types/finance.types";
 import type {
@@ -10,6 +12,18 @@ import type {
 import { financeCatalogSchema } from "../validations/finance-catalog.schemas";
 import { decimalToCents } from "../utils/finance-money";
 import { throwFinanceDatabaseError } from "../utils/finance-errors";
+const catalogItem = z.object({ id: z.uuid(), name: z.string(), status: z.string() });
+const entryCatalogs = z.object({
+  departments: z.array(catalogItem),
+  categories: z.array(catalogItem.extend({
+    direction: z.string(), departmentId: z.uuid().nullable(), isTithe: z.boolean(), isOffering: z.boolean(),
+    requiresPerson: z.boolean(), informativeRole: z.enum(["NONE", "TRANSFER", "PREBEND"]),
+  })),
+  classifications: z.array(catalogItem.extend({ roleId: z.uuid().nullable() })),
+  paymentMethods: z.array(catalogItem.extend({ kind: z.string() })),
+  cashboxes: z.array(catalogItem.extend({ kind: z.string(), paymentMethodIds: z.array(z.uuid()) })),
+});
+
 export async function listFinanceEntryCatalogs(
   context: FinanceContext,
 ): Promise<FinanceEntryCatalogs> {
@@ -20,8 +34,12 @@ export async function listFinanceEntryCatalogs(
     p_unit: context.congregationId,
   });
   if (error) throwFinanceDatabaseError(error);
-  if (!data) throw new Error("UNAVAILABLE");
-  return data as FinanceEntryCatalogs;
+  const parsed = entryCatalogs.safeParse(data);
+  if (!parsed.success) throw new Error("UNAVAILABLE");
+  for (const items of Object.values(parsed.data)) {
+    if (new Set(items.map(item => item.id)).size !== items.length) throw new Error("UNAVAILABLE");
+  }
+  return parsed.data;
 }
 
 export async function listImportAccounts(
@@ -29,16 +47,15 @@ export async function listImportAccounts(
 ): Promise<ImportAccount[]> {
   if (!context.capabilities.view || !context.capabilities.create) throw new Error("FORBIDDEN");
   const client = await createClient();
-  const { data, error } = await client
-    .from("financial_cashboxes")
-    .select("id,name,bank_name,account_number")
+  const data = await readFinanceRows((from, to) => client.from("financial_cashboxes")
+    .select("id,name,bank_name,account_number", { count: "exact" })
     .eq("church_id", context.churchId)
     .eq("congregation_id", context.congregationId)
     .eq("cashbox_type", "BANK_ACCOUNT")
     .eq("status", "ACTIVE")
     .is("deleted_at", null)
-    .order("name");
-  if (error) throwFinanceDatabaseError(error);
+    .order("name")
+      .order("id").range(from, to), row => row.id);
   return (data ?? []).map((box) => ({
     id: box.id,
     name: box.name,
@@ -53,65 +70,52 @@ export async function listFinanceCatalogs(
   if (!context.capabilities.view) throw new Error("FORBIDDEN");
   const c = await createClient();
   const church = context.churchId;
-  const results = await Promise.all([
-    c
-      .from("financial_departments")
-      .select("id,name,status")
+  const [departments, categories, classifications, methods, boxes, links, versions] = await Promise.all([
+    readFinanceRows((from, to) => c.from("financial_departments")
+      .select("id,name,status", { count: "exact" })
       .eq("church_id", church)
       .is("deleted_at", null)
       .is("congregation_id", null)
-      .order("name"),
-    c
-      .from("financial_categories")
-      .select(
-        "id,name,status,category_type,department_id,is_tithe,is_offering,requires_member,informative_role",
-      )
+      .order("name")
+      .order("id").range(from, to), row => row.id),
+    readFinanceRows((from, to) => c.from("financial_categories")
+      .select("id,name,status,category_type,department_id,is_tithe,is_offering,requires_member,informative_role", { count: "exact" })
       .eq("church_id", church)
       .is("deleted_at", null)
-      .order("name"),
-    c
-      .from("financial_tithe_classifications")
-      .select("id,name,status,role_id")
+      .order("name")
+      .order("id").range(from, to), row => row.id),
+    readFinanceRows((from, to) => c.from("financial_tithe_classifications")
+      .select("id,name,status,role_id", { count: "exact" })
       .eq("church_id", church)
       .is("deleted_at", null)
-      .order("name"),
-    c
-      .from("financial_payment_methods")
-      .select("id,name,status,method_type")
+      .order("name")
+      .order("id").range(from, to), row => row.id),
+    readFinanceRows((from, to) => c.from("financial_payment_methods")
+      .select("id,name,status,method_type", { count: "exact" })
       .eq("church_id", church)
       .is("deleted_at", null)
-      .order("name"),
-    c
-      .from("financial_cashboxes")
-      .select(
-        "id,name,status,congregation_id,cashbox_type,opening_date,opening_balance,current_balance,bank_name,agency,account_number",
-      )
+      .order("name")
+      .order("id").range(from, to), row => row.id),
+    readFinanceRows((from, to) => c.from("financial_cashboxes")
+      .select("id,name,status,congregation_id,cashbox_type,opening_date,opening_balance,current_balance,bank_name,agency,account_number", { count: "exact" })
       .eq("church_id", church)
       .eq("congregation_id", context.congregationId)
       .is("deleted_at", null)
-      .order("name"),
-    c
-      .from("financial_cashbox_payment_methods")
-      .select("cashbox_id,payment_method_id")
+      .order("name")
+      .order("id").range(from, to), row => row.id),
+    readFinanceRows((from, to) => c.from("financial_cashbox_payment_methods")
+      .select("id,cashbox_id,payment_method_id", { count: "exact" })
       .eq("church_id", church)
-      .is("deleted_at", null),
-    c
-      .from("financial_department_base_versions")
-      .select("id,department_id,effective_month,revision,participates_in_base")
+      .is("deleted_at", null)
+      .order("id").range(from, to), row => row.id),
+    readFinanceRows((from, to) => c.from("financial_department_base_versions")
+      .select("id,department_id,effective_month,revision,participates_in_base", { count: "exact" })
       .eq("church_id", church)
       .is("deleted_at", null)
       .order("effective_month", { ascending: false })
-      .order("revision", { ascending: false }),
+      .order("revision", { ascending: false })
+      .order("id").range(from, to), row => row.id),
   ]);
-  for (const result of results)
-    if (result.error) throwFinanceDatabaseError(result.error);
-  const departments = results[0].data ?? [];
-  const categories = results[1].data ?? [];
-  const classifications = results[2].data ?? [];
-  const methods = results[3].data ?? [];
-  const boxes = results[4].data ?? [];
-  const links = results[5].data ?? [];
-  const versions = results[6].data ?? [];
   return {
     departments: departments.map((d) => ({
       id: d.id,

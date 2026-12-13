@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { monthSchema } from "./finance-catalog.schemas";
 import { MAX_AMOUNT_CENTS } from "../utils/finance-money";
-export const statementRuleSchema = z
+export const storedStatementRuleSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
     destination: z.enum(["CATHEDRAL", "LOCAL_PASTOR"]),
@@ -22,13 +22,6 @@ export const statementRuleSchema = z
   .strict()
   .refine(
     (v) =>
-      v.role === "GROSS_PREBEND"
-        ? v.capCents !== undefined
-        : v.capCents === undefined,
-    { message: "Informe o teto mensal da prebenda bruta.", path: ["capCents"] },
-  )
-  .refine(
-    (v) =>
       v.calculation === "FIXED"
         ? v.amountCents !== undefined
         : v.percentage !== undefined,
@@ -41,6 +34,15 @@ export const statementRuleSchema = z
           v.calculation !== "GROSS_PREBEND_PERCENT"
         : v.destination === "CATHEDRAL",
     "Confira o destino e a base do item.",
+  );
+// Existing rules may predate the cap. New writes still require it.
+export const statementRuleSchema = storedStatementRuleSchema
+  .refine(
+    (v) =>
+      v.role === "GROSS_PREBEND"
+        ? v.capCents !== undefined
+        : v.capCents === undefined,
+    { message: "Informe o teto mensal da prebenda bruta.", path: ["capCents"] },
   );
 export const statementRulesSchema = z
   .object({

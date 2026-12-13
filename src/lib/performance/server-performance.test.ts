@@ -17,3 +17,13 @@ it("identifica a primeira operação concorrente e mede a idade do processo some
   expect(log.mock.calls[1][1]).toMatchObject({ route: "/", cacheState: "cold", processAgeAtEndMs: expect.any(Number) });
   expect(log.mock.calls[1][1]).not.toHaveProperty("supabaseCalls");
 });
+
+it("records bytes without row metadata and separates an unknown call count from zero", async () => {
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
+  await measureServerOperation("test.bytes", async () => new Uint8Array(123));
+  await measureServerOperation("test.zero", async () => 1, { supabaseCalls: 0 });
+  expect(log.mock.calls[0][1]).toMatchObject({ outputBytes: 123 });
+  expect(log.mock.calls[0][1]).not.toHaveProperty("supabaseCalls");
+  expect(log.mock.calls[0][1]).not.toHaveProperty("rows");
+  expect(log.mock.calls[1][1]).toMatchObject({ supabaseCalls: 0 });
+});

@@ -1,4 +1,5 @@
 "use client";
+import { announceFinanceChange } from "../hooks/use-finance-resume";
 import { useFinanceNavigation } from "./finance-shell";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -86,6 +87,7 @@ export function FinanceStatements({
                     return;
                   }
                   key.current = null;
+                  announceFinanceChange();
                   setGenerated(result.data);
                   financeNavigation.refresh();
                 } catch {

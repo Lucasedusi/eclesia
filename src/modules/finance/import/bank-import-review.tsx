@@ -181,7 +181,6 @@ export function BankImportReview({
         action === "SAVE_DRAFT" ? "Rascunho salvo." : "Conferência atualizada.",
       );
       onResult(result.data, action);
-      navigation.refresh();
       return result;
     } catch {
       setUncertain(true);

@@ -4,7 +4,7 @@ import { listFinanceEntryCatalogs, listImportAccounts } from "./finance-catalog.
 
 vi.mock("server-only", () => ({}));
 const db = vi.hoisted(() => ({
-  rpc: vi.fn(), from: vi.fn(), select: vi.fn(), eq: vi.fn(), is: vi.fn(), order: vi.fn(),
+  rpc: vi.fn(), from: vi.fn(), select: vi.fn(), eq: vi.fn(), is: vi.fn(), order: vi.fn(), range: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 
@@ -16,7 +16,7 @@ const context = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const builder of [db.from, db.select, db.eq, db.is]) builder.mockReturnValue(db);
+  for (const builder of [db.from, db.select, db.eq, db.is, db.order]) builder.mockReturnValue(db);
 });
 
 it("uses a single authenticated catalog call with the current church and unit", async () => {
@@ -30,12 +30,14 @@ it("uses a single authenticated catalog call with the current church and unit", 
 });
 
 it("only reads the fields displayed in the active bank account selector", async () => {
-  db.order.mockResolvedValue({ data: [{ id: "a", name: "Banco", bank_name: null, account_number: "001" }], error: null });
+  db.range.mockResolvedValue({ count: 1, data: [{ id: "a", name: "Banco", bank_name: null, account_number: "001" }], error: null });
   expect(await listImportAccounts(context)).toEqual([
     { id: "a", name: "Banco", bankName: null, accountNumber: "001" },
   ]);
   expect(db.from).toHaveBeenCalledExactlyOnceWith("financial_cashboxes");
-  expect(db.select).toHaveBeenCalledWith("id,name,bank_name,account_number");
+  expect(db.select).toHaveBeenCalledWith("id,name,bank_name,account_number", { count: "exact" });
+  expect(db.order.mock.calls).toEqual([["name"], ["id"]]);
+  expect(db.range).toHaveBeenCalledWith(0, 999);
   expect(db.eq.mock.calls).toEqual([
     ["church_id", context.churchId], ["congregation_id", context.congregationId],
     ["cashbox_type", "BANK_ACCOUNT"], ["status", "ACTIVE"],
@@ -51,4 +53,13 @@ it("does not fetch catalogs for denied contexts or expose bank accounts to viewe
     .rejects.toThrow("FORBIDDEN");
   expect(db.from).not.toHaveBeenCalled();
   expect(db.rpc).not.toHaveBeenCalled();
+});
+
+it("rejects partial entry catalogs and repeated identifiers", async () => {
+  const department = { id: crypto.randomUUID(), name: "Financeiro", status: "ACTIVE" };
+  const complete = { departments: [department, department], cashboxes: [], categories: [], classifications: [], paymentMethods: [] };
+  for (const data of [{ departments: [] }, complete]) {
+    db.rpc.mockResolvedValueOnce({ data, error: null });
+    await expect(listFinanceEntryCatalogs(context)).rejects.toThrow("UNAVAILABLE");
+  }
 });

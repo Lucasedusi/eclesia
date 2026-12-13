@@ -1,4 +1,5 @@
 import "server-only";
+import { readFinanceRows } from "./finance-rows";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import type { FinanceContext } from "../types/finance.types";
@@ -19,13 +20,12 @@ export async function listFinanceReportCategories(
 ): Promise<ReportCategory[]> {
   if (!context.capabilities.view) throw new FinanceReportError("FORBIDDEN");
   const client = await createClient();
-  const { data, error } = await client
-    .from("financial_categories")
-    .select("id,name,status,category_type")
+  const data = await readFinanceRows((from, to) => client.from("financial_categories")
+    .select("id,name,status,category_type", { count: "exact" })
     .eq("church_id", context.churchId)
     .is("deleted_at", null)
-    .order("name");
-  if (error) throw new FinanceReportError("UNAVAILABLE");
+    .order("name")
+      .order("id").range(from, to), row => row.id).catch(() => { throw new FinanceReportError("UNAVAILABLE"); });
   return (data ?? []).map((c) => ({
     id: c.id,
     name: c.name,

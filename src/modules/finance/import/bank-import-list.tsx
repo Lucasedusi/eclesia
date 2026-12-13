@@ -1,4 +1,5 @@
 "use client";
+import { announceFinanceChange } from "../hooks/use-finance-resume";
 import { FinanceSelect } from "../components/finance-select";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
@@ -103,6 +104,7 @@ export function BankImportList({
       const result = await prepareBankImportAction(form);
       if (!result.ok) setError(result.message);
       else {
+        announceFinanceChange();
         setFile(null);
         if (fileInput.current) fileInput.current.value = "";
         navigation.navigate(

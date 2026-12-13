@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { releaseFinanceGuard, useFinanceResume } from "../hooks/use-finance-resume";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
@@ -176,12 +177,16 @@ export function FinanceShell({
     guards.current.add(g);
     return () => {
       guards.current.delete(g);
+      if (g.dirty) releaseFinanceGuard();
     };
   }, []);
   const hasUnsavedChanges = useCallback(
-    () => [...guards.current].some((guard) => guard.dirty),
+    () => [...guards.current].some((guard) => guard.dirty) ||
+      Boolean(document.querySelector('.finance-main [data-finance-dirty="true"]')),
     [],
   );
+  const deferred = useFinanceResume(refresh,
+    () => hasUnsavedChanges() || isPending || saving || Boolean(pending), { workspace: true });
   const navigate = useCallback(
     (url: string, feedback?: "results") => {
       if ([...guards.current].some((g) => g.dirty)) setPending(url);
@@ -383,6 +388,9 @@ export function FinanceShell({
               <span className="finance-mobile-only">Atualizando</span>
             </div>
           )}
+          {deferred && <div className="notice no-print" role="status">
+            Atualização pendente. O financeiro será atualizado ao concluir a edição.
+          </div>}
           <FinancePwaController hasUnsavedChanges={hasUnsavedChanges} />
           <main className="finance-main" key={unit.id} aria-busy={isPending}>
             {activePath !== path && screen ? <FinanceRouteLoading screen={screen} /> : children}
