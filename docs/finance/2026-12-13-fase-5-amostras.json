@@ -1,0 +1,4571 @@
+{
+  "scope": "Laboratório eclesiaf3, 13/12/2026, dados fictícios, execução serial. Tempos em ms, tamanhos em bytes salvo indicação na chave.",
+  "baseline": "f15aec4",
+  "database": {
+    "baseline": "20261213171857",
+    "phase5": "20261213201931"
+  },
+  "before": {
+    "plans": {
+      "units": {
+        "outer": {
+          "ms": 12.118,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 2461,
+          "reads": 0,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 34,
+        "internal": [
+          {
+            "ms": 10.495,
+            "cost": 21.17,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 1608,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 47,
+            "diskKB": 0,
+            "sorts": 2,
+            "nodes": [
+              [
+                "Sort",
+                "quicksort",
+                1,
+                38,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                5,
+                304,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 8.165,
+            "cost": 29.23,
+            "estimated": 17,
+            "actual": 304,
+            "hits": 994,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 117,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Seq Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "churches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_operational_assignments",
+                1,
+                0,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 1.625,
+            "cost": 30.48,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 225,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 0,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                0,
+                0
+              ],
+              [
+                "Seq Scan",
+                "profiles",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "permissions",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "user_permission_overrides",
+                1,
+                0,
+                1
+              ],
+              [
+                "Seq Scan",
+                "role_permissions",
+                97,
+                125,
+                1
+              ],
+              [
+                "Seq Scan",
+                "user_permission_overrides",
+                1,
+                3,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "list": {
+        "outer": {
+          "ms": 12.38,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 3704,
+          "reads": 1,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 12,
+        "internal": [
+          {
+            "ms": 3.588,
+            "cost": 24.78,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 170,
+            "reads": 1,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 35,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Index Scan",
+                "financial_transactions",
+                2,
+                53,
+                1
+              ],
+              [
+                "Sort",
+                "top-N heapsort",
+                2,
+                20,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 2.726,
+            "cost": 35.11,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 888,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 0,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "churches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_operational_assignments",
+                1,
+                0,
+                1
+              ],
+              [
+                "Index Scan",
+                "ministries",
+                1,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "ms": 1.459,
+            "cost": 29.23,
+            "estimated": 17,
+            "actual": 38,
+            "hits": 41,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 24,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Seq Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "churches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_operational_assignments",
+                1,
+                0,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "search": {
+        "outer": {
+          "ms": 9.595,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 3705,
+          "reads": 0,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 12,
+        "internal": [
+          {
+            "ms": 2.302,
+            "cost": 24.69,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 171,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 27,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Index Scan",
+                "financial_transactions",
+                1,
+                10,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                10,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 2.177,
+            "cost": 35.11,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 888,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 0,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "churches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_operational_assignments",
+                1,
+                0,
+                1
+              ],
+              [
+                "Index Scan",
+                "ministries",
+                1,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "ms": 1.219,
+            "cost": 29.23,
+            "estimated": 17,
+            "actual": 38,
+            "hits": 41,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 24,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Seq Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "churches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_operational_assignments",
+                1,
+                0,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "member": {
+        "outer": {
+          "ms": 28.727,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 4937,
+          "reads": 5,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 350,
+        "internal": [
+          {
+            "ms": 11.171,
+            "cost": 47.07,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 1662,
+            "reads": 5,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Sort",
+                "quicksort",
+                10,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "members",
+                1,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 5.962,
+            "cost": 116.19,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 155,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 28,
+            "diskKB": 0,
+            "sorts": 3,
+            "nodes": [
+              [
+                "Sort",
+                "quicksort",
+                5,
+                10,
+                1
+              ],
+              [
+                "Bitmap Heap Scan",
+                "financial_categories",
+                5,
+                10,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_transactions",
+                9,
+                24,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                8,
+                20,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                9,
+                20,
+                1
+              ],
+              [
+                "Seq Scan",
+                "financial_payment_methods",
+                1,
+                2,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 5.844,
+            "cost": 21.17,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 359,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 47,
+            "diskKB": 0,
+            "sorts": 2,
+            "nodes": [
+              [
+                "Sort",
+                "quicksort",
+                1,
+                38,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                5,
+                304,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "boxes": {
+        "outer": {
+          "ms": 28.531,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 5085,
+          "reads": 7,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 194,
+        "internal": [
+          {
+            "ms": 10.543,
+            "cost": 63.17,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 259,
+            "reads": 2,
+            "tempWrites": 0,
+            "loops": 2,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 5,
+            "nodes": [
+              [
+                "Bitmap Heap Scan",
+                "financial_cashboxes",
+                1,
+                2,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_ledger_entries",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_ledger_entries",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_transactions",
+                1,
+                2,
+                1
+              ],
+              [
+                "Seq Scan",
+                "financial_payment_methods",
+                1,
+                1,
+                2
+              ],
+              [
+                "Index Scan",
+                "financial_transfers",
+                1,
+                0,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_balance_adjustments",
+                1,
+                0,
+                0
+              ],
+              [
+                "Sort",
+                "quicksort",
+                3,
+                0,
+                2
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                2
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                1,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 4.673,
+            "cost": 9.41,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 259,
+            "reads": 2,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 0,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "congregations",
+                1,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 3.887,
+            "cost": 32.39,
+            "estimated": 45,
+            "actual": 9,
+            "hits": 184,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 9,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "daily": {
+        "outer": {
+          "ms": 32.795,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 5897,
+          "reads": 2,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 206,
+        "internal": [
+          {
+            "ms": 13.807,
+            "cost": 97.1,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 370,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 2,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 5,
+            "nodes": [
+              [
+                "Bitmap Heap Scan",
+                "financial_cashboxes",
+                1,
+                2,
+                1
+              ],
+              [
+                "Seq Scan",
+                "financial_payment_methods",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_ledger_entries",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_transactions",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_transfers",
+                1,
+                0,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_balance_adjustments",
+                1,
+                0,
+                0
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                1
+              ],
+              [
+                "Seq Scan",
+                "financial_departments",
+                1,
+                2,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                5,
+                10,
+                1
+              ],
+              [
+                "Bitmap Heap Scan",
+                "financial_categories",
+                5,
+                10,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                3,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_ledger_entries",
+                1,
+                2,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 4.025,
+            "cost": 9.41,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 261,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 0,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "congregations",
+                1,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 3.589,
+            "cost": 32.39,
+            "estimated": 45,
+            "actual": 9,
+            "hits": 184,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 9,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "ranking": {
+        "outer": {
+          "ms": 60.874,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 5661,
+          "reads": 3,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 433,
+        "internal": [
+          {
+            "ms": 8.226,
+            "cost": 58.55,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 226,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 2,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 5,
+            "nodes": [
+              [
+                "Bitmap Heap Scan",
+                "financial_cashboxes",
+                1,
+                2,
+                1
+              ],
+              [
+                "Seq Scan",
+                "financial_payment_methods",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_ledger_entries",
+                2,
+                4,
+                1
+              ],
+              [
+                "Bitmap Heap Scan",
+                "financial_transactions",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_balance_adjustments",
+                1,
+                0,
+                0
+              ],
+              [
+                "Index Scan",
+                "financial_transfers",
+                1,
+                0,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                3,
+                2,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                2,
+                0,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 7.379,
+            "cost": 37.9,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 270,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 0,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Bitmap Heap Scan",
+                "congregations",
+                12,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 6.543,
+            "cost": 38.1,
+            "estimated": 12,
+            "actual": 1,
+            "hits": 201,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Sort",
+                "quicksort",
+                12,
+                1,
+                1
+              ],
+              [
+                "Bitmap Heap Scan",
+                "congregations",
+                12,
+                1,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "bank": {
+        "outer": {
+          "ms": 95.253,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 6734,
+          "reads": 37,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 269,
+        "internal": [
+          {
+            "ms": 79.232,
+            "cost": 3.18,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 3802,
+            "reads": 27,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Sort",
+                "quicksort",
+                1,
+                4,
+                1
+              ],
+              [
+                "Seq Scan",
+                "finance_bank_import_batches",
+                1,
+                4,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 21.779,
+            "cost": 53.57,
+            "estimated": 2,
+            "actual": 1,
+            "hits": 1718,
+            "reads": 17,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Seq Scan",
+                "finance_bank_import_items",
+                1,
+                1,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                5,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "finance_bank_import_batches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_cashboxes",
+                1,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 17.108,
+            "cost": 53.57,
+            "estimated": 2,
+            "actual": 1,
+            "hits": 438,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Seq Scan",
+                "finance_bank_import_items",
+                1,
+                1,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                5,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "finance_bank_import_batches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_cashboxes",
+                1,
+                1,
+                1
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "indexes": [
+      {
+        "table": "financial_transactions",
+        "rows": 1000,
+        "ms": [
+          0.91,
+          12.2,
+          12.4,
+          0.68,
+          0.61,
+          13
+        ],
+        "indexBytes": 1212416,
+        "tableBytes": 491520,
+        "inventory": [
+          {
+            "index": "financial_transactions_pkey",
+            "unique": true,
+            "reads": 26431,
+            "bytes": 2482176,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_cashbox_id_idx",
+            "unique": false,
+            "reads": 515,
+            "bytes": 507904,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_category_id_idx",
+            "unique": false,
+            "reads": 266,
+            "bytes": 565248,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_church_id_idx",
+            "unique": false,
+            "reads": 7347,
+            "bytes": 475136,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_congregation_id_idx",
+            "unique": false,
+            "reads": 903,
+            "bytes": 524288,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_created_by_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 466944,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_deleted_at_idx",
+            "unique": false,
+            "reads": 76,
+            "bytes": 475136,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_department_id_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 466944,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_document_number_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 475136,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_generate_receipt_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 466944,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_has_attachment_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 491520,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_is_unregistered_person_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 434176,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_member_id_idx",
+            "unique": false,
+            "reads": 29,
+            "bytes": 524288,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_member_timeline_active_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 4390912,
+            "partial": true
+          },
+          {
+            "index": "financial_transactions_metadata_gin_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 4644864,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_number_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 475136,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_number_unique_idx",
+            "unique": true,
+            "reads": 0,
+            "bytes": 8192,
+            "partial": true
+          },
+          {
+            "index": "financial_transactions_payment_method_id_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 483328,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_person_name_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 442368,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_reference_month_year_idx",
+            "unique": false,
+            "reads": 4,
+            "bytes": 466944,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_source_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 475136,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_status_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 516096,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_transaction_date_idx",
+            "unique": false,
+            "reads": 19,
+            "bytes": 507904,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_type_idx",
+            "unique": false,
+            "reads": 5,
+            "bytes": 499712,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_finance_tenant_id",
+            "unique": true,
+            "reads": 33350,
+            "bytes": 6266880,
+            "partial": false
+          },
+          {
+            "index": "finance_transaction_unit_date",
+            "unique": false,
+            "reads": 421,
+            "bytes": 4669440,
+            "partial": true
+          },
+          {
+            "index": "finance_transaction_attendance",
+            "unique": false,
+            "reads": 4334,
+            "bytes": 524288,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_contributor_congregation_idx",
+            "unique": false,
+            "reads": 10,
+            "bytes": 16384,
+            "partial": true
+          },
+          {
+            "index": "financial_transactions_informative_period",
+            "unique": false,
+            "reads": 3598,
+            "bytes": 614400,
+            "partial": true
+          },
+          {
+            "index": "finance_accounting_box_seek",
+            "unique": false,
+            "reads": 1,
+            "bytes": 6201344,
+            "partial": true
+          },
+          {
+            "index": "finance_accounting_date_seek",
+            "unique": false,
+            "reads": 141,
+            "bytes": 4186112,
+            "partial": true
+          }
+        ]
+      },
+      {
+        "table": "financial_ledger_entries",
+        "rows": 1000,
+        "ms": [
+          0.75,
+          4.27,
+          3.98,
+          0.43,
+          0.42,
+          4.18
+        ],
+        "indexBytes": 524288,
+        "tableBytes": 237568,
+        "inventory": [
+          {
+            "index": "financial_ledger_entries_pkey",
+            "unique": true,
+            "reads": 40,
+            "bytes": 1064960,
+            "partial": false
+          },
+          {
+            "index": "financial_ledger_entries_church_id_id_key",
+            "unique": true,
+            "reads": 23,
+            "bytes": 2326528,
+            "partial": false
+          },
+          {
+            "index": "financial_ledger_entries_reverses_entry_id_key",
+            "unique": true,
+            "reads": 0,
+            "bytes": 245760,
+            "partial": false
+          },
+          {
+            "index": "finance_ledger_unit_date",
+            "unique": false,
+            "reads": 815,
+            "bytes": 2498560,
+            "partial": false
+          },
+          {
+            "index": "finance_ledger_box_date",
+            "unique": false,
+            "reads": 107,
+            "bytes": 417792,
+            "partial": false
+          },
+          {
+            "index": "finance_ledger_transaction",
+            "unique": false,
+            "reads": 200,
+            "bytes": 2736128,
+            "partial": false
+          },
+          {
+            "index": "finance_ledger_transfer",
+            "unique": false,
+            "reads": 1506,
+            "bytes": 237568,
+            "partial": false
+          },
+          {
+            "index": "finance_ledger_opening",
+            "unique": true,
+            "reads": 0,
+            "bytes": 16384,
+            "partial": true
+          }
+        ]
+      },
+      {
+        "table": "finance_bank_import_items",
+        "rows": 4,
+        "ms": [
+          0.26,
+          0.24,
+          0.21,
+          0.06,
+          0.06,
+          0.2
+        ],
+        "indexBytes": 155648,
+        "tableBytes": 16384,
+        "inventory": [
+          {
+            "index": "finance_bank_import_items_pkey",
+            "unique": true,
+            "reads": 120,
+            "bytes": 499712,
+            "partial": false
+          },
+          {
+            "index": "finance_bank_import_items_church_id_id_key",
+            "unique": true,
+            "reads": 1082,
+            "bytes": 958464,
+            "partial": false
+          },
+          {
+            "index": "finance_bank_import_items_church_id_congregation_id_cashbox_key",
+            "unique": true,
+            "reads": 2,
+            "bytes": 1712128,
+            "partial": false
+          },
+          {
+            "index": "finance_bank_import_items_church_id_batch_id_row_number_key",
+            "unique": true,
+            "reads": 53,
+            "bytes": 1613824,
+            "partial": false
+          },
+          {
+            "index": "finance_bank_import_queue",
+            "unique": false,
+            "reads": 9,
+            "bytes": 1884160,
+            "partial": true
+          },
+          {
+            "index": "finance_bank_import_fingerprint",
+            "unique": false,
+            "reads": 160,
+            "bytes": 2670592,
+            "partial": true
+          },
+          {
+            "index": "finance_bank_import_canonical",
+            "unique": false,
+            "reads": 25517,
+            "bytes": 16384,
+            "partial": true
+          },
+          {
+            "index": "finance_bank_import_item_actor",
+            "unique": false,
+            "reads": 0,
+            "bytes": 147456,
+            "partial": false
+          },
+          {
+            "index": "finance_bank_import_item_batch_scope",
+            "unique": false,
+            "reads": 74,
+            "bytes": 180224,
+            "partial": false
+          },
+          {
+            "index": "finance_bank_import_item_canonical_scope",
+            "unique": false,
+            "reads": 4657,
+            "bytes": 180224,
+            "partial": false
+          }
+        ]
+      }
+    ],
+    "documents": [
+      {
+        "name": "synthetic",
+        "status": 200,
+        "input": 94,
+        "bytes": 15745,
+        "ms": 101
+      },
+      {
+        "name": "analytic",
+        "status": 200,
+        "input": 93,
+        "bytes": 22074,
+        "ms": 95
+      },
+      {
+        "name": "detail",
+        "status": 200,
+        "input": 83,
+        "bytes": 13414,
+        "ms": 78
+      },
+      {
+        "name": "summary",
+        "status": 200,
+        "input": 84,
+        "bytes": 12960,
+        "ms": 95
+      },
+      {
+        "name": "balances",
+        "status": 200,
+        "input": 62,
+        "bytes": 10215,
+        "ms": 68
+      },
+      {
+        "name": "informative",
+        "status": 200,
+        "input": 187,
+        "bytes": 12018,
+        "ms": 95
+      },
+      {
+        "name": "category",
+        "status": 200,
+        "input": 223,
+        "bytes": 17840,
+        "ms": 72
+      },
+      {
+        "name": "ranking",
+        "status": 200,
+        "input": 131,
+        "bytes": 19470,
+        "ms": 782
+      },
+      {
+        "name": "deliveries",
+        "status": 200,
+        "input": 90,
+        "bytes": 15505,
+        "ms": 91
+      },
+      {
+        "name": "boundary102",
+        "status": 403,
+        "input": 4073,
+        "bytes": 56,
+        "ms": 29
+      },
+      {
+        "name": "boundary103",
+        "status": 413,
+        "input": 4112,
+        "bytes": 41,
+        "ms": 11
+      },
+      {
+        "name": "member-pdf",
+        "status": 200,
+        "input": 79,
+        "bytes": 27190,
+        "ms": 92
+      },
+      {
+        "name": "member-xlsx",
+        "status": 200,
+        "input": 80,
+        "bytes": 8131,
+        "ms": 61
+      },
+      {
+        "name": "thermal58",
+        "width": 181,
+        "content": 181,
+        "height": 334
+      },
+      {
+        "name": "thermal80",
+        "width": 302,
+        "content": 302,
+        "height": 334
+      }
+    ]
+  },
+  "after": {
+    "plans": {
+      "units": {
+        "outer": {
+          "ms": 11.198,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 2463,
+          "reads": 0,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 34,
+        "internal": [
+          {
+            "ms": 9.686,
+            "cost": 21.17,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 1610,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 47,
+            "diskKB": 0,
+            "sorts": 2,
+            "nodes": [
+              [
+                "Sort",
+                "quicksort",
+                1,
+                38,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                5,
+                304,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 7.61,
+            "cost": 29.23,
+            "estimated": 17,
+            "actual": 304,
+            "hits": 994,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 117,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Seq Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "churches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_operational_assignments",
+                1,
+                0,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 0.975,
+            "cost": 34.21,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 225,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 0,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                0,
+                0
+              ],
+              [
+                "Seq Scan",
+                "profiles",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "permissions",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "user_permission_overrides",
+                1,
+                0,
+                1
+              ],
+              [
+                "Seq Scan",
+                "role_permissions",
+                97,
+                125,
+                1
+              ],
+              [
+                "Seq Scan",
+                "user_permission_overrides",
+                1,
+                3,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "list": {
+        "outer": {
+          "ms": 12.392,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 3707,
+          "reads": 0,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 12,
+        "internal": [
+          {
+            "ms": 2.623,
+            "cost": 24.78,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 173,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 35,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Index Scan",
+                "financial_transactions",
+                2,
+                53,
+                1
+              ],
+              [
+                "Sort",
+                "top-N heapsort",
+                2,
+                20,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 2.559,
+            "cost": 35.11,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 888,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 0,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "churches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_operational_assignments",
+                1,
+                0,
+                1
+              ],
+              [
+                "Index Scan",
+                "ministries",
+                1,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "ms": 1.149,
+            "cost": 29.23,
+            "estimated": 17,
+            "actual": 38,
+            "hits": 41,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 24,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Seq Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "churches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_operational_assignments",
+                1,
+                0,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "search": {
+        "outer": {
+          "ms": 10.58,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 3707,
+          "reads": 0,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 12,
+        "internal": [
+          {
+            "ms": 2.501,
+            "cost": 24.69,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 173,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 27,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Index Scan",
+                "financial_transactions",
+                1,
+                10,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                10,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 2.288,
+            "cost": 35.11,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 888,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 0,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "churches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_operational_assignments",
+                1,
+                0,
+                1
+              ],
+              [
+                "Index Scan",
+                "ministries",
+                1,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "ms": 1.3,
+            "cost": 29.23,
+            "estimated": 17,
+            "actual": 38,
+            "hits": 41,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 24,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Seq Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "churches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_operational_assignments",
+                1,
+                0,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "member": {
+        "outer": {
+          "ms": 28.13,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 4950,
+          "reads": 0,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 350,
+        "internal": [
+          {
+            "ms": 9.848,
+            "cost": 47.07,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 1667,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Sort",
+                "quicksort",
+                10,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "members",
+                1,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 7.416,
+            "cost": 21.17,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 361,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 47,
+            "diskKB": 0,
+            "sorts": 2,
+            "nodes": [
+              [
+                "Sort",
+                "quicksort",
+                1,
+                38,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                5,
+                304,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 6.231,
+            "cost": 29.23,
+            "estimated": 17,
+            "actual": 304,
+            "hits": 216,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 117,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Seq Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "churches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_operational_assignments",
+                1,
+                0,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "boxes": {
+        "outer": {
+          "ms": 26.962,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 5105,
+          "reads": 0,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 194,
+        "internal": [
+          {
+            "ms": 8.721,
+            "cost": 63.17,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 271,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 2,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 5,
+            "nodes": [
+              [
+                "Bitmap Heap Scan",
+                "financial_cashboxes",
+                1,
+                2,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_ledger_entries",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_ledger_entries",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_transactions",
+                1,
+                2,
+                1
+              ],
+              [
+                "Seq Scan",
+                "financial_payment_methods",
+                1,
+                1,
+                2
+              ],
+              [
+                "Index Scan",
+                "financial_transfers",
+                1,
+                0,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_balance_adjustments",
+                1,
+                0,
+                0
+              ],
+              [
+                "Sort",
+                "quicksort",
+                3,
+                0,
+                2
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                2
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                1,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 5.697,
+            "cost": 9.41,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 265,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 0,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "congregations",
+                1,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 5.291,
+            "cost": 32.39,
+            "estimated": 45,
+            "actual": 9,
+            "hits": 184,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 9,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "daily": {
+        "outer": {
+          "ms": 31.602,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 5916,
+          "reads": 0,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 206,
+        "internal": [
+          {
+            "ms": 14.538,
+            "cost": 97.1,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 384,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 2,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 5,
+            "nodes": [
+              [
+                "Bitmap Heap Scan",
+                "financial_cashboxes",
+                1,
+                2,
+                1
+              ],
+              [
+                "Seq Scan",
+                "financial_payment_methods",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_ledger_entries",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_transactions",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_transfers",
+                1,
+                0,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_balance_adjustments",
+                1,
+                0,
+                0
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                1
+              ],
+              [
+                "Seq Scan",
+                "financial_departments",
+                1,
+                2,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                5,
+                10,
+                1
+              ],
+              [
+                "Bitmap Heap Scan",
+                "financial_categories",
+                5,
+                10,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                3,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_ledger_entries",
+                1,
+                2,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 4.654,
+            "cost": 9.41,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 265,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 0,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "congregations",
+                1,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 4.301,
+            "cost": 32.39,
+            "estimated": 45,
+            "actual": 9,
+            "hits": 184,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 9,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Index Scan",
+                "user_church_access",
+                1,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "congregations",
+                60,
+                60,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "ranking": {
+        "outer": {
+          "ms": 52.416,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 4940,
+          "reads": 1,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 411,
+        "internal": [
+          {
+            "ms": 10.79,
+            "cost": 233.39,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 344,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 2,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 4,
+            "nodes": [
+              [
+                "Index Scan",
+                "financial_ledger_entries",
+                2,
+                4,
+                1
+              ],
+              [
+                "Bitmap Heap Scan",
+                "financial_transactions",
+                1,
+                2,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1000,
+                1,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                2,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_categories",
+                1,
+                0,
+                2
+              ],
+              [
+                "Sort",
+                "quicksort",
+                1,
+                0,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_transfers",
+                1,
+                0,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                5,
+                0,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 8.434,
+            "cost": 37.9,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 271,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 0,
+            "diskKB": 0,
+            "sorts": 0,
+            "nodes": [
+              [
+                "Bitmap Heap Scan",
+                "congregations",
+                12,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 7.125,
+            "cost": 38.1,
+            "estimated": 12,
+            "actual": 1,
+            "hits": 202,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Sort",
+                "quicksort",
+                12,
+                1,
+                1
+              ],
+              [
+                "Bitmap Heap Scan",
+                "congregations",
+                12,
+                1,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "bank": {
+        "outer": {
+          "ms": 78.696,
+          "cost": 0.26,
+          "estimated": 1,
+          "actual": 1,
+          "hits": 6771,
+          "reads": 0,
+          "tempWrites": 0,
+          "loops": 1,
+          "memoryKB": 0,
+          "diskKB": 0,
+          "sorts": 0,
+          "nodes": []
+        },
+        "nested": 269,
+        "internal": [
+          {
+            "ms": 67.874,
+            "cost": 3.18,
+            "estimated": 1,
+            "actual": 1,
+            "hits": 3829,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Sort",
+                "quicksort",
+                1,
+                4,
+                1
+              ],
+              [
+                "Seq Scan",
+                "finance_bank_import_batches",
+                1,
+                4,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 16.942,
+            "cost": 53.57,
+            "estimated": 2,
+            "actual": 1,
+            "hits": 1735,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Seq Scan",
+                "finance_bank_import_items",
+                1,
+                1,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                5,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "finance_bank_import_batches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_cashboxes",
+                1,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "ms": 16.46,
+            "cost": 53.57,
+            "estimated": 2,
+            "actual": 1,
+            "hits": 438,
+            "reads": 0,
+            "tempWrites": 0,
+            "loops": 1,
+            "memoryKB": 25,
+            "diskKB": 0,
+            "sorts": 1,
+            "nodes": [
+              [
+                "Seq Scan",
+                "finance_bank_import_items",
+                1,
+                1,
+                1
+              ],
+              [
+                "Sort",
+                "quicksort",
+                5,
+                1,
+                1
+              ],
+              [
+                "Seq Scan",
+                "finance_bank_import_batches",
+                1,
+                1,
+                1
+              ],
+              [
+                "Index Scan",
+                "financial_cashboxes",
+                1,
+                1,
+                1
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "indexes": [
+      {
+        "table": "financial_transactions",
+        "rows": 1000,
+        "ms": [
+          2.05,
+          12.22,
+          12.98,
+          0.87,
+          0.71,
+          12.46
+        ],
+        "indexBytes": 1212416,
+        "tableBytes": 491520,
+        "inventory": [
+          {
+            "index": "financial_transactions_pkey",
+            "unique": true,
+            "reads": 26431,
+            "bytes": 2482176,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_cashbox_id_idx",
+            "unique": false,
+            "reads": 657,
+            "bytes": 507904,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_category_id_idx",
+            "unique": false,
+            "reads": 514,
+            "bytes": 565248,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_church_id_idx",
+            "unique": false,
+            "reads": 7348,
+            "bytes": 475136,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_congregation_id_idx",
+            "unique": false,
+            "reads": 906,
+            "bytes": 524288,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_created_by_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 466944,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_deleted_at_idx",
+            "unique": false,
+            "reads": 76,
+            "bytes": 475136,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_department_id_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 466944,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_document_number_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 475136,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_generate_receipt_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 466944,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_has_attachment_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 491520,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_is_unregistered_person_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 434176,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_member_id_idx",
+            "unique": false,
+            "reads": 30,
+            "bytes": 524288,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_member_timeline_active_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 4390912,
+            "partial": true
+          },
+          {
+            "index": "financial_transactions_metadata_gin_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 4644864,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_number_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 475136,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_number_unique_idx",
+            "unique": true,
+            "reads": 0,
+            "bytes": 8192,
+            "partial": true
+          },
+          {
+            "index": "financial_transactions_payment_method_id_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 483328,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_person_name_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 442368,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_reference_month_year_idx",
+            "unique": false,
+            "reads": 4,
+            "bytes": 466944,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_source_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 475136,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_status_idx",
+            "unique": false,
+            "reads": 0,
+            "bytes": 516096,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_transaction_date_idx",
+            "unique": false,
+            "reads": 19,
+            "bytes": 507904,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_type_idx",
+            "unique": false,
+            "reads": 5,
+            "bytes": 499712,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_finance_tenant_id",
+            "unique": true,
+            "reads": 33350,
+            "bytes": 6266880,
+            "partial": false
+          },
+          {
+            "index": "finance_transaction_unit_date",
+            "unique": false,
+            "reads": 427,
+            "bytes": 4669440,
+            "partial": true
+          },
+          {
+            "index": "finance_transaction_attendance",
+            "unique": false,
+            "reads": 4334,
+            "bytes": 524288,
+            "partial": false
+          },
+          {
+            "index": "financial_transactions_contributor_congregation_idx",
+            "unique": false,
+            "reads": 10,
+            "bytes": 16384,
+            "partial": true
+          },
+          {
+            "index": "financial_transactions_informative_period",
+            "unique": false,
+            "reads": 15013,
+            "bytes": 614400,
+            "partial": true
+          },
+          {
+            "index": "finance_accounting_box_seek",
+            "unique": false,
+            "reads": 1,
+            "bytes": 6201344,
+            "partial": true
+          },
+          {
+            "index": "finance_accounting_date_seek",
+            "unique": false,
+            "reads": 141,
+            "bytes": 4186112,
+            "partial": true
+          }
+        ]
+      },
+      {
+        "table": "financial_ledger_entries",
+        "rows": 1000,
+        "ms": [
+          0.6,
+          3.78,
+          3.77,
+          0.48,
+          0.47,
+          4.16
+        ],
+        "indexBytes": 524288,
+        "tableBytes": 237568,
+        "inventory": [
+          {
+            "index": "financial_ledger_entries_pkey",
+            "unique": true,
+            "reads": 40,
+            "bytes": 1064960,
+            "partial": false
+          },
+          {
+            "index": "financial_ledger_entries_church_id_id_key",
+            "unique": true,
+            "reads": 23,
+            "bytes": 2326528,
+            "partial": false
+          },
+          {
+            "index": "financial_ledger_entries_reverses_entry_id_key",
+            "unique": true,
+            "reads": 0,
+            "bytes": 245760,
+            "partial": false
+          },
+          {
+            "index": "finance_ledger_unit_date",
+            "unique": false,
+            "reads": 6393,
+            "bytes": 2498560,
+            "partial": false
+          },
+          {
+            "index": "finance_ledger_box_date",
+            "unique": false,
+            "reads": 107,
+            "bytes": 417792,
+            "partial": false
+          },
+          {
+            "index": "finance_ledger_transaction",
+            "unique": false,
+            "reads": 250,
+            "bytes": 2736128,
+            "partial": false
+          },
+          {
+            "index": "finance_ledger_transfer",
+            "unique": false,
+            "reads": 1506,
+            "bytes": 237568,
+            "partial": false
+          },
+          {
+            "index": "finance_ledger_opening",
+            "unique": true,
+            "reads": 0,
+            "bytes": 16384,
+            "partial": true
+          }
+        ]
+      },
+      {
+        "table": "finance_bank_import_items",
+        "rows": 4,
+        "ms": [
+          0.3,
+          0.27,
+          0.18,
+          0.05,
+          0.04,
+          0.19
+        ],
+        "indexBytes": 155648,
+        "tableBytes": 16384,
+        "inventory": [
+          {
+            "index": "finance_bank_import_items_pkey",
+            "unique": true,
+            "reads": 124,
+            "bytes": 499712,
+            "partial": false
+          },
+          {
+            "index": "finance_bank_import_items_church_id_id_key",
+            "unique": true,
+            "reads": 1082,
+            "bytes": 958464,
+            "partial": false
+          },
+          {
+            "index": "finance_bank_import_items_church_id_congregation_id_cashbox_key",
+            "unique": true,
+            "reads": 2,
+            "bytes": 1712128,
+            "partial": false
+          },
+          {
+            "index": "finance_bank_import_items_church_id_batch_id_row_number_key",
+            "unique": true,
+            "reads": 53,
+            "bytes": 1613824,
+            "partial": false
+          },
+          {
+            "index": "finance_bank_import_queue",
+            "unique": false,
+            "reads": 9,
+            "bytes": 1884160,
+            "partial": true
+          },
+          {
+            "index": "finance_bank_import_fingerprint",
+            "unique": false,
+            "reads": 160,
+            "bytes": 2670592,
+            "partial": true
+          },
+          {
+            "index": "finance_bank_import_canonical",
+            "unique": false,
+            "reads": 25517,
+            "bytes": 16384,
+            "partial": true
+          },
+          {
+            "index": "finance_bank_import_item_actor",
+            "unique": false,
+            "reads": 0,
+            "bytes": 147456,
+            "partial": false
+          },
+          {
+            "index": "finance_bank_import_item_batch_scope",
+            "unique": false,
+            "reads": 78,
+            "bytes": 180224,
+            "partial": false
+          },
+          {
+            "index": "finance_bank_import_item_canonical_scope",
+            "unique": false,
+            "reads": 4657,
+            "bytes": 180224,
+            "partial": false
+          }
+        ]
+      }
+    ],
+    "documents": [
+      {
+        "name": "synthetic",
+        "status": 200,
+        "input": 94,
+        "bytes": 15633,
+        "ms": 196
+      },
+      {
+        "name": "analytic",
+        "status": 200,
+        "input": 93,
+        "bytes": 22098,
+        "ms": 170
+      },
+      {
+        "name": "detail",
+        "status": 200,
+        "input": 83,
+        "bytes": 13542,
+        "ms": 140
+      },
+      {
+        "name": "summary",
+        "status": 200,
+        "input": 84,
+        "bytes": 13040,
+        "ms": 99
+      },
+      {
+        "name": "balances",
+        "status": 200,
+        "input": 62,
+        "bytes": 10078,
+        "ms": 153
+      },
+      {
+        "name": "informative",
+        "status": 200,
+        "input": 187,
+        "bytes": 11907,
+        "ms": 87
+      },
+      {
+        "name": "category",
+        "status": 200,
+        "input": 223,
+        "bytes": 17836,
+        "ms": 94
+      },
+      {
+        "name": "ranking",
+        "status": 200,
+        "input": 131,
+        "bytes": 19464,
+        "ms": 521
+      },
+      {
+        "name": "deliveries",
+        "status": 200,
+        "input": 90,
+        "bytes": 15438,
+        "ms": 108
+      },
+      {
+        "name": "boundary102",
+        "status": 403,
+        "input": 4073,
+        "bytes": 56,
+        "ms": 30
+      },
+      {
+        "name": "boundary103",
+        "status": 403,
+        "input": 4112,
+        "bytes": 56,
+        "ms": 30
+      },
+      {
+        "name": "member-pdf",
+        "status": 200,
+        "input": 79,
+        "bytes": 27079,
+        "ms": 95
+      },
+      {
+        "name": "member-xlsx",
+        "status": 200,
+        "input": 80,
+        "bytes": 8131,
+        "ms": 71
+      },
+      {
+        "name": "thermal58",
+        "width": 181,
+        "content": 181,
+        "height": 334
+      },
+      {
+        "name": "thermal80",
+        "width": 302,
+        "content": 302,
+        "height": 334
+      }
+    ]
+  },
+  "notes": {
+    "indexes": "ms em ordem sem, com, com, sem, sem, com índices. reads representa idx_scan local cumulativo. Clones temporários sem gatilhos ou WAL da tabela real.",
+    "plans": "outer é a chamada. internal retém até três planos internos com nós de relação ou ordenação, por duração. nodes lista tipo, relação ou método, linhas estimadas, linhas reais e laços. memoryKB é o máximo observado em um nó. Tempos aninhados não são aditivos.",
+    "raster": "raw e masked contam pixels RGB distintos antes e depois de cobrir ID e horário. wordChanges conta diferenças de texto e caixas com precisão de 0,01 ponto. verified indica conferência de totais conforme o script de comparação.",
+    "render": "ms e cpuMs referem-se ao renderizador. rssBefore e rssAfter são do processo inteiro, processPeakKiB é acumulado, incluindo a leitura das amostras anteriores. Teste de transporte em memória separado da medição.",
+    "documents": "boundary usa UUIDs fora de escopo. thermal usa pixels CSS. Uma emissão por combinação, sem inferência de distribuição.",
+    "ranking": "Uma execução por combinação em cada versão. Comparação da saída JSONB completa com o instante normalizado. Nenhuma saída financeira salva neste arquivo.",
+    "uploads": "requests contém os tamanhos efetivos dos corpos multipart. repeated é a repetição do mesmo XLSX."
+  },
+  "ranking": [
+    {
+      "units": 1,
+      "months": 1,
+      "baselineMs": 40.41,
+      "phase5Ms": 33.27,
+      "baselineBytes": 929,
+      "phase5Bytes": 929,
+      "equalAfterNormalizingTimestamp": true
+    },
+    {
+      "units": 1,
+      "months": 12,
+      "baselineMs": 88.26,
+      "phase5Ms": 30.99,
+      "baselineBytes": 3913,
+      "phase5Bytes": 3913,
+      "equalAfterNormalizingTimestamp": true
+    },
+    {
+      "units": 1,
+      "months": 36,
+      "baselineMs": 161.65,
+      "phase5Ms": 33.45,
+      "baselineBytes": 10393,
+      "phase5Bytes": 10393,
+      "equalAfterNormalizingTimestamp": true
+    },
+    {
+      "units": 10,
+      "months": 1,
+      "baselineMs": 139.16,
+      "phase5Ms": 107.73,
+      "baselineBytes": 6428,
+      "phase5Bytes": 6428,
+      "equalAfterNormalizingTimestamp": true
+    },
+    {
+      "units": 10,
+      "months": 12,
+      "baselineMs": 553.6,
+      "phase5Ms": 131.08,
+      "baselineBytes": 35872,
+      "phase5Bytes": 35872,
+      "equalAfterNormalizingTimestamp": true
+    },
+    {
+      "units": 10,
+      "months": 36,
+      "baselineMs": 1362.33,
+      "phase5Ms": 131.1,
+      "baselineBytes": 99808,
+      "phase5Bytes": 99808,
+      "equalAfterNormalizingTimestamp": true
+    },
+    {
+      "units": 38,
+      "months": 1,
+      "baselineMs": 439.62,
+      "phase5Ms": 310.25,
+      "baselineBytes": 23534,
+      "phase5Bytes": 23495,
+      "equalAfterNormalizingTimestamp": true
+    },
+    {
+      "units": 38,
+      "months": 12,
+      "baselineMs": 2033.07,
+      "phase5Ms": 405.47,
+      "baselineBytes": 135329,
+      "phase5Bytes": 135329,
+      "equalAfterNormalizingTimestamp": true
+    },
+    {
+      "units": 38,
+      "months": 36,
+      "baselineMs": 5046.61,
+      "phase5Ms": 437.56,
+      "baselineBytes": 378065,
+      "phase5Bytes": 378065,
+      "equalAfterNormalizingTimestamp": true
+    },
+    {
+      "units": 50,
+      "months": 60,
+      "baselineMs": 8897.9,
+      "phase5Ms": 576.09,
+      "baselineBytes": 806309,
+      "phase5Bytes": 806309,
+      "equalAfterNormalizingTimestamp": true
+    },
+    {
+      "units": 51,
+      "months": 60,
+      "baselineMs": 42.31,
+      "phase5Ms": 42.71,
+      "rejectedBoth": true
+    }
+  ],
+  "uploads": [
+    {
+      "format": "pdf",
+      "size": 4194304,
+      "requests": [
+        4194593
+      ],
+      "repeated": false,
+      "accepted": true
+    },
+    {
+      "format": "pdf",
+      "size": 4194305,
+      "requests": [
+        1049034,
+        3146289
+      ],
+      "repeated": false,
+      "accepted": true
+    },
+    {
+      "format": "pdf",
+      "size": 4499999,
+      "requests": [
+        1049034,
+        3451983
+      ],
+      "repeated": false,
+      "accepted": true
+    },
+    {
+      "format": "pdf",
+      "size": 4500000,
+      "requests": [
+        1049034,
+        3451984
+      ],
+      "repeated": false,
+      "accepted": true
+    },
+    {
+      "format": "pdf",
+      "size": 4500001,
+      "requests": [
+        1049034,
+        3451985
+      ],
+      "repeated": false,
+      "accepted": true
+    },
+    {
+      "format": "pdf",
+      "size": 5242880,
+      "requests": [
+        1049034,
+        4194864
+      ],
+      "repeated": false,
+      "accepted": true
+    },
+    {
+      "format": "pdf",
+      "size": 5242881,
+      "requests": [],
+      "repeated": false,
+      "accepted": false
+    },
+    {
+      "format": "xlsx",
+      "size": 4194304,
+      "requests": [
+        4194909
+      ],
+      "repeated": false,
+      "accepted": true
+    },
+    {
+      "format": "xlsx",
+      "size": 4194305,
+      "requests": [
+        1049300,
+        3146555
+      ],
+      "repeated": false,
+      "accepted": true
+    },
+    {
+      "format": "xlsx",
+      "size": 4499999,
+      "requests": [
+        1049300,
+        3452249
+      ],
+      "repeated": false,
+      "accepted": true
+    },
+    {
+      "format": "xlsx",
+      "size": 4500000,
+      "requests": [
+        1049300,
+        3452250
+      ],
+      "repeated": false,
+      "accepted": true
+    },
+    {
+      "format": "xlsx",
+      "size": 4500001,
+      "requests": [
+        1049300,
+        3452251
+      ],
+      "repeated": false,
+      "accepted": true
+    },
+    {
+      "format": "xlsx",
+      "size": 5242880,
+      "requests": [
+        1049300,
+        4195130
+      ],
+      "repeated": false,
+      "accepted": true
+    },
+    {
+      "format": "xlsx",
+      "size": 5242881,
+      "requests": [],
+      "repeated": false,
+      "accepted": false
+    },
+    {
+      "format": "xlsx",
+      "size": 5242880,
+      "requests": [
+        1049300,
+        4195130
+      ],
+      "repeated": true,
+      "accepted": true
+    }
+  ],
+  "render": [
+    {
+      "format": "receipt",
+      "n": 1,
+      "ms": 82,
+      "bytes": 11834,
+      "cpuMs": 176,
+      "rssBefore": 135987200,
+      "rssAfter": 163741696,
+      "processPeakKiB": 159904,
+      "pages": 1
+    },
+    {
+      "format": "synthetic",
+      "n": 0,
+      "ms": 41,
+      "bytes": 11565,
+      "cpuMs": 79,
+      "rssBefore": 168345600,
+      "rssAfter": 183664640,
+      "processPeakKiB": 179360,
+      "pages": 1
+    },
+    {
+      "format": "analytic",
+      "n": 0,
+      "ms": 41,
+      "bytes": 11369,
+      "cpuMs": 89,
+      "rssBefore": 184107008,
+      "rssAfter": 200523776,
+      "processPeakKiB": 195824,
+      "pages": 1
+    },
+    {
+      "format": "category-DETAILED",
+      "n": 0,
+      "ms": 37,
+      "bytes": 11983,
+      "cpuMs": 54,
+      "rssBefore": 201211904,
+      "rssAfter": 213876736,
+      "processPeakKiB": 208864,
+      "pages": 1
+    },
+    {
+      "format": "category-SUMMARY",
+      "n": 0,
+      "ms": 31,
+      "bytes": 11225,
+      "cpuMs": 41,
+      "rssBefore": 213942272,
+      "rssAfter": 220938240,
+      "processPeakKiB": 215760,
+      "pages": 1
+    },
+    {
+      "format": "daily-DETAIL",
+      "n": 0,
+      "ms": 33,
+      "bytes": 12484,
+      "cpuMs": 51,
+      "rssBefore": 221003776,
+      "rssAfter": 231555072,
+      "processPeakKiB": 226128,
+      "pages": 1
+    },
+    {
+      "format": "daily-SUMMARY",
+      "n": 0,
+      "ms": 29,
+      "bytes": 12420,
+      "cpuMs": 30,
+      "rssBefore": 231571456,
+      "rssAfter": 233799680,
+      "processPeakKiB": 228320,
+      "pages": 1
+    },
+    {
+      "format": "member",
+      "n": 0,
+      "ms": 36,
+      "bytes": 13595,
+      "cpuMs": 51,
+      "rssBefore": 234160128,
+      "rssAfter": 264110080,
+      "processPeakKiB": 257920,
+      "pages": 1
+    },
+    {
+      "format": "xlsx",
+      "n": 0,
+      "ms": 12,
+      "bytes": 7302,
+      "cpuMs": 15,
+      "rssBefore": 264142848,
+      "rssAfter": 265797632,
+      "processPeakKiB": 259568
+    },
+    {
+      "format": "synthetic",
+      "n": 20,
+      "ms": 38,
+      "bytes": 13659,
+      "cpuMs": 45,
+      "rssBefore": 266977280,
+      "rssAfter": 285966336,
+      "processPeakKiB": 279264,
+      "pages": 1
+    },
+    {
+      "format": "analytic",
+      "n": 20,
+      "ms": 50,
+      "bytes": 18972,
+      "cpuMs": 75,
+      "rssBefore": 286392320,
+      "rssAfter": 310394880,
+      "processPeakKiB": 303120,
+      "pages": 2
+    },
+    {
+      "format": "category-DETAILED",
+      "n": 20,
+      "ms": 39,
+      "bytes": 15472,
+      "cpuMs": 56,
+      "rssBefore": 310706176,
+      "rssAfter": 326287360,
+      "processPeakKiB": 318640,
+      "pages": 1
+    },
+    {
+      "format": "category-SUMMARY",
+      "n": 20,
+      "ms": 29,
+      "bytes": 11186,
+      "cpuMs": 38,
+      "rssBefore": 326287360,
+      "rssAfter": 327270400,
+      "processPeakKiB": 319600,
+      "pages": 1
+    },
+    {
+      "format": "daily-DETAIL",
+      "n": 20,
+      "ms": 43,
+      "bytes": 18860,
+      "cpuMs": 55,
+      "rssBefore": 327303168,
+      "rssAfter": 335183872,
+      "processPeakKiB": 327328,
+      "pages": 2
+    },
+    {
+      "format": "daily-SUMMARY",
+      "n": 20,
+      "ms": 30,
+      "bytes": 12833,
+      "cpuMs": 37,
+      "rssBefore": 335233024,
+      "rssAfter": 342605824,
+      "processPeakKiB": 334576,
+      "pages": 1
+    },
+    {
+      "format": "member",
+      "n": 20,
+      "ms": 37,
+      "bytes": 25159,
+      "cpuMs": 55,
+      "rssBefore": 342622208,
+      "rssAfter": 349208576,
+      "processPeakKiB": 341024,
+      "pages": 2
+    },
+    {
+      "format": "xlsx",
+      "n": 20,
+      "ms": 5,
+      "bytes": 8101,
+      "cpuMs": 12,
+      "rssBefore": 349208576,
+      "rssAfter": 349978624,
+      "processPeakKiB": 341776
+    },
+    {
+      "format": "synthetic",
+      "n": 21,
+      "ms": 34,
+      "bytes": 13899,
+      "cpuMs": 35,
+      "rssBefore": 350355456,
+      "rssAfter": 351387648,
+      "processPeakKiB": 343152,
+      "pages": 1
+    },
+    {
+      "format": "analytic",
+      "n": 21,
+      "ms": 49,
+      "bytes": 19182,
+      "cpuMs": 85,
+      "rssBefore": 351387648,
+      "rssAfter": 367722496,
+      "processPeakKiB": 359104,
+      "pages": 2
+    },
+    {
+      "format": "category-DETAILED",
+      "n": 21,
+      "ms": 42,
+      "bytes": 15526,
+      "cpuMs": 62,
+      "rssBefore": 367853568,
+      "rssAfter": 368459776,
+      "processPeakKiB": 359824,
+      "pages": 1
+    },
+    {
+      "format": "category-SUMMARY",
+      "n": 21,
+      "ms": 34,
+      "bytes": 11290,
+      "cpuMs": 42,
+      "rssBefore": 368459776,
+      "rssAfter": 368640000,
+      "processPeakKiB": 360000,
+      "pages": 1
+    },
+    {
+      "format": "daily-DETAIL",
+      "n": 21,
+      "ms": 49,
+      "bytes": 18975,
+      "cpuMs": 58,
+      "rssBefore": 368640000,
+      "rssAfter": 368803840,
+      "processPeakKiB": 360160,
+      "pages": 2
+    },
+    {
+      "format": "daily-SUMMARY",
+      "n": 21,
+      "ms": 31,
+      "bytes": 13078,
+      "cpuMs": 33,
+      "rssBefore": 368803840,
+      "rssAfter": 368852992,
+      "processPeakKiB": 360208,
+      "pages": 1
+    },
+    {
+      "format": "member",
+      "n": 21,
+      "ms": 39,
+      "bytes": 25521,
+      "cpuMs": 50,
+      "rssBefore": 368852992,
+      "rssAfter": 369000448,
+      "processPeakKiB": 360352,
+      "pages": 2
+    },
+    {
+      "format": "xlsx",
+      "n": 21,
+      "ms": 6,
+      "bytes": 8131,
+      "cpuMs": 13,
+      "rssBefore": 369000448,
+      "rssAfter": 369082368,
+      "processPeakKiB": 360432
+    },
+    {
+      "format": "synthetic",
+      "n": 500,
+      "ms": 36,
+      "bytes": 13672,
+      "cpuMs": 44,
+      "rssBefore": 369262592,
+      "rssAfter": 369344512,
+      "processPeakKiB": 360688,
+      "pages": 1
+    },
+    {
+      "format": "analytic",
+      "n": 500,
+      "ms": 242,
+      "bytes": 105645,
+      "cpuMs": 302,
+      "rssBefore": 369344512,
+      "rssAfter": 374833152,
+      "processPeakKiB": 366048,
+      "pages": 23
+    },
+    {
+      "format": "category-DETAILED",
+      "n": 500,
+      "ms": 187,
+      "bytes": 81773,
+      "cpuMs": 254,
+      "rssBefore": 375472128,
+      "rssAfter": 377339904,
+      "processPeakKiB": 368496,
+      "pages": 13
+    },
+    {
+      "format": "category-SUMMARY",
+      "n": 500,
+      "ms": 26,
+      "bytes": 11196,
+      "cpuMs": 37,
+      "rssBefore": 377389056,
+      "rssAfter": 377733120,
+      "processPeakKiB": 368880,
+      "pages": 1
+    },
+    {
+      "format": "daily-DETAIL",
+      "n": 500,
+      "ms": 166,
+      "bytes": 93319,
+      "cpuMs": 219,
+      "rssBefore": 377765888,
+      "rssAfter": 385744896,
+      "processPeakKiB": 376704,
+      "pages": 21
+    },
+    {
+      "format": "daily-SUMMARY",
+      "n": 500,
+      "ms": 29,
+      "bytes": 12843,
+      "cpuMs": 31,
+      "rssBefore": 385875968,
+      "rssAfter": 387776512,
+      "processPeakKiB": 378688,
+      "pages": 1
+    },
+    {
+      "format": "member",
+      "n": 500,
+      "ms": 158,
+      "bytes": 288255,
+      "cpuMs": 214,
+      "rssBefore": 387776512,
+      "rssAfter": 413057024,
+      "processPeakKiB": 403376,
+      "pages": 39
+    },
+    {
+      "format": "xlsx",
+      "n": 500,
+      "ms": 38,
+      "bytes": 21002,
+      "cpuMs": 60,
+      "rssBefore": 413073408,
+      "rssAfter": 418480128,
+      "processPeakKiB": 408672
+    },
+    {
+      "format": "synthetic",
+      "n": 501,
+      "ms": 37,
+      "bytes": 13977,
+      "cpuMs": 37,
+      "rssBefore": 416563200,
+      "rssAfter": 417038336,
+      "processPeakKiB": 410112,
+      "pages": 1
+    },
+    {
+      "format": "analytic",
+      "n": 501,
+      "ms": 205,
+      "bytes": 105942,
+      "cpuMs": 242,
+      "rssBefore": 417054720,
+      "rssAfter": 417611776,
+      "processPeakKiB": 410112,
+      "pages": 23
+    },
+    {
+      "format": "category-DETAILED",
+      "n": 501,
+      "ms": 198,
+      "bytes": 81934,
+      "cpuMs": 210,
+      "rssBefore": 417611776,
+      "rssAfter": 417710080,
+      "processPeakKiB": 410112,
+      "pages": 13
+    },
+    {
+      "format": "category-SUMMARY",
+      "n": 501,
+      "ms": 26,
+      "bytes": 11360,
+      "cpuMs": 29,
+      "rssBefore": 417726464,
+      "rssAfter": 417726464,
+      "processPeakKiB": 410112,
+      "pages": 1
+    },
+    {
+      "format": "daily-DETAIL",
+      "n": 501,
+      "ms": 162,
+      "bytes": 93482,
+      "cpuMs": 194,
+      "rssBefore": 417726464,
+      "rssAfter": 417857536,
+      "processPeakKiB": 410112,
+      "pages": 21
+    },
+    {
+      "format": "daily-SUMMARY",
+      "n": 501,
+      "ms": 32,
+      "bytes": 13142,
+      "cpuMs": 36,
+      "rssBefore": 417906688,
+      "rssAfter": 417955840,
+      "processPeakKiB": 410112,
+      "pages": 1
+    },
+    {
+      "format": "member",
+      "n": 501,
+      "ms": 165,
+      "bytes": 288814,
+      "cpuMs": 192,
+      "rssBefore": 417955840,
+      "rssAfter": 418906112,
+      "processPeakKiB": 410112,
+      "pages": 39
+    },
+    {
+      "format": "xlsx",
+      "n": 501,
+      "ms": 26,
+      "bytes": 21031,
+      "cpuMs": 38,
+      "rssBefore": 418906112,
+      "rssAfter": 422920192,
+      "processPeakKiB": 413008
+    },
+    {
+      "format": "synthetic",
+      "n": 1001,
+      "ms": 45,
+      "bytes": 13764,
+      "cpuMs": 46,
+      "rssBefore": 423510016,
+      "rssAfter": 420200448,
+      "processPeakKiB": 413728,
+      "pages": 1
+    },
+    {
+      "format": "analytic",
+      "n": 1001,
+      "ms": 432,
+      "bytes": 195627,
+      "cpuMs": 475,
+      "rssBefore": 420200448,
+      "rssAfter": 426573824,
+      "processPeakKiB": 416576,
+      "pages": 45
+    },
+    {
+      "format": "category-DETAILED",
+      "n": 1001,
+      "ms": 363,
+      "bytes": 149829,
+      "cpuMs": 391,
+      "rssBefore": 428163072,
+      "rssAfter": 446742528,
+      "processPeakKiB": 436272,
+      "pages": 25
+    },
+    {
+      "format": "category-SUMMARY",
+      "n": 1001,
+      "ms": 46,
+      "bytes": 11197,
+      "cpuMs": 83,
+      "rssBefore": 446873600,
+      "rssAfter": 446234624,
+      "processPeakKiB": 436448,
+      "pages": 1
+    },
+    {
+      "format": "daily-DETAIL",
+      "n": 1001,
+      "ms": 388,
+      "bytes": 170693,
+      "cpuMs": 553,
+      "rssBefore": 446234624,
+      "rssAfter": 447397888,
+      "processPeakKiB": 436912,
+      "pages": 41
+    },
+    {
+      "format": "daily-SUMMARY",
+      "n": 1001,
+      "ms": 30,
+      "bytes": 12974,
+      "cpuMs": 32,
+      "rssBefore": 447692800,
+      "rssAfter": 447725568,
+      "processPeakKiB": 437232,
+      "pages": 1
+    },
+    {
+      "format": "member",
+      "n": 1001,
+      "ms": 311,
+      "bytes": 563570,
+      "cpuMs": 414,
+      "rssBefore": 447725568,
+      "rssAfter": 452755456,
+      "processPeakKiB": 442144,
+      "pages": 78
+    },
+    {
+      "format": "xlsx",
+      "n": 1001,
+      "ms": 57,
+      "bytes": 34091,
+      "cpuMs": 84,
+      "rssBefore": 452984832,
+      "rssAfter": 460357632,
+      "processPeakKiB": 449568
+    },
+    {
+      "format": "synthetic",
+      "n": 9998,
+      "ms": 35,
+      "bytes": 14305,
+      "cpuMs": 46,
+      "rssBefore": 453869568,
+      "rssAfter": 453951488,
+      "processPeakKiB": 450096,
+      "pages": 1
+    },
+    {
+      "format": "analytic",
+      "n": 9998,
+      "ms": 4157,
+      "bytes": 1817771,
+      "cpuMs": 4795,
+      "rssBefore": 453951488,
+      "rssAfter": 588808192,
+      "processPeakKiB": 575008,
+      "pages": 436
+    },
+    {
+      "format": "category-DETAILED",
+      "n": 9998,
+      "ms": 3743,
+      "bytes": 1383382,
+      "cpuMs": 4131,
+      "rssBefore": 590053376,
+      "rssAfter": 722501632,
+      "processPeakKiB": 705792,
+      "pages": 245
+    },
+    {
+      "format": "category-SUMMARY",
+      "n": 9998,
+      "ms": 29,
+      "bytes": 11599,
+      "cpuMs": 34,
+      "rssBefore": 724041728,
+      "rssAfter": 724074496,
+      "processPeakKiB": 707104,
+      "pages": 1
+    },
+    {
+      "format": "daily-DETAIL",
+      "n": 9998,
+      "ms": 4033,
+      "bytes": 1579182,
+      "cpuMs": 4610,
+      "rssBefore": 724074496,
+      "rssAfter": 738033664,
+      "processPeakKiB": 720736,
+      "pages": 401
+    },
+    {
+      "format": "daily-SUMMARY",
+      "n": 9998,
+      "ms": 30,
+      "bytes": 13381,
+      "cpuMs": 37,
+      "rssBefore": 738131968,
+      "rssAfter": 738131968,
+      "processPeakKiB": 720832,
+      "pages": 1
+    },
+    {
+      "format": "member",
+      "n": 9998,
+      "ms": 3196,
+      "bytes": 5505471,
+      "cpuMs": 4293,
+      "rssBefore": 738131968,
+      "rssAfter": 822755328,
+      "processPeakKiB": 803472,
+      "pages": 770
+    },
+    {
+      "format": "xlsx",
+      "n": 9998,
+      "ms": 434,
+      "bytes": 270141,
+      "cpuMs": 624,
+      "rssBefore": 833863680,
+      "rssAfter": 839237632,
+      "processPeakKiB": 888512
+    },
+    {
+      "format": "synthetic",
+      "n": 10000,
+      "ms": 41,
+      "bytes": 13759,
+      "cpuMs": 64,
+      "rssBefore": 849395712,
+      "rssAfter": 849510400,
+      "processPeakKiB": 888512,
+      "pages": 1
+    },
+    {
+      "format": "category-DETAILED",
+      "n": 10000,
+      "ms": 3694,
+      "bytes": 1383478,
+      "cpuMs": 4015,
+      "rssBefore": 849510400,
+      "rssAfter": 842203136,
+      "processPeakKiB": 888512,
+      "pages": 245
+    },
+    {
+      "format": "category-SUMMARY",
+      "n": 10000,
+      "ms": 28,
+      "bytes": 11326,
+      "cpuMs": 28,
+      "rssBefore": 842203136,
+      "rssAfter": 842219520,
+      "processPeakKiB": 888512,
+      "pages": 1
+    },
+    {
+      "format": "daily-DETAIL",
+      "n": 10000,
+      "ms": 3879,
+      "bytes": 1575423,
+      "cpuMs": 4448,
+      "rssBefore": 842235904,
+      "rssAfter": 848986112,
+      "processPeakKiB": 888512,
+      "pages": 401
+    },
+    {
+      "format": "daily-SUMMARY",
+      "n": 10000,
+      "ms": 29,
+      "bytes": 12968,
+      "cpuMs": 32,
+      "rssBefore": 848986112,
+      "rssAfter": 848986112,
+      "processPeakKiB": 888512,
+      "pages": 1
+    },
+    {
+      "format": "member",
+      "n": 10000,
+      "ms": 2986,
+      "bytes": 5502404,
+      "cpuMs": 3918,
+      "rssBefore": 848986112,
+      "rssAfter": 857653248,
+      "processPeakKiB": 888512,
+      "pages": 770
+    },
+    {
+      "format": "xlsx",
+      "n": 10000,
+      "ms": 418,
+      "bytes": 270200,
+      "cpuMs": 565,
+      "rssBefore": 857653248,
+      "rssAfter": 861782016,
+      "processPeakKiB": 905392
+    },
+    {
+      "format": "synthetic",
+      "n": 10001,
+      "ms": 39,
+      "bytes": 13770,
+      "cpuMs": 62,
+      "rssBefore": 865894400,
+      "rssAfter": 865894400,
+      "processPeakKiB": 905392,
+      "pages": 1
+    },
+    {
+      "format": "category-SUMMARY",
+      "n": 10001,
+      "ms": 28,
+      "bytes": 11327,
+      "cpuMs": 36,
+      "rssBefore": 865894400,
+      "rssAfter": 865894400,
+      "processPeakKiB": 905392,
+      "pages": 1
+    },
+    {
+      "format": "daily-DETAIL",
+      "n": 10001,
+      "ms": 3777,
+      "bytes": 1575564,
+      "cpuMs": 4125,
+      "rssBefore": 865894400,
+      "rssAfter": 859324416,
+      "processPeakKiB": 905392,
+      "pages": 401
+    },
+    {
+      "format": "daily-SUMMARY",
+      "n": 10001,
+      "ms": 31,
+      "bytes": 12979,
+      "cpuMs": 31,
+      "rssBefore": 859324416,
+      "rssAfter": 859324416,
+      "processPeakKiB": 905392,
+      "pages": 1
+    }
+  ],
+  "raster": {
+    "analytic": {
+      "pages": 3,
+      "raw": 4251,
+      "masked": 0,
+      "wordChanges": 0,
+      "verified": true
+    },
+    "balances": {
+      "pages": 1,
+      "raw": 1387,
+      "masked": 0,
+      "wordChanges": 0,
+      "verified": true
+    },
+    "category": {
+      "pages": 2,
+      "raw": 2662,
+      "masked": 0,
+      "wordChanges": 0,
+      "verified": true
+    },
+    "deliveries": {
+      "pages": 2,
+      "raw": 2898,
+      "masked": 0,
+      "wordChanges": 0,
+      "verified": true
+    },
+    "detail": {
+      "pages": 1,
+      "raw": 1388,
+      "masked": 0,
+      "wordChanges": 0,
+      "verified": true
+    },
+    "informative": {
+      "pages": 1,
+      "raw": 1438,
+      "masked": 0,
+      "wordChanges": 0,
+      "verified": true
+    },
+    "member-pdf": {
+      "pages": 3,
+      "raw": 381,
+      "masked": 0,
+      "wordChanges": 0,
+      "verified": true
+    },
+    "ranking": {
+      "pages": 3,
+      "raw": 4623,
+      "masked": 0,
+      "wordChanges": 0,
+      "verified": true
+    },
+    "summary": {
+      "pages": 1,
+      "raw": 1518,
+      "masked": 0,
+      "wordChanges": 0,
+      "verified": true
+    },
+    "synthetic": {
+      "pages": 2,
+      "raw": 2930,
+      "masked": 0,
+      "wordChanges": 0,
+      "verified": true
+    },
+    "thermal58": {
+      "pages": 1,
+      "raw": 0,
+      "masked": 0,
+      "wordChanges": 0,
+      "verified": true
+    },
+    "thermal80": {
+      "pages": 1,
+      "raw": 0,
+      "masked": 0,
+      "wordChanges": 0,
+      "verified": true
+    }
+  },
+  "routes": [
+    {
+      "route": "/financeiro",
+      "chunks": 11,
+      "rawKb": 640.9,
+      "gzipKb": 171.8
+    },
+    {
+      "route": "/financeiro/relatorios",
+      "chunks": 11,
+      "rawKb": 646.4,
+      "gzipKb": 174.1
+    },
+    {
+      "route": "/financeiro/lancamentos/importacoes",
+      "chunks": 11,
+      "rawKb": 639.9,
+      "gzipKb": 170.9
+    },
+    {
+      "route": "/financeiro/configuracoes",
+      "chunks": 12,
+      "rawKb": 676.7,
+      "gzipKb": 184
+    },
+    {
+      "route": "/financeiro/fluxo-de-caixa",
+      "chunks": 11,
+      "rawKb": 651.1,
+      "gzipKb": 175.9
+    },
+    {
+      "route": "/membros",
+      "chunks": 9,
+      "rawKb": 281.5,
+      "gzipKb": 89.9
+    }
+  ],
+  "advisors": {
+    "source": "CLI local",
+    "info": {
+      "unindexed_foreign_keys": 141,
+      "unused_index": 421,
+      "rls_enabled_no_policy": 10
+    },
+    "warnings": 0,
+    "errors": 0
+  }
+}

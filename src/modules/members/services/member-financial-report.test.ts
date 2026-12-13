@@ -161,3 +161,16 @@ it("never renders or audits a denied member, even if the header is available", a
   expect(m.excel).not.toHaveBeenCalled();
   expect(m.audit).not.toHaveBeenCalled();
 });
+
+it("does not audit an interrupted render and audits the successful retry once", async () => {
+  const controller = new AbortController();
+  m.pdf.mockImplementationOnce(async () => {
+    controller.abort();
+    return new Uint8Array([37]);
+  });
+  await expect(generateMemberFinancialDownload(context, input, controller.signal))
+    .rejects.toMatchObject({ name: "AbortError" });
+  expect(m.audit).not.toHaveBeenCalled();
+  await generateMemberFinancialDownload(context, input);
+  expect(m.audit).toHaveBeenCalledTimes(1);
+});

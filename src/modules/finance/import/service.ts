@@ -23,20 +23,9 @@ function requireImport(context: FinanceContext) {
   if (!context.capabilities.view || !context.capabilities.create)
     throw new Error("FORBIDDEN");
 }
-export async function prepareBankImport(
-  context: FinanceContext,
-  cashboxId: string,
-  file: File,
-) {
+async function requireImportAccount(context: FinanceContext, cashboxId: string) {
   requireImport(context);
   z.uuid().parse(cashboxId);
-  if (
-    !(file instanceof File) ||
-    !/\.xlsx$/i.test(file.name) ||
-    !file.size ||
-    file.size > BANK_IMPORT_MAX_BYTES
-  )
-    throw new Error("BANK_IMPORT_FILE");
   const c = await createClient();
   const account = await c
     .from("financial_cashboxes")
@@ -51,6 +40,35 @@ export async function prepareBankImport(
   if (account.error && account.error.code !== "PGRST116")
     throwFinanceDatabaseError(account.error);
   if (!account.data) throw new Error("INACTIVE_REFERENCE");
+  return c;
+}
+function importOwner(context: FinanceContext, account: string) {
+  return { kind: "bank" as const, church: context.churchId,
+    actor: context.auth.profile.id, unit: context.congregationId, account };
+}
+export async function stageBankImport(context: FinanceContext, cashboxId: string, form: FormData) {
+  await requireImportAccount(context, cashboxId);
+  const { stageImportPart } = await import("../services/finance-import-parts.service");
+  return stageImportPart(importOwner(context, cashboxId), form);
+}
+export async function prepareBankImport(
+  context: FinanceContext,
+  cashboxId: string,
+  file: File,
+  part?: FormData,
+) {
+  if (
+    !(file instanceof File) ||
+    !/\.xlsx$/i.test(file.name) ||
+    !file.size ||
+    file.size > BANK_IMPORT_MAX_BYTES
+  )
+    throw new Error("BANK_IMPORT_FILE");
+  const c = await requireImportAccount(context, cashboxId);
+  if (part) {
+    const { assembleImport } = await import("../services/finance-import-parts.service");
+    file = await assembleImport(importOwner(context, cashboxId), part);
+  }
   const bytes = Buffer.from(await file.arrayBuffer());
   let parsed;
   try {

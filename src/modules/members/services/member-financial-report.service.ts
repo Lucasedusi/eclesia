@@ -17,6 +17,7 @@ import {
 export async function generateMemberFinancialDownload(
   context: AuthContext,
   input: unknown,
+  signal?: AbortSignal,
 ) {
   if (
     ![
@@ -29,6 +30,7 @@ export async function generateMemberFinancialDownload(
     throw new MemberFinanceError("FORBIDDEN");
   const options = memberFinanceExportSchema.parse(input);
   const route = "/api/members/finance/reports";
+  signal?.throwIfAborted();
   const c = await createClient();
   // The church header is independent of the member. Authorization for the
   // member, selected filters and financial units stays in the data service.
@@ -38,6 +40,7 @@ export async function generateMemberFinancialDownload(
     { route, supabaseCalls: null }),
     loadMemberExportChurch(c, context, options.format, "finance"),
   ]);
+  signal?.throwIfAborted();
   const document: MemberFinancialDocument = {
     ...data,
     issuedAt: new Date().toISOString(),
@@ -50,6 +53,7 @@ export async function generateMemberFinancialDownload(
       : createMemberFinancialWorkbook(document),
     { route, rows: data.items.length },
   );
+  signal?.throwIfAborted();
   const audit = await c.rpc("log_audit", {
     p_church_id: context.church.id,
     p_module: "members",

@@ -16,7 +16,8 @@ import { useFinanceNavigation } from "../components/finance-shell";
 import { financeLocation } from "../utils/finance-navigation";
 import type { ImportAccount } from "../types/finance-catalog.types";
 import type { BankImportBatch } from "./types";
-import { prepareBankImportAction } from "./actions";
+import { sendFinanceImport } from "../utils/finance-import-transfer";
+import { prepareBankImportAction, stageBankImportAction } from "./actions";
 import { BankImportLifecycleButton } from "./bank-import-lifecycle";
 import { BankImportLayout } from "./bank-import.styles";
 
@@ -95,13 +96,12 @@ export function BankImportList({
       setError("Selecione o extrato para continuar.");
       return;
     }
-    form.set("file", file);
     inFlight.current = true;
     setBusy(true);
     setError("");
     form.set("unit", unit);
     try {
-      const result = await prepareBankImportAction(form);
+      const result = await sendFinanceImport(form, file, stageBankImportAction, prepareBankImportAction);
       if (!result.ok) setError(result.message);
       else {
         announceFinanceChange();

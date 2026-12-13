@@ -317,3 +317,24 @@ it("requires a whole-Cathedral balance report with no payment breakdown", async 
     "resumo-de-caixa-2026-10-02.pdf",
   );
 });
+
+it("keeps the complete daily selection and streams the last byte of a large document", async () => {
+  const boxIds = Array.from({ length: 103 }, () => crypto.randomUUID());
+  m.context.mockResolvedValue({
+    congregationId: unit, capabilities: { view: true },
+    auth: { profile: { status: "ACTIVE" }, access: { role: "ADMIN", scope: "CHURCH", status: "ACTIVE" } },
+  });
+  m.daily.mockResolvedValue({ type: "DAILY" });
+  const bytes = new Uint8Array(5 * 1024 * 1024 + 1);
+  bytes[bytes.length - 1] = 77;
+  m.pdf.mockResolvedValueOnce(bytes);
+  const response = await request({ ...daily, boxIds });
+  expect(response.status).toBe(200);
+  expect(m.daily).toHaveBeenCalledWith(expect.anything(), { ...daily, boxIds });
+  const result = new Uint8Array(await response.arrayBuffer());
+  expect(result.length).toBe(bytes.length);
+  expect(result.at(-1)).toBe(77);
+  expect((await request({ ...daily, boxIds: [...boxIds, boxIds[0]] })).status).toBe(400);
+  expect((await request({ ...daily, boxIds: Array(4000).fill(unit) })).status).toBe(413);
+  expect(m.daily).toHaveBeenCalledTimes(1);
+});

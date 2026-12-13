@@ -13,6 +13,7 @@ import {
   getBankImportCandidates,
   mutateBankImport,
   prepareBankImport,
+  stageBankImport,
 } from "./service";
 import type {
   BankImportCandidate,
@@ -20,6 +21,19 @@ import type {
   BankImportLifecycleResult,
 } from "./types";
 
+export async function stageBankImportAction(form: FormData): Promise<FinanceActionResult<string>> {
+  try {
+    const context = await requireFinanceContext({
+      congregationId: z.uuid().parse(form.get("unit")),
+      permission: PERMISSIONS.financeCreate,
+    });
+    const account = z.uuid().parse(form.get("cashboxId"));
+    return { ok: true, data: await stageBankImport(context, account, form) };
+  } catch (error) {
+    unstable_rethrow(error);
+    return financeFailure(error);
+  }
+}
 export async function prepareBankImportAction(
   form: FormData,
 ): Promise<FinanceActionResult<{ id: string; replayed: boolean }>> {
@@ -32,7 +46,7 @@ export async function prepareBankImportAction(
       permission: PERMISSIONS.financeCreate,
     });
     if (!(file instanceof File)) throw new Error("BANK_IMPORT_FILE");
-    const data = await prepareBankImport(context, cashbox, file);
+    const data = await prepareBankImport(context, cashbox, file, form.has("part") ? form : undefined);
     revalidatePath("/financeiro/lancamentos/importacoes");
     return { ok: true, data };
   } catch (error) {

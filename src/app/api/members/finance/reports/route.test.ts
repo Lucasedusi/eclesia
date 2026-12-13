@@ -85,3 +85,20 @@ it("hides provider errors", async () => {
   m.generate.mockRejectedValue(new Error("PRIVATE DATABASE SECRET"));
   expect(await (await POST(request())).text()).not.toContain("PRIVATE");
 });
+
+it("stops an interrupted stream and serves a complete retry without truncation", async () => {
+  const body = new Uint8Array(5_502_404);
+  body.set(new TextEncoder().encode("%PDF"));
+  body.set(new TextEncoder().encode("%%EOF"), body.length - 5);
+  m.generate.mockResolvedValue({ body, contentType: "application/pdf", fileName: "extrato.pdf" });
+  const abort = new AbortController();
+  const response = await POST(new Request(request(), { signal: abort.signal }));
+  const reader = response.body!.getReader();
+  expect((await reader.read()).value?.byteLength).toBe(65536);
+  abort.abort();
+  await expect(reader.read()).rejects.toMatchObject({ name: "AbortError" });
+  const retry = await POST(request());
+  const received = Buffer.from(await retry.arrayBuffer());
+  expect(received.equals(body)).toBe(true);
+  expect(m.generate).toHaveBeenCalledTimes(2);
+});

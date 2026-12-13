@@ -1,5 +1,6 @@
 "use client";
 
+import { sendFinanceImport } from "../utils/finance-import-transfer";
 import { useState, useTransition } from "react";
 import { BookOpen, Check, FileUp, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import {
   applyAccountingPlan,
   loadAccountingPlan,
   previewPlanFile,
+  stagePlanFile,
 } from "./actions";
 import {
   categoryCode,
@@ -234,9 +236,9 @@ function PlanEditor({
                     return;
                   }
                   const form = new FormData();
-                  form.set("file", file);
                   start(async () => {
-                    const result = await previewPlanFile(form);
+                    const result = await sendFinanceImport(form, file, stagePlanFile, previewPlanFile)
+                      .catch(() => ({ ok: false as const, message: "Envie o PDF novamente para conferir o plano." }));
                     if (result.ok) {
                       setImported(result.data);
                       setMessage(

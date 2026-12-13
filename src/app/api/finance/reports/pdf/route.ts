@@ -1,3 +1,5 @@
+import { documentStream } from "@/lib/document-stream";
+import { MAX_DAILY_BODY, reportBodyLimit } from "@/modules/finance/utils/finance-report-transport";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { resolveAccessContext } from "@/modules/auth/services/access-context.service";
@@ -21,8 +23,8 @@ import {
 import { canViewInformativeReport } from "@/modules/finance/utils/finance-report-access";
 import {
   PublicRequestBodyError,
-  readBoundedJsonBody,
-} from "@/modules/events/utils/public-request";
+  readBoundedBody,
+} from "@/lib/request-body";
 import { categoryReportOptionsSchema } from "@/modules/finance/validations/finance-category-report.schemas";
 import { getFinanceCategoryReport } from "@/modules/finance/services/finance-category-report.service";
 import {
@@ -68,7 +70,16 @@ export async function POST(request: Request) {
       request.headers.get("sec-fetch-site") === "cross-site"
     )
       return failure("Origem da solicitação inválida.", 403);
-    const parsed = schema.safeParse(await readBoundedJsonBody(request, 4096));
+    const body = await readBoundedBody(request, MAX_DAILY_BODY);
+    let input: unknown;
+    try {
+      input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
+    } catch {
+      return failure("Solicitação inválida.", 400);
+    }
+    if (body.byteLength > reportBodyLimit(input))
+      return failure("Solicitação muito grande.", 413);
+    const parsed = schema.safeParse(input);
     if (!parsed.success)
       return failure(
         "Confira o tipo, período, categorias e caixa selecionados.",
@@ -105,6 +116,7 @@ export async function POST(request: Request) {
               : options.type === "INFORMATIVE"
                 ? await getFinanceInformativeReport(context, options)
                 : await getFinanceReport(context, options);
+    request.signal.throwIfAborted();
     const bytes = await measureServerOperation(
       "finance.report.render.pdf",
       () => createFinanceReportPdf(report),
@@ -122,7 +134,7 @@ export async function POST(request: Request) {
               : options.type === "INFORMATIVE"
                 ? `relatorio-informativo-${options.startMonth}-a-${options.endMonth}.pdf`
                 : `relatorio-${options.type === "ANALYTIC" ? "analitico" : "sintetico"}-${options.month}.pdf`;
-    return new NextResponse(Buffer.from(bytes), {
+    return new NextResponse(documentStream(bytes, request.signal), {
       headers: {
         ...headers,
         "Content-Type": "application/pdf",

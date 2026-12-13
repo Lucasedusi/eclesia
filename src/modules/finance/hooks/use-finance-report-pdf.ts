@@ -1,35 +1,23 @@
 "use client";
+import { reportBodyLimit } from "../utils/finance-report-transport";
 import { APP_CONFIG } from "@/constants/app";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFinanceNavigation } from "../components/finance-shell";
 export function useFinanceReportPdf(payload: unknown, filename: string) {
+  const body = JSON.stringify(payload);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [pdf, setPdf] = useState<{
     url: string;
     name: string;
     opened: boolean;
+    input: string;
   } | null>(null);
   const controller = useRef<AbortController | null>(null),
     url = useRef<string | null>(null),
     pendingTab = useRef<Window | null>(null);
   const { isPending } = useFinanceNavigation();
-  useEffect(
-    () => () => {
-      controller.current?.abort();
-      pendingTab.current?.close();
-      if (url.current) URL.revokeObjectURL(url.current);
-    },
-    [],
-  );
-  useEffect(() => {
-    if (isPending) {
-      controller.current?.abort();
-      pendingTab.current?.close();
-      pendingTab.current = null;
-    }
-  }, [isPending]);
-  function invalidate() {
+  const invalidate = useCallback(() => {
     controller.current?.abort();
     pendingTab.current?.close();
     pendingTab.current = null;
@@ -39,11 +27,18 @@ export function useFinanceReportPdf(payload: unknown, filename: string) {
     setPdf(null);
     setError("");
     setBusy(false);
-  }
+  }, []);
+  // Dispose the previous selection, including a completed link, on navigation.
+  useEffect(() => invalidate, [body, filename, isPending, invalidate]);
+
   async function generate() {
     // Two activations can arrive before React renders the busy state.
     if (isPending || controller.current) return;
     invalidate();
+    if (new TextEncoder().encode(body).length > reportBodyLimit(payload)) {
+      setError("A seleção é muito grande. Reduza os filtros e tente novamente.");
+      return;
+    }
     // Reserve the tab during the click; opening after fetch may be blocked.
     let tab: Window | null = null;
     try {
@@ -113,7 +108,7 @@ export function useFinanceReportPdf(payload: unknown, filename: string) {
       const response = await fetch("/api/finance/reports/pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body,
         signal: request.signal,
       });
       if (!response.ok) {
@@ -126,7 +121,7 @@ export function useFinanceReportPdf(payload: unknown, filename: string) {
       if (!response.headers.get("content-type")?.includes("application/pdf"))
         throw new Error("Entre novamente para gerar o relatório.");
       const blob = await response.blob();
-      if (request.signal.aborted) return;
+      if (request.signal.aborted || tab?.closed) return;
       const objectUrl = URL.createObjectURL(blob);
       url.current = objectUrl;
       let opened = false;
@@ -140,6 +135,7 @@ export function useFinanceReportPdf(payload: unknown, filename: string) {
       }
       pendingTab.current = null;
       setPdf({
+        input: body,
         opened,
         url: objectUrl,
         name: filename,
@@ -163,7 +159,7 @@ export function useFinanceReportPdf(payload: unknown, filename: string) {
   return {
     busy,
     error,
-    pdf: isPending ? null : pdf,
+    pdf: isPending || pdf?.input !== body || pdf.name !== filename ? null : pdf,
     generate,
     invalidate,
     isPending,

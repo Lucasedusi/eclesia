@@ -20,7 +20,7 @@ import {
 } from "./plan";
 
 async function withAdmin<T>(
-  work: (church: string) => Promise<T>,
+  work: (church: string, actor: string) => Promise<T>,
 ): Promise<FinanceActionResult<T>> {
   try {
     const auth = await requireAccessContext(PERMISSIONS.financeAccounting);
@@ -31,7 +31,7 @@ async function withAdmin<T>(
       !auth.permissions.includes(PERMISSIONS.financeView)
     )
       throw new Error("FORBIDDEN");
-    return { ok: true, data: await work(auth.church.id) };
+    return { ok: true, data: await work(auth.church.id, auth.profile.id) };
   } catch (error) {
     unstable_rethrow(error);
     return financeFailure(error);
@@ -48,9 +48,16 @@ export async function loadAccountingPlan() {
     return data as unknown as PlanState;
   });
 }
+export async function stagePlanFile(form: FormData) {
+  return withAdmin<string>(async (church, actor) => {
+    const { stageImportPart } = await import("../services/finance-import-parts.service");
+    return stageImportPart({ kind: "plan", church, actor }, form);
+  });
+}
 export async function previewPlanFile(form: FormData) {
-  return withAdmin<Account[]>(async () => {
-    const file = form.get("file");
+  return withAdmin<Account[]>(async (church, actor) => {
+    const { assembleImport } = await import("../services/finance-import-parts.service");
+    const file = await assembleImport({ kind: "plan", church, actor }, form);
     if (!(file instanceof File) || !file.size || file.size > 5 * 1024 * 1024)
       throw new Error("ACCOUNTING_PLAN_FILE");
     const { parseChartPdf } = await import("./pdf");

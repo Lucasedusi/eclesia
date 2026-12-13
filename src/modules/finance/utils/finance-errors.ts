@@ -9,6 +9,7 @@ const messages: Record<FinanceErrorCode, string> = {
   ACCOUNTING_REPEAT: "Há lançamentos já exportados. Confira a prévia e confirme a nova geração.",
   ACCOUNTING_ENCODING: "O histórico ou documento contém um caractere incompatível com o arquivo Alterdata (Windows-1252). Revise o lançamento antes de exportar.",
   BANK_IMPORT_DELETE_BLOCKED: "Este extrato ou item possui histórico financeiro e não pode ser excluído.",
+  FINANCE_IMPORT_TRANSFER: "O envio não foi concluído. Selecione e envie o arquivo novamente.",
   BANK_IMPORT_FILE:
     "Envie um XLSX do Sicoob de até 5 MB e 5.000 movimentos, com uma única aba e sem fórmulas, macros ou vínculos externos.",
   BANK_IMPORT_CONFLICT:

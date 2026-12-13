@@ -1,3 +1,4 @@
+import { documentStream } from "@/lib/document-stream";
 import { NextResponse } from "next/server";
 import { resolveAccessContext } from "@/modules/auth/services/access-context.service";
 import {
@@ -37,8 +38,9 @@ export async function POST(request: Request) {
     const result = await generateMemberFinancialDownload(
       access.context,
       input.data,
+      request.signal,
     );
-    return new NextResponse(Buffer.from(result.body), {
+    return new NextResponse(documentStream(result.body, request.signal), {
       headers: {
         ...headers,
         "Content-Type": result.contentType,

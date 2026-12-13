@@ -54,7 +54,11 @@ export function MemberFinanceTab({
     [downloadFormat, setDownloadFormat] = useState<"pdf" | "xlsx" | null>(null);
   const downloading = downloadFormat !== null;
   const request = useRef(0),
-    downloadLock = useRef(false);
+    downloadLock = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const lock = downloadLock;
+    return () => lock.current?.abort();
+  }, [active, memberId]);
   async function load(page: number, next = applied) {
     const id = ++request.current;
     setLoading(true);
@@ -123,13 +127,15 @@ export function MemberFinanceTab({
     void load(1, parsed.data);
   }
   async function download(format: "pdf" | "xlsx") {
-    if (downloadLock.current) return;
-    downloadLock.current = true;
+    if (!active || downloadLock.current) return;
+    const controller = new AbortController();
+    downloadLock.current = controller;
     setDownloadFormat(format);
     setError("");
     try {
       const response = await fetch("/api/members/finance/reports", {
         method: "POST",
+        signal: controller.signal,
         credentials: "same-origin",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
@@ -145,7 +151,9 @@ export function MemberFinanceTab({
           : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
       if (!response.headers.get("Content-Type")?.includes(expected))
         throw new Error("Entre novamente para exportar.");
-      const url = URL.createObjectURL(await response.blob());
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = `financeiro-membro.${format}`;
@@ -154,9 +162,10 @@ export function MemberFinanceTab({
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível exportar.");
+      if (!controller.signal.aborted)
+        setError(e instanceof Error ? e.message : "Não foi possível exportar.");
     } finally {
-      downloadLock.current = false;
+      downloadLock.current = null;
       setDownloadFormat(null);
     }
   }
