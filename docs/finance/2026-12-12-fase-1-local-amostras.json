@@ -1,0 +1,1015 @@
+{
+  "schemaVersion": 1,
+  "dateLocal": "2026-12-12",
+  "timezone": "America/Sao_Paulo",
+  "environment": "local",
+  "code": {
+    "eclesiaf1a": {
+      "commit": "b5bd04a9bb62a04117279e76f2535e4d0c860443",
+      "migrations": 150
+    },
+    "eclesiaf1b": {
+      "commit": "2fc9c841cbe541c41121757a7777f6c3d0daba85",
+      "migrations": 152
+    }
+  },
+  "tooling": {
+    "node": "24.21.0",
+    "next": "16.3.5",
+    "playwright": "1.62.1",
+    "supabaseCli": "2.117.0",
+    "postgres": "17.6",
+    "colimaCPUs": 2,
+    "colimaGiB": 2
+  },
+  "trial": {
+    "unitsIncludingHQ": 38,
+    "members": 3500,
+    "activeIdentities": 40,
+    "authenticatedFinancialRoles": 7,
+    "concurrentUsers": 1,
+    "viewport": [
+      1440,
+      900
+    ],
+    "month": "2026-11",
+    "measure": "ms",
+    "timingOrder": "First sample of each round reported separately. Pool the other five per round for the median.",
+    "snapshotColumns": [
+      "members",
+      "cashboxes",
+      "commands",
+      "ledgerRows"
+    ],
+    "matchedLedgerProjectionBeforeAndAfter": true,
+    "cashDeltaCentsPerRun": 6006,
+    "financePreflightNonzeroAfter": 0,
+    "rollbackCasesPerVersion": 6
+  },
+  "preparatoryMeasurementsExcluded": true,
+  "observations": [
+    {
+      "project": "eclesiaf1a",
+      "chromium": "151.0.7922.34",
+      "measuredAt": "2026-12-13T02:37:51.774Z",
+      "blocked": 0,
+      "results": {
+        "transactions": [
+          606,
+          617,
+          626,
+          616,
+          622,
+          615
+        ],
+        "overview": [
+          610,
+          622,
+          612,
+          323,
+          613,
+          330
+        ],
+        "cashboxes": [
+          612,
+          319,
+          326,
+          610,
+          322,
+          373
+        ],
+        "daily": [
+          613,
+          614,
+          618,
+          612,
+          613,
+          611
+        ],
+        "imports": [
+          322,
+          612,
+          610,
+          612,
+          608,
+          612
+        ],
+        "reports": [
+          314,
+          317,
+          317,
+          314,
+          314,
+          316
+        ],
+        "menuOverview": [
+          377,
+          354,
+          364,
+          355,
+          340,
+          355
+        ],
+        "menuTransactions": [
+          330,
+          358,
+          339,
+          350,
+          332,
+          331
+        ],
+        "pdfAnalytic": [
+          444,
+          393,
+          399,
+          401,
+          396,
+          383
+        ],
+        "form": [
+          348,
+          338,
+          339,
+          338,
+          339,
+          347
+        ],
+        "confirmation": [
+          507,
+          271,
+          531,
+          526,
+          369,
+          363
+        ]
+      },
+      "before": [
+        3500,
+        40,
+        1160,
+        1202
+      ],
+      "after": [
+        3500,
+        40,
+        1166,
+        1208
+      ],
+      "rpc": {
+        "execute_finance_command": {
+          "calls": 6,
+          "ms": 38
+        },
+        "get_finance_daily_cash_flow": {
+          "calls": 6,
+          "ms": 625
+        },
+        "get_finance_entry_catalogs": {
+          "calls": 0,
+          "ms": 0
+        },
+        "get_finance_overview": {
+          "calls": 12,
+          "ms": 656
+        },
+        "get_finance_report": {
+          "calls": 6,
+          "ms": 343
+        },
+        "get_my_access_context": {
+          "calls": 84,
+          "ms": 293
+        },
+        "list_finance_bank_imports": {
+          "calls": 6,
+          "ms": 56
+        },
+        "list_finance_transactions": {
+          "calls": 42,
+          "ms": 1940
+        },
+        "list_finance_units": {
+          "calls": 78,
+          "ms": 15983
+        }
+      }
+    },
+    {
+      "project": "eclesiaf1b",
+      "chromium": "151.0.7922.34",
+      "measuredAt": "2026-12-13T02:38:09.903Z",
+      "blocked": 0,
+      "results": {
+        "transactions": [
+          318,
+          327,
+          325,
+          325,
+          327,
+          324
+        ],
+        "overview": [
+          326,
+          96,
+          326,
+          328,
+          99,
+          98
+        ],
+        "cashboxes": [
+          321,
+          86,
+          305,
+          318,
+          91,
+          87
+        ],
+        "daily": [
+          324,
+          88,
+          108,
+          319,
+          95,
+          91
+        ],
+        "imports": [
+          326,
+          92,
+          317,
+          86,
+          89,
+          88
+        ],
+        "reports": [
+          94,
+          326,
+          320,
+          315,
+          328,
+          85
+        ],
+        "menuOverview": [
+          388,
+          364,
+          372,
+          354,
+          376,
+          362
+        ],
+        "menuTransactions": [
+          348,
+          346,
+          341,
+          348,
+          345,
+          352
+        ],
+        "pdfAnalytic": [
+          159,
+          109,
+          96,
+          104,
+          93,
+          101
+        ],
+        "form": [
+          58,
+          336,
+          82,
+          58,
+          333,
+          327
+        ],
+        "confirmation": [
+          79,
+          166,
+          264,
+          344,
+          164,
+          287
+        ]
+      },
+      "before": [
+        3500,
+        40,
+        1160,
+        1202
+      ],
+      "after": [
+        3500,
+        40,
+        1166,
+        1208
+      ],
+      "rpc": {
+        "execute_finance_command": {
+          "calls": 6,
+          "ms": 70
+        },
+        "get_finance_daily_cash_flow": {
+          "calls": 6,
+          "ms": 146
+        },
+        "get_finance_entry_catalogs": {
+          "calls": 24,
+          "ms": 302
+        },
+        "get_finance_overview": {
+          "calls": 12,
+          "ms": 95
+        },
+        "get_finance_report": {
+          "calls": 6,
+          "ms": 73
+        },
+        "get_my_access_context": {
+          "calls": 72,
+          "ms": 268
+        },
+        "list_finance_bank_imports": {
+          "calls": 6,
+          "ms": 30
+        },
+        "list_finance_transactions": {
+          "calls": 36,
+          "ms": 208
+        },
+        "list_finance_units": {
+          "calls": 72,
+          "ms": 470
+        }
+      }
+    },
+    {
+      "project": "eclesiaf1b",
+      "chromium": "151.0.7922.34",
+      "measuredAt": "2026-12-13T02:38:28.211Z",
+      "blocked": 0,
+      "results": {
+        "transactions": [
+          314,
+          325,
+          327,
+          323,
+          323,
+          323
+        ],
+        "overview": [
+          330,
+          328,
+          93,
+          325,
+          319,
+          99
+        ],
+        "cashboxes": [
+          320,
+          86,
+          321,
+          88,
+          316,
+          94
+        ],
+        "daily": [
+          102,
+          93,
+          322,
+          84,
+          96,
+          93
+        ],
+        "imports": [
+          318,
+          320,
+          302,
+          319,
+          306,
+          88
+        ],
+        "reports": [
+          317,
+          90,
+          121,
+          92,
+          96,
+          95
+        ],
+        "menuOverview": [
+          392,
+          362,
+          355,
+          358,
+          369,
+          354
+        ],
+        "menuTransactions": [
+          341,
+          349,
+          341,
+          347,
+          339,
+          339
+        ],
+        "pdfAnalytic": [
+          105,
+          101,
+          101,
+          99,
+          91,
+          101
+        ],
+        "form": [
+          346,
+          332,
+          373,
+          338,
+          56,
+          329
+        ],
+        "confirmation": [
+          126,
+          281,
+          294,
+          260,
+          261,
+          167
+        ]
+      },
+      "before": [
+        3500,
+        40,
+        1166,
+        1208
+      ],
+      "after": [
+        3500,
+        40,
+        1172,
+        1214
+      ],
+      "rpc": {
+        "execute_finance_command": {
+          "calls": 6,
+          "ms": 40
+        },
+        "get_finance_daily_cash_flow": {
+          "calls": 6,
+          "ms": 136
+        },
+        "get_finance_entry_catalogs": {
+          "calls": 24,
+          "ms": 282
+        },
+        "get_finance_overview": {
+          "calls": 12,
+          "ms": 75
+        },
+        "get_finance_report": {
+          "calls": 6,
+          "ms": 68
+        },
+        "get_my_access_context": {
+          "calls": 72,
+          "ms": 256
+        },
+        "list_finance_bank_imports": {
+          "calls": 6,
+          "ms": 30
+        },
+        "list_finance_transactions": {
+          "calls": 36,
+          "ms": 166
+        },
+        "list_finance_units": {
+          "calls": 72,
+          "ms": 479
+        }
+      }
+    },
+    {
+      "project": "eclesiaf1a",
+      "chromium": "151.0.7922.34",
+      "measuredAt": "2026-12-13T02:39:06.983Z",
+      "blocked": 0,
+      "results": {
+        "transactions": [
+          624,
+          616,
+          614,
+          622,
+          617,
+          617
+        ],
+        "overview": [
+          626,
+          618,
+          322,
+          321,
+          318,
+          618
+        ],
+        "cashboxes": [
+          602,
+          602,
+          327,
+          312,
+          609,
+          606
+        ],
+        "daily": [
+          617,
+          607,
+          616,
+          619,
+          610,
+          644
+        ],
+        "imports": [
+          613,
+          609,
+          609,
+          327,
+          326,
+          611
+        ],
+        "reports": [
+          315,
+          314,
+          315,
+          314,
+          314,
+          314
+        ],
+        "menuOverview": [
+          392,
+          353,
+          360,
+          346,
+          368,
+          344
+        ],
+        "menuTransactions": [
+          356,
+          332,
+          358,
+          372,
+          338,
+          358
+        ],
+        "pdfAnalytic": [
+          412,
+          440,
+          409,
+          395,
+          411,
+          387
+        ],
+        "form": [
+          348,
+          329,
+          334,
+          325,
+          342,
+          61
+        ],
+        "confirmation": [
+          487,
+          518,
+          347,
+          505,
+          522,
+          522
+        ]
+      },
+      "before": [
+        3500,
+        40,
+        1166,
+        1208
+      ],
+      "after": [
+        3500,
+        40,
+        1172,
+        1214
+      ],
+      "rpc": {
+        "execute_finance_command": {
+          "calls": 6,
+          "ms": 61
+        },
+        "get_finance_daily_cash_flow": {
+          "calls": 6,
+          "ms": 725
+        },
+        "get_finance_entry_catalogs": {
+          "calls": 0,
+          "ms": 0
+        },
+        "get_finance_overview": {
+          "calls": 12,
+          "ms": 667
+        },
+        "get_finance_report": {
+          "calls": 6,
+          "ms": 368
+        },
+        "get_my_access_context": {
+          "calls": 84,
+          "ms": 300
+        },
+        "list_finance_bank_imports": {
+          "calls": 6,
+          "ms": 68
+        },
+        "list_finance_transactions": {
+          "calls": 42,
+          "ms": 1910
+        },
+        "list_finance_units": {
+          "calls": 78,
+          "ms": 16538
+        }
+      }
+    }
+  ],
+  "summary": {
+    "durations": {
+      "transactions": {
+        "a": {
+          "first": [
+            606,
+            624
+          ],
+          "n": 10,
+          "p50": 617,
+          "min": 614,
+          "max": 626
+        },
+        "b": {
+          "first": [
+            318,
+            314
+          ],
+          "n": 10,
+          "p50": 325,
+          "min": 323,
+          "max": 327
+        },
+        "deltaPct": -47.3
+      },
+      "overview": {
+        "a": {
+          "first": [
+            610,
+            626
+          ],
+          "n": 10,
+          "p50": 471,
+          "min": 318,
+          "max": 622
+        },
+        "b": {
+          "first": [
+            326,
+            330
+          ],
+          "n": 10,
+          "p50": 209,
+          "min": 93,
+          "max": 328
+        },
+        "deltaPct": -55.6
+      },
+      "cashboxes": {
+        "a": {
+          "first": [
+            612,
+            602
+          ],
+          "n": 10,
+          "p50": 350,
+          "min": 312,
+          "max": 610
+        },
+        "b": {
+          "first": [
+            321,
+            320
+          ],
+          "n": 10,
+          "p50": 92.5,
+          "min": 86,
+          "max": 321
+        },
+        "deltaPct": -73.6
+      },
+      "daily": {
+        "a": {
+          "first": [
+            613,
+            617
+          ],
+          "n": 10,
+          "p50": 613.5,
+          "min": 607,
+          "max": 644
+        },
+        "b": {
+          "first": [
+            324,
+            102
+          ],
+          "n": 10,
+          "p50": 94,
+          "min": 84,
+          "max": 322
+        },
+        "deltaPct": -84.7
+      },
+      "imports": {
+        "a": {
+          "first": [
+            322,
+            613
+          ],
+          "n": 10,
+          "p50": 609.5,
+          "min": 326,
+          "max": 612
+        },
+        "b": {
+          "first": [
+            326,
+            318
+          ],
+          "n": 10,
+          "p50": 197,
+          "min": 86,
+          "max": 320
+        },
+        "deltaPct": -67.7
+      },
+      "reports": {
+        "a": {
+          "first": [
+            314,
+            315
+          ],
+          "n": 10,
+          "p50": 314,
+          "min": 314,
+          "max": 317
+        },
+        "b": {
+          "first": [
+            94,
+            317
+          ],
+          "n": 10,
+          "p50": 108.5,
+          "min": 85,
+          "max": 328
+        },
+        "deltaPct": -65.4
+      },
+      "menuOverview": {
+        "a": {
+          "first": [
+            377,
+            392
+          ],
+          "n": 10,
+          "p50": 354.5,
+          "min": 340,
+          "max": 368
+        },
+        "b": {
+          "first": [
+            388,
+            392
+          ],
+          "n": 10,
+          "p50": 362,
+          "min": 354,
+          "max": 376
+        },
+        "deltaPct": 2.1
+      },
+      "menuTransactions": {
+        "a": {
+          "first": [
+            330,
+            356
+          ],
+          "n": 10,
+          "p50": 344.5,
+          "min": 331,
+          "max": 372
+        },
+        "b": {
+          "first": [
+            348,
+            341
+          ],
+          "n": 10,
+          "p50": 345.5,
+          "min": 339,
+          "max": 352
+        },
+        "deltaPct": 0.3
+      },
+      "pdfAnalytic": {
+        "a": {
+          "first": [
+            444,
+            412
+          ],
+          "n": 10,
+          "p50": 397.5,
+          "min": 383,
+          "max": 440
+        },
+        "b": {
+          "first": [
+            159,
+            105
+          ],
+          "n": 10,
+          "p50": 101,
+          "min": 91,
+          "max": 109
+        },
+        "deltaPct": -74.6
+      },
+      "form": {
+        "a": {
+          "first": [
+            348,
+            348
+          ],
+          "n": 10,
+          "p50": 338,
+          "min": 61,
+          "max": 347
+        },
+        "b": {
+          "first": [
+            58,
+            346
+          ],
+          "n": 10,
+          "p50": 330.5,
+          "min": 56,
+          "max": 373
+        },
+        "deltaPct": -2.2
+      },
+      "confirmation": {
+        "a": {
+          "first": [
+            507,
+            487
+          ],
+          "n": 10,
+          "p50": 511.5,
+          "min": 271,
+          "max": 531
+        },
+        "b": {
+          "first": [
+            79,
+            126
+          ],
+          "n": 10,
+          "p50": 262.5,
+          "min": 164,
+          "max": 344
+        },
+        "deltaPct": -48.7
+      }
+    },
+    "rpc": {
+      "execute_finance_command": {
+        "a": {
+          "calls": 12,
+          "ms": 99,
+          "avgMs": 8.25
+        },
+        "b": {
+          "calls": 12,
+          "ms": 110,
+          "avgMs": 9.17
+        }
+      },
+      "get_finance_daily_cash_flow": {
+        "a": {
+          "calls": 12,
+          "ms": 1350,
+          "avgMs": 112.5
+        },
+        "b": {
+          "calls": 12,
+          "ms": 282,
+          "avgMs": 23.5
+        }
+      },
+      "get_finance_entry_catalogs": {
+        "a": {
+          "calls": 0,
+          "ms": 0,
+          "avgMs": null
+        },
+        "b": {
+          "calls": 48,
+          "ms": 584,
+          "avgMs": 12.17
+        }
+      },
+      "get_finance_overview": {
+        "a": {
+          "calls": 24,
+          "ms": 1323,
+          "avgMs": 55.13
+        },
+        "b": {
+          "calls": 24,
+          "ms": 170,
+          "avgMs": 7.08
+        }
+      },
+      "get_finance_report": {
+        "a": {
+          "calls": 12,
+          "ms": 711,
+          "avgMs": 59.25
+        },
+        "b": {
+          "calls": 12,
+          "ms": 141,
+          "avgMs": 11.75
+        }
+      },
+      "get_my_access_context": {
+        "a": {
+          "calls": 168,
+          "ms": 593,
+          "avgMs": 3.53
+        },
+        "b": {
+          "calls": 144,
+          "ms": 524,
+          "avgMs": 3.64
+        }
+      },
+      "list_finance_bank_imports": {
+        "a": {
+          "calls": 12,
+          "ms": 124,
+          "avgMs": 10.33
+        },
+        "b": {
+          "calls": 12,
+          "ms": 60,
+          "avgMs": 5
+        }
+      },
+      "list_finance_transactions": {
+        "a": {
+          "calls": 84,
+          "ms": 3850,
+          "avgMs": 45.83
+        },
+        "b": {
+          "calls": 72,
+          "ms": 374,
+          "avgMs": 5.19
+        }
+      },
+      "list_finance_units": {
+        "a": {
+          "calls": 156,
+          "ms": 32521,
+          "avgMs": 208.47
+        },
+        "b": {
+          "calls": 144,
+          "ms": 949,
+          "avgMs": 6.59
+        }
+      }
+    }
+  },
+  "localAdvisors": {
+    "A": {
+      "unindexed_foreign_keys": 141,
+      "unused_index": 476,
+      "rls_enabled_no_policy": 10
+    },
+    "B": {
+      "unindexed_foreign_keys": 141,
+      "unused_index": 437,
+      "rls_enabled_no_policy": 10
+    }
+  }
+}

@@ -1,23 +1,50 @@
 // Local-only harness. Keys, fictional accounts and sessions stay in ignored tmp/.
 import { execFileSync, spawn } from "node:child_process";
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
+import { phase1Target, runPhase1 } from "./finance-phase1-local.mjs";
 const command = process.argv[2];
+const project = /^project_id\s*=\s*"([\w-]+)"/m.exec(
+  readFileSync("supabase/config.toml", "utf8"),
+)?.[1];
+const phase1 = phase1Target(project);
+const port = phase1?.app ?? "3217";
+if (!phase1 && project !== "eclesia") throw new Error("Unexpected local project");
+if (phase1 && (existsSync("supabase/.temp/project-ref") ||
+  readdirSync(".").some(name => name.startsWith(".env") && name !== ".env.example"))) {
+  throw new Error("Use a clean, unlinked archive for Phase 1");
+}
+// Some unrelated E2E suites talk directly to a different Docker project.
+// Do not run an unrestricted Playwright selection against this isolated fixture.
+const phase1Specs = [
+  "query", "transactions", "mobile-entry", "reports", "mobile-documents",
+  "mobile-overview", "mobile-pwa", "shell",
+].map(name => `e2e/finance-${name}.spec.ts`);
+if (phase1 && command === "e2e" && process.argv.length > 3)
+  throw new Error("Phase 1 runs its fixed single-worker Playwright selection");
+process.umask(0o077);
 mkdirSync("tmp", { recursive: true });
 const dockerEnv = {
-  ...process.env,
+  ...(phase1 ? {
+    PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
+    SUPABASE_TELEMETRY_DISABLED: "1", NEXT_TELEMETRY_DISABLED: "1",
+    NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${port}`, EVENT_PAYMENT_MOCK_ENABLED: "true",
+    MERCADO_PAGO_ENV: "test", BREVO_API_KEY: "",
+  } : process.env),
   DOCKER_HOST: "unix:///Users/mac/.colima/eclesia/docker.sock",
 };
 const status = JSON.parse(
-  execFileSync("npx", ["supabase", "status", "--output", "json"], {
+  execFileSync("node_modules/.bin/supabase", ["status", "--output", "json"], {
     env: dockerEnv,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   }),
 );
-if (!status.API_URL?.startsWith("http://127.0.0.1:"))
+const db = URL.parse(status.DB_URL);
+if (status.API_URL !== `http://127.0.0.1:${phase1?.api ?? "54321"}` ||
+    db?.hostname !== "127.0.0.1" || db.port !== (phase1?.db ?? "54322"))
   throw new Error("Local only");
 const env = {
   ...dockerEnv,
@@ -25,12 +52,22 @@ const env = {
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
     status.PUBLISHABLE_KEY ?? status.ANON_KEY,
   SUPABASE_SECRET_KEY: status.SECRET_KEY ?? status.SERVICE_ROLE_KEY,
-  E2E_BASE_URL: "http://127.0.0.1:3217",
+  E2E_BASE_URL: `http://127.0.0.1:${port}`,
+  ...(phase1 && existsSync("tmp/member-reports/fixture.json")
+    ? { E2E_MEMBER_REPORT_FIXTURE: "tmp/member-reports/fixture.json" } : {}),
   E2E_STORAGE_STATE: "tmp/finance-admin-session.json",
   E2E_FINANCE_FIXTURE: "tmp/finance-e2e-fixture.json",
   MERCADO_PAGO_MOCK_MODE: "true",
 };
 if (command === "setup") {
+  if (phase1 && existsSync(env.E2E_FINANCE_FIXTURE)) throw new Error("Fixture already exists");
+  if (phase1) {
+    const existing = execFileSync("docker", [
+      "exec", `supabase_db_${project}`, "psql", "-XqAt", "-U", "postgres", "-d", "postgres",
+      "-c", "select exists(select from public.churches) or exists(select from auth.users)",
+    ], { env: dockerEnv, encoding: "utf8" });
+    if (existing.trim() !== "f") throw new Error("Phase 1 setup requires a fresh local project");
+  }
   const admin = createClient(
     status.API_URL,
     status.SECRET_KEY ?? status.SERVICE_ROLE_KEY,
@@ -41,7 +78,9 @@ if (command === "setup") {
     map.set(id[0], randomUUID());
   const sessions = {},
     clients = [];
-  for (let i = 1; i <= 6; i++) {
+  const names = ["admin", "treasurer", "secretary", "observer", "operator", "mixed"];
+  if (phase1) names.push("accountant");
+  for (let i = 1; i <= names.length; i++) {
     const email = `finance-${randomUUID()}@example.invalid`,
       password = randomUUID() + "Az1!";
     const r = await admin.auth.admin.createUser({
@@ -66,7 +105,7 @@ if (command === "setup") {
     const login = await client.auth.signInWithPassword({ email, password });
     if (login.error) throw login.error;
     clients.push(client);
-    const name = ["admin", "treasurer", "secretary", "observer", "operator", "mixed"][i - 1];
+    const name = names[i - 1];
     writeFileSync(
       `tmp/finance-${name}-session.json`,
       JSON.stringify({
@@ -93,6 +132,10 @@ if (command === "setup") {
     update public.profiles set status='ACTIVE' where id='${sessions.operator}';
     insert into public.user_church_access(profile_id,church_id,role,access_scope,status)
     values ('${sessions.operator}','20000000-0000-4000-8000-000000000001','TREASURER','CHURCH','ACTIVE');`;
+  if (phase1) sql += `
+    update public.profiles set status='ACTIVE' where id='${sessions.accountant}';
+    insert into public.user_church_access(profile_id,church_id,role,access_scope,congregation_id,status,accepted_at)
+    values ('${sessions.accountant}','20000000-0000-4000-8000-000000000001','ACCOUNTANT','CONGREGATION','30000000-0000-4000-8000-000000000001','ACTIVE','2025-01-01');`;
   sql = sql.replace(/insert into auth.users[\s\S]*?;/, "");
   for (const [from, to] of map) sql = sql.replaceAll(from, to);
   execFileSync(
@@ -100,7 +143,7 @@ if (command === "setup") {
     [
       "exec",
       "-i",
-      "supabase_db_eclesia",
+      `supabase_db_${project}`,
       "psql",
       "-X",
       "-v",
@@ -110,7 +153,7 @@ if (command === "setup") {
       "-d",
       "postgres",
     ],
-    { env: dockerEnv, input: sql, stdio: ["pipe", "ignore", "pipe"] },
+    { env: dockerEnv, input: `begin;\n${sql}\ncommit;`, stdio: ["pipe", "ignore", "pipe"] },
   );
   const fixture = {
     churchId: map.get("20000000-0000-4000-8000-000000000001"),
@@ -224,7 +267,7 @@ if (command === "setup") {
     [
       "exec",
       "-i",
-      "supabase_db_eclesia",
+      `supabase_db_${project}`,
       "psql",
       "-X",
       "-v",
@@ -301,18 +344,22 @@ if (command === "setup") {
         items: [{ categoryId, departmentId, amountCents }],
       },
     });
-  writeFileSync("tmp/finance-e2e-fixture.json", JSON.stringify(fixture));
+  writeFileSync(env.E2E_FINANCE_FIXTURE, JSON.stringify(fixture), { mode: 0o600 });
   console.log("Local financial users and catalogs prepared.");
+} else if (phase1 && ["populate", "check", "measure"].includes(command)) {
+  await runPhase1(env, command, project);
 } else {
   const args =
     command === "dev"
-      ? ["run", "dev", "--", "--port", "3217"]
+      ? ["run", "dev", "--", "--port", port, "--hostname", "127.0.0.1"]
       : command === "e2e"
-        ? ["run", "test:e2e", "--", ...process.argv.slice(3)]
+        ? ["run", "test:e2e", "--", ...(phase1
+            ? [...phase1Specs, "--workers=1", "--retries=0"]
+            : process.argv.slice(3))]
         : command === "build"
           ? ["run", "build"]
           : command === "start"
-            ? ["run", "start", "--", "--port", "3217"]
+            ? ["run", "start", "--", "--port", port, "--hostname", "127.0.0.1"]
             : null;
   if (!args) throw new Error("Unknown command");
   const child = spawn("npm", args, { env, stdio: "inherit" });
