@@ -1,0 +1,1642 @@
+{
+  "date": "2026-12-14",
+  "timeZone": "America/Sao_Paulo",
+  "scope": "9.1–9.4, local only, fictitious data",
+  "remoteWrites": false,
+  "published": false,
+  "git": {
+    "base": "2fc9c841cbe541c41121757a7777f6c3d0daba85",
+    "head": "8bfe8916c2fbf8dcdbce0d0e5286ae592de25c6b",
+    "tree": "73b971dcb0b38b93b067472a7af395aa8d93db50",
+    "stats": {
+      "docs": 14,
+      "e2e": 23,
+      "scripts": 22,
+      "src": 70,
+      "supabase": 9
+    },
+    "files": 138,
+    "findings": [],
+    "migrations": [
+      "A\tsupabase/migrations/20261213171857_member_finance_export_snapshot.sql",
+      "A\tsupabase/migrations/20261213201930_finance_informative_months.sql",
+      "A\tsupabase/migrations/20261213201931_finance_import_parts.sql"
+    ],
+    "previousChecksums": 22,
+    "filesPreserved": 15
+  },
+  "github": {
+    "main": "6300e07eeb7c3f67ee2a710392b0a5d824c86c2e",
+    "staging": "2fc9c841cbe541c41121757a7777f6c3d0daba85",
+    "ahead": 70,
+    "behind": 0,
+    "additionalCandidateCommits": 7
+  },
+  "vercel": {
+    "region": "gru1",
+    "staging": "READY",
+    "production": "READY"
+  },
+  "supabase": {
+    "remoteMigrations": 152,
+    "matchByNameVersion": true,
+    "remoteBackup": {
+      "listed": 9,
+      "latest": "2026-12-14T06:50:07.980Z",
+      "status": "COMPLETED",
+      "pitr": false
+    },
+    "remoteRestoreTested": false
+  },
+  "lab": {
+    "node": "24.21.0",
+    "next": "16.3.5",
+    "postgres": "17.6",
+    "supabaseCli": "2.117.0",
+    "initialReferenceChurch": {
+      "members": 3500,
+      "unitsIncludingHeadquarters": 38,
+      "accounts": 40,
+      "commands": 1142,
+      "ledgerEntries": 1182
+    },
+    "databases": {
+      "152": {
+        "migrations": 152,
+        "historyHash": "8607674b7f8c87a4dc4b98df4ad841441fb262c9ebe7f66a7350765a4c65f7d1",
+        "tables": 36,
+        "rows": {
+          "audit_logs": 3640,
+          "congregations": 43,
+          "finance_bank_import_batches": 0,
+          "finance_bank_import_events": 0,
+          "finance_bank_import_items": 0,
+          "finance_bank_import_links": 0,
+          "finance_bank_import_operations": 0,
+          "finance_delivery_deadlines": 0,
+          "finance_delivery_events": 0,
+          "financial_attendances": 0,
+          "financial_balance_adjustments": 0,
+          "financial_cashbox_payment_methods": 41,
+          "financial_cashboxes": 41,
+          "financial_categories": 9,
+          "financial_department_base_versions": 3,
+          "financial_departments": 3,
+          "financial_document_uploads": 0,
+          "financial_documents": 0,
+          "financial_ledger_entries": 1217,
+          "financial_operational_assignments": 1,
+          "financial_operations": 1174,
+          "financial_payment_methods": 3,
+          "financial_period_revisions": 80,
+          "financial_receipt_items": 42,
+          "financial_receipt_links": 0,
+          "financial_receipts": 42,
+          "financial_tithe_classifications": 1,
+          "financial_transaction_revisions": 1174,
+          "financial_transactions": 1169,
+          "financial_transfers": 0,
+          "members": 3534,
+          "report_delivery_items": 0,
+          "report_delivery_rule_sets": 2,
+          "report_delivery_rules": 12,
+          "report_delivery_versions": 0,
+          "user_church_access": 46
+        },
+        "contentHash": "c8dab4ccee9fd66f0225e133d72719eabf7d95047b95f15b16c6cc2f50fa36b8",
+        "fourReportHash": "1ab7f91cec6cf6cb57df5913685631eb573392f687f10fbd497f380e7c8358fb",
+        "controls": 12,
+        "divergences": 0,
+        "privateBuckets": 0,
+        "restrictivePolicies": 0,
+        "remainingParts": 0
+      },
+      "153": {
+        "migrations": 153,
+        "historyHash": "739b41827ab7daf35a26bc348c3f54cb20b9f9960b7df9fb111386b7661d06ef",
+        "tables": 36,
+        "rows": {
+          "audit_logs": 3640,
+          "congregations": 43,
+          "finance_bank_import_batches": 0,
+          "finance_bank_import_events": 0,
+          "finance_bank_import_items": 0,
+          "finance_bank_import_links": 0,
+          "finance_bank_import_operations": 0,
+          "finance_delivery_deadlines": 0,
+          "finance_delivery_events": 0,
+          "financial_attendances": 0,
+          "financial_balance_adjustments": 0,
+          "financial_cashbox_payment_methods": 41,
+          "financial_cashboxes": 41,
+          "financial_categories": 9,
+          "financial_department_base_versions": 3,
+          "financial_departments": 3,
+          "financial_document_uploads": 0,
+          "financial_documents": 0,
+          "financial_ledger_entries": 1217,
+          "financial_operational_assignments": 1,
+          "financial_operations": 1174,
+          "financial_payment_methods": 3,
+          "financial_period_revisions": 80,
+          "financial_receipt_items": 42,
+          "financial_receipt_links": 0,
+          "financial_receipts": 42,
+          "financial_tithe_classifications": 1,
+          "financial_transaction_revisions": 1174,
+          "financial_transactions": 1169,
+          "financial_transfers": 0,
+          "members": 3534,
+          "report_delivery_items": 0,
+          "report_delivery_rule_sets": 2,
+          "report_delivery_rules": 12,
+          "report_delivery_versions": 0,
+          "user_church_access": 46
+        },
+        "contentHash": "c8dab4ccee9fd66f0225e133d72719eabf7d95047b95f15b16c6cc2f50fa36b8",
+        "fourReportHash": "1ab7f91cec6cf6cb57df5913685631eb573392f687f10fbd497f380e7c8358fb",
+        "controls": 12,
+        "divergences": 0,
+        "privateBuckets": 0,
+        "restrictivePolicies": 0,
+        "remainingParts": 0
+      },
+      "154": {
+        "migrations": 154,
+        "historyHash": "43a4d383d1f5c7ab8140e223f5460291637dec054057ab5a419488c8591c2881",
+        "tables": 36,
+        "rows": {
+          "audit_logs": 3640,
+          "congregations": 43,
+          "finance_bank_import_batches": 0,
+          "finance_bank_import_events": 0,
+          "finance_bank_import_items": 0,
+          "finance_bank_import_links": 0,
+          "finance_bank_import_operations": 0,
+          "finance_delivery_deadlines": 0,
+          "finance_delivery_events": 0,
+          "financial_attendances": 0,
+          "financial_balance_adjustments": 0,
+          "financial_cashbox_payment_methods": 41,
+          "financial_cashboxes": 41,
+          "financial_categories": 9,
+          "financial_department_base_versions": 3,
+          "financial_departments": 3,
+          "financial_document_uploads": 0,
+          "financial_documents": 0,
+          "financial_ledger_entries": 1217,
+          "financial_operational_assignments": 1,
+          "financial_operations": 1174,
+          "financial_payment_methods": 3,
+          "financial_period_revisions": 80,
+          "financial_receipt_items": 42,
+          "financial_receipt_links": 0,
+          "financial_receipts": 42,
+          "financial_tithe_classifications": 1,
+          "financial_transaction_revisions": 1174,
+          "financial_transactions": 1169,
+          "financial_transfers": 0,
+          "members": 3534,
+          "report_delivery_items": 0,
+          "report_delivery_rule_sets": 2,
+          "report_delivery_rules": 12,
+          "report_delivery_versions": 0,
+          "user_church_access": 46
+        },
+        "contentHash": "c8dab4ccee9fd66f0225e133d72719eabf7d95047b95f15b16c6cc2f50fa36b8",
+        "fourReportHash": "1ab7f91cec6cf6cb57df5913685631eb573392f687f10fbd497f380e7c8358fb",
+        "controls": 12,
+        "divergences": 0,
+        "privateBuckets": 0,
+        "restrictivePolicies": 0,
+        "remainingParts": 0
+      },
+      "155": {
+        "migrations": 155,
+        "historyHash": "b9a00b633ee032411b1f16cf58066734f5e8428ccfeb6edb074130ed8fd6501d",
+        "tables": 36,
+        "rows": {
+          "audit_logs": 3640,
+          "congregations": 43,
+          "finance_bank_import_batches": 0,
+          "finance_bank_import_events": 0,
+          "finance_bank_import_items": 0,
+          "finance_bank_import_links": 0,
+          "finance_bank_import_operations": 0,
+          "finance_delivery_deadlines": 0,
+          "finance_delivery_events": 0,
+          "financial_attendances": 0,
+          "financial_balance_adjustments": 0,
+          "financial_cashbox_payment_methods": 41,
+          "financial_cashboxes": 41,
+          "financial_categories": 9,
+          "financial_department_base_versions": 3,
+          "financial_departments": 3,
+          "financial_document_uploads": 0,
+          "financial_documents": 0,
+          "financial_ledger_entries": 1217,
+          "financial_operational_assignments": 1,
+          "financial_operations": 1174,
+          "financial_payment_methods": 3,
+          "financial_period_revisions": 80,
+          "financial_receipt_items": 42,
+          "financial_receipt_links": 0,
+          "financial_receipts": 42,
+          "financial_tithe_classifications": 1,
+          "financial_transaction_revisions": 1174,
+          "financial_transactions": 1169,
+          "financial_transfers": 0,
+          "members": 3534,
+          "report_delivery_items": 0,
+          "report_delivery_rule_sets": 2,
+          "report_delivery_rules": 12,
+          "report_delivery_versions": 0,
+          "user_church_access": 46
+        },
+        "contentHash": "c8dab4ccee9fd66f0225e133d72719eabf7d95047b95f15b16c6cc2f50fa36b8",
+        "fourReportHash": "1ab7f91cec6cf6cb57df5913685631eb573392f687f10fbd497f380e7c8358fb",
+        "controls": 12,
+        "divergences": 0,
+        "privateBuckets": 1,
+        "restrictivePolicies": 2,
+        "remainingParts": 0
+      },
+      "restore": {
+        "migrations": 152,
+        "historyHash": "8607674b7f8c87a4dc4b98df4ad841441fb262c9ebe7f66a7350765a4c65f7d1",
+        "tables": 36,
+        "rows": {
+          "audit_logs": 3640,
+          "congregations": 43,
+          "finance_bank_import_batches": 0,
+          "finance_bank_import_events": 0,
+          "finance_bank_import_items": 0,
+          "finance_bank_import_links": 0,
+          "finance_bank_import_operations": 0,
+          "finance_delivery_deadlines": 0,
+          "finance_delivery_events": 0,
+          "financial_attendances": 0,
+          "financial_balance_adjustments": 0,
+          "financial_cashbox_payment_methods": 41,
+          "financial_cashboxes": 41,
+          "financial_categories": 9,
+          "financial_department_base_versions": 3,
+          "financial_departments": 3,
+          "financial_document_uploads": 0,
+          "financial_documents": 0,
+          "financial_ledger_entries": 1217,
+          "financial_operational_assignments": 1,
+          "financial_operations": 1174,
+          "financial_payment_methods": 3,
+          "financial_period_revisions": 80,
+          "financial_receipt_items": 42,
+          "financial_receipt_links": 0,
+          "financial_receipts": 42,
+          "financial_tithe_classifications": 1,
+          "financial_transaction_revisions": 1174,
+          "financial_transactions": 1169,
+          "financial_transfers": 0,
+          "members": 3534,
+          "report_delivery_items": 0,
+          "report_delivery_rule_sets": 2,
+          "report_delivery_rules": 12,
+          "report_delivery_versions": 0,
+          "user_church_access": 46
+        },
+        "contentHash": "c8dab4ccee9fd66f0225e133d72719eabf7d95047b95f15b16c6cc2f50fa36b8",
+        "fourReportHash": "1ab7f91cec6cf6cb57df5913685631eb573392f687f10fbd497f380e7c8358fb",
+        "controls": 12,
+        "divergences": 0,
+        "privateBuckets": 0,
+        "restrictivePolicies": 0,
+        "remainingParts": 0
+      },
+      "end": {
+        "migrations": 155,
+        "historyHash": "b9a00b633ee032411b1f16cf58066734f5e8428ccfeb6edb074130ed8fd6501d",
+        "tables": 36,
+        "rows": {
+          "audit_logs": 3711,
+          "congregations": 46,
+          "finance_bank_import_batches": 24,
+          "finance_bank_import_events": 29,
+          "finance_bank_import_items": 106,
+          "finance_bank_import_links": 14,
+          "finance_bank_import_operations": 28,
+          "finance_delivery_deadlines": 1,
+          "finance_delivery_events": 5,
+          "financial_attendances": 25,
+          "financial_balance_adjustments": 2,
+          "financial_cashbox_payment_methods": 49,
+          "financial_cashboxes": 49,
+          "financial_categories": 1027,
+          "financial_department_base_versions": 5,
+          "financial_departments": 5,
+          "financial_document_uploads": 10,
+          "financial_documents": 2,
+          "financial_ledger_entries": 1435,
+          "financial_operational_assignments": 3,
+          "financial_operations": 1351,
+          "financial_payment_methods": 7,
+          "financial_period_revisions": 89,
+          "financial_receipt_items": 161,
+          "financial_receipt_links": 10,
+          "financial_receipts": 142,
+          "financial_tithe_classifications": 2,
+          "financial_transaction_revisions": 2361,
+          "financial_transactions": 1324,
+          "financial_transfers": 5,
+          "members": 3536,
+          "report_delivery_items": 54,
+          "report_delivery_rule_sets": 107,
+          "report_delivery_rules": 36,
+          "report_delivery_versions": 9,
+          "user_church_access": 53
+        },
+        "contentHash": "8b831c6fcf81179963c54561a40d1727380cda960f6b5675e074f89ce86ee342",
+        "fourReportHash": "6c96b22b53a68d4bbfb2d89b741a9db2ecc020c1005fbc741990aef7c969e24d",
+        "controls": 12,
+        "divergences": 0,
+        "privateBuckets": 1,
+        "restrictivePolicies": 2,
+        "remainingParts": 0
+      }
+    },
+    "hashNote": "Ordered fingerprints of the 36 tables and 4 reports are from fictional data only. End includes intentional test writes.",
+    "storageCopy": {
+      "files": 1,
+      "sameService": true,
+      "sha256Equal": true,
+      "anonymousDenials": 2,
+      "ownTemporaryBucketsRemoved": 2
+    }
+  },
+  "validation": {
+    "lintMaxWarnings": 0,
+    "typecheck": true,
+    "vitest": {
+      "files": 212,
+      "passed": 1466
+    },
+    "runnerTests": 8,
+    "separateDocumentMatrix": 1,
+    "staticPages": {
+      "main": 67,
+      "staging": 70,
+      "candidate": 70
+    },
+    "routes": [
+      {
+        "route": "/financeiro",
+        "chunks": 11,
+        "rawKb": 641.5,
+        "gzipKb": 172
+      },
+      {
+        "route": "/financeiro/lancamentos",
+        "chunks": 14,
+        "rawKb": 946.9,
+        "gzipKb": 255.6
+      },
+      {
+        "route": "/financeiro/lancamentos/importacoes",
+        "chunks": 11,
+        "rawKb": 640.5,
+        "gzipKb": 171.2
+      },
+      {
+        "route": "/financeiro/lancamentos/importacoes/[id]",
+        "chunks": 14,
+        "rawKb": 939.4,
+        "gzipKb": 251.9
+      },
+      {
+        "route": "/financeiro/caixas",
+        "chunks": 11,
+        "rawKb": 642.5,
+        "gzipKb": 172.5
+      },
+      {
+        "route": "/financeiro/fluxo-de-caixa",
+        "chunks": 11,
+        "rawKb": 651.5,
+        "gzipKb": 176.2
+      },
+      {
+        "route": "/financeiro/contas-a-pagar",
+        "chunks": 12,
+        "rawKb": 670.9,
+        "gzipKb": 182.6
+      },
+      {
+        "route": "/financeiro/relatorios",
+        "chunks": 11,
+        "rawKb": 646.5,
+        "gzipKb": 174.2
+      },
+      {
+        "route": "/financeiro/relatorios/entregas",
+        "chunks": 11,
+        "rawKb": 645,
+        "gzipKb": 173.1
+      },
+      {
+        "route": "/financeiro/demonstrativos",
+        "chunks": 11,
+        "rawKb": 637.7,
+        "gzipKb": 170.1
+      },
+      {
+        "route": "/financeiro/demonstrativos/[versionId]",
+        "chunks": 11,
+        "rawKb": 637.7,
+        "gzipKb": 170.1
+      },
+      {
+        "route": "/financeiro/contabilidade",
+        "chunks": 11,
+        "rawKb": 640.9,
+        "gzipKb": 172.3
+      },
+      {
+        "route": "/financeiro/comprovantes/[receiptId]",
+        "chunks": 11,
+        "rawKb": 627.9,
+        "gzipKb": 167.6
+      },
+      {
+        "route": "/financeiro/configuracoes",
+        "chunks": 12,
+        "rawKb": 677.2,
+        "gzipKb": 184.2
+      },
+      {
+        "route": "/membros",
+        "chunks": 9,
+        "rawKb": 281.5,
+        "gzipKb": 89.9
+      }
+    ],
+    "bundleChangesVsPhase8": 1,
+    "playwright": {
+      "groups": {
+        "core": 34,
+        "resume": 13,
+        "receipts": 5,
+        "members": 6,
+        "extra": 154
+      },
+      "byFile": {
+        "finance-mobile-documents.spec.ts": 2,
+        "finance-mobile-entry.spec.ts": 4,
+        "finance-mobile-overview.spec.ts": 4,
+        "finance-mobile-pwa.spec.ts": 6,
+        "finance-query.spec.ts": 1,
+        "finance-recovery.spec.ts": 7,
+        "finance-shell.spec.ts": 1,
+        "finance-transactions.spec.ts": 3,
+        "finance-reports.spec.ts": 6,
+        "finance-mobile-update.spec.ts": 2,
+        "finance-resume.spec.ts": 11,
+        "member-visual.spec.ts": 6,
+        "finance-accounting.spec.ts": 6,
+        "finance-attendance.spec.ts": 2,
+        "finance-bank-import-navigation.spec.ts": 5,
+        "finance-bank-import.spec.ts": 5,
+        "finance-daily-cash-flow.spec.ts": 8,
+        "finance-final-refinement.spec.ts": 7,
+        "finance-final-usability.spec.ts": 3,
+        "finance-fine-adjustments.spec.ts": 5,
+        "finance-identification.spec.ts": 3,
+        "finance-integration.spec.ts": 1,
+        "finance-mobile-refinement.spec.ts": 8,
+        "finance-mobile-secondary.spec.ts": 3,
+        "finance-mobile-shell.spec.ts": 9,
+        "finance-mobile-transactions.spec.ts": 5,
+        "finance-payables-desktop.spec.ts": 7,
+        "finance-payables-feedback.spec.ts": 3,
+        "finance-payables-refinement.spec.ts": 4,
+        "finance-payables.spec.ts": 8,
+        "finance-pickers.spec.ts": 13,
+        "finance-polish.spec.ts": 4,
+        "finance-reference-month.spec.ts": 4,
+        "finance-secondary-refinement.spec.ts": 6,
+        "finance-settings.spec.ts": 3,
+        "finance-statements.spec.ts": 1,
+        "finance-thermal-receipt.spec.ts": 1,
+        "finance-usability.spec.ts": 4,
+        "finance-visual.spec.ts": 1,
+        "finance-administrative-reports.spec.ts": 5,
+        "finance-category-report.spec.ts": 2,
+        "finance-collective-description.spec.ts": 1,
+        "finance-informative-report.spec.ts": 3,
+        "finance-report-layout.spec.ts": 7,
+        "finance-mobile-webkit.spec.ts": 7,
+        "finance-digital-receipt.spec.ts": 5
+      },
+      "passed": 212,
+      "retries": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "compatibility": {
+      "main152": "entry, correction and cancellation passed",
+      "main155": "entry, correction and cancellation passed",
+      "stage152": "entry, correction and cancellation passed",
+      "stage155": "entry, correction and cancellation passed"
+    },
+    "outputs": [
+      "main informative 200 true",
+      "main analytic 200 true",
+      "main member 200 true",
+      "staging informative 200 true",
+      "staging analytic 200 true",
+      "staging member 200 true",
+      "candidate informative 200 true",
+      "candidate analytic 200 true",
+      "candidate member 200 true"
+    ],
+    "scenarios": [
+      {
+        "name": "credits",
+        "reconciled": true
+      },
+      {
+        "name": "debits",
+        "reconciled": true
+      },
+      {
+        "name": "mixed",
+        "reconciled": true
+      },
+      {
+        "name": "boxes",
+        "reconciled": true
+      },
+      {
+        "name": "churches",
+        "reconciled": true
+      },
+      {
+        "name": "opposite-transfers",
+        "reconciled": true
+      },
+      {
+        "name": "transfer-correction-cancel",
+        "reconciled": true
+      },
+      {
+        "name": "two-editors-cross-year",
+        "reconciled": true
+      },
+      {
+        "name": "cancel-read-edit",
+        "reconciled": true
+      },
+      {
+        "name": "item-attendance",
+        "reconciled": true
+      },
+      {
+        "name": "same-key",
+        "reconciled": true
+      },
+      {
+        "name": "different-body",
+        "reconciled": true
+      },
+      {
+        "name": "two-equal-offers",
+        "reconciled": true
+      },
+      {
+        "name": "adjustment",
+        "reconciled": true
+      },
+      {
+        "name": "receipt-rollback",
+        "reconciled": true
+      },
+      {
+        "name": "pay",
+        "reconciled": true
+      },
+      {
+        "name": "reopen",
+        "reconciled": true
+      },
+      {
+        "name": "monthly-copy",
+        "reconciled": true
+      },
+      {
+        "name": "manual-during-batch",
+        "reconciled": true
+      },
+      {
+        "name": "same-file",
+        "reconciled": true
+      },
+      {
+        "name": "same-item",
+        "reconciled": true
+      },
+      {
+        "name": "equal-lines-confirmed",
+        "reconciled": true
+      },
+      {
+        "name": "post-delete-batch",
+        "reconciled": true
+      },
+      {
+        "name": "export-correction-501",
+        "reconciled": true
+      },
+      {
+        "name": "export-correction-1001",
+        "reconciled": true
+      },
+      {
+        "name": "accounting-generate",
+        "reconciled": true
+      },
+      {
+        "name": "accounting-confirm",
+        "reconciled": true
+      }
+    ],
+    "auth": [
+      {
+        "test": "access / roles, RLS, catalogs, reports and accountant headquarters",
+        "clock": "real"
+      },
+      {
+        "test": "access / revoke assignment with a valid open form, block profile and revoke membership",
+        "clock": "real"
+      },
+      {
+        "test": "access / two churches in one session, switch back without shared filters or receipt",
+        "clock": "real"
+      },
+      {
+        "test": "members / export, archive, tenant and audit",
+        "clock": "real"
+      },
+      {
+        "test": "receipts / HTML and PDF lifecycle, viewer rights and history",
+        "clock": "real"
+      },
+      {
+        "test": "documents / signed upload, concurrent discard, binding and real expiration",
+        "clock": "real"
+      },
+      {
+        "test": "limits / real API cap, history, ties and legacy rules",
+        "clock": "real"
+      },
+      {
+        "test": "access / anonymous and idle sessions",
+        "clock": "simulated +31 minutes on one local app process"
+      }
+    ],
+    "uploads": [
+      {
+        "format": "pdf",
+        "size": 4194304,
+        "requests": [
+          4194593
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "pdf",
+        "size": 4194305,
+        "requests": [
+          1049034,
+          3146289
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "pdf",
+        "size": 4499999,
+        "requests": [
+          1049034,
+          3451983
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "pdf",
+        "size": 4500000,
+        "requests": [
+          1049034,
+          3451984
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "pdf",
+        "size": 4500001,
+        "requests": [
+          1049034,
+          3451985
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "pdf",
+        "size": 5242880,
+        "requests": [
+          1049034,
+          4194864
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "pdf",
+        "size": 5242881,
+        "requests": [],
+        "repeated": false,
+        "accepted": false
+      },
+      {
+        "format": "xlsx",
+        "size": 4194304,
+        "requests": [
+          4194909
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "xlsx",
+        "size": 4194305,
+        "requests": [
+          1049300,
+          3146555
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "xlsx",
+        "size": 4499999,
+        "requests": [
+          1049300,
+          3452249
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "xlsx",
+        "size": 4500000,
+        "requests": [
+          1049300,
+          3452250
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "xlsx",
+        "size": 4500001,
+        "requests": [
+          1049300,
+          3452251
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "xlsx",
+        "size": 5242880,
+        "requests": [
+          1049300,
+          4195130
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "xlsx",
+        "size": 5242881,
+        "requests": [],
+        "repeated": false,
+        "accepted": false
+      },
+      {
+        "format": "xlsx",
+        "size": 5242880,
+        "requests": [
+          1049300,
+          4195130
+        ],
+        "repeated": true,
+        "accepted": true
+      }
+    ],
+    "sql": [
+      {
+        "name": "finance_access_verification.sql",
+        "ok": true,
+        "elapsedMs": 71
+      },
+      {
+        "name": "finance_accountant.sql",
+        "ok": true,
+        "elapsedMs": 203
+      },
+      {
+        "name": "finance_accounting.sql",
+        "ok": true,
+        "elapsedMs": 829
+      },
+      {
+        "name": "finance_accounting_plan.sql",
+        "ok": true,
+        "elapsedMs": 232
+      },
+      {
+        "name": "finance_administrative_reports.sql",
+        "ok": true,
+        "elapsedMs": 202
+      },
+      {
+        "name": "finance_assignments_verification.sql",
+        "ok": true,
+        "elapsedMs": 66
+      },
+      {
+        "name": "finance_bank_import_lifecycle.sql",
+        "ok": true,
+        "elapsedMs": 669
+      },
+      {
+        "name": "finance_bank_import_read_performance.sql",
+        "ok": true,
+        "elapsedMs": 401
+      },
+      {
+        "name": "finance_bank_import_verification.sql",
+        "ok": true,
+        "elapsedMs": 1185
+      },
+      {
+        "name": "finance_catalogs_verification.sql",
+        "ok": true,
+        "elapsedMs": 75
+      },
+      {
+        "name": "finance_category_report.sql",
+        "ok": true,
+        "elapsedMs": 161
+      },
+      {
+        "name": "finance_commands_verification.sql",
+        "ok": true,
+        "elapsedMs": 122
+      },
+      {
+        "name": "finance_daily_cash_flow.sql",
+        "ok": true,
+        "elapsedMs": 365
+      },
+      {
+        "name": "finance_date_ranges_verification.sql",
+        "ok": true,
+        "elapsedMs": 132
+      },
+      {
+        "name": "finance_delivery_from_transfer.sql",
+        "ok": true,
+        "elapsedMs": 233
+      },
+      {
+        "name": "finance_digital_receipts.sql",
+        "ok": true,
+        "elapsedMs": 145
+      },
+      {
+        "name": "finance_identification.sql",
+        "ok": true,
+        "elapsedMs": 152
+      },
+      {
+        "name": "finance_identity_documents_verification.sql",
+        "ok": true,
+        "elapsedMs": 81
+      },
+      {
+        "name": "finance_import_parts.sql",
+        "ok": true,
+        "elapsedMs": 51
+      },
+      {
+        "name": "finance_informative_report.sql",
+        "ok": true,
+        "elapsedMs": 284
+      },
+      {
+        "name": "finance_payables.sql",
+        "ok": true,
+        "elapsedMs": 150
+      },
+      {
+        "name": "finance_payables_filters.sql",
+        "ok": true,
+        "elapsedMs": 121
+      },
+      {
+        "name": "finance_phase2_references.sql",
+        "ok": true,
+        "elapsedMs": 77
+      },
+      {
+        "name": "finance_phase5_documents.sql",
+        "ok": true,
+        "elapsedMs": 149429
+      },
+      {
+        "name": "finance_prebend_cap_verification.sql",
+        "ok": true,
+        "elapsedMs": 181
+      },
+      {
+        "name": "finance_queries_verification.sql",
+        "ok": true,
+        "elapsedMs": 166
+      },
+      {
+        "name": "finance_read_scope_performance.sql",
+        "ok": true,
+        "elapsedMs": 415
+      },
+      {
+        "name": "finance_receipt_print_verification.sql",
+        "ok": true,
+        "elapsedMs": 119
+      },
+      {
+        "name": "finance_reference_month.sql",
+        "ok": true,
+        "elapsedMs": 257
+      },
+      {
+        "name": "finance_reports.sql",
+        "ok": true,
+        "elapsedMs": 6983
+      },
+      {
+        "name": "finance_scope_and_bank_reads.sql",
+        "ok": true,
+        "elapsedMs": 216
+      },
+      {
+        "name": "finance_statements_verification.sql",
+        "ok": true,
+        "elapsedMs": 146
+      },
+      {
+        "name": "member_finance_export.sql",
+        "ok": true,
+        "elapsedMs": 972
+      },
+      {
+        "name": "member_finance_page.sql",
+        "ok": true,
+        "elapsedMs": 913
+      }
+    ],
+    "advisors": {
+      "INFO": {
+        "unindexed_foreign_keys": 141,
+        "unused_index": 478,
+        "rls_enabled_no_policy": 10
+      }
+    },
+    "typesEqualIgnoringTrailingWhitespace": true,
+    "typesWarning": "MaxListenersExceededWarning",
+    "controlsAfterBrowser": 12,
+    "issuesAfterBrowser": 0
+  },
+  "readComparison": {
+    "summary": [
+      {
+        "screen": "caixas",
+        "version": "staging",
+        "n": 12,
+        "firstByteMs": {
+          "min": 9,
+          "median": 11,
+          "max": 13
+        },
+        "interactiveMs": {
+          "min": 68,
+          "median": 74,
+          "max": 82
+        },
+        "visibleMs": {
+          "min": 88,
+          "median": 316,
+          "max": 318
+        }
+      },
+      {
+        "screen": "caixas",
+        "version": "candidate",
+        "n": 12,
+        "firstByteMs": {
+          "min": 6,
+          "median": 9,
+          "max": 13
+        },
+        "interactiveMs": {
+          "min": 60,
+          "median": 71,
+          "max": 97
+        },
+        "visibleMs": {
+          "min": 83,
+          "median": 314.5,
+          "max": 396
+        }
+      },
+      {
+        "screen": "relatorios",
+        "version": "staging",
+        "n": 12,
+        "firstByteMs": {
+          "min": 8,
+          "median": 11,
+          "max": 14
+        },
+        "interactiveMs": {
+          "min": 54,
+          "median": 65,
+          "max": 73
+        },
+        "visibleMs": {
+          "min": 93,
+          "median": 317.5,
+          "max": 319
+        }
+      },
+      {
+        "screen": "relatorios",
+        "version": "candidate",
+        "n": 12,
+        "firstByteMs": {
+          "min": 5,
+          "median": 10,
+          "max": 12
+        },
+        "interactiveMs": {
+          "min": 59,
+          "median": 65,
+          "max": 71
+        },
+        "visibleMs": {
+          "min": 313,
+          "median": 316.5,
+          "max": 324
+        }
+      }
+    ],
+    "samples": [
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": true,
+        "firstByteMs": 119,
+        "interactiveMs": 300,
+        "visibleMs": 353
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": true,
+        "firstByteMs": 38,
+        "interactiveMs": 108,
+        "visibleMs": 320
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 13,
+        "interactiveMs": 82,
+        "visibleMs": 317
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 12,
+        "interactiveMs": 73,
+        "visibleMs": 318
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 12,
+        "interactiveMs": 73,
+        "visibleMs": 316
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 11,
+        "interactiveMs": 63,
+        "visibleMs": 93
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 13,
+        "interactiveMs": 79,
+        "visibleMs": 88
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 8,
+        "interactiveMs": 64,
+        "visibleMs": 315
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 9,
+        "interactiveMs": 70,
+        "visibleMs": 317
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 11,
+        "interactiveMs": 67,
+        "visibleMs": 303
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 9,
+        "interactiveMs": 72,
+        "visibleMs": 318
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 9,
+        "interactiveMs": 54,
+        "visibleMs": 317
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 12,
+        "interactiveMs": 68,
+        "visibleMs": 312
+      },
+      {
+        "block": 0,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 10,
+        "interactiveMs": 66,
+        "visibleMs": 316
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": true,
+        "firstByteMs": 6,
+        "interactiveMs": 102,
+        "visibleMs": 308
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": true,
+        "firstByteMs": 11,
+        "interactiveMs": 63,
+        "visibleMs": 93
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 7,
+        "interactiveMs": 60,
+        "visibleMs": 315
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 11,
+        "interactiveMs": 71,
+        "visibleMs": 324
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 10,
+        "interactiveMs": 74,
+        "visibleMs": 321
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 11,
+        "interactiveMs": 66,
+        "visibleMs": 317
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 10,
+        "interactiveMs": 88,
+        "visibleMs": 97
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 7,
+        "interactiveMs": 63,
+        "visibleMs": 320
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 9,
+        "interactiveMs": 66,
+        "visibleMs": 317
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 12,
+        "interactiveMs": 65,
+        "visibleMs": 313
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 7,
+        "interactiveMs": 62,
+        "visibleMs": 312
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 10,
+        "interactiveMs": 65,
+        "visibleMs": 317
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 10,
+        "interactiveMs": 97,
+        "visibleMs": 396
+      },
+      {
+        "block": 1,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 5,
+        "interactiveMs": 62,
+        "visibleMs": 320
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": true,
+        "firstByteMs": 5,
+        "interactiveMs": 66,
+        "visibleMs": 308
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": true,
+        "firstByteMs": 5,
+        "interactiveMs": 66,
+        "visibleMs": 82
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 6,
+        "interactiveMs": 62,
+        "visibleMs": 311
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 8,
+        "interactiveMs": 59,
+        "visibleMs": 317
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 9,
+        "interactiveMs": 81,
+        "visibleMs": 318
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 11,
+        "interactiveMs": 70,
+        "visibleMs": 315
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 9,
+        "interactiveMs": 69,
+        "visibleMs": 316
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 9,
+        "interactiveMs": 65,
+        "visibleMs": 316
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 9,
+        "interactiveMs": 73,
+        "visibleMs": 83
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 8,
+        "interactiveMs": 59,
+        "visibleMs": 315
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 10,
+        "interactiveMs": 68,
+        "visibleMs": 314
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 11,
+        "interactiveMs": 67,
+        "visibleMs": 316
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 13,
+        "interactiveMs": 83,
+        "visibleMs": 314
+      },
+      {
+        "block": 2,
+        "version": "candidate",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 10,
+        "interactiveMs": 68,
+        "visibleMs": 313
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": true,
+        "firstByteMs": 9,
+        "interactiveMs": 88,
+        "visibleMs": 307
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": true,
+        "firstByteMs": 13,
+        "interactiveMs": 87,
+        "visibleMs": 319
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 13,
+        "interactiveMs": 75,
+        "visibleMs": 316
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 14,
+        "interactiveMs": 69,
+        "visibleMs": 319
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 10,
+        "interactiveMs": 79,
+        "visibleMs": 314
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 11,
+        "interactiveMs": 62,
+        "visibleMs": 319
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 10,
+        "interactiveMs": 68,
+        "visibleMs": 317
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 12,
+        "interactiveMs": 66,
+        "visibleMs": 319
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 10,
+        "interactiveMs": 80,
+        "visibleMs": 90
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 8,
+        "interactiveMs": 62,
+        "visibleMs": 319
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 10,
+        "interactiveMs": 74,
+        "visibleMs": 317
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 11,
+        "interactiveMs": 64,
+        "visibleMs": 318
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "caixas",
+        "warmup": false,
+        "firstByteMs": 12,
+        "interactiveMs": 74,
+        "visibleMs": 311
+      },
+      {
+        "block": 3,
+        "version": "staging",
+        "screen": "relatorios",
+        "warmup": false,
+        "firstByteMs": 9,
+        "interactiveMs": 73,
+        "visibleMs": 313
+      }
+    ],
+    "note": "Single Chromium user, localhost, first pair of each block excluded, no idle or load protocol. interactiveMs records domInteractive only."
+  },
+  "corrections": {
+    "initialRestoreComparison": "Repeated with UTC and deterministic order. No difference.",
+    "firstTypeGeneration": "Re-run with explicit private Docker network.",
+    "initialSql": "Client timeout of 115s in document test. Concurrent wait on transaction. Entire initial set excluded.",
+    "firstSqlFilesReportingErrors": [
+      "finance_prebend_cap_verification.sql",
+      "finance_queries_verification.sql",
+      "finance_read_scope_performance.sql",
+      "finance_receipt_print_verification.sql",
+      "finance_reference_month.sql",
+      "finance_reports.sql"
+    ]
+  },
+  "deferred": [
+    "phase 6",
+    "phase 7 sustained load",
+    "production data and restore",
+    "physical print",
+    "phase 9.5 and 9.6"
+  ]
+}
