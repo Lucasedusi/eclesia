@@ -347,6 +347,10 @@ if (command === "setup") {
     });
   writeFileSync(env.E2E_FINANCE_FIXTURE, JSON.stringify(fixture), { mode: 0o600 });
   console.log("Local financial users and catalogs prepared.");
+} else if (command === "phase7") {
+  if (project !== "eclesiaf7") throw new Error("Expected private Phase 7 archive");
+  const { runPhase7 } = await import("./finance-phase7-local.mjs");
+  await runPhase7(env, process.argv[3]);
 } else if (command === "phase4-e2e") {
   if (project !== "eclesiaf3") throw new Error("Expected the isolated finance lab C");
   const specs = ["e2e/finance-resume.spec.ts", "e2e/finance-mobile-update.spec.ts"];

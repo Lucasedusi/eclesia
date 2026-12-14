@@ -25,3 +25,8 @@ test("a nonlocal URL or a port from another project fails before reading a sessi
   }
   await assert.rejects(runPhase1(local, "check", "eclesiaf1a"), assert.AssertionError);
 });
+
+test("the short capacity screen requires its own ports", async () => {
+  assert.deepEqual(phase1Target("eclesiaf7"), { app: "3275", api: "56521", db: "56522" });
+  await assert.rejects(runPhase1(local, "populate", "eclesiaf7"), assert.AssertionError);
+});
