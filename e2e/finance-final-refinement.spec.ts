@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 test.use({ serviceWorkers: "block" });
@@ -28,7 +28,14 @@ for (const width of [320, 390]) {
     test.use({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true });
 
     test("unsaved actions fit, preserve editing, validate saving and allow discard", async ({ page }) => {
+      // The editor is desktop-only. Narrow an existing desktop draft.
+      await page.setViewportSize({ width: 1280, height: 844 });
       await dirtyRules(page);
+      const input = page.getByLabel("Descrição do item", { exact: true }).first();
+      await page.setViewportSize({ width, height: 844 });
+      const notice = page.getByText("Acesse pelo computador para alterar as configurações financeiras.", { exact: true });
+      await expect(notice).toBeVisible();
+      await expect(input).toBeHidden();
       const nav = page.getByRole("navigation", { name: "Navegação financeira mobile" });
       await nav.getByRole("link", { name: "Lançamentos", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Há alterações não salvas" });
@@ -43,12 +50,17 @@ for (const width of [320, 390]) {
         expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
       await dialog.screenshot({ path: test.info().outputPath("unsaved-actions.png") });
+      await expect(dialog.getByRole("button", { name: "Salvar", exact: true })).toBeDisabled();
       await dialog.getByRole("button", { name: "Editar", exact: true }).click();
-      await expect(page.getByLabel("Descrição do item", {exact:true}).first()).toHaveValue("");
-      await nav.getByRole("link", { name: "Lançamentos", exact: true }).click();
-      await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+      await page.setViewportSize({ width: 1280, height: 844 });
+      await expect(input).toBeVisible();
+      await expect(input).toHaveValue("");
+      await page.getByRole("navigation", { name: "Navegação financeira", exact: true })
+        .getByRole("link", { name: "Lançamentos", exact: true }).click();
+      await dialog.getByRole("button", { name: "Salvar e continuar", exact: true }).click();
       await expect(dialog).toBeVisible();
       await expect(page).toHaveURL(/\/configuracoes/);
+      await page.setViewportSize({ width, height: 844 });
       await dialog.getByRole("button", { name: "Descartar", exact: true }).click();
       await expect(page).toHaveURL(/\/lancamentos/);
       await expect(dialog).toBeHidden();
@@ -83,6 +95,42 @@ for (const width of [320, 390]) {
     });
   });
 }
+
+test("a rule draft survives narrowing but does not persist on reload or reach a phone", async ({ page, browser }) => {
+  const settings = location("configuracoes");
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await dirtyRules(page);
+  const input = page.getByLabel("Descrição do item", { exact: true }).first();
+  const note = "Rascunho local de teste";
+  await input.fill(note);
+  await page.setViewportSize({ width: 760, height: 844 });
+  await expect(page.getByRole("button", { name: "Voltar à visão geral" })).toBeVisible();
+  await expect(input).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await expect(input).toHaveValue(note);
+  expect(await page.evaluate(text =>
+    [localStorage, sessionStorage].some(store => Object.values(store).some(value => value.includes(text))),
+    note,
+  )).toBe(false);
+  await page.reload();
+  await page.getByRole("button", { name: "Regras do demonstrativo" }).click();
+  await expect(input).toBeVisible();
+  await expect(input).not.toHaveValue(note);
+
+  const phone = await browser.newContext({
+    ...devices["iPhone 13 landscape"], baseURL: process.env.E2E_BASE_URL,
+    storageState: process.env.E2E_STORAGE_STATE,
+  });
+  try {
+    const narrow = await phone.newPage();
+    await narrow.goto(settings);
+    await expect(narrow.getByRole("main").getByText("Acesse pelo computador para alterar as configurações financeiras.")).toBeVisible();
+    await expect(narrow.getByRole("button", { name: "Regras do demonstrativo" })).toHaveCount(0);
+    await expect(narrow.locator(".finance-settings-tabs")).toHaveCount(0);
+  } finally {
+    await phone.close();
+  }
+});
 
 test("desktop review panels are highlighted and unsaved rules prompt before changing month", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });

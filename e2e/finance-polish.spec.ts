@@ -99,14 +99,20 @@ test("filter and detail loading have stable feedback and payment identification"
   ).toBeEnabled();
   const eye = page.getByRole("button", { name: /^Detalhes / }).first();
   const before = await eye.boundingBox();
+  const detail = Promise.withResolvers<void>();
   await page.route("**/financeiro/lancamentos?**", async (route) => {
-    if (route.request().method() === "POST")
-      await new Promise((r) => setTimeout(r, 700));
+    if (route.request().method() === "POST") await detail.promise;
     await route.continue();
   });
-  await eye.click();
-  await expect(eye).toHaveAttribute("aria-busy", "true");
-  expect((await eye.boundingBox())!.width).toBe(before!.width);
+  const dialog = page.getByRole("dialog", { name: "Detalhes do lançamento" });
+  try {
+    await eye.click();
+    await expect(dialog.getByRole("status", { name: "Carregando detalhes" })).toBeVisible();
+    expect((await eye.boundingBox())!.width).toBe(before!.width);
+  } finally {
+    detail.resolve();
+  }
+  await expect(dialog.getByRole("status", { name: "Carregando detalhes" })).toHaveCount(0);
   await expect(
     page.getByRole("dialog", { name: "Detalhes do lançamento" }),
   ).toBeVisible();

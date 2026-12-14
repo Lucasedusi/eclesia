@@ -138,7 +138,10 @@ test("bank import saves congregation draft and returns focus and scroll to queue
   await page.goto(
     `/financeiro/lancamentos/importacoes?unidade=${f.unitId}&mes=2026-10`,
   );
+  await page.getByRole("combobox", { name: "Conta bancária", exact: true })
+    .selectOption(f.boxes[f.unitId].bank);
   await page
+    .getByRole("main")
     .getByLabel("Extrato XLSX do Sicoob")
     .setInputFiles({
       name,
@@ -146,6 +149,7 @@ test("bank import saves congregation draft and returns focus and scroll to queue
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       buffer: Buffer.from(await book.xlsx.writeBuffer()),
     });
+  await expect(page.getByRole("main").getByRole("status").filter({ hasText: name })).toBeVisible();
   await page
     .getByRole("button", { name: "Preparar importação", exact: true })
     .click();

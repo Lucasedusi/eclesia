@@ -37,11 +37,15 @@ for (const width of [320, 390, 1440]) {
       await page.goto(location(screen));
       const heading = page.getByRole("heading", { name: title, exact: true });
       const bounds = (await heading.boundingBox())!;
-      if (mobile) expect(bounds.width).toBeLessThanOrEqual(1);
+      if (mobile && screen === "configuracoes") {
+        await expect(page.getByText("Acesse pelo computador para alterar as configurações financeiras.")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Novo cadastro" })).toHaveCount(0);
+      } else if (mobile) expect(bounds.width).toBeLessThanOrEqual(1);
       else expect(bounds.width).toBeGreaterThan(100);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
     for (const [screen, create] of [["caixas", "Novo caixa ou conta"], ["configuracoes", "Novo cadastro"]]) {
+      if (mobile && screen === "configuracoes") continue; // Desktop-only notice asserted above.
       await page.goto(location(screen));
       await page.getByRole("button", { name: create, exact: true }).click();
       const dialog = page.getByRole("dialog");

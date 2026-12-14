@@ -1,0 +1,2025 @@
+{
+  "date": "2026-12-14",
+  "timeZone": "America/Sao_Paulo",
+  "environment": "isolated local, fictional, single browser worker, no load testing",
+  "released": false,
+  "refs": {
+    "A": {
+      "commit": "b5bd04a",
+      "migrations": 150
+    },
+    "historicalB": {
+      "commit": "104be1f",
+      "migrations": 152
+    },
+    "operationalB": {
+      "commit": "2fc9c841cbe541c41121757a7777f6c3d0daba85",
+      "migrations": 152
+    },
+    "main": "6300e07eeb7c3f67ee2a710392b0a5d824c86c2e",
+    "C0": "a2343e5663a2c48f7a380803fa83193942bed28a",
+    "C": "codex/financeiro-fase-8",
+    "localMigrations": 155,
+    "remoteHistoryCount": 152,
+    "localOnly": [
+      "20261213171857",
+      "20261213201930",
+      "20261213201931"
+    ]
+  },
+  "sha256": {
+    "src/modules/finance/components/finance-desktop-access.tsx": "7089612b620a3eb1e3a2d5ec60926a42ae63d5433ea2b0e38206bdee6a8efbfc",
+    "src/modules/finance/components/finance-rule-editor.tsx": "e91584c658a14cb1df318c5be568024cff929766a8312287136badc6a2f4859b",
+    "src/modules/finance/components/finance-shell.tsx": "8387c9146b806d1b561c92a86dd7a850488302fdfc5b92b1f523a581e930cb33",
+    "src/modules/finance/import/bank-import-list.tsx": "03c30833a118641bacfc19a30acf9b820d167fe047a8d5ab124a1dcc528adb53",
+    "e2e/finance-mobile-overview.spec.ts": "bae721a4e555125857dd04703677188f5e354857c541b7fca9c4d782f158227e",
+    "e2e/finance-accounting.spec.ts": "e1b5cc297d5fdda9f6631aad1dee28d1dd6586bc7d79bf163263db5b2f9ec8fe",
+    "e2e/finance-bank-import-navigation.spec.ts": "bce9fe10b6fd416ee1904853af72513290f8912e7ee006956d89e453bc27641f",
+    "e2e/finance-daily-cash-flow.spec.ts": "0a4a73093698c1ace493e74436c84ec97f3bbca6af29bad7ed45ead42c2b8703",
+    "e2e/finance-fine-adjustments.spec.ts": "e92365ca6a5314f486c0df6f1b6f7207ed91de3421281eb9e201b1c297551bdb",
+    "e2e/finance-mobile-shell.spec.ts": "1c231fae18096fa0500a61592268b4a1af933338be278fce18b9107e79480549",
+    "e2e/finance-payables-desktop.spec.ts": "7205c7b5244626459be6832f3241d47dc0c6073f75727c7df7192ef0aa2136e2",
+    "e2e/finance-identification.spec.ts": "a8fc4514853d4369c6ce45bdbc7456aa0e4c8e057fb23d38a9e1a7ad25c23c7a",
+    "e2e/finance-pickers.spec.ts": "f5d95927c7f2a6ce74376c67b5fd08967750c0172296baae36603e4c5fb9fcad",
+    "e2e/finance-polish.spec.ts": "5f1ca2e23ed202f98221cdc7ad1b1a968bee7a62a3eccbbcc263f3d7716179e8",
+    "e2e/finance-final-refinement.spec.ts": "4dca246a3a103d99586fe6942000ab56d32f3e731a30dfbf560d0257ac7d3b71",
+    "e2e/finance-reference-month.spec.ts": "c5f2a2d120b5a4013b8e3b65f51f25581cc0ae049b0c8e79db16905d58808158",
+    "e2e/finance-secondary-refinement.spec.ts": "01d4f63a843656a9cfa0926947c33d9576f4ed34c0527695bfc9de1cd11a1ab7",
+    "e2e/finance-report-layout.spec.ts": "33ee8848240ef853498007d65e3477ac4078bde1693ba68df86f0fc45f3373b5",
+    "e2e/finance-settings.spec.ts": "54909cbe9ddcc7bdcebced2cb2cc4df808a48230588ed4f3bf50a83f6bf974ff",
+    "e2e/finance-administrative-reports.spec.ts": "65183709d3f71802354ee843f86d2e899fc4bf5078ed49220de11c313624d966",
+    "e2e/finance-mobile-webkit.spec.ts": "b0c7a412d6b88076334863bbd719063b22edda70158cb2c4e993f05e72413f6c",
+    "e2e/finance-attendance.spec.ts": "2e3c1fc4c6d6627226b4807402437d1c33def14c17efada51b66b19d0bcd3cfa"
+  },
+  "cleanFixture": {
+    "churches": 2,
+    "referenceChurch": {
+      "unitsIncludingHeadquarters": 38,
+      "members": 3500,
+      "initialCashboxes": 40,
+      "initialOperations": 1142,
+      "initialLedger": 1182,
+      "finalCashboxes": 42
+    }
+  },
+  "code": {
+    "lintMaxWarnings": 0,
+    "typecheck": true,
+    "vitest": {
+      "tests": 1466,
+      "files": 212,
+      "focusedSubset": 124
+    },
+    "harnessNodeTests": 8,
+    "separateDocumentMatrix": 1,
+    "buildStaticPages": 70,
+    "routes": [
+      {
+        "route": "/financeiro",
+        "chunks": 11,
+        "rawKb": 641.5,
+        "gzipKb": 172
+      },
+      {
+        "route": "/financeiro/lancamentos",
+        "chunks": 14,
+        "rawKb": 946.9,
+        "gzipKb": 255.6
+      },
+      {
+        "route": "/financeiro/lancamentos/importacoes",
+        "chunks": 11,
+        "rawKb": 640.5,
+        "gzipKb": 171.2
+      },
+      {
+        "route": "/financeiro/lancamentos/importacoes/[id]",
+        "chunks": 14,
+        "rawKb": 939.4,
+        "gzipKb": 251.9
+      },
+      {
+        "route": "/financeiro/caixas",
+        "chunks": 11,
+        "rawKb": 642.5,
+        "gzipKb": 172.5
+      },
+      {
+        "route": "/financeiro/fluxo-de-caixa",
+        "chunks": 11,
+        "rawKb": 651.5,
+        "gzipKb": 176.2
+      },
+      {
+        "route": "/financeiro/contas-a-pagar",
+        "chunks": 12,
+        "rawKb": 670.9,
+        "gzipKb": 182.6
+      },
+      {
+        "route": "/financeiro/relatorios",
+        "chunks": 11,
+        "rawKb": 646.5,
+        "gzipKb": 174.2
+      },
+      {
+        "route": "/financeiro/relatorios/entregas",
+        "chunks": 11,
+        "rawKb": 645,
+        "gzipKb": 173.1
+      },
+      {
+        "route": "/financeiro/demonstrativos",
+        "chunks": 11,
+        "rawKb": 637.7,
+        "gzipKb": 170.1
+      },
+      {
+        "route": "/financeiro/demonstrativos/[versionId]",
+        "chunks": 11,
+        "rawKb": 637.7,
+        "gzipKb": 170.1
+      },
+      {
+        "route": "/financeiro/contabilidade",
+        "chunks": 11,
+        "rawKb": 640.9,
+        "gzipKb": 172.3
+      },
+      {
+        "route": "/financeiro/comprovantes/[receiptId]",
+        "chunks": 11,
+        "rawKb": 628,
+        "gzipKb": 167.6
+      },
+      {
+        "route": "/financeiro/configuracoes",
+        "chunks": 12,
+        "rawKb": 677.2,
+        "gzipKb": 184.2
+      },
+      {
+        "route": "/membros",
+        "chunks": 9,
+        "rawKb": 281.5,
+        "gzipKb": 89.9
+      }
+    ]
+  },
+  "playwright": {
+    "earlierAttempt": {
+      "core": {
+        "passed": 32,
+        "failed": 2
+      },
+      "extended": {
+        "passed": 128,
+        "failed": 25
+      }
+    },
+    "cleanAttempt": {
+      "passed": 211,
+      "failed": 1,
+      "skipped": 0,
+      "retries": 0,
+      "byFile": {
+        "finance-mobile-documents.spec.ts": {
+          "passed": 2,
+          "failed": 0
+        },
+        "finance-mobile-entry.spec.ts": {
+          "passed": 4,
+          "failed": 0
+        },
+        "finance-mobile-overview.spec.ts": {
+          "passed": 4,
+          "failed": 0
+        },
+        "finance-mobile-pwa.spec.ts": {
+          "passed": 6,
+          "failed": 0
+        },
+        "finance-query.spec.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "finance-recovery.spec.ts": {
+          "passed": 7,
+          "failed": 0
+        },
+        "finance-shell.spec.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "finance-transactions.spec.ts": {
+          "passed": 3,
+          "failed": 0
+        },
+        "finance-reports.spec.ts": {
+          "passed": 6,
+          "failed": 0
+        },
+        "finance-mobile-update.spec.ts": {
+          "passed": 2,
+          "failed": 0
+        },
+        "finance-resume.spec.ts": {
+          "passed": 11,
+          "failed": 0
+        },
+        "member-visual.spec.ts": {
+          "passed": 6,
+          "failed": 0
+        },
+        "finance-accounting.spec.ts": {
+          "passed": 6,
+          "failed": 0
+        },
+        "finance-attendance.spec.ts": {
+          "passed": 1,
+          "failed": 1
+        },
+        "finance-bank-import-navigation.spec.ts": {
+          "passed": 5,
+          "failed": 0
+        },
+        "finance-bank-import.spec.ts": {
+          "passed": 5,
+          "failed": 0
+        },
+        "finance-daily-cash-flow.spec.ts": {
+          "passed": 8,
+          "failed": 0
+        },
+        "finance-final-refinement.spec.ts": {
+          "passed": 7,
+          "failed": 0
+        },
+        "finance-final-usability.spec.ts": {
+          "passed": 3,
+          "failed": 0
+        },
+        "finance-fine-adjustments.spec.ts": {
+          "passed": 5,
+          "failed": 0
+        },
+        "finance-identification.spec.ts": {
+          "passed": 3,
+          "failed": 0
+        },
+        "finance-integration.spec.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "finance-mobile-refinement.spec.ts": {
+          "passed": 8,
+          "failed": 0
+        },
+        "finance-mobile-secondary.spec.ts": {
+          "passed": 3,
+          "failed": 0
+        },
+        "finance-mobile-shell.spec.ts": {
+          "passed": 9,
+          "failed": 0
+        },
+        "finance-mobile-transactions.spec.ts": {
+          "passed": 5,
+          "failed": 0
+        },
+        "finance-payables-desktop.spec.ts": {
+          "passed": 7,
+          "failed": 0
+        },
+        "finance-payables-feedback.spec.ts": {
+          "passed": 3,
+          "failed": 0
+        },
+        "finance-payables-refinement.spec.ts": {
+          "passed": 4,
+          "failed": 0
+        },
+        "finance-payables.spec.ts": {
+          "passed": 8,
+          "failed": 0
+        },
+        "finance-pickers.spec.ts": {
+          "passed": 13,
+          "failed": 0
+        },
+        "finance-polish.spec.ts": {
+          "passed": 4,
+          "failed": 0
+        },
+        "finance-reference-month.spec.ts": {
+          "passed": 4,
+          "failed": 0
+        },
+        "finance-secondary-refinement.spec.ts": {
+          "passed": 6,
+          "failed": 0
+        },
+        "finance-settings.spec.ts": {
+          "passed": 3,
+          "failed": 0
+        },
+        "finance-statements.spec.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "finance-thermal-receipt.spec.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "finance-usability.spec.ts": {
+          "passed": 4,
+          "failed": 0
+        },
+        "finance-visual.spec.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "finance-administrative-reports.spec.ts": {
+          "passed": 5,
+          "failed": 0
+        },
+        "finance-category-report.spec.ts": {
+          "passed": 2,
+          "failed": 0
+        },
+        "finance-collective-description.spec.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "finance-informative-report.spec.ts": {
+          "passed": 3,
+          "failed": 0
+        },
+        "finance-report-layout.spec.ts": {
+          "passed": 7,
+          "failed": 0
+        },
+        "finance-mobile-webkit.spec.ts": {
+          "passed": 7,
+          "failed": 0
+        },
+        "finance-digital-receipt.spec.ts": {
+          "passed": 5,
+          "failed": 0
+        }
+      }
+    },
+    "separateRetest": {
+      "file": "finance-attendance.spec.ts",
+      "testChange": "Scope item count, total and width to accessible receipt",
+      "cases": 2,
+      "repeatEach": 3,
+      "passed": 6,
+      "failed": 0
+    },
+    "distinctCasesValidatedAfterRetest": 212
+  },
+  "db": {
+    "sql": [
+      {
+        "name": "finance_access_verification.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_accountant.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_accounting.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_accounting_plan.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_administrative_reports.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_assignments_verification.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_bank_import_lifecycle.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_bank_import_read_performance.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_bank_import_verification.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_catalogs_verification.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_category_report.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_commands_verification.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_daily_cash_flow.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_date_ranges_verification.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_delivery_from_transfer.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_digital_receipts.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_identification.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_identity_documents_verification.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_import_parts.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_informative_report.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_payables.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_payables_filters.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_phase2_references.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_phase5_documents.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_prebend_cap_verification.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_queries_verification.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_read_scope_performance.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_receipt_print_verification.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_reference_month.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_reports.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_scope_and_bank_reads.sql",
+        "ok": true
+      },
+      {
+        "name": "finance_statements_verification.sql",
+        "ok": true
+      },
+      {
+        "name": "member_finance_export.sql",
+        "ok": true
+      },
+      {
+        "name": "member_finance_page.sql",
+        "ok": true
+      }
+    ],
+    "securityScenarios": 8,
+    "advisors": {
+      "INFO": {
+        "unindexed_foreign_keys": 141,
+        "unused_index": 444,
+        "rls_enabled_no_policy": 10
+      }
+    },
+    "reviewedFunctions": 24,
+    "fk": {
+      "validated": 18,
+      "notValidated": 15
+    },
+    "intentionalDefectsDetectedAndRolledBack": 6,
+    "finalChecks": 12,
+    "finalDiscrepancies": 0,
+    "temporaryImportObjectsLeft": 0,
+    "concurrency": [
+      {
+        "name": "credits",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 2,
+        "ledger": 2,
+        "reversals": 0,
+        "liveReceipts": 2,
+        "receipts": 2,
+        "revisions": 2,
+        "reconciled": true
+      },
+      {
+        "name": "debits",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 2,
+        "ledger": 2,
+        "reversals": 0,
+        "liveReceipts": 2,
+        "receipts": 2,
+        "revisions": 2,
+        "reconciled": true
+      },
+      {
+        "name": "mixed",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 2,
+        "ledger": 2,
+        "reversals": 0,
+        "liveReceipts": 2,
+        "receipts": 2,
+        "revisions": 2,
+        "reconciled": true
+      },
+      {
+        "name": "boxes",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 2,
+        "ledger": 2,
+        "reversals": 0,
+        "liveReceipts": 2,
+        "receipts": 2,
+        "revisions": 2,
+        "reconciled": true
+      },
+      {
+        "name": "churches",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 1,
+        "ledger": 1,
+        "reversals": 0,
+        "liveReceipts": 1,
+        "receipts": 1,
+        "revisions": 1,
+        "reconciled": true
+      },
+      {
+        "name": "opposite-transfers",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 2,
+        "ledger": 4,
+        "reversals": 0,
+        "liveReceipts": 0,
+        "receipts": 0,
+        "revisions": 2,
+        "reconciled": true
+      },
+      {
+        "name": "transfer-correction-cancel",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 1,
+        "ledger": 4,
+        "reversals": 2,
+        "liveReceipts": 0,
+        "receipts": 0,
+        "revisions": 1,
+        "reconciled": true
+      },
+      {
+        "name": "two-editors-cross-year",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 1,
+        "ledger": 2,
+        "reversals": 1,
+        "liveReceipts": 0,
+        "receipts": 1,
+        "revisions": 1,
+        "reconciled": true
+      },
+      {
+        "name": "cancel-read-edit",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 1,
+        "ledger": 1,
+        "reversals": 1,
+        "liveReceipts": -1,
+        "receipts": 0,
+        "revisions": 1,
+        "reconciled": true
+      },
+      {
+        "name": "item-attendance",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 1,
+        "ledger": 1,
+        "reversals": 1,
+        "liveReceipts": 0,
+        "receipts": 1,
+        "revisions": 1,
+        "reconciled": true
+      },
+      {
+        "name": "same-key",
+        "intentions": 1,
+        "commands": 2,
+        "operations": 1,
+        "ledger": 1,
+        "reversals": 0,
+        "liveReceipts": 1,
+        "receipts": 1,
+        "revisions": 1,
+        "reconciled": true
+      },
+      {
+        "name": "different-body",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 1,
+        "ledger": 1,
+        "reversals": 0,
+        "liveReceipts": 1,
+        "receipts": 1,
+        "revisions": 1,
+        "reconciled": true
+      },
+      {
+        "name": "two-equal-offers",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 2,
+        "ledger": 2,
+        "reversals": 0,
+        "liveReceipts": 2,
+        "receipts": 2,
+        "revisions": 2,
+        "reconciled": true
+      },
+      {
+        "name": "adjustment",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 2,
+        "ledger": 2,
+        "reversals": 0,
+        "liveReceipts": 1,
+        "receipts": 1,
+        "revisions": 1,
+        "reconciled": true
+      },
+      {
+        "name": "receipt-rollback",
+        "intentions": 1,
+        "commands": 1,
+        "operations": 0,
+        "ledger": 0,
+        "reversals": 0,
+        "liveReceipts": 0,
+        "receipts": 0,
+        "revisions": 0,
+        "reconciled": true
+      },
+      {
+        "name": "pay",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 0,
+        "ledger": 0,
+        "reversals": 0,
+        "liveReceipts": 0,
+        "receipts": 0,
+        "revisions": 0,
+        "reconciled": true
+      },
+      {
+        "name": "reopen",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 0,
+        "ledger": 0,
+        "reversals": 0,
+        "liveReceipts": 0,
+        "receipts": 0,
+        "revisions": 0,
+        "reconciled": true
+      },
+      {
+        "name": "monthly-copy",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 0,
+        "ledger": 0,
+        "reversals": 0,
+        "liveReceipts": 0,
+        "receipts": 0,
+        "revisions": 0,
+        "reconciled": true
+      },
+      {
+        "name": "manual-during-batch",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 1,
+        "ledger": 1,
+        "reversals": 0,
+        "liveReceipts": 1,
+        "receipts": 1,
+        "revisions": 1,
+        "reconciled": true
+      },
+      {
+        "name": "same-file",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 0,
+        "ledger": 0,
+        "reversals": 0,
+        "liveReceipts": 0,
+        "receipts": 0,
+        "revisions": 0,
+        "reconciled": true
+      },
+      {
+        "name": "same-item",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 1,
+        "ledger": 1,
+        "reversals": 0,
+        "liveReceipts": 1,
+        "receipts": 1,
+        "revisions": 1,
+        "reconciled": true
+      },
+      {
+        "name": "equal-lines-confirmed",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 2,
+        "ledger": 2,
+        "reversals": 0,
+        "liveReceipts": 2,
+        "receipts": 2,
+        "revisions": 2,
+        "reconciled": true
+      },
+      {
+        "name": "post-delete-batch",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 1,
+        "ledger": 1,
+        "reversals": 0,
+        "liveReceipts": 1,
+        "receipts": 1,
+        "revisions": 1,
+        "reconciled": true
+      },
+      {
+        "name": "export-correction-501",
+        "intentions": 3,
+        "commands": 3,
+        "operations": 2,
+        "ledger": 4,
+        "reversals": 2,
+        "liveReceipts": 0,
+        "receipts": 2,
+        "revisions": 2,
+        "reconciled": true
+      },
+      {
+        "name": "export-correction-1001",
+        "intentions": 3,
+        "commands": 3,
+        "operations": 2,
+        "ledger": 4,
+        "reversals": 2,
+        "liveReceipts": 0,
+        "receipts": 2,
+        "revisions": 2,
+        "reconciled": true
+      },
+      {
+        "name": "accounting-generate",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 0,
+        "ledger": 0,
+        "reversals": 0,
+        "liveReceipts": 0,
+        "receipts": 0,
+        "revisions": 0,
+        "reconciled": true
+      },
+      {
+        "name": "accounting-confirm",
+        "intentions": 2,
+        "commands": 2,
+        "operations": 0,
+        "ledger": 0,
+        "reversals": 0,
+        "liveReceipts": 0,
+        "receipts": 0,
+        "revisions": 0,
+        "reconciled": true
+      }
+    ]
+  },
+  "documents": {
+    "comparison": "operational B vs C0, same synthetic data and schema 155",
+    "visual": {
+      "analytic": {
+        "pages": 3,
+        "raw": 4818,
+        "masked": 0,
+        "wordChanges": 0,
+        "verified": true
+      },
+      "balances": {
+        "pages": 1,
+        "raw": 1575,
+        "masked": 0,
+        "wordChanges": 0,
+        "verified": true
+      },
+      "category": {
+        "pages": 2,
+        "raw": 2912,
+        "masked": 0,
+        "wordChanges": 0,
+        "verified": true
+      },
+      "deliveries": {
+        "pages": 2,
+        "raw": 2908,
+        "masked": 0,
+        "wordChanges": 0,
+        "verified": true
+      },
+      "detail": {
+        "pages": 1,
+        "raw": 1557,
+        "masked": 0,
+        "wordChanges": 0,
+        "verified": true
+      },
+      "informative": {
+        "pages": 1,
+        "raw": 1534,
+        "masked": 0,
+        "wordChanges": 0,
+        "verified": true
+      },
+      "member-pdf": {
+        "pages": 3,
+        "raw": 0,
+        "masked": 0,
+        "wordChanges": 0,
+        "verified": true
+      },
+      "ranking": {
+        "pages": 3,
+        "raw": 4683,
+        "masked": 0,
+        "wordChanges": 0,
+        "verified": true
+      },
+      "summary": {
+        "pages": 1,
+        "raw": 1178,
+        "masked": 0,
+        "wordChanges": 0,
+        "verified": true
+      },
+      "synthetic": {
+        "pages": 2,
+        "raw": 3156,
+        "masked": 0,
+        "wordChanges": 0,
+        "verified": true
+      },
+      "thermal58": {
+        "pages": 1,
+        "raw": 0,
+        "masked": 0,
+        "wordChanges": 0,
+        "verified": true
+      },
+      "thermal80": {
+        "pages": 1,
+        "raw": 0,
+        "masked": 0,
+        "wordChanges": 0,
+        "verified": true
+      }
+    },
+    "physicalPrint": false,
+    "uploadsBytes": [
+      {
+        "format": "pdf",
+        "size": 4194304,
+        "requests": [
+          4194593
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "pdf",
+        "size": 4194305,
+        "requests": [
+          1049034,
+          3146289
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "pdf",
+        "size": 4499999,
+        "requests": [
+          1049034,
+          3451983
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "pdf",
+        "size": 4500000,
+        "requests": [
+          1049034,
+          3451984
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "pdf",
+        "size": 4500001,
+        "requests": [
+          1049034,
+          3451985
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "pdf",
+        "size": 5242880,
+        "requests": [
+          1049034,
+          4194864
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "pdf",
+        "size": 5242881,
+        "requests": [],
+        "repeated": false,
+        "accepted": false
+      },
+      {
+        "format": "xlsx",
+        "size": 4194304,
+        "requests": [
+          4194909
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "xlsx",
+        "size": 4194305,
+        "requests": [
+          1049300,
+          3146555
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "xlsx",
+        "size": 4499999,
+        "requests": [
+          1049300,
+          3452249
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "xlsx",
+        "size": 4500000,
+        "requests": [
+          1049300,
+          3452250
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "xlsx",
+        "size": 4500001,
+        "requests": [
+          1049300,
+          3452251
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "xlsx",
+        "size": 5242880,
+        "requests": [
+          1049300,
+          4195130
+        ],
+        "repeated": false,
+        "accepted": true
+      },
+      {
+        "format": "xlsx",
+        "size": 5242881,
+        "requests": [],
+        "repeated": false,
+        "accepted": false
+      },
+      {
+        "format": "xlsx",
+        "size": 5242880,
+        "requests": [
+          1049300,
+          4195130
+        ],
+        "repeated": true,
+        "accepted": true
+      }
+    ]
+  },
+  "paired": {
+    "unit": "ms",
+    "design": "B C C B on schema 155 within each series, C=C0 for initial, C=final for final. Different fixtures across series.",
+    "initial": {
+      "summaryMs": {
+        "transactions": {
+          "B": {
+            "n": 12,
+            "min": 103,
+            "p50": 320,
+            "max": 327
+          },
+          "C": {
+            "n": 12,
+            "min": 116,
+            "p50": 320,
+            "max": 325
+          }
+        },
+        "overview": {
+          "B": {
+            "n": 12,
+            "min": 319,
+            "p50": 324,
+            "max": 399
+          },
+          "C": {
+            "n": 12,
+            "min": 86,
+            "p50": 317.5,
+            "max": 331
+          }
+        },
+        "cashboxes": {
+          "B": {
+            "n": 12,
+            "min": 93,
+            "p50": 314.5,
+            "max": 401
+          },
+          "C": {
+            "n": 12,
+            "min": 81,
+            "p50": 206.5,
+            "max": 321
+          }
+        },
+        "daily": {
+          "B": {
+            "n": 12,
+            "min": 90,
+            "p50": 311,
+            "max": 324
+          },
+          "C": {
+            "n": 12,
+            "min": 90,
+            "p50": 101,
+            "max": 320
+          }
+        },
+        "imports": {
+          "B": {
+            "n": 12,
+            "min": 97,
+            "p50": 316.5,
+            "max": 319
+          },
+          "C": {
+            "n": 12,
+            "min": 87,
+            "p50": 314,
+            "max": 316
+          }
+        },
+        "reports": {
+          "B": {
+            "n": 12,
+            "min": 100,
+            "p50": 319.5,
+            "max": 322
+          },
+          "C": {
+            "n": 12,
+            "min": 84,
+            "p50": 318,
+            "max": 325
+          }
+        },
+        "menuOverview": {
+          "B": {
+            "n": 12,
+            "min": 354,
+            "p50": 367,
+            "max": 397
+          },
+          "C": {
+            "n": 12,
+            "min": 359,
+            "p50": 370.5,
+            "max": 384
+          }
+        },
+        "menuTransactions": {
+          "B": {
+            "n": 12,
+            "min": 329,
+            "p50": 339.5,
+            "max": 345
+          },
+          "C": {
+            "n": 12,
+            "min": 330,
+            "p50": 337,
+            "max": 345
+          }
+        },
+        "pdfAnalytic": {
+          "B": {
+            "n": 12,
+            "min": 90,
+            "p50": 103,
+            "max": 175
+          },
+          "C": {
+            "n": 12,
+            "min": 84,
+            "p50": 100.5,
+            "max": 130
+          }
+        }
+      },
+      "blocks": [
+        {
+          "v": "B",
+          "results": {
+            "transactions": [
+              316,
+              326,
+              318,
+              322,
+              103,
+              321
+            ],
+            "overview": [
+              328,
+              399,
+              324,
+              320,
+              327,
+              324
+            ],
+            "cashboxes": [
+              401,
+              319,
+              93,
+              104,
+              317,
+              93
+            ],
+            "daily": [
+              320,
+              100,
+              98,
+              91,
+              323,
+              90
+            ],
+            "imports": [
+              147,
+              315,
+              317,
+              317,
+              319,
+              97
+            ],
+            "reports": [
+              321,
+              317,
+              319,
+              315,
+              322,
+              320
+            ],
+            "menuOverview": [
+              397,
+              379,
+              360,
+              356,
+              380,
+              373
+            ],
+            "menuTransactions": [
+              339,
+              335,
+              342,
+              341,
+              345,
+              329
+            ],
+            "pdfAnalytic": [
+              175,
+              106,
+              124,
+              90,
+              101,
+              96
+            ]
+          },
+          "chromium": "151.0.7922.34",
+          "blocked": 0
+        },
+        {
+          "v": "C",
+          "results": {
+            "transactions": [
+              179,
+              320,
+              325,
+              321,
+              320,
+              116
+            ],
+            "overview": [
+              117,
+              331,
+              317,
+              328,
+              325,
+              316
+            ],
+            "cashboxes": [
+              99,
+              316,
+              316,
+              95,
+              95,
+              314
+            ],
+            "daily": [
+              100,
+              102,
+              99,
+              305,
+              318,
+              314
+            ],
+            "imports": [
+              107,
+              314,
+              316,
+              122,
+              312,
+              314
+            ],
+            "reports": [
+              123,
+              112,
+              102,
+              318,
+              314,
+              320
+            ],
+            "menuOverview": [
+              381,
+              359,
+              373,
+              373,
+              368,
+              376
+            ],
+            "menuTransactions": [
+              337,
+              331,
+              330,
+              333,
+              338,
+              339
+            ],
+            "pdfAnalytic": [
+              130,
+              107,
+              99,
+              101,
+              126,
+              100
+            ]
+          },
+          "chromium": "151.0.7922.34",
+          "blocked": 0
+        },
+        {
+          "v": "C",
+          "results": {
+            "transactions": [
+              174,
+              320,
+              325,
+              320,
+              325,
+              322
+            ],
+            "overview": [
+              101,
+              86,
+              327,
+              318,
+              104,
+              325
+            ],
+            "cashboxes": [
+              97,
+              88,
+              317,
+              318,
+              81,
+              321
+            ],
+            "daily": [
+              94,
+              318,
+              90,
+              95,
+              92,
+              320
+            ],
+            "imports": [
+              316,
+              316,
+              314,
+              314,
+              96,
+              87
+            ],
+            "reports": [
+              318,
+              320,
+              325,
+              84,
+              320,
+              322
+            ],
+            "menuOverview": [
+              384,
+              368,
+              360,
+              360,
+              361,
+              378
+            ],
+            "menuTransactions": [
+              340,
+              345,
+              337,
+              337,
+              343,
+              337
+            ],
+            "pdfAnalytic": [
+              97,
+              101,
+              99,
+              84,
+              96,
+              102
+            ]
+          },
+          "chromium": "151.0.7922.34",
+          "blocked": 0
+        },
+        {
+          "v": "B",
+          "results": {
+            "transactions": [
+              173,
+              323,
+              319,
+              319,
+              327,
+              326
+            ],
+            "overview": [
+              328,
+              324,
+              324,
+              319,
+              320,
+              372
+            ],
+            "cashboxes": [
+              316,
+              321,
+              101,
+              93,
+              319,
+              313
+            ],
+            "daily": [
+              96,
+              322,
+              304,
+              324,
+              319,
+              318
+            ],
+            "imports": [
+              317,
+              317,
+              302,
+              316,
+              317,
+              97
+            ],
+            "reports": [
+              304,
+              318,
+              100,
+              322,
+              320,
+              320
+            ],
+            "menuOverview": [
+              397,
+              356,
+              356,
+              354,
+              361,
+              381
+            ],
+            "menuTransactions": [
+              340,
+              335,
+              336,
+              342,
+              337,
+              340
+            ],
+            "pdfAnalytic": [
+              152,
+              110,
+              105,
+              93,
+              99,
+              100
+            ]
+          },
+          "chromium": "151.0.7922.34",
+          "blocked": 0
+        }
+      ]
+    },
+    "final": {
+      "summaryMs": {
+        "transactions": {
+          "B": {
+            "n": 12,
+            "min": 316,
+            "p50": 323.5,
+            "max": 433
+          },
+          "C": {
+            "n": 12,
+            "min": 108,
+            "p50": 322,
+            "max": 328
+          }
+        },
+        "overview": {
+          "B": {
+            "n": 12,
+            "min": 91,
+            "p50": 313,
+            "max": 329
+          },
+          "C": {
+            "n": 12,
+            "min": 98,
+            "p50": 321.5,
+            "max": 329
+          }
+        },
+        "cashboxes": {
+          "B": {
+            "n": 12,
+            "min": 91,
+            "p50": 106.5,
+            "max": 321
+          },
+          "C": {
+            "n": 12,
+            "min": 98,
+            "p50": 317,
+            "max": 366
+          }
+        },
+        "daily": {
+          "B": {
+            "n": 12,
+            "min": 91,
+            "p50": 103,
+            "max": 322
+          },
+          "C": {
+            "n": 12,
+            "min": 88,
+            "p50": 100,
+            "max": 322
+          }
+        },
+        "imports": {
+          "B": {
+            "n": 12,
+            "min": 92,
+            "p50": 313.5,
+            "max": 323
+          },
+          "C": {
+            "n": 12,
+            "min": 89,
+            "p50": 308.5,
+            "max": 328
+          }
+        },
+        "reports": {
+          "B": {
+            "n": 12,
+            "min": 85,
+            "p50": 318,
+            "max": 324
+          },
+          "C": {
+            "n": 12,
+            "min": 82,
+            "p50": 100,
+            "max": 322
+          }
+        },
+        "menuOverview": {
+          "B": {
+            "n": 12,
+            "min": 355,
+            "p50": 370,
+            "max": 394
+          },
+          "C": {
+            "n": 12,
+            "min": 347,
+            "p50": 357,
+            "max": 437
+          }
+        },
+        "menuTransactions": {
+          "B": {
+            "n": 12,
+            "min": 332,
+            "p50": 339.5,
+            "max": 345
+          },
+          "C": {
+            "n": 12,
+            "min": 329,
+            "p50": 338,
+            "max": 348
+          }
+        },
+        "pdfAnalytic": {
+          "B": {
+            "n": 12,
+            "min": 93,
+            "p50": 103,
+            "max": 307
+          },
+          "C": {
+            "n": 12,
+            "min": 92,
+            "p50": 97,
+            "max": 106
+          }
+        }
+      },
+      "blocks": [
+        {
+          "v": "B",
+          "results": {
+            "transactions": [
+              433,
+              324,
+              328,
+              317,
+              326,
+              323
+            ],
+            "overview": [
+              137,
+              329,
+              109,
+              324,
+              320,
+              91
+            ],
+            "cashboxes": [
+              102,
+              316,
+              101,
+              98,
+              321,
+              321
+            ],
+            "daily": [
+              118,
+              99,
+              315,
+              318,
+              98,
+              91
+            ],
+            "imports": [
+              308,
+              317,
+              323,
+              313,
+              317,
+              323
+            ],
+            "reports": [
+              324,
+              89,
+              324,
+              318,
+              320,
+              323
+            ],
+            "menuOverview": [
+              394,
+              361,
+              368,
+              370,
+              375,
+              361
+            ],
+            "menuTransactions": [
+              341,
+              344,
+              338,
+              341,
+              344,
+              345
+            ],
+            "pdfAnalytic": [
+              307,
+              103,
+              101,
+              97,
+              107,
+              103
+            ]
+          },
+          "chromium": "151.0.7922.34",
+          "blocked": 0
+        },
+        {
+          "v": "C",
+          "results": {
+            "transactions": [
+              319,
+              322,
+              328,
+              322,
+              108,
+              318
+            ],
+            "overview": [
+              121,
+              321,
+              325,
+              322,
+              308,
+              152
+            ],
+            "cashboxes": [
+              315,
+              321,
+              315,
+              98,
+              321,
+              315
+            ],
+            "daily": [
+              95,
+              99,
+              102,
+              320,
+              88,
+              101
+            ],
+            "imports": [
+              117,
+              303,
+              317,
+              314,
+              328,
+              89
+            ],
+            "reports": [
+              318,
+              322,
+              115,
+              101,
+              322,
+              305
+            ],
+            "menuOverview": [
+              373,
+              374,
+              351,
+              353,
+              356,
+              437
+            ],
+            "menuTransactions": [
+              338,
+              330,
+              342,
+              332,
+              341,
+              329
+            ],
+            "pdfAnalytic": [
+              106,
+              100,
+              93,
+              96,
+              99,
+              95
+            ]
+          },
+          "chromium": "151.0.7922.34",
+          "blocked": 0
+        },
+        {
+          "v": "C",
+          "results": {
+            "transactions": [
+              175,
+              320,
+              325,
+              325,
+              325,
+              322
+            ],
+            "overview": [
+              307,
+              326,
+              329,
+              327,
+              322,
+              98
+            ],
+            "cashboxes": [
+              316,
+              320,
+              318,
+              319,
+              103,
+              366
+            ],
+            "daily": [
+              306,
+              322,
+              96,
+              89,
+              315,
+              98
+            ],
+            "imports": [
+              321,
+              315,
+              321,
+              92,
+              108,
+              132
+            ],
+            "reports": [
+              92,
+              99,
+              97,
+              82,
+              93,
+              91
+            ],
+            "menuOverview": [
+              377,
+              357,
+              350,
+              347,
+              364,
+              357
+            ],
+            "menuTransactions": [
+              338,
+              348,
+              333,
+              334,
+              340,
+              343
+            ],
+            "pdfAnalytic": [
+              95,
+              102,
+              101,
+              92,
+              94,
+              98
+            ]
+          },
+          "chromium": "151.0.7922.34",
+          "blocked": 0
+        },
+        {
+          "v": "B",
+          "results": {
+            "transactions": [
+              323,
+              325,
+              322,
+              316,
+              323,
+              326
+            ],
+            "overview": [
+              124,
+              320,
+              307,
+              319,
+              102,
+              320
+            ],
+            "cashboxes": [
+              102,
+              111,
+              184,
+              91,
+              314,
+              95
+            ],
+            "daily": [
+              101,
+              105,
+              315,
+              99,
+              96,
+              322
+            ],
+            "imports": [
+              319,
+              314,
+              313,
+              92,
+              305,
+              99
+            ],
+            "reports": [
+              319,
+              318,
+              303,
+              85,
+              118,
+              90
+            ],
+            "menuOverview": [
+              379,
+              368,
+              388,
+              375,
+              370,
+              355
+            ],
+            "menuTransactions": [
+              338,
+              333,
+              336,
+              341,
+              332,
+              333
+            ],
+            "pdfAnalytic": [
+              148,
+              104,
+              108,
+              93,
+              98,
+              94
+            ]
+          },
+          "chromium": "151.0.7922.34",
+          "blocked": 0
+        }
+      ]
+    }
+  },
+  "recovery": {
+    "target": "separate database on same local PostgreSQL cluster",
+    "attempts": 2,
+    "firstTransactionRolledBack": true,
+    "countsEqual": {
+      "migrations": 155,
+      "operations": 1392,
+      "ledger": 1472,
+      "revisions": 2402,
+      "receipts": 136,
+      "audit": 3715
+    },
+    "combinedDigestMatches": true,
+    "tables": 9,
+    "preflightChecksPerDatabase": 12,
+    "preflightIssues": 0,
+    "storageBytesRestored": false
+  },
+  "excluded": [
+    "production and shared staging",
+    "phase 6 continuation",
+    "phase 7 prolonged load",
+    "physical printer",
+    "hosted recovery and object bytes",
+    "non-financial browser suites"
+  ]
+}

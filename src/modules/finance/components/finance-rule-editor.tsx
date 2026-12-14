@@ -1,4 +1,5 @@
 "use client";
+import { useRetainRuleDraft } from "./finance-desktop-access";
 import { FinanceSelect } from "./finance-select";
 import { FinanceDateField } from "./finance-date-field";
 import { formatFinanceMonth } from "../utils/finance-period";
@@ -72,6 +73,7 @@ export function FinanceRuleEditor({
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [error, setError] = useState("");
+  useRetainRuleDraft(dirty);
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 test("admin creates categories and classifications", async ({ page }) => {
   test.skip(
@@ -44,7 +45,20 @@ test("admin assigns an operational congregation within church scope", async ({
   const unit = access.getByRole("combobox", { name: "Congregação de operação", exact: true });
   await expect(unit).toBeVisible();
   await expect(notes).toHaveValue("Rascunho local");
-  await expect(unit.locator("option")).toHaveCount(3);
+  // Match the whole active directory, including the no-assignment option.
+  const { createServerClient } = await import("@supabase/ssr");
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  expect(new URL(url).hostname).toBe("127.0.0.1");
+  const fixture = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
+  const client = createServerClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    cookies: { getAll: () => JSON.parse(readFileSync(process.env.E2E_STORAGE_STATE!, "utf8")).cookies, setAll: () => {} },
+  });
+  const { data, error } = await client.rpc("list_finance_units", { p_church_id: fixture.churchId });
+  expect(error).toBeNull();
+  const ids = data.map((u: { id: string }) => u.id);
+  expect(ids).toEqual(expect.arrayContaining([fixture.unitId, fixture.headquartersId]));
+  expect(await unit.locator("option").evaluateAll(options =>
+    options.map(o => (o as HTMLOptionElement).value).sort())).toEqual(["", ...ids].sort());
   const originalOperation = await unit.inputValue();
   try {
     await unit.selectOption({ label: "Unit A" });

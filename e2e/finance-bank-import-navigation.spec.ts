@@ -45,6 +45,8 @@ async function openUpload(page: Page, unit: string) {
       exact: true,
     }),
   ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("combobox", { name: "Conta bancária", exact: true })
+    .selectOption(fixture().boxes[unit].bank);
 }
 async function goThroughTransactions(page: Page) {
   await page.getByRole("link", { name: "Lançamentos", exact: true }).click();
@@ -68,11 +70,12 @@ test("clears the uploaded file on success and on leaving, but retains it after a
   const f = fixture(),
     file = await statement();
   await openUpload(page, f.unitId);
-  const input = page.getByLabel("Extrato XLSX do Sicoob");
+  const input = page.getByRole("main").getByLabel("Extrato XLSX do Sicoob");
   const account = await page
     .getByRole("combobox", { name: "Conta bancária", exact: true })
     .boundingBox();
   const upload = await page
+    .getByRole("main")
     .locator(".bank-import-upload-control")
     .boundingBox();
   expect(upload!.height).toBe(account!.height);
@@ -90,6 +93,8 @@ test("clears the uploaded file on success and on leaving, but retains it after a
   await expect(
     page.getByRole("button", { name: "Remover arquivo selecionado" }),
   ).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Conta bancária", exact: true }))
+    .toHaveValue(f.boxes[f.unitId].bank);
   await input.setInputFiles(file);
   await page
     .getByRole("button", { name: "Preparar importação", exact: true })
@@ -141,9 +146,9 @@ test("clears the uploaded file on success and on leaving, but retains it after a
   await input.setInputFiles(file);
   await page.setViewportSize({ width: 1024, height: 900 });
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 1024);
-  await expect(page.locator(".bank-import-upload-control")).toHaveCSS(
+  await expect(page.getByRole("main").locator(".bank-import-upload-control")).toHaveCSS(
     "height",
-    "42px",
+    "48px",
   );
   await page.screenshot({ path: "tmp/import-navigation-upload-medium.png" });
 });
@@ -154,7 +159,7 @@ test("returning through Continue or browser history opens the queue after discar
   const f = fixture(),
     file = await statement();
   await openUpload(page, f.unitId);
-  await page.getByLabel("Extrato XLSX do Sicoob").setInputFiles(file);
+  await page.getByRole("main").getByLabel("Extrato XLSX do Sicoob").setInputFiles(file);
   await page
     .getByRole("button", { name: "Preparar importação", exact: true })
     .click();
@@ -240,7 +245,7 @@ test("one Save posts and returns to the filtered queue, while More options saves
   const f = fixture(),
     file = await statement();
   await openUpload(page, f.unitId);
-  await page.getByLabel("Extrato XLSX do Sicoob").setInputFiles(file);
+  await page.getByRole("main").getByLabel("Extrato XLSX do Sicoob").setInputFiles(file);
   await page
     .getByRole("button", { name: "Preparar importação", exact: true })
     .click();
@@ -351,7 +356,7 @@ test("Enter in the entry form saves the movement even with More options open", a
   const f = fixture(),
     file = await statement();
   await openUpload(page, f.unitId);
-  await page.getByLabel("Extrato XLSX do Sicoob").setInputFiles(file);
+  await page.getByRole("main").getByLabel("Extrato XLSX do Sicoob").setInputFiles(file);
   await page
     .getByRole("button", { name: "Preparar importação", exact: true })
     .click();
@@ -383,7 +388,7 @@ test("saving the last row on page two keeps the expense filter and shows the rem
   const f = fixture(),
     file = await statement(51);
   await openUpload(page, f.unitId);
-  await page.getByLabel("Extrato XLSX do Sicoob").setInputFiles(file);
+  await page.getByRole("main").getByLabel("Extrato XLSX do Sicoob").setInputFiles(file);
   await page
     .getByRole("button", { name: "Preparar importação", exact: true })
     .click();

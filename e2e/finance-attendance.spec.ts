@@ -34,8 +34,15 @@ test("historical grouped receipts still print every contribution", async ({
   await page.goto(
     `/financeiro/comprovantes/${receipt}?unidade=${f.unitId}&mes=2026-10`,
   );
-  await expect(page.getByTestId("receipt-item")).toHaveCount(2);
-  await expect(page.getByText("R$ 250,00", { exact: true })).toBeVisible();
+  const printedReceipt = page
+    .getByRole("article")
+    .and(page.locator(".financial-receipt"));
+  await expect(printedReceipt.getByTestId("receipt-item")).toHaveCount(2);
+  await expect(
+    printedReceipt
+      .locator(".receipt-total")
+      .getByText("R$ 250,00", { exact: true }),
+  ).toBeVisible();
   const paperControl = (await page
     .getByRole("combobox", { name: "Largura do papel", exact: true })
     .boundingBox())!;
@@ -65,14 +72,14 @@ test("historical grouped receipts still print every contribution", async ({
     .getByRole("combobox", { name: "Largura do papel", exact: true })
     .selectOption("58");
   await page.getByRole("button", { name: "Imprimir comprovante" }).click();
-  await expect(page.getByTestId("receipt-item")).toHaveCount(2);
+  await expect(printedReceipt.getByTestId("receipt-item")).toHaveCount(2);
   for (const paper of [80, 58]) {
     await page
       .getByRole("combobox", { name: "Largura do papel", exact: true })
       .selectOption(String(paper));
     await page.emulateMedia({ media: "print" });
-    const receipt = page.locator(".financial-receipt");
-    expect(await receipt.evaluate((e) => e.scrollWidth)).toBeLessThanOrEqual(
+    const width = await printedReceipt.evaluate((e) => e.scrollWidth);
+    expect(width).toBeLessThanOrEqual(
       Math.ceil(((paper === 58 ? 48 : 80) * 96) / 25.4) + 1,
     );
     await page.pdf({
@@ -81,7 +88,9 @@ test("historical grouped receipts still print every contribution", async ({
       height: "220mm",
       printBackground: false,
     });
-    await receipt.screenshot({ path: `tmp/finance-receipt-${paper}.png` });
+    await printedReceipt.screenshot({
+      path: `tmp/finance-receipt-${paper}.png`,
+    });
     await page.emulateMedia({ media: "screen" });
   }
 });

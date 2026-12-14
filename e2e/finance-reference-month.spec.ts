@@ -15,7 +15,9 @@ for (const direction of ["entrada", "saída"] as const) {
   test(`${direction}: independent reference survives save and correction; long identity wraps separately`, async ({ page }) => {
     const f = fixture();
     const name = `Inscrição Madureira KIDS Congregação de Nome Muito Extenso ${randomUUID()}`;
-    await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-11`);
+    // The posting date falls outside the first page in a populated month.
+    const search = encodeURIComponent(name);
+    await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-11&search=${search}`);
     await page.getByRole("button", { name: `Nova ${direction}`, exact: true }).click();
     const form = page.getByRole("dialog");
     await form.getByRole("combobox", { name: /Identificação/ }).selectOption("ORGANIZATION");

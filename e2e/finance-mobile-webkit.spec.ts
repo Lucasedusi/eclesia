@@ -178,13 +178,15 @@ test.describe("detalhes do lançamento", () => {
       await route.continue();
     });
     try {
-      await first.scrollIntoViewIfNeeded();
+      // Center the actual tap target beyond the sticky header and navigation.
+      await first.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await expect(first).toBeInViewport({ ratio: 1 });
       const scroll = await page.evaluate(() => window.scrollY);
       await first.tap();
       await expect(dialog.getByText("Oferta de culto", { exact: true })).toBeVisible();
       await dialog.getByRole("button", { name: "Fechar modal" }).tap();
       await expect(dialog).toHaveCount(0);
-      expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll);
       await next.tap();
       await expect(dialog.getByText("Oferta de missões", { exact: true })).toBeVisible();
     } finally {

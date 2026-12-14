@@ -18,9 +18,15 @@ for (const [width, minimumGap] of [[390, 24], [1280, 32]]) {
     const choices = await options.getByRole("group", { name: "Tipo de relatório" }).boundingBox();
     const filters = await options.locator(".finance-report-controls").boundingBox();
     const panel = await options.boundingBox();
-    const result = await page.locator(".finance-report-empty:visible").boundingBox();
     expect(filters!.y - choices!.y - choices!.height).toBeGreaterThanOrEqual(minimumGap);
-    expect(result!.y - panel!.y - panel!.height).toBeGreaterThanOrEqual(minimumGap);
+    const empty = page.getByRole("main").locator(".finance-report-empty");
+    if (width < 761) {
+      await expect(empty).toBeHidden();
+      await expect(page.getByRole("button", { name: "Gerar relatório" })).toBeVisible();
+    } else {
+      const result = await empty.boundingBox();
+      expect(result!.y - panel!.y - panel!.height).toBeGreaterThanOrEqual(minimumGap);
+    }
   });
 }
 
@@ -73,7 +79,7 @@ test("deliveries use status badges, align row actions and explain empty filters"
     `/financeiro/relatorios/entregas?unidade=${f.unitId}&mes=2026-09`,
   );
   await expect(page.getByLabel("Incluir congregações inativas")).toHaveCount(0);
-  const table = page.getByRole("table");
+  const table = page.getByRole("table").getByRole("row").filter({ has: page.getByRole("cell", { name: "Unit A", exact: true }) });
   await expect(table.locator('td[data-label="Situação"] .badge')).toHaveText(
     "Não entregue",
   );

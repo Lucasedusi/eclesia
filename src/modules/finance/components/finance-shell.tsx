@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useFinanceDesktop } from "../hooks/use-finance-desktop";
 import { releaseFinanceGuard, useFinanceResume } from "../hooks/use-finance-resume";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -140,6 +141,8 @@ export function FinanceShell({
   const isPending = navigating || filtering;
   const [menuTarget, selectPath] = useOptimistic<string | null>(null);
   const activePath = menuTarget ?? path;
+  const desktop = useFinanceDesktop();
+  const settingsHidden = path === "/financeiro/configuracoes" && !desktop;
   const scrollTarget = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (scrollTarget.current !== activePath) return;
@@ -411,7 +414,9 @@ export function FinanceShell({
           description={
             <>
               <span className="finance-desktop-only">Escolha o que fazer antes de mudar de tela ou congregação.</span>
-              <span className="finance-mobile-only">Continue editando ou escolha como sair desta tela.</span>
+              <span className="finance-mobile-only">
+                {settingsHidden ? "Amplie a janela para editar ou salvar as regras." : "Continue editando ou escolha como sair desta tela."}
+              </span>
             </>
           }
           busy={saving}
@@ -440,6 +445,7 @@ export function FinanceShell({
               </Button>
               <Button
                 loading={saving}
+                disabled={settingsHidden || saving}
                 onClick={async () => {
                   setSaving(true);
                   try {

@@ -67,10 +67,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await link.hover();
       await shellResponse;
       await link.click();
-      const frame = page.locator("[data-finance-entry]");
+      const frame = page.locator("[data-finance-entry]").filter({ visible: true });
       const overview = frame.getByRole("status", { name: "Carregando Visão geral" });
       await expect(overview).toBeVisible();
-      expect(await frame.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
+      await expect.poll(() => frame.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
       await expect(frame.getByRole("button")).toHaveCount(0);
       const rows = overview.locator(":scope > div > div");
       await expect(rows.first().locator(":scope > div")).toHaveCount(3);
@@ -80,7 +80,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     } finally {
       hold.resolve();
     }
-    await expect(page.locator(".finance-overview")).toBeVisible();
+    await expect(page.getByRole("main").locator(".finance-overview")).toBeVisible();
     await expect(page.locator("[data-finance-entry]")).toHaveCount(0);
   });
 }

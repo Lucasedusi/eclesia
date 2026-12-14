@@ -17,6 +17,7 @@ for (const width of [390, 1280]) {
       await page.goto("/financeiro/fluxo-de-caixa?date=2026-10-01");
       await expect(page.getByText("Acesse pelo computador para consultar o fluxo de caixa diário.")).toBeVisible();
       await expect(page.getByRole("heading", { name: "Movimentações do dia" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Relatórios", exact: true })).toHaveCount(0);
       return;
     }
     await expect(shortcut).toHaveCSS("height", "48px");
@@ -190,7 +191,8 @@ test("emite os três PDFs pelo modal sem herdar os filtros da listagem", async (
 
 for (const viewport of [
   { width: 1280, height: 800 },
-  { width: 390, height: 667 },
+  // The daily flow is desktop-only, starting at the 761px breakpoint.
+  { width: 761, height: 667 },
 ]) {
   test(`mantém as dimensões do modal de relatórios a ${viewport.width}px`, async ({
     page,

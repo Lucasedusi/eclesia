@@ -230,13 +230,25 @@ for (const width of [320, 390, 1280]) {
     const {unitId} = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
     await page.setViewportSize({width, height: 844});
     await page.goto(`/financeiro?unidade=${unitId}&mes=2026-10`);
-    const field = page.getByRole("banner").getByRole("combobox", {name: "Congregação"});
+    // Opening the picker also mounts its searchable combobox.
+    const field = page.getByRole("banner").getByRole("combobox", {name: "Congregação"}).and(page.locator("select"));
     await field.click();
     const list = page.getByRole("listbox", {name: "Congregação"});
     await expect(list).toBeVisible();
     const anchor = (await field.boundingBox())!;
     const panel = (await list.boundingBox())!;
-    expect(anchor.width).toBeGreaterThanOrEqual(width === 1280 ? 320 : width * 0.48);
+    if (width === 1280) {
+      expect(anchor.width).toBeGreaterThanOrEqual(320);
+    } else {
+      // Below 375px the period moves to its own row. Otherwise the field
+      // consumes the space left by an 11.75rem period and its 12px gap.
+      const available = await field.evaluate(el => {
+        const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const bar = el.closest(".finance-context")!;
+        return bar.clientWidth - (window.innerWidth < 375 ? 0 : 11.75 * rootFont + 12);
+      });
+      expect(anchor.width).toBeCloseTo(available, 0);
+    }
     expect(panel.width).toBeGreaterThan(anchor.width);
     expect(panel.x).toBeGreaterThanOrEqual(0);
     expect(panel.x + panel.width).toBeLessThanOrEqual(width);

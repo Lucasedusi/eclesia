@@ -21,7 +21,9 @@ for (const width of [320, 393, 430]) {
     await expect(main.getByText("SALDO FINAL", { exact: true })).toBeVisible();
     const cards = main.locator(".finance-overview-summaries > section");
     await expect(cards.first()).toHaveCSS("padding-top", "32px");
-    const header = (await page.locator(".finance-topbar").boundingBox())!;
+    const toolbar = page.locator(".finance-topbar").filter({ visible: true });
+    await expect(toolbar).toHaveCount(1);
+    const header = (await toolbar.boundingBox())!;
     expect((await cards.first().boundingBox())!.y - header.y - header.height).toBeCloseTo(8, 0);
     const recent = main.locator(".finance-overview-recent-mobile").getByRole("list");
     const first = recent.getByRole("listitem").first();
@@ -40,13 +42,13 @@ for (const width of [320, 393, 430]) {
     const expense = await cards.nth(2).boundingBox();
     expect(income!.y).toBe(expense!.y);
     expect(income!.height).toBe(expense!.height);
-    await expect(page.locator(".finance-overview-heading")).toHaveCSS("position", "absolute");
-    await expect(page.locator(".finance-topbar").getByText("Financeiro", { exact: true })).toBeHidden();
+    await expect(main.locator(".finance-overview-heading")).toHaveCSS("position", "absolute");
+    await expect(toolbar.getByText("Financeiro", { exact: true })).toBeHidden();
     await expect(page.getByRole("navigation", { name: "Ações rápidas" })).toBeHidden();
     await expect(page.getByRole("main").getByText("Saldo inicial", { exact: false })).toBeHidden();
     await expect(page.getByRole("heading", { name: "Movimentação do mês" })).toBeHidden();
     await expect(page.getByRole("heading", { name: "Por categoria" })).toBeVisible();
-    await expect(page.getByLabel("Período", { exact: true })).toBeVisible();
+    await expect(toolbar.getByLabel("Período", { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.getByRole("link", { name: "Ver todos" }).click();
     await expect(page).toHaveURL(/\/financeiro\/lancamentos\?/);
@@ -59,9 +61,10 @@ test("desktop keeps its full overview and original card labels", async ({ page }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/financeiro?unidade=${headquartersId()}&mes=2026-10`);
   await expect(page.getByRole("heading", { name: "Visão geral", exact: true })).toBeVisible();
+  const main = page.getByRole("main");
   for (const label of ["Saldo ao final do período", "Entradas no mês", "Saídas no mês"])
-    await expect(page.getByText(label, { exact: true })).toBeVisible();
-  await expect(page.getByText("Lançamentos confirmados").first()).toBeVisible();
+    await expect(main.getByText(label, { exact: true })).toBeVisible();
+  await expect(main.getByText("Lançamentos confirmados").first()).toBeVisible();
   await expect(page.getByRole("main").getByText("Saldo inicial", { exact: false })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Movimentação do mês" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Por categoria" })).toBeVisible();

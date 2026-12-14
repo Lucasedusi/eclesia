@@ -309,7 +309,11 @@ test("contador consulta o painel e gera PDF apenas para a congregação autoriza
       await manager
         .getByRole("searchbox", { name: "Buscar nome ou e-mail" })
         .fill(profile!.email);
-      await manager.getByRole("button", { name: "Editar acesso" }).click();
+      const edit = manager.getByRole("article")
+        .filter({ has: manager.getByText(profile!.email, { exact: true }) })
+        .getByRole("button", { name: "Editar acesso" });
+      await expect(edit).toHaveCount(1);
+      await edit.click();
       const choices = manager.getByRole("group", {
         name: "Congregações autorizadas",
       });
@@ -340,7 +344,7 @@ test("contador consulta o painel e gera PDF apenas para a congregação autoriza
           name: /Registrar entrega|Registrar data manual|Corrigir/,
         }),
       ).toHaveCount(0);
-      await manager.getByRole("button", { name: "Editar acesso" }).click();
+      await edit.click();
       await choices.locator(`input[value="${f.headquartersId}"]`).uncheck();
       await manager.getByRole("button", { name: "Salvar alterações" }).click();
       await expect(choices).toHaveCount(0);
@@ -487,18 +491,22 @@ test("percorre páginas contábeis sem repetir os lançamentos ou perder os indi
     },
   );
   const cash = f.boxes[f.headquartersId].cash;
+  // November already has a daily entry per unit in the 38-unit fixture.
+  // Keep this isolated from the bank-import and reference-month cases.
+  const date = "2026-09-05";
+  const displayDate = "05/09/2026";
   for (let i = 1; i <= 51; i++) {
     const { error } = await client.rpc("execute_finance_command", {
       p_church_id: f.churchId,
       p_payload: {
         operationKey:
-          f.headquartersId.slice(0, 24) + i.toString(16).padStart(12, "0"),
+          f.headquartersId.slice(0, 24) + "20260905" + i.toString(16).padStart(4, "0"),
         kind: "RECORD",
         mode: "SINGLE",
         direction: "INCOME",
         congregationId: f.headquartersId,
         cashboxId: cash,
-        date: "2026-11-05",
+        date,
         paymentMethodId: f.cashMethod,
         contributor: { kind: "COLLECTIVE" },
         items: [
@@ -518,10 +526,10 @@ test("percorre páginas contábeis sem repetir os lançamentos ou perder os indi
   await page.getByRole("textbox", { name: "Data final", exact: true }).fill("");
   await page
     .getByRole("textbox", { name: "Data inicial", exact: true })
-    .fill("05/11/2026");
+    .fill(displayDate);
   await page
     .getByRole("textbox", { name: "Data final", exact: true })
-    .fill("05/11/2026");
+    .fill(displayDate);
   await page.getByRole("button", { name: "Consultar", exact: true }).click();
   const nav = page.getByRole("navigation", {
     name: "Páginas da prévia contábil",

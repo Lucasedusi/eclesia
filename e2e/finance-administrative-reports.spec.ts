@@ -77,9 +77,11 @@ test("administrator records, corrects, filters, exports and undoes a receipt wit
   await expect(
     page.getByRole("cell", { name: "Headquarters", exact: true }),
   ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Registrar entrega", exact: true })
-    .click();
+  const unitRow = page.getByRole("row").filter({
+    has: page.getByRole("cell", { name: "Unit A", exact: true }),
+  });
+  const register = unitRow.getByRole("button", { name: "Registrar entrega", exact: true });
+  await register.click();
   const actions: string[] = [];
   page.on("request", request => { if (request.headers()["next-action"]) actions.push(request.url()); });
   await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
@@ -108,7 +110,7 @@ test("administrator records, corrects, filters, exports and undoes a receipt wit
   await expect.poll(async () => (await region.boundingBox())!.height).toBeLessThan(height);
   await month.fill("09/2026");
   await page.unroute("**/financeiro/relatorios/entregas?**");
-  await page.getByRole("button", { name: "Registrar entrega", exact: true }).click();
+  await register.click();
   await expect(page.getByRole("button", { name: "Fechar modal" })).toBeFocused();
   await page.getByLabel("Data da entrega", { exact: true }).fill("07/10/2026");
   await expect(page.getByLabel("Data da entrega", { exact: true })).toHaveValue("07/10/2026");
@@ -132,9 +134,11 @@ test("administrator records, corrects, filters, exports and undoes a receipt wit
     page.getByRole("cell", { name: "Com atraso", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: /^Não entregues \(/ }).click();
-  await expect(
-    page.getByText("Nenhuma entrega pendente.", { exact: true }),
-  ).toBeVisible();
+  // Other congregations can still be pending in a full directory.
+  await expect(unitRow).toHaveCount(0);
+  await search.fill("Unit A");
+  await expect(page.getByText(/Nenhuma (entrega pendente|congregação encontrada)\./)).toBeVisible();
+  await search.fill("");
   await page.getByRole("button", { name: /^Entregues \(/ }).click();
   const response = page.waitForResponse(
     (r) =>
@@ -167,9 +171,7 @@ test("administrator records, corrects, filters, exports and undoes a receipt wit
     .getByRole("button", { name: "Desfazer entrega", exact: true })
     .click();
   await page.getByRole("button", { name: /^Não entregues \(/ }).click();
-  await expect(
-    page.getByRole("button", { name: "Registrar entrega", exact: true }),
-  ).toBeVisible();
+  await expect(register).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(
     page.getByText("Acesse pelo computador para acompanhar as entregas."),

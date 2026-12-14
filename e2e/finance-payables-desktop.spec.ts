@@ -17,7 +17,7 @@ for (const width of [320, 390, 760]) {
     await expect(mobile.getByRole("link", { name: "Contas a pagar", exact: true })).toHaveCount(0);
     await expect(mobile.getByRole("link", { name: "Caixas e contas", exact: true })).toBeVisible();
     await page.goto(`/financeiro/contas-a-pagar?unidade=${unitId}&mes=2026-10`);
-    await expect(page.getByText(notice, { exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByText(notice, { exact: true })).toBeVisible();
     await expect(page.locator(".finance-payables")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Nova conta", exact: true })).toHaveCount(0);
     await page.screenshot({ path: `tmp/payables-desktop-only-${width}.png` });
@@ -32,7 +32,7 @@ for (const deviceName of ["iPhone 13 landscape", "iPad Pro 11"]) {
     try {
       const page = await context.newPage();
       await page.goto(`${process.env.E2E_BASE_URL}/financeiro/contas-a-pagar?mes=2026-10`);
-      await expect(page.getByText(notice, { exact: true })).toBeVisible();
+      await expect(page.getByRole("main").getByText(notice, { exact: true })).toBeVisible();
       await expect(page.locator(".finance-payables")).toHaveCount(0);
       await expect(page.getByRole("link", { name: "Contas a pagar", exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Copiar para o próximo mês", exact: true })).toHaveCount(0);
@@ -47,7 +47,7 @@ test("desktop remains available and narrowing the screen removes an open payable
   await page.getByRole("button", { name: "Nova conta", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Nova conta" })).toBeVisible();
   await page.setViewportSize({ width: 760, height: 900 });
-  await expect(page.getByText(notice, { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText(notice, { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".finance-payables")).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -61,6 +61,6 @@ test("mobile device detection does not bypass administrator authorization", asyn
     const page = await context.newPage();
     await page.goto(`${process.env.E2E_BASE_URL}/financeiro/contas-a-pagar?mes=2026-10`);
     await expect(page).toHaveURL(/\/acesso-negado/);
-    await expect(page.getByText(notice, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("main").getByText(notice, { exact: true })).toHaveCount(0);
   } finally { await context.close(); }
 });

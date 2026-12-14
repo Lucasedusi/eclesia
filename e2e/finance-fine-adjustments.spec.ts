@@ -73,7 +73,7 @@ test("mobile opens the summary immediately and retries details inside the same d
   const history = dialog.locator('details').filter({ hasText: 'Histórico de alterações' });
   await expect(history).not.toHaveAttribute('open', '');
   await history.locator('summary').click();
-  await expect(history.getByText(/^Revisão 1 · /)).toBeVisible();
+  await expect(history.locator('.card').getByText(/^Revisão 1 · /)).toBeVisible();
 });
 
 for (const width of [320, 1440]) {
@@ -114,7 +114,7 @@ for (const width of [320, 1440]) {
     const history = page.getByRole('dialog').locator('details').filter({ hasText: 'Histórico de alterações' });
     await expect(history).not.toHaveAttribute('open', '');
     await history.locator('summary').click();
-    await expect(history.getByText(/^Revisão 1 · /)).toBeVisible();
+    await expect(history.locator('.card').getByText(/^Revisão 1 · /)).toBeVisible();
   });
 }
 

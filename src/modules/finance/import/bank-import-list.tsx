@@ -90,12 +90,13 @@ export function BankImportList({
     setFile(file);
     setError("");
   }
-  async function upload(form: FormData) {
+  async function upload(element: HTMLFormElement) {
     if (inFlight.current) return;
     if (!file) {
       setError("Selecione o extrato para continuar.");
       return;
     }
+    const form = new FormData(element);
     inFlight.current = true;
     setBusy(true);
     setError("");
@@ -106,7 +107,7 @@ export function BankImportList({
       else {
         announceFinanceChange();
         setFile(null);
-        if (fileInput.current) fileInput.current.value = "";
+        element.reset();
         navigation.navigate(
           financeLocation(
             `/financeiro/lancamentos/importacoes/${result.data.id}`,
@@ -140,7 +141,15 @@ export function BankImportList({
             confirmar.
           </p>
         </header>
-        <form className="bank-import-card stack" action={upload}>
+        <form
+          className="bank-import-card stack"
+          onSubmit={(event) => {
+            // A handled validation error must keep the selected bank account.
+            // Reset this form only after the server confirms the import.
+            event.preventDefault();
+            void upload(event.currentTarget);
+          }}
+        >
           <fieldset
             disabled={busy}
             className="stack"
