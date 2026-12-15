@@ -18,6 +18,9 @@ vi.mock("../actions/finance-command.actions", () => ({
 vi.mock("../actions/finance-contributor.actions", () => ({
   searchFinanceContributorsAction: () => Promise.resolve({ ok: true, data: [] }),
 }));
+vi.mock("../actions/finance-digital-receipt.actions", () => ({
+  createFinanceDigitalReceiptLinkAction: vi.fn(),
+}));
 vi.mock("../actions/finance-document.actions", () => ({
   uploadFinanceDocumentAction: () => Promise.resolve({ ok: false }),
   deleteFinanceDocumentAction: () => Promise.resolve({ ok: false }),
@@ -51,6 +54,7 @@ function renderEntry(direction: "INCOME" | "EXPENSE" = "INCOME") {
       } as Parameters<typeof FinanceShell>[0],
       createElement(FinanceEntryForm, {
         direction,
+        canIssueReceipts: true,
         unit: "unit-1",
         month: "2026-10",
         date: "2026-10-14",

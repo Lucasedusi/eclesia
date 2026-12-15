@@ -4,10 +4,13 @@ import { useFinanceSubmission } from "../hooks/use-finance-submission";
 import { FinanceDateField } from "./finance-date-field";
 import { FinanceSelect } from "./finance-select";
 import { FinanceMoneyInput } from "./finance-money-input";
-import Link from "next/link";
+import { useFinanceDesktop } from "../hooks/use-finance-desktop";
+import { closePrintWindow, reservePrintWindow, showPrintWindow } from "../utils/finance-print-window";
+import { FinanceEntryConfirmation, type ConfirmedEntry } from "./finance-entry-confirmation";
 import {
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type Ref,
@@ -98,6 +101,7 @@ export function FinanceEntryForm({
   direction = "INCOME",
   initialTransaction,
   onConfirmed,
+  canIssueReceipts = false,
   onClose,
   onStatusChange,
   bankImport,
@@ -109,18 +113,21 @@ export function FinanceEntryForm({
   capabilities: FinanceCapabilities;
   direction?: "INCOME" | "EXPENSE";
   initialTransaction?: FinanceTransactionDetail;
-  onConfirmed?: (result: FinanceMutationResult) => void;
+  onConfirmed?: (saved: ConfirmedEntry) => void;
+  canIssueReceipts?: boolean;
   onClose?: () => void;
   onStatusChange?: (status: { dirty: boolean; busy: boolean }) => void;
   bankImport?: BankImportEntry;
 }) {
+  const desktop = useFinanceDesktop();
   const submitTracked = useTrackedFinanceAction(submitFinanceCommand);
   const { active, busy, begin, finish } = useFinanceSubmission<SaveAction | "DRAFT">();
   const financeNavigation = useFinanceNavigation(),
     form = useRef<HTMLFormElement>(null),
+    focusAfterSelection = useRef(false),
     pending = useRef<FinanceCommand | null>(null),
     operationKey = useRef("");
-  const [state, setState] = useState(() => {
+  const [state, setState] = useState<EntryFormState>(() => {
       const initial = bankImport?.draft.state ?? seed(date, initialTransaction);
       return direction === "EXPENSE" && !initial.contributor
         ? { ...initial, contributor: { kind: "COLLECTIVE" as const } }
@@ -135,7 +142,8 @@ export function FinanceEntryForm({
     [uploading, setUploading] = useState(false),
     [ambiguous, setAmbiguous] = useState(false),
     [error, setError] = useState(""),
-    [confirmation, setConfirmation] = useState<FinanceMutationResult | null>(
+    [memberDetail, setMemberDetail] = useState(""),
+    [confirmation, setConfirmation] = useState<ConfirmedEntry | null>(
       null,
     ),
     [reason, setReason] = useState(""),
@@ -152,6 +160,9 @@ export function FinanceEntryForm({
     methods = catalogs.paymentMethods.filter(
       (m) => m.status === "ACTIVE" && box?.paymentMethodIds.includes(m.id),
     );
+  const requiresReference = methods.some(
+    (method) => method.id === state.paymentMethodId && method.requiresReference,
+  );
   const categories = catalogs.categories.filter(
     (c) =>
       c.status === "ACTIVE" &&
@@ -193,9 +204,13 @@ export function FinanceEntryForm({
     return true;
   }
   async function save(action: SaveAction = "SAVE"): Promise<boolean> {
-    if (busy || uploading || (!ambiguous && !form.current?.reportValidity()))
+    if (busy || uploading) return false;
+    if (!ambiguous && !state.contributor) {
+      setError("Selecione uma pessoa ou escolha o tipo de identificação adequado.");
+      form.current?.querySelector<HTMLElement>("[data-person-search]")?.focus();
       return false;
-    if (!begin(action)) return false;
+    }
+    if ((!ambiguous && !form.current?.reportValidity()) || !begin(action)) return false;
     let popup: Window | null = null;
     setConfirmation(null);
     setError("");
@@ -270,15 +285,12 @@ export function FinanceEntryForm({
         }
         pending.current = parsed.data;
       }
-      if (action === "PRINT") {
-        popup = window.open("about:blank", "_blank");
-        if (popup) popup.opener = null;
-      }
+      if (action === "PRINT") popup = reservePrintWindow();
       const result = bankImport
         ? await bankImport.submit(pending.current)
         : await submitTracked(pending.current);
       if (!result.ok) {
-        popup?.close();
+        closePrintWindow(popup);
         setError(result.message);
         if (result.code === "UNAVAILABLE") {
           setAmbiguous(true);
@@ -293,8 +305,7 @@ export function FinanceEntryForm({
       setAmbiguous(false);
       setDirty(false);
       if (bankImport) return true;
-      setConfirmation(result.data);
-      onConfirmed?.(result.data);
+      const saved: ConfirmedEntry = { receiptId: result.data.receiptId, printing: "none" };
       if (action === "PRINT" && result.data.receiptId) {
         const url =
           financeLocation(
@@ -302,11 +313,14 @@ export function FinanceEntryForm({
             unit,
             month,
           ) + "&imprimir=1";
-        if (popup) popup.location.href = url;
-      } else popup?.close();
+        saved.printing = showPrintWindow(popup, url) ? "requested" : "blocked";
+      } else closePrintWindow(popup);
       if (initialTransaction || action === "SAVE") {
+        if (newManualEntry) onConfirmed?.(saved);
         onClose?.();
       } else {
+        setConfirmation(saved);
+        setMemberDetail("");
         setState(nextEntryDefaults(state, "", direction));
         setExtra([]);
         setFiles([]);
@@ -315,7 +329,7 @@ export function FinanceEntryForm({
       }
       return true;
     } catch {
-      popup?.close();
+      closePrintWindow(popup);
       if (pending.current) setAmbiguous(true);
       setError(
         pending.current
@@ -346,11 +360,35 @@ export function FinanceEntryForm({
       busy: busy || uploading || ambiguous,
     });
   }, [dirty, ambiguous, busy, uploading, onStatusChange]);
-  useEffect(() => {
-    if (identityVersion > 0)
-      form.current
-        ?.querySelector<HTMLInputElement>("[data-person-search], [data-entry-amount]")
-        ?.focus();
+  function focusNextField() {
+    const target = form.current?.querySelector<HTMLElement>(
+      "[data-person-search], input:required:invalid, select:required:invalid, [data-entry-amount]",
+    );
+    if (target && window.matchMedia("(max-width: 760px)").matches) {
+      target.focus({ preventScroll: true });
+      const selected = form.current?.querySelector<HTMLElement>(".finance-member-choice");
+      const body = selected?.closest<HTMLElement>("[data-modal-body]");
+      if (selected && body) {
+        body.scrollTop += selected.getBoundingClientRect().top - body.getBoundingClientRect().top - 12;
+      }
+      if (!body || target.getBoundingClientRect().bottom > window.innerHeight - 104)
+        target.scrollIntoView({ block: "center" });
+    } else target?.focus();
+  }
+  // Complete the focus transition in this commit, before the operator
+  // can start typing in a different field.
+  useLayoutEffect(() => {
+    if (focusAfterSelection.current) {
+      focusAfterSelection.current = false;
+      focusNextField();
+    }
+  });
+  useLayoutEffect(() => {
+    if (!identityVersion) return;
+    if (window.matchMedia("(max-width: 760px)").matches) {
+      form.current?.closest("[data-modal-body]")?.scrollTo(0, 0);
+      form.current?.querySelector<HTMLElement>('[role="status"]')?.focus({ preventScroll: true });
+    } else focusNextField();
   }, [identityVersion]);
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -393,26 +431,7 @@ export function FinanceEntryForm({
       }}
     >
       {confirmation && (
-        <div className="notice" role="status">
-          Lançamento confirmado.
-          {confirmation.receiptId && (
-            <>
-              {" "}
-              <Link
-                className="finance-secondary-link"
-                target="_blank"
-                rel="noopener"
-                href={financeLocation(
-                  `/financeiro/comprovantes/${confirmation.receiptId}`,
-                  unit,
-                  month,
-                )}
-              >
-                <Printer size={16} aria-hidden="true" /> Comprovante
-              </Link>
-            </>
-          )}
-        </div>
+        <FinanceEntryConfirmation saved={confirmation} unit={unit} month={month} canIssue={canIssueReceipts} />
       )}
       {error && <div role="alert">{error}</div>}
       {ambiguous && (
@@ -443,7 +462,14 @@ export function FinanceEntryForm({
               label={state.personLabel}
               canLookup={capabilities.lookupContributors}
               allowCredential={!newManualEntry}
-              onChange={(contributor, personLabel, suggested) => {
+              initialKind={state.identificationKind}
+              detail={memberDetail}
+              onChange={(contributor, personLabel, suggested, detail) => {
+                setMemberDetail(detail ?? "");
+                setError("");
+                focusAfterSelection.current = newManualEntry && (
+                  !contributor || contributor.kind === "MEMBER" || contributor.kind === "CONGREGATION"
+                );
                 change({
                   contributor,
                   personLabel,
@@ -512,6 +538,7 @@ export function FinanceEntryForm({
                 );
               change({
                 cashboxId: e.target.value,
+                ...(newManualEntry ? { paymentReference: "" } : {}),
                 paymentMethodId:
                   available.length === 1 ? available[0].id : "",
               });
@@ -529,7 +556,7 @@ export function FinanceEntryForm({
             value={state.paymentMethodId}
             required
             disabled={groupCorrection}
-            onChange={(e) => change({ paymentMethodId: e.target.value })}
+            onChange={(e) => change({ paymentMethodId: e.target.value, ...(newManualEntry ? { paymentReference: "" } : {}) })}
           >
             <option value="">Selecione</option>
             {methods.map((m) => (
@@ -539,6 +566,13 @@ export function FinanceEntryForm({
             ))}
           </FinanceSelect>
         </div>
+        {newManualEntry && requiresReference && (
+          <label>
+            Referência do pagamento
+            <input required pattern=".*\S.*" maxLength={160} value={state.paymentReference}
+              onChange={(e) => change({ paymentReference: e.target.value })} />
+          </label>
+        )}
         {bankImport && extra.length > 0 && (
           <div className="bank-import-warning">
             <p>
@@ -796,6 +830,7 @@ export function FinanceEntryForm({
                   state.contributor?.kind === "COLLECTIVE"
                     ? "Contribuição coletiva"
                     : "Não informado")}
+                {memberDetail && <small>{memberDetail}</small>}
               </dd>
             </div>
             <div>
@@ -919,7 +954,7 @@ export function FinanceEntryForm({
                 </span>
                 <span className="finance-action-label">Salvar e continuar</span>
               </Button>
-              <Button
+              {desktop && canIssueReceipts && <Button
                 variant="outline"
                 disabled={busy || uploading}
                 aria-busy={active === "PRINT"}
@@ -933,7 +968,7 @@ export function FinanceEntryForm({
                   )}
                 </span>
                 <span className="finance-action-label">Salvar e imprimir</span>
-              </Button>
+              </Button>}
             </div>
           )}
         </div>

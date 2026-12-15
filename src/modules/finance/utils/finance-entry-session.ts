@@ -11,6 +11,7 @@ export type EntryFormState = {
   amount: string;
   titheClassificationId: string | null;
   contributor: ContributorRef | null;
+  identificationKind?: ContributorRef["kind"];
   personLabel: string;
   beneficiaryName: string;
   paymentReference: string;
@@ -58,9 +59,13 @@ export function nextEntryDefaults(
   operationKey: string,
   direction: "INCOME" | "EXPENSE" = "INCOME",
 ): EntryFormState {
+  const identificationKind = direction === "EXPENSE"
+    ? current.contributor?.kind ?? "COLLECTIVE"
+    : undefined;
   return {
     ...newEntryState(current.date, operationKey),
-    contributor: direction === "EXPENSE" ? { kind: "COLLECTIVE" } : null,
+    identificationKind,
+    contributor: identificationKind === "COLLECTIVE" ? { kind: "COLLECTIVE" } : null,
     cashboxId: current.cashboxId,
     paymentMethodId: current.paymentMethodId,
     categoryId: current.categoryId,

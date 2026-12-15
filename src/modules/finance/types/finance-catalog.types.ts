@@ -17,7 +17,7 @@ export type Category = CatalogItem & {
   informativeRole: "NONE" | "TRANSFER" | "PREBEND";
 };
 export type Classification = CatalogItem & { roleId: string | null };
-export type PaymentMethod = CatalogItem & { kind: string };
+export type PaymentMethod = CatalogItem & { kind: string; requiresReference?: boolean };
 export type Cashbox = CatalogItem & {
   congregationId: string;
   kind: string;

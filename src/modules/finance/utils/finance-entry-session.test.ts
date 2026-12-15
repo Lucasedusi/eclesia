@@ -14,9 +14,9 @@ it("preserves an explicit reference even when it equals the current date's month
   const state = updateEntryState(newEntryState("2026-11-05"), { referenceMonth: "2026-11" });
   expect(updateEntryState(state, { date: "2026-12-01" }).referenceMonth).toBe("2026-11");
 });
-it("starts the next expense with an explicit empty identity after clearing the previous organization", () => {
+it("keeps only the expense identification mode and clears the previous organization", () => {
   const state = { ...newEntryState("2026-10-27"), contributor: { kind: "ORGANIZATION" as const, name: "Empresa" }, personLabel: "Empresa", beneficiaryName: "Empresa" };
-  expect(nextEntryDefaults(state, "next", "EXPENSE")).toMatchObject({ contributor: { kind: "COLLECTIVE" }, personLabel: "", beneficiaryName: "" });
+  expect(nextEntryDefaults(state, "next", "EXPENSE")).toMatchObject({ contributor: null, identificationKind: "ORGANIZATION", personLabel: "", beneficiaryName: "" });
 });
 it("retains working defaults and clears private contribution data only after confirmation", () => {
   const state = {

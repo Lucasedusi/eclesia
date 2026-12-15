@@ -70,6 +70,7 @@ type Navigation = {
   screen?: string;
   capabilities?: FinanceUnit["capabilities"];
   headquartersId?: string;
+  memberUnits?: FinanceUnit[];
   navigate: (url: string, feedback?: "results") => void;
   filtering: boolean;
   refresh: () => void;
@@ -101,6 +102,7 @@ export type FinanceShellDTO = {
   name: string;
   churchName: string;
   units: FinanceUnit[];
+  isChurchAdmin?: boolean;
   defaultUnitId: string;
   defaultMonth: string;
   mobileDevice?: boolean;
@@ -257,7 +259,7 @@ export function FinanceShell({
   return (
     <FinanceThemeProvider>
       <NavigationContext.Provider
-        value={{ screen, capabilities: unit.capabilities, navigate, register, refresh, isPending, filtering, headquartersId: context.units.find(u => u.isHeadquarters)?.id }}
+        value={{ screen, memberUnits: context.isChurchAdmin ? context.units : undefined, capabilities: unit.capabilities, navigate, register, refresh, isPending, filtering, headquartersId: context.units.find(u => u.isHeadquarters)?.id }}
       >
         <Workspace
           className="finance"

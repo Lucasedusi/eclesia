@@ -156,7 +156,7 @@ for (const width of [320, 1440]) {
     const icon = (await identity.locator('svg').boundingBox())!;
     const name = (await identity.locator('strong').boundingBox())!;
     expect(name.x - icon.x - icon.width).toBeLessThanOrEqual(12);
-    const remove = selected.getByRole('button', { name: 'Remover pessoa selecionada' });
+    const remove = selected.getByRole('button', { name: 'Trocar pessoa' });
     const rb = (await remove.boundingBox())!;
     expect(rb.x).toBeGreaterThanOrEqual(ib.x + ib.width);
     expect(Math.abs(rb.y + rb.height / 2 - ib.y - ib.height / 2)).toBeLessThanOrEqual(1);

@@ -20,7 +20,7 @@ const entryCatalogs = z.object({
     requiresPerson: z.boolean(), informativeRole: z.enum(["NONE", "TRANSFER", "PREBEND"]),
   })),
   classifications: z.array(catalogItem.extend({ roleId: z.uuid().nullable() })),
-  paymentMethods: z.array(catalogItem.extend({ kind: z.string() })),
+  paymentMethods: z.array(catalogItem.extend({ kind: z.string(), requiresReference: z.boolean().optional() })),
   cashboxes: z.array(catalogItem.extend({ kind: z.string(), paymentMethodIds: z.array(z.uuid()) })),
 });
 

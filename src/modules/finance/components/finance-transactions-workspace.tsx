@@ -1,6 +1,7 @@
 "use client";
 import { useFinanceNavigation } from "./finance-shell";
-import { useState } from "react";
+import { useState, useRef } from "react";
+import { FinanceEntryConfirmation, type ConfirmedEntry } from "./finance-entry-confirmation";
 import { useSearchParams } from "next/navigation";
 import { financeLocation } from "../utils/finance-navigation";
 import { Plus, ArrowUpRight, ArrowLeftRight, FileInput, Pencil, X } from "lucide-react";
@@ -45,6 +46,8 @@ export function FinanceTransactionsWorkspace({
   transfers: { items: TransferRow[]; page: number; pageCount: number };
   initialEntry: "INCOME" | "EXPENSE" | null;
 }) {
+  const [saved, setSaved] = useState<ConfirmedEntry | null>(null);
+  const workspace = useRef<HTMLDivElement>(null);
   const [entry, setEntry] = useState<{
       direction: "INCOME" | "EXPENSE";
       transaction?: FinanceTransactionDetail;
@@ -90,7 +93,9 @@ export function FinanceTransactionsWorkspace({
     );
   }
   return (
-    <div className="stack">
+    <div className="stack" ref={workspace}>
+      {saved && !entry && <FinanceEntryConfirmation key={saved.receiptId} saved={saved}
+        unit={unit} month={month} canIssue={canIssueReceipts} />}
       <FinanceTransactionsTable
         canIssueReceipts={canIssueReceipts}
         initialDetail={initialDetail}
@@ -113,13 +118,24 @@ export function FinanceTransactionsWorkspace({
                 <Button
                   variant="outline"
                   className="finance-expense-action"
-                  onClick={() => setEntry({ direction: "EXPENSE" })}
+                  onClick={(event) => {
+                    event.currentTarget.focus({ preventScroll: true });
+                    setSaved(null);
+                    setEntry({ direction: "EXPENSE" });
+                  }}
                 >
                   <ArrowUpRight size={16} />
                   <span className="finance-desktop-only">Nova saída</span>
                   <span className="finance-mobile-only">Saída</span>
                 </Button>
-                <Button className="finance-income-action" onClick={() => setEntry({ direction: "INCOME" })}>
+                <Button
+                  className="finance-income-action"
+                  onClick={(event) => {
+                    event.currentTarget.focus({ preventScroll: true });
+                    setSaved(null);
+                    setEntry({ direction: "INCOME" });
+                  }}
+                >
                   <Plus size={16} />
                   <span className="finance-desktop-only">Nova entrada</span>
                   <span className="finance-mobile-only">Entrada</span>
@@ -254,7 +270,15 @@ export function FinanceTransactionsWorkspace({
           capabilities={capabilities}
           direction={entry.direction}
           initialTransaction={entry.transaction}
-          onClose={() => setEntry(null)}
+          canIssueReceipts={canIssueReceipts}
+          onConfirmed={setSaved}
+          onClose={() => {
+            setEntry(null);
+            if (!entry.transaction) {
+              const selector = entry.direction === "INCOME" ? ".finance-income-action" : ".finance-expense-action";
+              window.requestAnimationFrame(() => workspace.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true }));
+            }
+          }}
         />
       )}
       {cancel && (

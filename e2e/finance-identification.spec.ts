@@ -92,8 +92,11 @@ test("manual income and expense share identity and retain congregation through c
   await dialog.getByLabel("Valor (R$)", { exact: true }).fill("25,00");
   await expect(dialog.locator(".finance-entry-review")).toContainText(vendor);
   await dialog.getByRole("button", { name: "Salvar e continuar", exact: true }).click();
-  await expect(dialog.getByRole("combobox", { name: /Pago a/ })).toHaveValue("COLLECTIVE");
+  await expect(dialog.getByRole("combobox", { name: /Pago a/ })).toHaveValue("ORGANIZATION");
+  await expect(dialog.getByLabel("Nome ou identificação")).toHaveValue("");
+  await expect(dialog.getByLabel("Nome ou identificação")).toBeFocused();
   await expect(dialog.locator(".finance-entry-review")).not.toContainText(vendor);
+  await dialog.getByRole("combobox", { name: /Pago a/ }).selectOption("COLLECTIVE");
   await dialog.getByLabel("Valor (R$)", { exact: true }).fill("12,00");
   await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -142,7 +145,7 @@ test("bank import saves congregation draft and returns focus and scroll to queue
     .selectOption(f.boxes[f.unitId].bank);
   await page
     .getByRole("main")
-    .getByLabel("Extrato XLSX do Sicoob")
+    .getByRole("button", { name: "Extrato XLSX do Sicoob", exact: true })
     .setInputFiles({
       name,
       mimeType:
@@ -232,7 +235,7 @@ test("entry accepts congregation and prints its identity; mobile expense accepts
     page.getByText("Lançamento confirmado.", { exact: false }),
   ).toBeVisible();
   const href = await page
-    .getByRole("link", { name: "Comprovante", exact: true })
+    .getByRole("link", { name: "Ver comprovante", exact: true })
     .getAttribute("href");
   await page.goto(href!);
   await expect(page.locator(".financial-receipt")).toContainText(

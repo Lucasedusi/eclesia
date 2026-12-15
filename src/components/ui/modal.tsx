@@ -36,6 +36,7 @@ type ModalProps = {
   className?: string;
   busy?: boolean;
   headerActions?: ReactNode;
+  initialFocus?: (dialog: HTMLElement) => HTMLElement | null;
   headerShadowOnScroll?: boolean;
 };
 
@@ -51,6 +52,7 @@ export function Modal({
   className,
   busy = false,
   headerActions,
+  initialFocus,
   headerShadowOnScroll = false,
 }: ModalProps) {
   const [bodyScrolled, setBodyScrolled] = useState(false);
@@ -81,7 +83,9 @@ export function Modal({
     const releaseScroll = lockModalScroll();
 
     const frame = window.requestAnimationFrame(() => {
-      const target = dialogRef.current?.querySelector<HTMLElement>(
+      const dialog = dialogRef.current;
+      if (!dialog || (initialFocus && dialog.contains(document.activeElement))) return;
+      const target = initialFocus?.(dialog) ?? dialog.querySelector<HTMLElement>(
         `[data-autofocus], ${FOCUSABLE_ELEMENTS}`,
       );
       (target ?? dialogRef.current)?.focus({ preventScroll: true });
@@ -137,7 +141,7 @@ export function Modal({
 
       if (previouslyFocused?.isConnected) previouslyFocused.focus({ preventScroll: true });
     };
-  }, [open, portalRoot]);
+  }, [open, portalRoot, initialFocus]);
 
   if (!open || !portalRoot) return null;
 

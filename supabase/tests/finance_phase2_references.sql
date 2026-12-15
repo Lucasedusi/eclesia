@@ -51,9 +51,12 @@ begin
   perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
   execute 'set local role authenticated';
   matches:=public.lookup_finance_contributors(church,unit,'NAME','Pessoa Fase');
+  if matches <> '[]'::jsonb or private.can_access_finance_unit(church,hq,'finance.view')
+    then raise exception 'Other unit identity or finance exposed'; end if;
+  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+  matches:=public.lookup_finance_contributors(church,unit,'NAME','Pessoa Fase');
   if jsonb_array_length(matches) is distinct from 1 or (matches#>>'{0,id}')::uuid is distinct from person
      or (matches->0)-array['id','name','memberCode','congregationName','suggestedClassificationId'] <> '{}'::jsonb
-     or private.can_access_finance_unit(church,hq,'finance.view')
     then raise exception 'Directory scope or fields changed'; end if;
   execute 'reset role';
   update public.members set deleted_at=now() where id=person and church_id=church;

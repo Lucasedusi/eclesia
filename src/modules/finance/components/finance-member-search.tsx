@@ -1,0 +1,211 @@
+"use client";
+import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
+import { Search, UserCheck, QrCode, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { ContributorOption, ContributorSearch, ContributorPage } from "../types/finance-contributor.types";
+import { searchFinanceContributorsAction } from "../actions/finance-contributor.actions";
+import { FinanceCredentialReader } from "./finance-credential-reader";
+import { FinanceSelect } from "./finance-select";
+import { useFinanceNavigation } from "./finance-shell";
+
+const labels = {
+  NAME: "Nome para busca",
+  MEMBER_CODE: "Matrícula",
+  CPF: "CPF",
+  CREDENTIAL: "Conteúdo do QR da credencial",
+};
+
+export function memberDescription(person: ContributorOption) {
+  return [person.congregationName, person.memberCode || "Sem matrícula"].join(" · ");
+}
+
+export function FinanceMemberSearch({ unit, allowCredential, onSelect }: {
+  unit: string;
+  allowCredential: boolean;
+  onSelect: (person: ContributorOption) => void;
+}) {
+  const { memberUnits } = useFinanceNavigation();
+  const [kind, setKind] = useState<ContributorSearch["kind"]>("NAME");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [matches, setMatches] = useState<ContributorPage | null>(null);
+  const [camera, setCamera] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const sequence = useRef(0);
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => {
+    ++sequence.current;
+    window.clearTimeout(timer.current);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!matches || !window.matchMedia("(max-width: 760px)").matches) return;
+    const field = input.current;
+    const body = field?.closest<HTMLElement>("[data-modal-body]");
+    const list = results.current;
+    if (!field || !list || !body || !list.parentElement?.contains(document.activeElement)) return;
+    // Leave room for the first options above the fixed Save bar without
+    // changing the user's focus or reopening the software keyboard.
+    const top = field.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    if (top > 44) body.scrollTop += top - 34;
+  }, [matches]);
+
+  function reset() {
+    ++sequence.current;
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+    setBusy(false);
+    setMatches(null);
+    setError("");
+    setPage(1);
+  }
+
+  async function search(value = query, nextPage = 1, memberUnit = filter, credential = false) {
+    reset();
+    const request = sequence.current;
+    setBusy(true);
+    setPage(nextPage);
+    try {
+      const result = await searchFinanceContributorsAction(unit, {
+        kind: credential ? "CREDENTIAL" : kind,
+        value,
+        page: nextPage,
+        memberUnitId: memberUnit || undefined,
+      });
+      if (request !== sequence.current) return;
+      if (result.ok) setMatches(result.data);
+      else setError(result.message);
+    } catch {
+      if (request === sequence.current) setError("Não foi possível concluir a busca.");
+    } finally {
+      if (request === sequence.current) setBusy(false);
+    }
+  }
+
+  function focusResult(index: number) {
+    const buttons = results.current?.querySelectorAll<HTMLButtonElement>("[data-member-option]");
+    if (!buttons?.length) return;
+    if (index < 0) input.current?.focus();
+    else buttons[Math.min(index, buttons.length - 1)].focus();
+  }
+
+  return (
+    <div className="stack finance-member-search"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !camera && (timer.current !== undefined || busy || matches || error)) {
+          event.preventDefault();
+          event.stopPropagation();
+          reset();
+          input.current?.focus();
+        }
+      }}>
+      <div className="finance-person-search">
+        <FinanceSelect label="Buscar por" value={kind} onChange={(e) => {
+          reset();
+          setKind(e.target.value as typeof kind);
+          setQuery("");
+          setFilter("");
+        }}>
+          <option value="NAME">Nome</option>
+          <option value="CPF">CPF</option>
+          <option value="MEMBER_CODE">Matrícula</option>
+          {allowCredential && <option value="CREDENTIAL">QR da credencial</option>}
+        </FinanceSelect>
+        <div className="finance-person-query">
+          <label htmlFor={id}>{labels[kind]}</label>
+          <div className="finance-search-controls">
+            <div className="finance-search-input">
+              <input ref={input} id={id} data-person-search autoComplete="off"
+                aria-controls={id + "-results"} enterKeyHint="search"
+                inputMode={kind === "CPF" ? "numeric" : "text"}
+                placeholder={kind === "NAME" ? "Nome ou partes do nome" : undefined}
+                maxLength={{ NAME: 160, MEMBER_CODE: 80, CREDENTIAL: 2048, CPF: 14 }[kind]}
+                value={query} onChange={(e) => {
+                  const next = e.target.value;
+                  reset();
+                  setQuery(next);
+                  if (kind === "NAME" && next.trim().replace(/\s+/g, " ").length >= 3)
+                    timer.current = window.setTimeout(() => void search(next), 300);
+                }}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    if (!busy) void search();
+                  } else if (event.key === "ArrowDown" && matches?.items.length) {
+                    event.preventDefault();
+                    focusResult(0);
+                  }
+                }}
+              />
+              <button type="button" aria-label="Buscar pessoa" title="Buscar pessoa"
+                disabled={busy} aria-busy={busy} onClick={() => void search()}>
+                {busy ? <Loader2 size={18} className="finance-spin" /> : <Search size={18} />}
+              </button>
+            </div>
+            {allowCredential && <Button variant="outline" className="finance-icon-button"
+              aria-label="Ler credencial com a câmera" title="Ler credencial com a câmera"
+              onClick={() => { reset(); setCamera(true); }}>
+              <QrCode size={20} />
+            </Button>}
+          </div>
+        </div>
+      </div>
+      {memberUnits && kind === "NAME" && (
+        <FinanceSelect label="Congregação do membro" value={filter} onChange={(e) => {
+          const next = e.target.value;
+          reset();
+          setFilter(next);
+          if (query.trim().length >= 3) void search(query, 1, next);
+        }}>
+          <option value="">Todas as congregações</option>
+          {memberUnits.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </FinanceSelect>
+      )}
+      <div ref={results} id={id + "-results"} aria-busy={busy} tabIndex={-1} className="finance-member-results">
+        <span className="muted" role="status">
+          {busy ? "Buscando…" : matches && (matches.items.length
+            ? `Página ${page} · ${matches.items.length} ${matches.items.length === 1 ? "resultado" : "resultados"}`
+            : "Nenhuma pessoa encontrada. Confira os dados da busca.")}
+        </span>
+        {error && <p role="alert">{error}</p>}
+        {matches?.items.map((person, index) => (
+          <Button key={person.id} data-member-option variant="outline" fullWidth
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                focusResult(index + (event.key === "ArrowDown" ? 1 : -1));
+              }
+            }}
+            onClick={() => { reset(); onSelect(person); }}>
+            <span>{person.name}<small>{memberDescription(person)}</small></span>
+            <UserCheck size={17} aria-hidden="true" />
+          </Button>
+        ))}
+        {matches && (matches.hasMore || page > 1) && (
+          <div className="row spread">
+            {[-1, 1].map(delta => (
+              <Button key={delta} variant="outline" size="sm"
+                disabled={delta < 0 ? page === 1 : !matches.hasMore}
+                onClick={() => {
+                  const target = window.matchMedia("(max-width: 760px)").matches ? results : input;
+                  target.current?.focus({ preventScroll: true });
+                  void search(query, page + delta);
+                }}>{delta < 0 ? "Anterior" : "Próxima"}</Button>
+            ))}
+          </div>
+        )}
+      </div>
+      {allowCredential && camera && (
+        <FinanceCredentialReader onClose={() => setCamera(false)}
+          onRead={(raw) => { setCamera(false); void search(raw, 1, "", true); }} />
+      )}
+    </div>
+  );
+}

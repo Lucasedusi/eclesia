@@ -10,6 +10,25 @@ export const FinanceStyles = createGlobalStyle`
  :is(.finance,#finance-modal-root) .finance-selected-person-identity svg{flex-shrink:0}
  :is(.finance,#finance-modal-root) .finance-selected-person-identity strong{min-width:0;overflow-wrap:anywhere}
  :is(.finance,#finance-modal-root) button.finance-selected-person-remove{width:44px;height:44px;min-width:44px;padding:0;justify-content:center}
+ :is(.finance,#finance-modal-root) .finance-member-search{min-width:0;gap:12px}
+ :is(.finance,#finance-modal-root) .finance-member-results{display:grid;gap:6px;min-width:0}
+ :is(.finance,#finance-modal-root) .finance-member-results:not(:has(> :not(:empty))){display:none}
+ :is(.finance,#finance-modal-root) .finance-member-results [data-member-option]{
+   justify-content:space-between;text-align:left;height:auto;min-height:48px;white-space:normal;padding:9px 12px;
+   line-height:1.35;min-width:0;overflow-wrap:anywhere
+ }
+ :is(.finance,#finance-modal-root) .finance-member-results [data-member-option]:focus-visible{outline:2px solid #087F5B;outline-offset:1px;background:#EDF7F0}
+ :is(.finance,#finance-modal-root) .finance-member-results [data-member-option] svg{flex-shrink:0}
+ :is(.finance,#finance-modal-root) .finance-member-results small,
+ :is(.finance,#finance-modal-root) .finance-member-choice small,
+ :is(.finance,#finance-modal-root) .finance-entry-review dd small{display:block;font-weight:400;margin-top:3px;overflow-wrap:anywhere}
+ :is(.finance,#finance-modal-root) .finance-member-choice.notice{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ :is(.finance,#finance-modal-root) .finance-member-choice button{min-height:44px;padding:6px 10px;max-width:96px;white-space:normal}
+ :is(.finance,#finance-modal-root) .finance-member-choice .finance-selected-person-identity > span{min-width:0;overflow-wrap:anywhere}
+ :is(.finance,#finance-modal-root) .finance-entry-saved.notice{display:block;overflow-wrap:anywhere}
+ :is(.finance,#finance-modal-root) .finance-entry-saved .finance-secondary-link{padding:8px 10px}
+ :is(.finance,#finance-modal-root) .finance-saved-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+ :is(.finance,#finance-modal-root) .finance-saved-actions > *{min-height:44px;max-width:100%;box-sizing:border-box}
  #finance-modal-root .finance-cancellation-scope{display:grid;gap:10px;margin:0;padding:0;border:0;min-width:0}
  #finance-modal-root .finance-cancellation-scope legend{margin-bottom:12px;font-size:14px;font-weight:600}
  #finance-modal-root .finance-cancellation-scope label{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:1px solid #DCE7DF;border-radius:10px;cursor:pointer}

@@ -9564,6 +9564,17 @@ export type Database = {
         Args: { p_church_id: string; p_query: string; p_unit: string }
         Returns: Json
       }
+      lookup_finance_contributor_page: {
+        Args: {
+          p_church_id: string
+          p_kind: string
+          p_member_unit?: string
+          p_page?: number
+          p_unit: string
+          p_value: string
+        }
+        Returns: Json
+      }
       lookup_finance_contributors: {
         Args: {
           p_church_id: string

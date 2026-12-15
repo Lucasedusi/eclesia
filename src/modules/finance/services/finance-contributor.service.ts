@@ -6,13 +6,14 @@ import {
 } from "@/modules/members/services/member-credential-token.service";
 import {
   contributorSearchSchema,
+  contributorPageSchema,
   congregationSearchSchema,
   extractFinanceCredential,
 } from "../utils/finance-contributor";
 import { throwFinanceDatabaseError } from "../utils/finance-errors";
 import type { FinanceContext } from "../types/finance.types";
 import type {
-  ContributorOption,
+  ContributorPage,
   ContributorSearch,
   FinanceCongregationOption,
 } from "../types/finance-contributor.types";
@@ -34,9 +35,14 @@ export async function searchFinanceCongregations(
 export async function searchFinanceContributors(
   context: FinanceContext,
   input: ContributorSearch,
-): Promise<ContributorOption[]> {
+): Promise<ContributorPage> {
   if (!context.capabilities.lookupContributors) throw new Error("FORBIDDEN");
   const value = contributorSearchSchema.parse(input);
+  const { role, scope, congregationId } = context.auth.access;
+  if (value.memberUnitId && (role !== "ADMIN" || scope !== "CHURCH"))
+    throw new Error("FORBIDDEN");
+  if (scope === "CONGREGATION" && congregationId !== context.congregationId)
+    throw new Error("FORBIDDEN");
   let query = value.value;
   if (value.kind === "CREDENTIAL") {
     const token = extractFinanceCredential(query);
@@ -44,12 +50,16 @@ export async function searchFinanceContributors(
     query = hashMemberCredentialToken(token);
   }
   const c = await createClient();
-  const { data, error } = await c.rpc("lookup_finance_contributors", {
+  const { data, error } = await c.rpc("lookup_finance_contributor_page", {
+    p_member_unit: value.memberUnitId,
+    p_page: value.page ?? 1,
     p_church_id: context.churchId,
     p_unit: context.congregationId,
     p_kind: value.kind,
     p_value: query,
   });
   if (error) throwFinanceDatabaseError(error);
-  return data as ContributorOption[];
+  const page = contributorPageSchema.safeParse(data);
+  if (!page.success) throw new Error("UNAVAILABLE");
+  return page.data;
 }

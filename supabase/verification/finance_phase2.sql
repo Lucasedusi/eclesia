@@ -22,6 +22,7 @@ declare
     'list_finance_units',
     'lookup_finance_congregations',
     'lookup_finance_contributors',
+    'lookup_finance_contributor_page',
     'manage_finance_bank_import',
     'prepare_finance_bank_import',
     'prepare_finance_upload',
@@ -92,7 +93,8 @@ begin
     from pg_proc p where p.pronamespace='public'::regnamespace and p.proname=any(functions)
     order by p.proname
   loop
-    if not rec.prosecdef or not coalesce('search_path=""'=any(rec.proconfig),false)
+    if rec.prosecdef is distinct from (rec.proname not in ('lookup_finance_contributors','lookup_finance_contributor_page'))
+       or not coalesce('search_path=""'=any(rec.proconfig),false)
        or has_function_privilege('anon',rec.oid,'EXECUTE')
        or not has_function_privilege('authenticated',rec.oid,'EXECUTE')
        or exists (select from aclexplode(coalesce(rec.proacl,acldefault('f',rec.proowner))) g
@@ -106,6 +108,13 @@ begin
   end loop;
   if found_count<>cardinality(functions) then raise exception 'Review public signature inventory'; end if;
 
+  if not exists (
+    select from pg_proc p where p.oid='private.finance_contributor_results(uuid,uuid,text,text,uuid,integer,boolean)'::regprocedure
+      and p.prosecdef and 'search_path=""'=any(p.proconfig)
+      and has_function_privilege('authenticated',p.oid,'EXECUTE')
+      and not has_function_privilege('anon',p.oid,'EXECUTE')
+      and not has_function_privilege('service_role',p.oid,'EXECUTE')
+  ) then raise exception 'Review private directory permissions'; end if;
   if (select count(*) from pg_class c where c.oid=any(closed_tables)
         and c.relrowsecurity and not exists(select from pg_policy p where p.polrelid=c.oid)
         and not exists(select from unnest(array['anon','authenticated']) r

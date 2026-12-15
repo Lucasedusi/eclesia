@@ -33,7 +33,7 @@ test("preserves an old split draft until the operator explicitly unifies it", as
     `/financeiro/lancamentos/importacoes?unidade=${f.unitId}&mes=2026-10`,
   );
   await selectStatementAccount(page);
-  await page.getByLabel("Extrato XLSX do Sicoob").setInputFiles({
+  await page.getByRole("button", { name: "Extrato XLSX do Sicoob", exact: true }).setInputFiles({
     name: "rascunho-antigo.xlsx",
     mimeType:
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -170,7 +170,7 @@ test("statement review persists a draft, posts once, returns to the queue and re
     page.getByRole("heading", { name: "Importar extrato bancário" }),
   ).toBeVisible();
   await selectStatementAccount(page);
-  await page.getByLabel("Extrato XLSX do Sicoob").setInputFiles({
+  await page.getByRole("button", { name: "Extrato XLSX do Sicoob", exact: true }).setInputFiles({
     name: "teste-banco.xlsx",
     mimeType:
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -241,7 +241,7 @@ test("statement review persists a draft, posts once, returns to the queue and re
   });
   await page.goto(list);
   await selectStatementAccount(page);
-  await page.getByLabel("Extrato XLSX do Sicoob").setInputFiles({
+  await page.getByRole("button", { name: "Extrato XLSX do Sicoob", exact: true }).setInputFiles({
     name: "mesmo-arquivo.xlsx",
     mimeType:
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -303,7 +303,7 @@ test("a lost confirmation response retries the same posting and retains invalid 
     `/financeiro/lancamentos/importacoes?unidade=${f.unitId}&mes=2026-10`,
   );
   await selectStatementAccount(page);
-  await page.getByLabel("Extrato XLSX do Sicoob").setInputFiles({
+  await page.getByRole("button", { name: "Extrato XLSX do Sicoob", exact: true }).setInputFiles({
     name: "retentativa-ficticia.xlsx",
     mimeType:
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -419,7 +419,7 @@ test("links a manual expense, creates a transfer and recognizes an overlapping s
       `/financeiro/lancamentos/importacoes?unidade=${f.unitId}&mes=2026-10`,
     );
     await selectStatementAccount(page);
-    await page.getByLabel("Extrato XLSX do Sicoob").setInputFiles({
+    await page.getByRole("button", { name: "Extrato XLSX do Sicoob", exact: true }).setInputFiles({
       name: `vinculos-${reference}.xlsx`,
       mimeType:
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -541,7 +541,7 @@ test("removes and recovers review rows, updates totals and removes an unused bat
   await page.goto(list);
   await expect(page.getByRole("status").filter({ hasText: "Selecionar ou arrastar extrato" })).toBeVisible();
   await selectStatementAccount(page);
-  await page.getByLabel("Extrato XLSX do Sicoob").setInputFiles({
+  await page.getByRole("button", { name: "Extrato XLSX do Sicoob", exact: true }).setInputFiles({
     name,
     mimeType:
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

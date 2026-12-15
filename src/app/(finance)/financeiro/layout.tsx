@@ -64,6 +64,7 @@ async function AuthenticatedFinance({
         name: context.auth.profile.displayName || context.auth.profile.fullName,
         churchName: context.auth.church.name,
         units,
+        isChurchAdmin: context.auth.access.role === "ADMIN" && context.auth.access.scope === "CHURCH",
         defaultUnitId: context.congregationId,
         defaultMonth: todayLocal().slice(0, 7),
         mobileDevice,

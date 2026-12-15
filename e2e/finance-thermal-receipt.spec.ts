@@ -17,7 +17,7 @@ test("thermal receipt preserves registration time and fits both paper widths", a
   await page.getByRole("combobox", { name: "Categoria" }).selectOption(f.offeringId);
   await page.getByLabel("Valor (R$)").fill("123456");
   await page.getByRole("button", { name: "Salvar e continuar", exact: true }).click();
-  const link = page.getByRole("link", { name: "Comprovante", exact: true });
+  const link = page.getByRole("link", { name: "Ver comprovante", exact: true });
   await expect(link).toBeVisible();
   await page.goto((await link.getAttribute("href"))!);
   const receipt = page.locator(".financial-receipt");

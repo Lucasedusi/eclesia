@@ -38,11 +38,11 @@ insert into public.user_permission_overrides(access_id,permission_id,effect) sel
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 do $$ declare result jsonb;c uuid:='20000000-0000-4000-8000-000000000001';u uuid:='30000000-0000-4000-8000-000000000001';upload jsonb;begin
  result:=public.lookup_finance_contributors(c,u,'NAME','Pessoa');
- perform pg_temp.assert_true(jsonb_array_length(result)=2,'homonyms from same field distinguished');
- perform pg_temp.assert_true(result#>>'{0,memberCode}' is not null and result#>>'{1,congregationName}' is not null,'minimal disambiguation present');
+ perform pg_temp.assert_true(jsonb_array_length(result)=1 and result#>>'{0,memberCode}'='FIN001','treasurer sees only local member');
+ perform pg_temp.assert_true(result#>>'{0,memberCode}' is not null and result#>>'{0,congregationName}' is not null,'minimal disambiguation present');
  perform pg_temp.assert_true(not exists(select 1 from jsonb_array_elements(result) x where x?'cpf' or x?'transactions' or x?'email'),'no sensitive or financial fields returned');
- perform pg_temp.assert_true(jsonb_array_length(public.lookup_finance_contributors(c,u,'CPF','52998224725'))=1,'exact CPF finds another congregation');
- perform pg_temp.assert_true(jsonb_array_length(public.lookup_finance_contributors(c,u,'CREDENTIAL',repeat('a',64)))=1,'active credential accepted');
+ perform pg_temp.assert_true(jsonb_array_length(public.lookup_finance_contributors(c,u,'CPF','52998224725'))=0,'exact CPF respects unit');
+ perform pg_temp.assert_true(jsonb_array_length(public.lookup_finance_contributors(c,u,'CREDENTIAL',repeat('a',64)))=0,'credential respects unit');
  perform pg_temp.assert_true(not private.can_access_finance_unit(c,'30000000-0000-4000-8000-000000000002','finance.view'),'identity lookup did not grant finances');
  begin perform public.lookup_finance_contributors('20000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000003','NAME','Pessoa');raise exception 'expected cross tenant denial';exception when insufficient_privilege then null;end;
  upload:=public.prepare_finance_upload(c,u,'test.pdf','application/pdf',8);
@@ -52,6 +52,8 @@ do $$ declare result jsonb;c uuid:='20000000-0000-4000-8000-000000000001';u uuid
  perform public.discard_finance_upload(c,u,(upload->>'uploadId')::uuid);
  perform pg_temp.assert_true(not private.finance_storage_access(upload->>'path',true),'discarded upload no longer writable');
 end $$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select pg_temp.assert_true(jsonb_array_length(public.lookup_finance_contributors('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','CREDENTIAL',repeat('a',64)))=1,'admin sees active credential');
 update public.member_credential_tokens set status='REVOKED',revoked_at=now(),revoked_by='10000000-0000-4000-8000-000000000001',revocation_reason='MANUAL' where token_hash=repeat('a',64);
 select pg_temp.assert_true(jsonb_array_length(public.lookup_finance_contributors('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','CREDENTIAL',repeat('a',64)))=0,'revoked credential rejected');
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);

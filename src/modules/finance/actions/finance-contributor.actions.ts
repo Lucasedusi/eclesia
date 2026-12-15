@@ -12,7 +12,7 @@ import {
   congregationSearchSchema,
 } from "../utils/finance-contributor";
 import { financeFailure } from "../utils/finance-errors";
-import type { ContributorOption } from "../types/finance-contributor.types";
+import type { ContributorPage } from "../types/finance-contributor.types";
 import type { FinanceActionResult } from "../types/finance.types";
 import type { FinanceCongregationOption } from "../types/finance-contributor.types";
 export async function searchFinanceCongregationsAction(
@@ -35,7 +35,7 @@ export async function searchFinanceCongregationsAction(
 export async function searchFinanceContributorsAction(
   congregationId: string,
   input: unknown,
-): Promise<FinanceActionResult<ContributorOption[]>> {
+): Promise<FinanceActionResult<ContributorPage>> {
   try {
     const unit = z.uuid().parse(congregationId);
     const value = contributorSearchSchema.parse(input);

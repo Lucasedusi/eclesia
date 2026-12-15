@@ -1,12 +1,18 @@
 "use client";
 import { FinanceSelect } from "./finance-select";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useSyncExternalStore, useEffect, useRef, useState, useCallback } from "react";
 import Image from "next/image";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ReceiptDTO } from "../types/finance-command.types";
 import { formatMoney } from "../utils/finance-money";
 import { recordFinancePrintAction } from "../actions/finance-receipt.actions";
+const paperKey = "eclesias:finance:paper-mm";
+const subscribe = () => () => {};
+function readPaper() {
+  try { return localStorage.getItem(paperKey) === "80" ? 80 : 58; }
+  catch { return 58; }
+}
 export function FinanceReceipt({
   receipt,
   unit,
@@ -18,8 +24,10 @@ export function FinanceReceipt({
   autoPrint?: boolean;
   canPrint: boolean;
 }) {
-  const [width, setWidth] = useState(58),
-    [error, setError] = useState(""),
+  const preferredWidth = useSyncExternalStore(subscribe, readPaper, () => null);
+  const [selectedWidth, setWidth] = useState<number | null>(null);
+  const width = selectedWidth ?? preferredWidth ?? 58;
+  const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     started = useRef(false);
   const inFlight = useRef(false);
@@ -55,11 +63,11 @@ export function FinanceReceipt({
     }
   }, [unit, receipt.id]);
   useEffect(() => {
-    if (canPrint && autoPrint && !started.current) {
+    if (preferredWidth !== null && canPrint && autoPrint && !started.current) {
       started.current = true;
       void requestPrint();
     }
-  }, [canPrint, autoPrint, requestPrint]);
+  }, [canPrint, autoPrint, requestPrint, preferredWidth]);
   return (
     <div className="stack finance-receipt-roll">
       <style>{`
@@ -102,7 +110,11 @@ export function FinanceReceipt({
       {canPrint && <div className="no-print row finance-receipt-controls finance-mobile-receipt-controls">
         <FinanceSelect label="Largura do papel"
           value={width}
-          onChange={(e) => setWidth(Number(e.target.value))}
+          onChange={(e) => {
+            const next = e.target.value === "80" ? 80 : 58;
+            setWidth(next);
+            try { localStorage.setItem(paperKey, String(next)); } catch { /* Device preference is optional. */ }
+          }}
         >
           <option value={58}>58 mm</option>
           <option value={80}>80 mm</option>

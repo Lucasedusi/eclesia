@@ -75,6 +75,7 @@ export function FinanceCongregationPicker({
             Nome da congregação
             <span className="finance-search-input">
               <input
+                data-person-search
                 value={query}
                 maxLength={160}
                 autoComplete="off"
