@@ -29,6 +29,11 @@ for (const width of [320, 393, 430]) {
     await page.getByRole("button", { name: "Entrada", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Nova entrada" });
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel("Nome para busca", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /Ler credencial/ })).toHaveCount(0);
+    await expect(dialog.locator('option[value="CREDENTIAL"]')).toHaveCount(0);
+    await expect(dialog.getByLabel("Observações", { exact: true })).toHaveCount(0);
+    await expect(dialog.getByLabel("Referência do pagamento", { exact: true })).toHaveCount(0);
     await expect.poll(async () => (await dialog.boundingBox())!.width).toBeGreaterThanOrEqual(width - 2);
     await dialog.getByLabel("Valor (R$)").fill("1234");
     await expect(dialog.getByLabel("Valor (R$)")).toHaveValue("12,34");

@@ -140,6 +140,7 @@ export function FinanceEntryForm({
     ),
     [reason, setReason] = useState(""),
     [identityVersion, setIdentityVersion] = useState(0);
+  const newManualEntry = !initialTransaction && !bankImport;
   const lines: Line[] = [state, ...extra],
     groupCorrection = Boolean(initialTransaction?.attendanceId),
     collective =
@@ -441,6 +442,7 @@ export function FinanceEntryForm({
               value={state.contributor}
               label={state.personLabel}
               canLookup={capabilities.lookupContributors}
+              allowCredential={!newManualEntry}
               onChange={(contributor, personLabel, suggested) => {
                 change({
                   contributor,
@@ -685,9 +687,8 @@ export function FinanceEntryForm({
           }}
         >
           <summary className="muted" style={{ cursor: "pointer" }}>
-            {collective
-              ? "Documento, observações e anexos"
-              : "Documento, descrição, observações e anexos"}
+            {collective ? "Documento" : "Documento, descrição"}
+            {!newManualEntry && ", observações"} e anexos
           </summary>
           <div className="stack" style={{ marginTop: 16 }}>
             <label>
@@ -708,22 +709,26 @@ export function FinanceEntryForm({
                 />
               </label>
             )}
-            <label>
-              Observações
-              <textarea
-                maxLength={1000}
-                value={state.notes}
-                onChange={(e) => change({ notes: e.target.value })}
-              />
-            </label>
-            <label>
-              Referência do pagamento
-              <input
-                maxLength={160}
-                value={state.paymentReference}
-                onChange={(e) => change({ paymentReference: e.target.value })}
-              />
-            </label>
+            {!newManualEntry && (
+              <>
+                <label>
+                  Observações
+                  <textarea
+                    maxLength={1000}
+                    value={state.notes}
+                    onChange={(e) => change({ notes: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Referência do pagamento
+                  <input
+                    maxLength={160}
+                    value={state.paymentReference}
+                    onChange={(e) => change({ paymentReference: e.target.value })}
+                  />
+                </label>
+              </>
+            )}
             <FinanceDocumentFields
               unit={unit}
               value={files}
@@ -897,7 +902,7 @@ export function FinanceEntryForm({
               </span>
             </Button>
           </div>
-          {!initialTransaction && !bankImport && (
+          {newManualEntry && (
             <div className="finance-entry-secondary-actions">
               <Button
                 variant="outline"

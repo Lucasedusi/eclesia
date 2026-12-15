@@ -34,7 +34,7 @@ const capabilities = {
   lookupContributors: true,
 };
 
-function renderEntry() {
+function renderEntry(direction: "INCOME" | "EXPENSE" = "INCOME") {
   return renderToStaticMarkup(
     createElement(
       FinanceShell,
@@ -50,6 +50,7 @@ function renderEntry() {
         },
       } as Parameters<typeof FinanceShell>[0],
       createElement(FinanceEntryForm, {
+        direction,
         unit: "unit-1",
         month: "2026-10",
         date: "2026-10-14",
@@ -67,6 +68,28 @@ function renderEntry() {
 }
 
 describe("finance entry review", () => {
+  it.each(["INCOME", "EXPENSE"] as const)(
+    "keeps document details and attachments without redundant fields for new %s",
+    (direction) => {
+      const html = renderEntry(direction);
+      expect(html).not.toContain("Observações");
+      expect(html).not.toContain("Referência do pagamento");
+      expect(html).toContain("Documento, descrição e anexos");
+      expect(html).toContain("Número do documento");
+      expect(html).toContain("Mês de referência");
+      expect(html).toContain('type="file"');
+    },
+  );
+
+  it("offers name, CPF and member code without credential reading", () => {
+    const html = renderEntry();
+    expect(html).not.toContain("Ler credencial com a câmera");
+    expect(html).not.toContain("QR da credencial");
+    expect(html).toContain("Nome para busca");
+    expect(html).toContain("CPF");
+    expect(html).toContain("Matrícula");
+  });
+
   it("shows the single-entry review without manual grouping", () => {
     const html = renderEntry();
     expect(html).toContain("Conferir antes de confirmar");

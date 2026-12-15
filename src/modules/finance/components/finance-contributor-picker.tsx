@@ -16,6 +16,7 @@ export function FinanceContributorPicker({
   value,
   label,
   canLookup,
+  allowCredential,
   onChange,
   allowCollective = true,
   direction = "INCOME",
@@ -24,6 +25,7 @@ export function FinanceContributorPicker({
   value: ContributorRef | null;
   label: string;
   canLookup: boolean;
+  allowCredential: boolean;
   onChange: (
     value: ContributorRef | null,
     label: string,
@@ -171,7 +173,9 @@ export function FinanceContributorPicker({
                 <option value="NAME">Nome</option>
                 <option value="CPF">CPF</option>
                 <option value="MEMBER_CODE">Matrícula</option>
-                <option value="CREDENTIAL">QR da credencial</option>
+                {allowCredential && (
+                  <option value="CREDENTIAL">QR da credencial</option>
+                )}
               </FinanceSelect>
               <div className="finance-person-query">
                 <label htmlFor={inputId}>
@@ -219,15 +223,17 @@ export function FinanceContributorPicker({
                       )}
                     </button>
                   </div>
-                  <Button
-                    variant="outline"
-                    className="finance-icon-button"
-                    aria-label="Ler credencial com a câmera"
-                    title="Ler credencial com a câmera"
-                    onClick={() => setCamera(true)}
-                  >
-                    <QrCode size={20} />
-                  </Button>
+                  {allowCredential && (
+                    <Button
+                      variant="outline"
+                      className="finance-icon-button"
+                      aria-label="Ler credencial com a câmera"
+                      title="Ler credencial com a câmera"
+                      onClick={() => setCamera(true)}
+                    >
+                      <QrCode size={20} />
+                    </Button>
+                  )}
                 </div>
               </div>
             </div>
@@ -263,7 +269,7 @@ export function FinanceContributorPicker({
           </>
         )
       )}
-      {camera && (
+      {allowCredential && camera && (
         <FinanceCredentialReader
           onClose={() => setCamera(false)}
           onRead={(raw) => {

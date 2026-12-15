@@ -56,7 +56,12 @@ test("admin configures, restricted operator receives and monthly versions preser
   await dialog
     .getByRole("combobox", { name: "Caixa ou conta", exact: true })
     .selectOption(f.boxes[f.unitId].cash);
-  await dialog.getByRole("combobox", { name: /Pago a/ }).selectOption("ORGANIZATION");
+  const payee = dialog.getByRole("combobox", { name: /Pago a/ });
+  await payee.selectOption("MEMBER");
+  await expect(dialog.getByLabel("Nome para busca", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /Ler credencial/ })).toHaveCount(0);
+  await expect(dialog.locator('option[value="CREDENTIAL"]')).toHaveCount(0);
+  await payee.selectOption("ORGANIZATION");
   await dialog
     .getByLabel("Nome ou identificação")
     .fill(`Fornecedor <script> ${suffix}`);
@@ -65,8 +70,10 @@ test("admin configures, restricted operator receives and monthly versions preser
     .selectOption(f.expenseId);
   await dialog.getByLabel("Valor (R$)", { exact: true }).fill("123,45");
   await dialog
-    .getByText("Documento, descrição, observações e anexos", { exact: true })
+    .getByText("Documento, descrição e anexos", { exact: true })
     .click();
+  await expect(dialog.getByLabel("Observações", { exact: true })).toHaveCount(0);
+  await expect(dialog.getByLabel("Referência do pagamento", { exact: true })).toHaveCount(0);
   await dialog
     .getByLabel("Descrição", { exact: true })
     .fill(`Reparo ${suffix}`);
@@ -134,24 +141,12 @@ test("admin configures, restricted operator receives and monthly versions preser
   await operator.goto(
     `/financeiro/lancamentos?novo=entrada&unidade=${f.unitId}&mes=2026-10`,
   );
-  await operator.evaluate(() =>
-    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
-      value: () =>
-        Promise.reject(new DOMException("Denied", "NotAllowedError")),
-    }),
-  );
-  await operator
-    .getByRole("button", { name: "Ler credencial com a câmera" })
-    .click();
-  await expect(operator.getByRole("dialog").getByRole("alert")).toContainText(
-    /câmera/i,
-  );
-  await operator.getByRole("dialog").last()
-    .getByRole("button", { name: "Fechar modal", exact: true })
-    .click();
+  const incomeDialog = operator.getByRole("dialog", { name: "Nova entrada" });
   await expect(
-    operator.getByRole("textbox", { name: "Nome para busca", exact: true }),
+    incomeDialog.getByRole("textbox", { name: "Nome para busca", exact: true }),
   ).toBeVisible();
+  await expect(incomeDialog.getByRole("button", { name: /Ler credencial/ })).toHaveCount(0);
+  await expect(incomeDialog.locator('option[value="CREDENTIAL"]')).toHaveCount(0);
   await operator.goto(
     `/financeiro/demonstrativos?unidade=${f.unitId}&mes=2026-10`,
   );
