@@ -1,0 +1,149 @@
+import { css } from "styled-components";
+
+export const entryStepStyles = css`
+  :is(.finance, #finance-modal-root) .entry-contents,
+  :is(.finance, #finance-modal-root) [data-entry-field] {
+    display: contents;
+  }
+  #finance-modal-root .entry-guided {
+    --drawer-inset: 16px;
+    inset: var(--entry-top, 0) 0 auto;
+    height: var(--entry-height, 100dvh);
+    max-height: none;
+    width: 100%;
+    max-width: none;
+    padding: 16px 16px 0;
+    border-radius: 0;
+
+    [data-modal-header] {
+      padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+      align-items: center;
+    }
+    [data-modal-header] h2 { font-size: 20px; }
+    [data-modal-header] button { min-width: 44px; min-height: 44px; }
+    [data-modal-body] { flex: 1; overflow: hidden; margin: 0 -16px; }
+    form.entry-steps {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
+      height: 100%;
+      padding: 0;
+      overflow-wrap: anywhere;
+    }
+    [hidden] { display: none !important; }
+    .entry-progress {
+      padding: 12px 16px;
+      color: #365D4C;
+      font-size: 13px;
+      border-bottom: 1px solid #E3EAE6;
+    }
+    .entry-progress > div { display: flex; gap: 6px; justify-content: space-between; }
+    .entry-progress i {
+      margin-top: 8px;
+      flex: 1;
+      height: 4px;
+      background: #E3EAE6;
+      border-radius: 4px;
+    }
+    .entry-progress i[data-filled="true"] { background: #087F5B; }
+    .entry-scroll {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      align-content: start;
+      grid-template-columns: minmax(0, 1fr);
+      padding: 18px max(16px,env(safe-area-inset-right)) 18px max(16px,env(safe-area-inset-left));
+      scroll-padding-block: 12px;
+    }
+    .entry-scroll, .finance-entry-fields, .grid, .finance-form-section { gap: 16px; }
+    .entry-heading h3 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 650;
+      line-height: 1.3;
+      color: #18352C;
+      outline: none;
+    }
+    .entry-heading span { display: block; margin-top: 6px; font-size: 14px; color: #52695E; }
+    .finance-form-section { margin: 0; border: 0 !important; padding: 0 !important; }
+    .finance-form-section .grid:not(:has(> *)) { display: none; }
+    label { font-size: 13px; }
+    input, select, textarea { font-size: 16px; scroll-margin-block: 12px; }
+    .entry-invalid { display: grid; align-content: start; gap: 6px; }
+    .entry-invalid > [role="alert"] { padding: 0; background: none; color: #96333B; }
+    .entry-invalid :is(input, select) { border-color: #B5474D; }
+    .finance-money-field > input {
+      padding: 12px 12px 12px 48px;
+      height: 66px;
+      font-size: clamp(20px, 6vw, 26px);
+      font-weight: 600;
+    }
+    .finance-money-field > span { color: #365D4C; font-size: 17px; }
+    details > summary {
+      padding-block: 12px;
+      min-height: 44px;
+      color: #176348;
+      font-size: 14px;
+      font-weight: 550;
+    }
+    .entry-check {
+      border: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 12px;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .entry-check-total, .entry-repeat {
+      display: grid;
+      gap: 3px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: #F0F7E9;
+      color: #194B39;
+      font-size: 14px;
+    }
+    .entry-check-total { text-align: center; }
+    .entry-check-total strong { font-size: 26px; font-variant-numeric: tabular-nums; }
+    .entry-check-total[data-expense="true"] { color: #923840; background: #FBEFF0; }
+    .entry-check section {
+      display: grid;
+      gap: 4px;
+      padding: 8px 14px 14px;
+      border: 1px solid #DCE7DF;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .entry-review-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+    .entry-review-head h4 { margin: 0; color: #52695E; font-size: 13px; }
+    .entry-review-head button { min-height: 44px; border-color: transparent; padding: 6px; }
+    .entry-step-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      padding: 12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+      border-top: 1px solid #DCE7DF;
+      background: #FFF;
+    }
+    .entry-step-row { display: flex; gap: 10px; }
+    .entry-step-row button:last-child { flex: 1; }
+    .entry-step-actions button {
+      min-width: 0;
+      min-height: 48px;
+      padding: 10px 14px;
+      gap: 8px;
+      font-size: 15px;
+      white-space: normal;
+    }
+    @media (max-height: 520px) {
+      [data-modal-header] { padding-block: 2px; }
+      [data-modal-header] h2 { font-size: 17px; }
+      .entry-progress, .entry-step-actions { padding-block: 6px; }
+      .entry-step-actions button { min-height: 44px; padding-block: 6px; }
+      .entry-scroll { padding-block: 10px; }
+    }
+    @media (min-width: 600px) {
+      .entry-step-actions:has(> button + button) { grid-template-columns: 1fr 1fr; }
+    }
+  }
+`;

@@ -253,10 +253,13 @@ test("entry accepts congregation and prints its identity; mobile expense accepts
   await dialog
     .getByLabel("Nome ou identificação")
     .fill("Concessionária de água exemplo");
+  const next = dialog.getByRole("button", { name: "Continuar", exact: true });
+  await next.click();
   await dialog.getByLabel("Data", { exact: true }).fill("2026-10-06");
   await dialog
     .getByRole("combobox", { name: "Caixa ou conta", exact: true })
     .selectOption(f.boxes[f.unitId].cash);
+  await next.click();
   await dialog
     .getByRole("combobox", { name: "Categoria", exact: true })
     .selectOption(f.expenseId);
@@ -264,8 +267,9 @@ test("entry accepts congregation and prints its identity; mobile expense accepts
   expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
     true,
   );
-  await dialog.getByLabel("Nome ou identificação").scrollIntoViewIfNeeded();
+  await dialog.getByRole("button", { name: "Conferir", exact: true }).click();
+  await expect(dialog.getByText("Concessionária de água exemplo", { exact: true })).toBeVisible();
   await page.screenshot({ path: "tmp/identity-mobile.png" });
-  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+  await dialog.getByRole("button", { name: "Salvar saída", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 });

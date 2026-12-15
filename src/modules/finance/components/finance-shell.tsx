@@ -63,7 +63,7 @@ function readSidebar() {
 }
 type Guard = {
   dirty: boolean;
-  save: () => Promise<boolean>;
+  save: (() => Promise<boolean>) | undefined;
   discard: () => void | boolean;
 };
 type Navigation = {
@@ -89,7 +89,7 @@ export function useFinanceNavigation() {
 }
 export function useFinanceDirtyGuard(
   dirty: boolean,
-  save: () => Promise<boolean>,
+  save: (() => Promise<boolean>) | undefined,
   discard: () => void | boolean,
 ) {
   const { register } = useFinanceNavigation();
@@ -177,6 +177,7 @@ export function FinanceShell({
   const month = search.get("mes") ?? context.defaultMonth;
   const guards = useRef(new Set<Guard>()),
     [pending, setPending] = useState<string | null>(null),
+    [allowSave, setAllowSave] = useState(true),
     [saving, setSaving] = useState(false);
   const register = useCallback((g: Guard) => {
     guards.current.add(g);
@@ -194,7 +195,11 @@ export function FinanceShell({
     () => hasUnsavedChanges() || isPending || saving || Boolean(pending), { workspace: true });
   const navigate = useCallback(
     (url: string, feedback?: "results") => {
-      if ([...guards.current].some((g) => g.dirty)) setPending(url);
+      const dirty = [...guards.current].filter(g => g.dirty);
+      if (dirty.length) {
+        setAllowSave(dirty.every(g => g.save));
+        setPending(url);
+      }
       else if (feedback === "results") startFilterTransition(() => router.push(url, { scroll: false }));
       else push(url);
     },
@@ -445,14 +450,14 @@ export function FinanceShell({
                 <span className="finance-desktop-only">Descartar</span>
                 <span className="finance-mobile-only">Descartar</span>
               </Button>
-              <Button
+              {allowSave && <Button
                 loading={saving}
                 disabled={settingsHidden || saving}
                 onClick={async () => {
                   setSaving(true);
                   try {
                     for (const g of [...guards.current])
-                      if (g.dirty && !(await g.save())) return;
+                      if (g.dirty && !(await g.save?.())) return;
                     const target = pending;
                     setPending(null);
                     if (target) push(target);
@@ -464,7 +469,7 @@ export function FinanceShell({
                 {!saving && <Save className="finance-mobile-only" size={22} aria-hidden="true" />}
                 <span className="finance-desktop-only">Salvar e continuar</span>
                 <span className="finance-mobile-only">Salvar</span>
-              </Button>
+              </Button>}
             </div>
           }
         />

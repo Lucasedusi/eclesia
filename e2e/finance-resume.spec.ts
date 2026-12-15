@@ -146,9 +146,12 @@ for (const width of [320, 360, 390, 430, 768, 1440]) {
     await create.focus();
     await page.keyboard.press("Enter");
     const form = page.getByRole("dialog", { name: "Nova entrada" });
-    await expect(form.getByLabel("Valor (R$)", { exact: true })).toBeVisible();
+    if (mobile) {
+      await expect(form.getByLabel("Valor (R$)", { exact: true })).toBeHidden();
+      await expect(form.getByRole("button", { name: /Salvar/ })).toHaveCount(0);
+    } else await expect(form.getByLabel("Valor (R$)", { exact: true })).toBeVisible();
     await expect(form.getByRole("combobox", { name: /Identificação/ })).toBeVisible();
-    await expect(form.getByRole("button", { name: "Salvar", exact: true })).toBeVisible();
+    await expect(form.getByRole("button", { name: mobile ? "Continuar" : "Salvar", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   });
 }
@@ -175,7 +178,6 @@ test("slow navigation exposes a fallback and an interrupted lookup preserves the
   await button(page, "Nova entrada").click();
   const dialog = page.getByRole("dialog");
   const input = dialog.getByRole("textbox", { name: "Nome para busca" });
-  await input.fill("Pessoa Financeiro Teste");
   const lookup = dialog.getByRole("button", { name: "Buscar pessoa" });
   const respond = Promise.withResolvers<void>();
   await page.route(page.url(), async route => {
@@ -183,7 +185,9 @@ test("slow navigation exposes a fallback and an interrupted lookup preserves the
     await route.abort("connectionfailed");
   }, { times: 1 });
   try {
-    await lookup.click();
+    // Let the automatic search start the intercepted request. Waiting to click
+    // the busy button here would also block the finally that releases it.
+    await input.fill("Pessoa Financeiro Teste");
     await expect(lookup).toHaveAttribute("aria-busy", "true");
     await expect(lookup).toBeDisabled();
   } finally { respond.resolve(); }

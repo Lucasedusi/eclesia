@@ -55,9 +55,11 @@ for (const width of [320, 393, 430, 1440]) {
     const { dialog, f, trigger } = await openEntry(page, width, true);
     const box = dialog.getByLabel("Caixa ou conta", { exact: true });
     if (width > 760) await expect(box).toBeFocused();
+    else await dialog.getByRole("button", { name: "Continuar", exact: true }).click();
     await box.selectOption(f.boxes[f.unitId].cash);
-    await dialog.getByLabel("Categoria", { exact: true }).selectOption(f.expenseId);
     await dialog.getByLabel("Data", { exact: true }).fill("2026-12-04");
+    if (width <= 760) await dialog.getByRole("button", { name: "Continuar", exact: true }).click();
+    await dialog.getByLabel("Categoria", { exact: true }).selectOption(f.expenseId);
     await dialog.getByLabel("Valor (R$)").fill("456");
     const print = dialog.getByRole("button", { name: "Salvar e imprimir" });
     if (width > 760) {
@@ -71,7 +73,8 @@ for (const width of [320, 393, 430, 1440]) {
       await dialog.getByRole("button", { name: "Fechar modal" }).click();
     } else {
       await expect(print).toHaveCount(0);
-      await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+      await dialog.getByRole("button", { name: "Conferir", exact: true }).click();
+      await dialog.getByRole("button", { name: "Salvar saída", exact: true }).click();
       await expect(page.getByRole("link", { name: "Ver comprovante" })).toBeVisible();
       await expect(page.getByRole("link", { name: "Imprimir", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Compartilhar", exact: true })).toBeVisible();
@@ -105,10 +108,10 @@ test("at 320px the first search result clears the fixed action bar", async ({ pa
   await name.fill("Pessoa Financeiro");
   const option = dialog.locator("[data-member-option]").first();
   await expect(option).toBeVisible();
-  const save = dialog.getByRole("button", { name: "Salvar", exact: true });
+  const next = dialog.getByRole("button", { name: "Continuar", exact: true });
   await expect.poll(async () => {
     const result = (await option.boundingBox())!;
-    return result.y + result.height <= (await save.boundingBox())!.y;
+    return result.y + result.height <= (await next.boundingBox())!.y;
   }).toBe(true);
 });
 

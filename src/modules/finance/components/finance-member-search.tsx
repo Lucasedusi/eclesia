@@ -47,10 +47,10 @@ export function FinanceMemberSearch({ unit, allowCredential, onSelect }: {
   useLayoutEffect(() => {
     if (!matches || !window.matchMedia("(max-width: 760px)").matches) return;
     const field = input.current;
-    const body = field?.closest<HTMLElement>("[data-modal-body]");
+    const body = field?.closest<HTMLElement>("[data-entry-scroll], [data-modal-body]");
     const list = results.current;
     if (!field || !list || !body || !list.parentElement?.contains(document.activeElement)) return;
-    // Leave room for the first options above the fixed Save bar without
+    // Leave room for the first options above the action bar without
     // changing the user's focus or reopening the software keyboard.
     const top = field.getBoundingClientRect().top - body.getBoundingClientRect().top;
     if (top > 44) body.scrollTop += top - 34;

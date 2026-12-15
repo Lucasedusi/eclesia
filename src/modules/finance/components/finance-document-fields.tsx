@@ -19,15 +19,21 @@ export function FinanceDocumentFields({
   value,
   onChange,
   onBusy,
+  onPending,
 }: {
   unit: string;
   value: AttachedDocument[];
   onChange: (files: AttachedDocument[]) => void;
   onBusy: (busy: boolean) => void;
+  onPending?: (pending: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [pending, setPending] = useState<PendingUpload | null>(null);
+  function updatePending(next: PendingUpload | null) {
+    setPending(next);
+    onPending?.(Boolean(next));
+  }
   async function upload(file: File, retry?: PendingUpload) {
     if (busy) return;
     setBusy(true);
@@ -51,7 +57,7 @@ export function FinanceDocumentFields({
           return;
         }
         prepared = result.data;
-        setPending({ file, prepared });
+        updatePending({ file, prepared });
       }
       // A lost upload or finalization response may still have stored the object.
       if (retry) {
@@ -61,7 +67,7 @@ export function FinanceDocumentFields({
         );
         if (ready.ok) {
           onChange([...value, { id: ready.data.documentId, name: valid.name }]);
-          setPending(null);
+          updatePending(null);
           return;
         }
       }
@@ -79,7 +85,7 @@ export function FinanceDocumentFields({
         return;
       }
       onChange([...value, { id: ready.data.documentId, name: valid.name }]);
-      setPending(null);
+      updatePending(null);
     } catch {
       setError(
         "Não foi possível concluir o anexo. Confira se é PDF, JPG ou PNG de até 10 MB e tente novamente.",
@@ -99,7 +105,7 @@ export function FinanceDocumentFields({
         setError(result.message);
         return;
       }
-      if (pending?.prepared.uploadId === id) setPending(null);
+      if (pending?.prepared.uploadId === id) updatePending(null);
       else onChange(value.filter((v) => v.id !== id));
     } catch {
       setError("Não foi possível remover o anexo.");

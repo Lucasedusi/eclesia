@@ -160,13 +160,22 @@ for (const width of [320, 1440]) {
     const rb = (await remove.boundingBox())!;
     expect(rb.x).toBeGreaterThanOrEqual(ib.x + ib.width);
     expect(Math.abs(rb.y + rb.height / 2 - ib.y - ib.height / 2)).toBeLessThanOrEqual(1);
-    await dialog.getByLabel('Valor (R$)').fill('9999999999');
-    const total = dialog.locator('.finance-entry-primary-total');
     if (width < 761) {
-      const save = (await dialog.getByRole('button', { name: 'Salvar', exact: true }).boundingBox())!;
+      const next = dialog.getByRole("button", { name: "Continuar", exact: true });
+      await next.click();
+      await dialog.getByLabel("Caixa ou conta").selectOption(f.boxes[f.headquartersId].cash);
+      await next.click();
+    }
+    await dialog.getByLabel('Valor (R$)').fill('9999999999');
+    if (width < 761) {
+      await dialog.getByLabel("Categoria", { exact: true }).selectOption(f.offeringId);
+      await dialog.getByRole("button", { name: "Conferir", exact: true }).click();
+      const save = (await dialog.getByRole("button", { name: "Salvar entrada", exact: true }).boundingBox())!;
+      const total = dialog.getByText(/99\.999\.999,99/);
       const tb = (await total.boundingBox())!;
-      expect(tb.x + tb.width).toBeLessThan(save.x);
-      expect(save.x + save.width).toBeLessThanOrEqual(width - 16);
+      expect(tb.y + tb.height).toBeLessThan(save.y);
+      expect(tb.x + tb.width).toBeLessThanOrEqual(width - 16);
+      await dialog.getByRole("button", { name: "Editar identificação" }).click();
     }
     await remove.click();
     await expect(selected).toHaveCount(0);

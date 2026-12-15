@@ -4,6 +4,10 @@ import { useFinanceSubmission } from "../hooks/use-finance-submission";
 import { FinanceDateField } from "./finance-date-field";
 import { FinanceSelect } from "./finance-select";
 import { FinanceMoneyInput } from "./finance-money-input";
+import { useFinanceEntrySteps } from "../hooks/use-finance-entry-steps";
+import {
+  EntryField, EntryHeading, EntryPaymentSummary, EntryProgress, EntryReview, EntryStepActions,
+} from "./finance-entry-steps";
 import { useFinanceDesktop } from "../hooks/use-finance-desktop";
 import { closePrintWindow, reservePrintWindow, showPrintWindow } from "../utils/finance-print-window";
 import { FinanceEntryConfirmation, type ConfirmedEntry } from "./finance-entry-confirmation";
@@ -104,6 +108,7 @@ export function FinanceEntryForm({
   canIssueReceipts = false,
   onClose,
   onStatusChange,
+  guided = false,
   bankImport,
 }: {
   unit: string;
@@ -117,6 +122,7 @@ export function FinanceEntryForm({
   canIssueReceipts?: boolean;
   onClose?: () => void;
   onStatusChange?: (status: { dirty: boolean; busy: boolean }) => void;
+  guided?: boolean;
   bankImport?: BankImportEntry;
 }) {
   const desktop = useFinanceDesktop();
@@ -126,6 +132,7 @@ export function FinanceEntryForm({
     form = useRef<HTMLFormElement>(null),
     focusAfterSelection = useRef(false),
     pending = useRef<FinanceCommand | null>(null),
+    retryAction = useRef<SaveAction>("SAVE"),
     operationKey = useRef("");
   const [state, setState] = useState<EntryFormState>(() => {
       const initial = bankImport?.draft.state ?? seed(date, initialTransaction);
@@ -140,6 +147,7 @@ export function FinanceEntryForm({
     [files, setFiles] = useState<AttachedDocument[]>([]),
     [dirty, setDirty] = useState(false),
     [uploading, setUploading] = useState(false),
+    [unconfirmedFile, setUnconfirmedFile] = useState(false),
     [ambiguous, setAmbiguous] = useState(false),
     [error, setError] = useState(""),
     [memberDetail, setMemberDetail] = useState(""),
@@ -149,6 +157,12 @@ export function FinanceEntryForm({
     [reason, setReason] = useState(""),
     [identityVersion, setIdentityVersion] = useState(0);
   const newManualEntry = !initialTransaction && !bankImport;
+  const steps = useFinanceEntrySteps({
+    enabled: guided, form, state, catalogs, direction, dirty: dirty || unconfirmedFile, onClose,
+    locked: busy || uploading || ambiguous || unconfirmedFile, clearError: () => setError(""),
+  });
+  const person = state.personLabel.trim() || state.beneficiaryName ||
+    (direction === "INCOME" ? "Contribuição coletiva" : "Sem identificação");
   const lines: Line[] = [state, ...extra],
     groupCorrection = Boolean(initialTransaction?.attendanceId),
     collective =
@@ -179,6 +193,10 @@ export function FinanceEntryForm({
     }
   }, 0);
   function change(patch: Partial<EntryFormState>) {
+    if (guided) {
+      if (steps.issue && steps.issue.field in patch) steps.clearIssue();
+      setError("");
+    }
     setState((current) => updateEntryState(current, patch));
     setDirty(true);
   }
@@ -205,12 +223,16 @@ export function FinanceEntryForm({
   }
   async function save(action: SaveAction = "SAVE"): Promise<boolean> {
     if (busy || uploading) return false;
+    if (guided) {
+      if (ambiguous) action = retryAction.current;
+      else if (steps.step !== 4 || unconfirmedFile || !steps.validate()) return false;
+    }
     if (!ambiguous && !state.contributor) {
       setError("Selecione uma pessoa ou escolha o tipo de identificação adequado.");
       form.current?.querySelector<HTMLElement>("[data-person-search]")?.focus();
       return false;
     }
-    if ((!ambiguous && !form.current?.reportValidity()) || !begin(action)) return false;
+    if ((!guided && !ambiguous && !form.current?.reportValidity()) || !begin(action)) return false;
     let popup: Window | null = null;
     setConfirmation(null);
     setError("");
@@ -283,6 +305,7 @@ export function FinanceEntryForm({
           );
           return false;
         }
+        retryAction.current = action;
         pending.current = parsed.data;
       }
       if (action === "PRINT") popup = reservePrintWindow();
@@ -319,6 +342,7 @@ export function FinanceEntryForm({
         if (newManualEntry) onConfirmed?.(saved);
         onClose?.();
       } else {
+        if (guided) steps.restart();
         setConfirmation(saved);
         setMemberDetail("");
         setState(nextEntryDefaults(state, "", direction));
@@ -356,10 +380,10 @@ export function FinanceEntryForm({
   useImperativeHandle(bankImport?.draftControl, () => ({ saveDraft }));
   useEffect(() => {
     onStatusChange?.({
-      dirty: dirty || ambiguous,
+      dirty: dirty || ambiguous || unconfirmedFile,
       busy: busy || uploading || ambiguous,
     });
-  }, [dirty, ambiguous, busy, uploading, onStatusChange]);
+  }, [dirty, ambiguous, busy, uploading, unconfirmedFile, onStatusChange]);
   function focusNextField() {
     const target = form.current?.querySelector<HTMLElement>(
       "[data-person-search], input:required:invalid, select:required:invalid, [data-entry-amount]",
@@ -378,22 +402,36 @@ export function FinanceEntryForm({
   // Complete the focus transition in this commit, before the operator
   // can start typing in a different field.
   useLayoutEffect(() => {
-    if (focusAfterSelection.current) {
+    if (focusAfterSelection.current && guided) {
+      focusAfterSelection.current = false;
+      const selected = form.current?.querySelector<HTMLElement>(".finance-selected-person");
+      const next = selected?.querySelector("button") ?? form.current?.querySelector<HTMLElement>("[data-person-search]");
+      next?.focus({ preventScroll: true });
+      (selected ?? next)?.scrollIntoView({ block: "nearest" });
+    } else if (focusAfterSelection.current) {
       focusAfterSelection.current = false;
       focusNextField();
     }
   });
   useLayoutEffect(() => {
     if (!identityVersion) return;
-    if (window.matchMedia("(max-width: 760px)").matches) {
+    if (guided || window.matchMedia("(max-width: 760px)").matches) {
       form.current?.closest("[data-modal-body]")?.scrollTo(0, 0);
       form.current?.querySelector<HTMLElement>('[role="status"]')?.focus({ preventScroll: true });
     } else focusNextField();
-  }, [identityVersion]);
+  }, [identityVersion, guided]);
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
+    const dialog = guided ? form.current?.closest<HTMLElement>(".entry-guided") : null;
+    const fitDialog = () => {
+      if (dialog && viewport.scale === 1) {
+        dialog.style.setProperty("--entry-height", viewport.height + "px");
+        dialog.style.setProperty("--entry-top", viewport.offsetTop + "px");
+      }
+    };
     const keepFocusedFieldVisible = () => {
+      fitDialog();
       if (
         !window.matchMedia("(max-width: 760px)").matches ||
         viewport.height >= window.innerHeight * 0.85
@@ -407,33 +445,50 @@ export function FinanceEntryForm({
       )
         focused.scrollIntoView({ block: "center", inline: "nearest" });
     };
+    keepFocusedFieldVisible();
     viewport.addEventListener("resize", keepFocusedFieldVisible);
-    return () =>
+    if (dialog) viewport.addEventListener("scroll", fitDialog);
+    return () => {
       viewport.removeEventListener("resize", keepFocusedFieldVisible);
-  }, []);
+      viewport.removeEventListener("scroll", fitDialog);
+      dialog?.style.removeProperty("--entry-height");
+      dialog?.style.removeProperty("--entry-top");
+    };
+  }, [guided]);
+  useLayoutEffect(() => {
+    if (!guided || !error) return;
+    const notice = form.current?.querySelector<HTMLElement>("[data-entry-error]");
+    notice?.focus({ preventScroll: true });
+    notice?.scrollIntoView({ block: "nearest" });
+  }, [guided, error]);
   useFinanceDirtyGuard(
-    dirty || ambiguous,
-    () => (bankImport ? saveDraft() : save("SAVE")),
+    dirty || ambiguous || (guided && (uploading || unconfirmedFile)),
+    guided ? undefined : () => (bankImport ? saveDraft() : save("SAVE")),
     discard,
   );
   return (
     <form
       ref={form}
       key={identityVersion}
-      className={
+      noValidate={guided}
+      onChangeCapture={guided && confirmation ? () => setConfirmation(null) : undefined}
+      className={guided ? "entry-steps" :
         bankImport
           ? "finance-attendance-form"
           : "stack"
       }
       onSubmit={(e) => {
         e.preventDefault();
-        void save();
+        if (!guided) void save();
       }}
     >
-      {confirmation && (
+      {guided && <EntryProgress steps={steps} direction={direction} />}
+      <div data-entry-scroll={guided || undefined} className={guided ? "entry-scroll stack" : "entry-contents"}>
+      {confirmation && (!guided || (steps.step === 1 && !dirty)) && (
         <FinanceEntryConfirmation saved={confirmation} unit={unit} month={month} canIssue={canIssueReceipts} />
       )}
-      {error && <div role="alert">{error}</div>}
+      {guided && <EntryHeading steps={steps} direction={direction} person={person} />}
+      {error && <div role="alert" tabIndex={-1} data-entry-error>{error}</div>}
       {ambiguous && (
         <div className="notice">
           O preenchimento está preservado. Confirme esta tentativa antes de
@@ -441,12 +496,14 @@ export function FinanceEntryForm({
         </div>
       )}
       <fieldset
+        hidden={guided && steps.step === 4}
         disabled={busy || ambiguous}
         className="stack finance-entry-fields"
         style={{ border: 0, padding: 0, minWidth: 0 }}
       >
-        <section className="stack finance-form-section">
-          <h3>Identificação</h3>
+        <section hidden={guided && steps.step !== 1} className="stack finance-form-section">
+          {!guided && <h3>Identificação</h3>}
+          <EntryField name="contributor" issue={steps.issue}>
           {groupCorrection ? (
             <p className="notice">
               A identificação e o recebimento pertencem ao atendimento inteiro.
@@ -485,6 +542,7 @@ export function FinanceEntryForm({
               }}
             />
           )}
+          </EntryField>
           {direction === "EXPENSE" &&
             state.contributor?.kind === "COLLECTIVE" &&
             state.beneficiaryName && (
@@ -509,70 +567,89 @@ export function FinanceEntryForm({
               </small>
             </div>
           )}
+          {steps.shortcut && (
+            <div className="entry-repeat">
+              <strong>{direction === "INCOME" ? "Recebimento anterior" : "Pagamento anterior"}</strong>
+              <EntryPaymentSummary state={state} catalogs={catalogs} />
+            </div>
+          )}
         </section>
-        <h3 className="finance-section-title">
+        <div className="entry-contents" hidden={guided && steps.step !== 2}>
+        {!guided && <h3 className="finance-section-title">
           {direction === "EXPENSE" ? "Pagamento" : "Recebimento"}
-        </h3>
+        </h3>}
         <div className="grid finance-entry-dates">
-          <FinanceDateField label="Data" value={state.date} withCalendar entryFocus
-            disabled={groupCorrection || Boolean(bankImport)} onChange={date => change({ date })} />
-          <FinanceDateField label="Mês de referência" monthOnly withCalendar value={state.referenceMonth}
-            onChange={iso => change({ referenceMonth: iso })} />
+          <EntryField name="date" issue={steps.issue}>
+            <FinanceDateField label="Data" value={state.date} withCalendar entryFocus
+              disabled={groupCorrection || Boolean(bankImport)} onChange={date => change({ date })} />
+          </EntryField>
+          <EntryField name="referenceMonth" issue={steps.issue}>
+            <FinanceDateField label="Mês de referência" monthOnly withCalendar value={state.referenceMonth}
+              onChange={iso => change({ referenceMonth: iso })} />
+          </EntryField>
         </div>
-        {deliveryTransfer && <p className="muted" role="status">
+        <div className="grid">
+          <EntryField name="cashboxId" issue={steps.issue}>
+            <FinanceSelect label="Caixa ou conta"
+              value={state.cashboxId}
+              required
+              disabled={groupCorrection || Boolean(bankImport)}
+              onChange={(e) => {
+                const b = boxes.find((v) => v.id === e.target.value),
+                  available = catalogs.paymentMethods.filter(
+                    (m) =>
+                      m.status === "ACTIVE" &&
+                      b?.paymentMethodIds.includes(m.id),
+                  );
+                change({
+                  cashboxId: e.target.value,
+                  ...(newManualEntry ? { paymentReference: "" } : {}),
+                  paymentMethodId:
+                    available.length === 1 ? available[0].id : "",
+                });
+              }}
+            >
+              <option value="">Selecione</option>
+              {boxes.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                  {b.status !== "ACTIVE" ? " (inativo)" : ""}
+                </option>
+              ))}
+            </FinanceSelect>
+          </EntryField>
+          <EntryField name="paymentMethodId" issue={steps.issue}>
+            <FinanceSelect label="Forma de pagamento"
+              value={state.paymentMethodId}
+              required
+              disabled={groupCorrection}
+              onChange={(e) => change({ paymentMethodId: e.target.value, ...(newManualEntry ? { paymentReference: "" } : {}) })}
+            >
+              <option value="">Selecione</option>
+              {methods.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </FinanceSelect>
+          </EntryField>
+        </div>
+        {newManualEntry && requiresReference && (
+          <EntryField name="paymentReference" issue={steps.issue}>
+            <label>
+              Referência do pagamento
+              <input required pattern=".*\S.*" maxLength={160} value={state.paymentReference}
+                onChange={(e) => change({ paymentReference: e.target.value })} />
+            </label>
+          </EntryField>
+        )}
+        </div>
+        {deliveryTransfer && (!guided || steps.step !== 1) && <p className="muted" role="status">
           {state.referenceMonth && state.date.slice(0, 7) > state.referenceMonth
             ? `Este repasse conta para a entrega do relatório de ${state.referenceMonth.split("-").reverse().join("/")}.`
             : "Para registrar a entrega pelo repasse, escolha um mês de referência anterior à data do lançamento."}
         </p>}
-        <div className="grid">
-          <FinanceSelect label="Caixa ou conta"
-            value={state.cashboxId}
-            required
-            disabled={groupCorrection || Boolean(bankImport)}
-            onChange={(e) => {
-              const b = boxes.find((v) => v.id === e.target.value),
-                available = catalogs.paymentMethods.filter(
-                  (m) =>
-                    m.status === "ACTIVE" &&
-                    b?.paymentMethodIds.includes(m.id),
-                );
-              change({
-                cashboxId: e.target.value,
-                ...(newManualEntry ? { paymentReference: "" } : {}),
-                paymentMethodId:
-                  available.length === 1 ? available[0].id : "",
-              });
-            }}
-          >
-            <option value="">Selecione</option>
-            {boxes.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-                {b.status !== "ACTIVE" ? " (inativo)" : ""}
-              </option>
-            ))}
-          </FinanceSelect>
-          <FinanceSelect label="Forma de pagamento"
-            value={state.paymentMethodId}
-            required
-            disabled={groupCorrection}
-            onChange={(e) => change({ paymentMethodId: e.target.value, ...(newManualEntry ? { paymentReference: "" } : {}) })}
-          >
-            <option value="">Selecione</option>
-            {methods.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </FinanceSelect>
-        </div>
-        {newManualEntry && requiresReference && (
-          <label>
-            Referência do pagamento
-            <input required pattern=".*\S.*" maxLength={160} value={state.paymentReference}
-              onChange={(e) => change({ paymentReference: e.target.value })} />
-          </label>
-        )}
+        <div className="entry-contents" hidden={guided && steps.step !== 3}>
         {bankImport && extra.length > 0 && (
           <div className="bank-import-warning">
             <p>
@@ -607,74 +684,9 @@ export function FinanceEntryForm({
           const category = catalogs.categories.find(
             (c) => c.id === line.categoryId,
           );
-          return (
-            <fieldset
-              className="stack finance-form-section"
-              key={index}
-              style={{
-                minWidth: 0,
-                border: bankImport && direction === "INCOME" ? undefined : 0,
-                padding: bankImport && direction === "INCOME" ? 18 : 0,
-              }}
-            >
-              <legend>
-                {direction === "EXPENSE"
-                    ? "Dados da saída"
-                    : "Dados da entrada"}
-              </legend>
-              {collective && index > 0 && (
-                <label>
-                  Descrição da contribuição {index + 1}
-                  <input
-                    maxLength={1000}
-                    placeholder="Ex.: Oferta de missões"
-                    value={line.description}
-                    onChange={(e) =>
-                      changeLine(index, { description: e.target.value })
-                    }
-                  />
-                </label>
-              )}
-              <div className="grid">
-                <FinanceSelect label="Categoria"
-                  value={line.categoryId}
-                  required
-                  onChange={(e) => {
-                    const c = categories.find((v) => v.id === e.target.value);
-                    changeLine(index, {
-                      categoryId: e.target.value,
-                      ...(c?.departmentId
-                        ? { departmentId: c.departmentId }
-                        : {}),
-                    });
-                  }}
-                >
-                  <option value="">Selecione</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </FinanceSelect>
-                <FinanceSelect label="Departamento"
-                  value={line.departmentId}
-                  required
-                  onChange={(e) =>
-                    changeLine(index, { departmentId: e.target.value })
-                  }
-                >
-                  <option value="">Selecione</option>
-                  {catalogs.departments
-                    .filter((d) => d.status === "ACTIVE")
-                    .map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                </FinanceSelect>
-              </div>
-              <div className="grid">
-                <label>
+          const amountField = (
+            <EntryField name="amount" issue={steps.issue}>
+              <label>
                   Valor (R$)
                   <FinanceMoneyInput
                     data-entry-amount
@@ -688,25 +700,102 @@ export function FinanceEntryForm({
                     }
                   />
                 </label>
-                {category?.isTithe && (
-                  <FinanceSelect label="Classificação do dízimo"
-                    value={line.titheClassificationId ?? ""}
+            </EntryField>
+          );
+          return (
+            <fieldset
+              className="stack finance-form-section"
+              key={index}
+              style={{
+                minWidth: 0,
+                border: bankImport && direction === "INCOME" ? undefined : 0,
+                padding: bankImport && direction === "INCOME" ? 18 : 0,
+              }}
+            >
+              {!guided && <legend>
+                {direction === "EXPENSE"
+                    ? "Dados da saída"
+                    : "Dados da entrada"}
+              </legend>}
+              {collective && index > 0 && (
+                <label>
+                  Descrição da contribuição {index + 1}
+                  <input
+                    maxLength={1000}
+                    placeholder="Ex.: Oferta de missões"
+                    value={line.description}
+                    onChange={(e) =>
+                      changeLine(index, { description: e.target.value })
+                    }
+                  />
+                </label>
+              )}
+              {guided && amountField}
+              <div className="grid">
+                <EntryField name="categoryId" issue={steps.issue}>
+                  <FinanceSelect label="Categoria"
+                    value={line.categoryId}
+                    required
+                    onChange={(e) => {
+                      const c = categories.find((v) => v.id === e.target.value);
+                      changeLine(index, {
+                        categoryId: e.target.value,
+                        ...(c?.departmentId
+                          ? { departmentId: c.departmentId }
+                          : {}),
+                      });
+                    }}
+                  >
+                    <option value="">Selecione</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </FinanceSelect>
+                </EntryField>
+                <EntryField name="departmentId" issue={steps.issue}>
+                  <FinanceSelect label="Departamento"
+                    value={line.departmentId}
                     required
                     onChange={(e) =>
-                      changeLine(index, {
-                        titheClassificationId: e.target.value || null,
-                      })
+                      changeLine(index, { departmentId: e.target.value })
                     }
                   >
                     <option value="">Selecione</option>
-                    {catalogs.classifications
-                      .filter((c) => c.status === "ACTIVE")
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
+                    {catalogs.departments
+                      .filter((d) => d.status === "ACTIVE")
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
                         </option>
                       ))}
                   </FinanceSelect>
+                </EntryField>
+              </div>
+              <div className="grid">
+                {!guided && amountField}
+                {category?.isTithe && (
+                  <EntryField name="titheClassificationId" issue={steps.issue}>
+                    <FinanceSelect label="Classificação do dízimo"
+                      value={line.titheClassificationId ?? ""}
+                      required
+                      onChange={(e) =>
+                        changeLine(index, {
+                          titheClassificationId: e.target.value || null,
+                        })
+                      }
+                    >
+                      <option value="">Selecione</option>
+                      {catalogs.classifications
+                        .filter((c) => c.status === "ACTIVE")
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                    </FinanceSelect>
+                  </EntryField>
                 )}
               </div>
             </fieldset>
@@ -715,6 +804,10 @@ export function FinanceEntryForm({
         <details
           open={state.detailsOpen}
           onToggle={(e) => {
+            if (guided && (uploading || unconfirmedFile)) {
+              e.currentTarget.open = true;
+              return;
+            }
             const open = e.currentTarget.open;
             if (open !== state.detailsOpen)
               setState((current) => ({ ...current, detailsOpen: open }));
@@ -773,6 +866,7 @@ export function FinanceEntryForm({
                 });
               }}
               onBusy={setUploading}
+              onPending={guided ? setUnconfirmedFile : undefined}
             />
             {bankImport && savedDocumentIds.length > 0 && (
               <div className="row">
@@ -807,7 +901,17 @@ export function FinanceEntryForm({
             />
           </label>
         )}
+        </div>
       </fieldset>
+      {guided && steps.step === 4 && (
+        <EntryReview state={state} catalogs={catalogs} direction={direction} total={total}
+          person={person} detail={memberDetail} steps={steps} locked={busy || ambiguous} />
+      )}
+      </div>
+      {guided ? (
+        <EntryStepActions steps={steps} direction={direction} busy={busy || uploading || unconfirmedFile}
+          active={active} ambiguous={ambiguous} save={action => void save(action)} />
+      ) : (
       <aside
         className={
           bankImport
@@ -973,6 +1077,7 @@ export function FinanceEntryForm({
           )}
         </div>
       </aside>
+      )}
     </form>
   );
 }

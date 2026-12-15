@@ -1,6 +1,8 @@
 "use client";
 import styled, { createGlobalStyle } from "styled-components";
 
+import { entryStepStyles } from "./finance-entry-steps.styles";
+
 export const FinanceStyles = createGlobalStyle`
 
  :is(.finance,#finance-modal-root) .finance-mobile-only{display:none}
@@ -542,6 +544,7 @@ export const FinanceStyles = createGlobalStyle`
   #finance-modal-root .finance-entry-primary-action{bottom:0;z-index:1001;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
   :is(.finance,#finance-modal-root) :is(input,select,textarea):focus{scroll-margin-block:80px 170px}
  }
+ ${entryStepStyles}
  @media(prefers-reduced-motion:reduce){.finance *,#finance-modal-root *{animation:none!important;transition:none!important}}
  @media print{.finance-sidebar,.finance-topbar,.finance .no-print{display:none!important}.finance-main{margin:0!important;padding:0!important}.finance .card{box-shadow:none;break-inside:avoid;background:white!important;color:black!important}.finance .muted,.finance .eyebrow{color:#333!important}.finance .table-scroll{overflow:visible}.finance table{font-size:10px}.finance th,.finance td{padding:8px 5px}.finance{background:white!important;min-height:0!important}}
 `;

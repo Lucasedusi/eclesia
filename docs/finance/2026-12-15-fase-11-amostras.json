@@ -1,0 +1,109 @@
+{
+  "data": "2026-12-15",
+  "ambiente": "Supabase e Next.js locais, fixture fictícia, 390 × 844, administrador",
+  "referência": "09b52e9",
+  "fase10Chromium": {
+    "Entrada": {
+      "atéFecharMs": [204, 99, 96],
+      "excessoVerticalInicialPx": [1130, 1130, 1130],
+      "maiorExcessoHorizontalPx": 0,
+      "pedidosDurantePreenchimento": [0, 0, 0],
+      "açõesDeServidorPorGravação": [1, 1, 1]
+    },
+    "Saída": {
+      "atéFecharMs": [97, 101, 96],
+      "excessoVerticalInicialPx": [856, 856, 856],
+      "maiorExcessoHorizontalPx": 0,
+      "pedidosDurantePreenchimento": [0, 0, 0],
+      "açõesDeServidorPorGravação": [1, 1, 1]
+    }
+  },
+  "fase11Chromium": {
+    "Entrada": {
+      "atéFecharMs": [106, 101, 101, 100, 101],
+      "excessoVerticalInicialPx": [0, 0, 0, 0, 0],
+      "maiorExcessoHorizontalPx": 0,
+      "pedidosDurantePreenchimento": [0, 0, 0, 0, 0],
+      "açõesDeServidorPorGravação": [1, 1, 1, 1, 1],
+      "avançosPorToqueEmuladoMs": [
+        [34, 30, 31],
+        [30, 27, 27],
+        [29, 28, 32],
+        [34, 28, 27],
+        [30, 27, 28]
+      ],
+      "excessoVerticalPorEtapaPx": [
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0]
+      ]
+    },
+    "Saída": {
+      "atéFecharMs": [98, 103, 97, 99, 100],
+      "excessoVerticalInicialPx": [0, 0, 0, 0, 0],
+      "maiorExcessoHorizontalPx": 0,
+      "pedidosDurantePreenchimento": [0, 0, 0, 0, 0],
+      "açõesDeServidorPorGravação": [1, 1, 1, 1, 1],
+      "avançosPorToqueEmuladoMs": [
+        [28, 29, 30],
+        [27, 28, 29],
+        [32, 33, 37],
+        [33, 35, 38],
+        [27, 26, 29]
+      ],
+      "excessoVerticalPorEtapaPx": [
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0]
+      ]
+    }
+  },
+  "fase11WebKit": {
+    "Entrada": {
+      "atéFecharMs": [87, 148, 148, 147, 129],
+      "excessoVerticalInicialPx": [0, 0, 0, 0, 0],
+      "maiorExcessoHorizontalPx": 0,
+      "pedidosDurantePreenchimento": [0, 0, 0, 0, 0],
+      "açõesDeServidorPorGravação": [1, 1, 1, 1, 1],
+      "avançosPorToqueEmuladoMs": [
+        [41, 43, 41],
+        [42, 36, 48],
+        [39, 32, 31],
+        [43, 32, 33],
+        [43, 35, 32]
+      ],
+      "excessoVerticalPorEtapaPx": [
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0]
+      ]
+    },
+    "Saída": {
+      "atéFecharMs": [133, 125, 123, 141, 123],
+      "excessoVerticalInicialPx": [0, 0, 0, 0, 0],
+      "maiorExcessoHorizontalPx": 0,
+      "pedidosDurantePreenchimento": [0, 0, 0, 0, 0],
+      "açõesDeServidorPorGravação": [1, 1, 1, 1, 1],
+      "avançosPorToqueEmuladoMs": [
+        [28, 47, 56],
+        [39, 34, 52],
+        [45, 34, 59],
+        [36, 32, 57],
+        [32, 32, 53]
+      ],
+      "excessoVerticalPorEtapaPx": [
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0]
+      ]
+    }
+  }
+}

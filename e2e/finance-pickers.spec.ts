@@ -43,6 +43,10 @@ for (const width of [390, 1280]) {
       await list.press("Escape");
       await expect(form).toBeVisible();
 
+      if (width === 390) {
+        await form.getByRole("combobox", { name: /Identificação/ }).selectOption("COLLECTIVE");
+        await form.getByRole("button", { name: "Continuar", exact: true }).tap();
+      }
       const date = form.getByLabel("Data", { exact: true });
       await date.fill("31/02/2028");
       expect(

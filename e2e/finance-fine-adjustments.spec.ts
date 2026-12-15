@@ -86,25 +86,37 @@ for (const width of [320, 1440]) {
     await expect(header).toHaveCSS('background-color', 'rgb(240, 247, 233)');
     await expect(header).toHaveCSS('border-bottom-width', '0px');
     await expect(header.locator('h2')).toHaveCSS('color', 'rgb(25, 75, 57)');
-    await expect(header.locator('p')).toHaveCSS('color', 'rgba(11, 61, 50, 0.8)');
-    await dialog.getByLabel('Valor (R$)').fill('1234');
-    const review = dialog.getByRole('region', { name: 'Conferência do lançamento' });
-    await expect(review.locator('.finance-entry-review-items')).not.toContainText('12,34');
-    await expect(review.locator('.finance-entry-review-total')).toContainText('12,34');
     if (width < 761) {
-      await expect(dialog.getByText('A confirmação registra o lançamento.', { exact: true })).toBeVisible();
+      const f = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
+      await dialog.getByRole("combobox", { name: /Identificação/ }).selectOption("COLLECTIVE");
+      const next = dialog.getByRole("button", { name: "Continuar", exact: true });
+      await next.click();
+      await dialog.getByLabel("Caixa ou conta").selectOption(f.boxes[f.headquartersId].cash);
+      await next.click();
+      await dialog.getByLabel("Valor (R$)").fill("1234");
+      await dialog.getByLabel("Categoria", { exact: true }).selectOption(f.offeringId);
+      await dialog.getByRole("button", { name: "Conferir", exact: true }).click();
+      const review = dialog.getByRole("group", { name: "Conferência do lançamento" });
+      await expect(review.getByText(/12,34/)).toHaveCount(1);
+      await expect(review.locator("strong").filter({ hasText: /12,34/ })).toBeVisible();
       await review.scrollIntoViewIfNeeded();
       await expect(dialog.locator('[data-modal-header]')).toHaveCSS('border-bottom-style', 'none');
       await expect(dialog.locator('[data-modal-header]')).toHaveCSS('border-bottom-width', '0px');
       await expect(dialog.getByRole('button', { name: 'Salvar e imprimir' })).toHaveCount(0);
-      for (const name of ['Salvar e continuar']) {
+      for (const name of ['Salvar entrada', 'Salvar e continuar']) {
         const action = dialog.getByRole('button', { name, exact: true });
-        await expect(action.locator('.finance-action-icon')).toHaveCSS('border-right-width', '1px');
+        await expect(action.locator('svg')).toBeVisible();
         const rect = (await action.boundingBox())!;
+        expect(rect.height).toBeGreaterThanOrEqual(44);
         expect(rect.x).toBeGreaterThanOrEqual(16);
         expect(rect.x + rect.width).toBeLessThanOrEqual(width - 16);
       }
     } else {
+      await expect(header.locator('p')).toHaveCSS('color', 'rgba(11, 61, 50, 0.8)');
+      await dialog.getByLabel('Valor (R$)').fill('1234');
+      const review = dialog.getByRole('region', { name: 'Conferência do lançamento' });
+      await expect(review.locator('.finance-entry-review-items')).not.toContainText('12,34');
+      await expect(review.locator('.finance-entry-review-total')).toContainText('12,34');
       await expect(dialog.getByText('A confirmação registra o lançamento e atualiza o caixa.', { exact: true })).toBeVisible();
       await expect(dialog.locator('[data-modal-header]')).toHaveCSS('box-shadow', 'none');
     }
