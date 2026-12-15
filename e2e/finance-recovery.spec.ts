@@ -206,3 +206,47 @@ test("printer failure after confirmation is retryable and cannot post the entry 
   await page.reload();
   await expect(button).toBeVisible();
 });
+
+test("mobile print after response loss reuses the original confirmed entry", async ({ page, context }) => {
+  const f = fixture();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await context.addInitScript(() => {
+    window.print = () => { document.documentElement.dataset.printed = "yes"; };
+  });
+  await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-10`);
+  await page.getByRole("button", { name: "Entrada", exact: true }).tap();
+  const dialog = page.getByRole("dialog");
+  const button = (name: string) => dialog.getByRole("button", { name, exact: true });
+  await dialog.getByRole("combobox", { name: /Identificação/ }).selectOption("COLLECTIVE");
+  await button("Continuar").tap();
+  await dialog.getByLabel("Caixa ou conta", { exact: true }).selectOption(f.boxes[f.unitId].cash);
+  await button("Continuar").tap();
+  await dialog.getByLabel("Categoria", { exact: true }).selectOption(f.offeringId);
+  await dialog.getByLabel("Valor (R$)").fill("150,00");
+  await button("Conferir").tap();
+  const attempts: string[] = [];
+  await page.route(page.url(), async route => {
+    if (!route.request().headers()["next-action"]) return route.continue();
+    attempts.push(await marker(page));
+    if (attempts.length > 1) return route.continue();
+    await route.fetch();
+    await route.abort("connectionfailed");
+  });
+  const first = context.waitForEvent("page");
+  await button("Salvar e imprimir").tap();
+  const reserved = await first;
+  await expect(button("Verificar lançamento")).toBeVisible();
+  await expect.poll(() => reserved.isClosed()).toBe(true);
+  await expect(dialog.getByText("Lançamento confirmado.")).toHaveCount(0);
+  const key = await marker(page);
+  expect(await effects(key)).toEqual([{ records: 1, receipt: true }]);
+  const second = context.waitForEvent("page");
+  await button("Verificar lançamento").tap();
+  const preview = await second;
+  await expect(preview.locator("html")).toHaveAttribute("data-printed", "yes");
+  await preview.close();
+  await expect(dialog.getByText("Lançamento confirmado.")).toBeVisible();
+  expect(attempts.length === 2 && attempts.every(value => value === key)).toBe(true);
+  expect(await effects(key)).toEqual([{ records: 1, receipt: true }]);
+  expect(await marker(page)).toBe("");
+});

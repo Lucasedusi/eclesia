@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Check, Pencil, Save } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Pencil, Printer, Save } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
@@ -200,6 +200,7 @@ export function EntryStepActions({
   busy,
   active,
   ambiguous,
+  canPrint,
   save,
 }: {
   steps: Steps;
@@ -207,11 +208,11 @@ export function EntryStepActions({
   busy: boolean;
   active: string | null;
   ambiguous: boolean;
-  save: (action: "SAVE" | "CONTINUE") => void;
+  canPrint: boolean;
+  save: (action: "SAVE" | "PRINT") => void;
 }) {
   const income = direction === "INCOME";
   const lastTap = useRef<{ x: number; y: number; time: number } | null>(null);
-  const saveLabel = income ? "Salvar entrada" : "Salvar saída";
   return (
     <div
       className="entry-step-actions"
@@ -246,16 +247,13 @@ export function EntryStepActions({
             onClick={() => save("SAVE")}
           >
             <Save size={18} aria-hidden="true" />
-            {saveLabel}
+            Salvar
           </Button>
-          <Button
-            variant="outline"
-            disabled={busy}
-            loading={active === "CONTINUE"}
-            onClick={() => save("CONTINUE")}
-          >
-            Salvar e continuar <ArrowRight size={18} aria-hidden="true" />
-          </Button>
+          {canPrint && (
+            <Button variant="outline" disabled={busy} loading={active === "PRINT"} onClick={() => save("PRINT")}>
+              <Printer size={18} aria-hidden="true" /> Salvar e imprimir
+            </Button>
+          )}
         </>
       ) : steps.shortcut ? (
         <>

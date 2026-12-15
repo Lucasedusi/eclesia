@@ -77,7 +77,7 @@ test("uncertain mobile save preserves the filled form", async ({ page }) => {
     await route.fetch();
     await route.abort("connectionfailed");
   }, { times: 1 });
-  await dialog.getByRole("button", { name: "Salvar entrada", exact: true }).click();
+  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
   await expect(dialog.getByText("Pessoa sem rede", { exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Valor (R$)")).toHaveValue("12,34");
@@ -135,14 +135,15 @@ test("manual steps stay local, Back preserves data and review edits return direc
   await expect(amount).toHaveValue("5,01");
   await button("Voltar à conferência").click();
   expect(actions).toHaveLength(0);
-  await button("Salvar e continuar").press("Enter");
+  await button("Salvar").press("Enter");
   await expect(dialog.getByText("Lançamento confirmado.")).toBeVisible();
   expect(actions).toHaveLength(1);
   await expect(dialog.getByText("Etapa 1 de 4")).toBeVisible();
   await expect(button("Manter e informar valor")).toBeHidden();
   await dialog.getByRole("combobox", { name: /Identificação/ }).selectOption("COLLECTIVE");
   await expect(dialog.getByText("Lançamento confirmado.")).toBeHidden();
-  await expect(dialog.getByRole("link", { name: "Ver comprovante" })).toBeHidden();
+  await expect(dialog.getByRole("link", { name: "Imprimir", exact: true })).toBeHidden();
+  await expect(button("Compartilhar")).toBeHidden();
   await button("Manter e informar valor").click();
   await expect(amount).toBeVisible();
   await expect(amount).toHaveValue("");
@@ -171,7 +172,7 @@ test("a second tap on Conferir cannot confirm the transaction underneath", async
   page.on("request", r => { if (r.headers()["next-action"]) sent++; });
   await page.mouse.dblclick(check.x + check.width / 2, check.y + check.height / 2, { delay: 40 });
   await expect(dialog.getByText("Etapa 4 de 4")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Salvar entrada", exact: true })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "Salvar", exact: true })).toBeEnabled();
   expect(sent).toBe(0);
 });
 

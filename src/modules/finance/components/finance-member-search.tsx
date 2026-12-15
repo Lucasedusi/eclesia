@@ -19,9 +19,10 @@ export function memberDescription(person: ContributorOption) {
   return [person.congregationName, person.memberCode || "Sem matrícula"].join(" · ");
 }
 
-export function FinanceMemberSearch({ unit, allowCredential, onSelect }: {
+export function FinanceMemberSearch({ unit, allowCredential, guided = false, onSelect }: {
   unit: string;
   allowCredential: boolean;
+  guided?: boolean;
   onSelect: (person: ContributorOption) => void;
 }) {
   const { memberUnits } = useFinanceNavigation();
@@ -50,6 +51,7 @@ export function FinanceMemberSearch({ unit, allowCredential, onSelect }: {
     const body = field?.closest<HTMLElement>("[data-entry-scroll], [data-modal-body]");
     const list = results.current;
     if (!field || !list || !body || !list.parentElement?.contains(document.activeElement)) return;
+    if (field.closest("[data-entry-searching]")) return;
     // Leave room for the first options above the action bar without
     // changing the user's focus or reopening the software keyboard.
     const top = field.getBoundingClientRect().top - body.getBoundingClientRect().top;
@@ -95,6 +97,18 @@ export function FinanceMemberSearch({ unit, allowCredential, onSelect }: {
     else buttons[Math.min(index, buttons.length - 1)].focus();
   }
 
+  const congregationFilter = memberUnits && kind === "NAME" && (
+    <FinanceSelect label="Congregação do membro" value={filter} onChange={(e) => {
+      const next = e.target.value;
+      reset();
+      setFilter(next);
+      if (query.trim().length >= 3) void search(query, 1, next);
+    }}>
+      <option value="">Todas as congregações</option>
+      {memberUnits.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+    </FinanceSelect>
+  );
+
   return (
     <div className="stack finance-member-search"
       onKeyDown={(event) => {
@@ -117,6 +131,7 @@ export function FinanceMemberSearch({ unit, allowCredential, onSelect }: {
           <option value="MEMBER_CODE">Matrícula</option>
           {allowCredential && <option value="CREDENTIAL">QR da credencial</option>}
         </FinanceSelect>
+        {guided && congregationFilter}
         <div className="finance-person-query">
           <label htmlFor={id}>{labels[kind]}</label>
           <div className="finance-search-controls">
@@ -157,17 +172,7 @@ export function FinanceMemberSearch({ unit, allowCredential, onSelect }: {
           </div>
         </div>
       </div>
-      {memberUnits && kind === "NAME" && (
-        <FinanceSelect label="Congregação do membro" value={filter} onChange={(e) => {
-          const next = e.target.value;
-          reset();
-          setFilter(next);
-          if (query.trim().length >= 3) void search(query, 1, next);
-        }}>
-          <option value="">Todas as congregações</option>
-          {memberUnits.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </FinanceSelect>
-      )}
+      {!guided && congregationFilter}
       <div ref={results} id={id + "-results"} aria-busy={busy} tabIndex={-1} className="finance-member-results">
         <span className="muted" role="status">
           {busy ? "Buscando…" : matches && (matches.items.length

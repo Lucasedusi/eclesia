@@ -270,6 +270,9 @@ test("entry accepts congregation and prints its identity; mobile expense accepts
   await dialog.getByRole("button", { name: "Conferir", exact: true }).click();
   await expect(dialog.getByText("Concessionária de água exemplo", { exact: true })).toBeVisible();
   await page.screenshot({ path: "tmp/identity-mobile.png" });
-  await dialog.getByRole("button", { name: "Salvar saída", exact: true }).click();
+  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(dialog.getByText("Lançamento confirmado.")).toBeVisible();
+  await expect(dialog.getByText("Etapa 1 de 4")).toBeVisible();
+  await dialog.getByRole("button", { name: "Fechar modal" }).click();
   await expect(dialog).toHaveCount(0);
 });

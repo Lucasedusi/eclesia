@@ -5,14 +5,21 @@ export const entryStepStyles = css`
   :is(.finance, #finance-modal-root) [data-entry-field] {
     display: contents;
   }
+  #finance-modal-root > :has(> .entry-guided) {
+    overflow: hidden;
+    background: #FFF;
+    padding: 0;
+  }
   #finance-modal-root .entry-guided {
     --drawer-inset: 16px;
-    inset: var(--entry-top, 0) 0 auto;
-    height: var(--entry-height, 100dvh);
+    inset: 0;
+    height: 100dvh;
+    box-sizing: border-box;
     max-height: none;
     width: 100%;
     max-width: none;
-    padding: 16px 16px 0;
+    padding: calc(16px + var(--entry-top, 0px)) 16px
+      max(0px, calc(100dvh - var(--entry-top, 0px) - var(--entry-height, 100dvh)));
     border-radius: 0;
 
     [data-modal-header] {
@@ -32,16 +39,16 @@ export const entryStepStyles = css`
     }
     [hidden] { display: none !important; }
     .entry-progress {
-      padding: 12px 16px;
+      padding: 20px 16px;
       color: #365D4C;
       font-size: 13px;
       border-bottom: 1px solid #E3EAE6;
     }
     .entry-progress > div { display: flex; gap: 6px; justify-content: space-between; }
     .entry-progress i {
-      margin-top: 8px;
+      margin-top: 12px;
       flex: 1;
-      height: 4px;
+      height: 5px;
       background: #E3EAE6;
       border-radius: 4px;
     }
@@ -55,6 +62,46 @@ export const entryStepStyles = css`
       scroll-padding-block: 12px;
     }
     .entry-scroll, .finance-entry-fields, .grid, .finance-form-section { gap: 16px; }
+    .finance-person-search { grid-template-columns: minmax(0, 1fr); }
+    .entry-saved-mobile.notice { padding: 4px 10px 12px; }
+    .entry-saved-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .entry-saved-title button {
+      display: grid;
+      place-items: center;
+      flex: 0 0 44px;
+      height: 44px;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+    .entry-receipt-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-top: 4px;
+    }
+    .entry-receipt-actions > :is(a,button) {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-width: 0;
+      padding: 8px 4px;
+      border: 1px solid #BDCFC5;
+      border-radius: 8px;
+      background: #FFF;
+      color: #176348;
+      font-size: 13px;
+      font-weight: 550;
+      text-decoration: none;
+    }
+    .entry-receipt-actions > :is(a,button):active { background: #EAF4EE; }
+    .entry-receipt-actions > :is(div,small) { grid-column: 1 / -1; min-height: 0; }
     .entry-heading h3 {
       margin: 0;
       font-size: 19px;
@@ -135,12 +182,30 @@ export const entryStepStyles = css`
       font-size: 15px;
       white-space: normal;
     }
-    @media (max-height: 520px) {
+    &[data-entry-compact] {
       [data-modal-header] { padding-block: 2px; }
       [data-modal-header] h2 { font-size: 17px; }
       .entry-progress, .entry-step-actions { padding-block: 6px; }
+      .entry-progress i { margin-top: 6px; height: 4px; }
       .entry-step-actions button { min-height: 44px; padding-block: 6px; }
-      .entry-scroll { padding-block: 10px; }
+      .entry-scroll { padding-block: 8px; }
+    }
+    &[data-entry-searching] {
+      .entry-step-actions { display: none; }
+      .finance-person-search { display: contents; }
+      .finance-person-query {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: #FFF;
+        padding-bottom: 6px;
+      }
+      .finance-member-search { gap: 8px; }
+      .finance-member-search .finance-member-results {
+        display: grid;
+        align-content: start;
+        min-height: max(0px, calc(var(--entry-height) - 170px));
+      }
     }
     @media (min-width: 600px) {
       .entry-step-actions:has(> button + button) { grid-template-columns: 1fr 1fr; }

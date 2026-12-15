@@ -1,4 +1,5 @@
 "use client";
+import { useFinanceDesktop } from "../hooks/use-finance-desktop";
 import { useFinanceNavigation } from "./finance-shell";
 import { useState, useRef } from "react";
 import { FinanceEntryConfirmation, type ConfirmedEntry } from "./finance-entry-confirmation";
@@ -46,6 +47,7 @@ export function FinanceTransactionsWorkspace({
   transfers: { items: TransferRow[]; page: number; pageCount: number };
   initialEntry: "INCOME" | "EXPENSE" | null;
 }) {
+  const desktop = useFinanceDesktop();
   const [saved, setSaved] = useState<ConfirmedEntry | null>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const [entry, setEntry] = useState<{
@@ -94,7 +96,7 @@ export function FinanceTransactionsWorkspace({
   }
   return (
     <div className="stack" ref={workspace}>
-      {saved && !entry && <FinanceEntryConfirmation key={saved.receiptId} saved={saved}
+      {desktop && saved && !entry && <FinanceEntryConfirmation key={saved.receiptId} saved={saved}
         unit={unit} month={month} canIssue={canIssueReceipts} />}
       <FinanceTransactionsTable
         canIssueReceipts={canIssueReceipts}

@@ -1,7 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { ThemeProvider } from "styled-components";
+import { theme } from "@/styles/theme";
 import { FinanceShell } from "./finance-shell";
+import { FinanceEntryConfirmation } from "./finance-entry-confirmation";
 import { FinanceEntryForm } from "./finance-entry-form";
 
 vi.mock("../actions/finance-recovery.actions", () => ({
@@ -37,7 +40,7 @@ const capabilities = {
   lookupContributors: true,
 };
 
-function renderEntry(direction: "INCOME" | "EXPENSE" = "INCOME") {
+function renderEntry(direction: "INCOME" | "EXPENSE" = "INCOME", guided = false) {
   return renderToStaticMarkup(
     createElement(
       FinanceShell,
@@ -45,6 +48,7 @@ function renderEntry(direction: "INCOME" | "EXPENSE" = "INCOME") {
         context: {
           name: "Teste Local",
           churchName: "Igreja Teste",
+          isChurchAdmin: true,
           defaultUnitId: "unit-1",
           defaultMonth: "2026-10",
           units: [
@@ -54,6 +58,7 @@ function renderEntry(direction: "INCOME" | "EXPENSE" = "INCOME") {
       } as Parameters<typeof FinanceShell>[0],
       createElement(FinanceEntryForm, {
         direction,
+        guided,
         canIssueReceipts: true,
         unit: "unit-1",
         month: "2026-10",
@@ -108,5 +113,42 @@ describe("finance entry review", () => {
     expect(html).toContain("Total do lançamento");
     expect(html).toContain("Salvar e continuar");
     expect(html).toContain("Salvar e imprimir");
+  });
+});
+
+describe("guided mobile entry", () => {
+  it("places the unit before the name on mobile and after it on desktop", () => {
+    const mobile = renderEntry("INCOME", true);
+    const desktop = renderEntry();
+    for (const markup of [mobile, desktop]) {
+      expect(markup).toContain("Congregação do membro");
+      expect(markup).toContain("Nome para busca");
+    }
+    expect(mobile.indexOf("Congregação do membro")).toBeLessThan(mobile.indexOf("Nome para busca"));
+    expect(desktop.indexOf("Congregação do membro")).toBeGreaterThan(desktop.indexOf("Nome para busca"));
+  });
+
+  function confirmation(canIssue: boolean, receiptId: string | null) {
+    return renderToStaticMarkup(createElement(ThemeProvider, { theme }, createElement(FinanceEntryConfirmation, {
+      unit: "unit", month: "2026-12", saved: { receiptId, printing: "none" },
+      canIssue, onDismiss: () => {},
+    })));
+  }
+
+  it("offers only print and share for an authorized confirmed receipt", () => {
+    const html = confirmation(true, "receipt");
+    expect(html).toContain("Imprimir");
+    expect(html).toContain("Compartilhar");
+    expect(html).toContain("Fechar confirmação");
+    expect(html).not.toContain("Ver comprovante");
+  });
+
+  it("allows dismissing a confirmation without exposing unavailable actions", () => {
+    for (const html of [confirmation(false, "receipt"), confirmation(true, null)]) {
+      expect(html).toContain("Fechar confirmação");
+      expect(html).not.toContain("Compartilhar");
+      expect(html).not.toContain("Imprimir");
+      expect(html).not.toContain("/financeiro/comprovantes/");
+    }
   });
 });

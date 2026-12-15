@@ -74,11 +74,33 @@ for (const width of [320, 393, 430, 1440]) {
     } else {
       await expect(print).toHaveCount(0);
       await dialog.getByRole("button", { name: "Conferir", exact: true }).click();
-      await dialog.getByRole("button", { name: "Salvar saída", exact: true }).click();
-      await expect(page.getByRole("link", { name: "Ver comprovante" })).toBeVisible();
-      await expect(page.getByRole("link", { name: "Imprimir", exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Compartilhar", exact: true })).toBeVisible();
+      await print.click();
+      await expect(dialog.getByText(/A janela de impressão não abriu/)).toBeVisible();
+      await expect(dialog.getByRole("link", { name: "Ver comprovante" })).toHaveCount(0);
+      const reprint = dialog.getByRole("link", { name: "Imprimir", exact: true });
+      const share = dialog.getByRole("button", { name: "Compartilhar", exact: true });
+      await expect(reprint.locator("svg")).toBeVisible();
+      await expect(share.locator("svg")).toBeVisible();
+      const first = (await reprint.boundingBox())!;
+      const second = (await share.boundingBox())!;
+      expect(first.height).toBeGreaterThanOrEqual(44);
+      expect(second.height).toBe(first.height);
+      expect(second.y).toBe(first.y);
+      expect(first.x + first.width).toBeLessThan(second.x);
+      expect(second.x + second.width).toBeLessThanOrEqual(width - 16);
+      let requests = 0;
+      page.on("request", request => { if (request.headers()["next-action"]) requests++; });
+      const copy = dialog.getByRole("button", { name: "Copiar link" });
+      await share.click();
+      await expect(copy).toBeVisible();
+      await share.click();
+      await expect(copy).toBeHidden();
+      await share.click();
+      await expect(copy).toBeVisible();
+      expect(requests).toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await dialog.getByRole("button", { name: "Fechar modal" }).click();
+      await expect(page.getByText("Lançamento confirmado.")).toHaveCount(0);
     }
     await expect(trigger).toBeFocused();
   });

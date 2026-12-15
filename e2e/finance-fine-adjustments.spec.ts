@@ -102,8 +102,8 @@ for (const width of [320, 1440]) {
       await review.scrollIntoViewIfNeeded();
       await expect(dialog.locator('[data-modal-header]')).toHaveCSS('border-bottom-style', 'none');
       await expect(dialog.locator('[data-modal-header]')).toHaveCSS('border-bottom-width', '0px');
-      await expect(dialog.getByRole('button', { name: 'Salvar e imprimir' })).toHaveCount(0);
-      for (const name of ['Salvar entrada', 'Salvar e continuar']) {
+      await expect(dialog.getByRole('button', { name: 'Salvar e continuar' })).toHaveCount(0);
+      for (const name of ['Salvar', 'Salvar e imprimir']) {
         const action = dialog.getByRole('button', { name, exact: true });
         await expect(action.locator('svg')).toBeVisible();
         const rect = (await action.boundingBox())!;

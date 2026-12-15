@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Printer } from "lucide-react";
+import { Printer, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { financeLocation } from "../utils/finance-navigation";
 import { createFinanceDigitalReceiptLinkAction } from "../actions/finance-digital-receipt.actions";
@@ -15,18 +15,25 @@ export type ConfirmedEntry = {
 
 function ShareReceipt({ unit, receiptId }: { unit: string; receiptId: string }) {
   const [link, setLink] = useState<DigitalReceiptLink | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const preparing = useRef(false);
-  async function prepare() {
+  async function toggleShare() {
     if (preparing.current) return;
+    setMessage("");
+    if (expanded || (link && Date.parse(link.expiresAt) > Date.now())) {
+      setExpanded(!expanded);
+      return;
+    }
     preparing.current = true;
     setBusy(true);
-    setMessage("");
     try {
       const response = await createFinanceDigitalReceiptLinkAction(unit, receiptId);
-      if (response.ok) setLink(response.data);
-      else setMessage(response.message);
+      if (response.ok) {
+        setLink(response.data);
+        setExpanded(true);
+      } else setMessage(response.message);
     } catch {
       setMessage("Não foi possível preparar o link. Tente novamente.");
     } finally {
@@ -38,6 +45,7 @@ function ShareReceipt({ unit, receiptId }: { unit: string; receiptId: string }) 
     if (!link) return;
     if (Date.parse(link.expiresAt) <= Date.now()) {
       setLink(null);
+      setExpanded(false);
       setMessage("O link expirou. Prepare um novo link.");
       return;
     }
@@ -53,7 +61,11 @@ function ShareReceipt({ unit, receiptId }: { unit: string; receiptId: string }) 
     }
   }
   return <>
-    {link ? (
+    <Button variant="outline" size="sm" loading={busy} aria-expanded={expanded}
+      onClick={() => void toggleShare()}>
+      <Share2 size={16} aria-hidden="true" /> Compartilhar
+    </Button>
+    {expanded && link && (
       <div>
         <small>Confira o destinatário. Quem receber o link poderá abrir o comprovante até {new Date(link.expiresAt).toLocaleString("pt-BR")}.</small>
         <div className="finance-saved-actions">
@@ -61,21 +73,46 @@ function ShareReceipt({ unit, receiptId }: { unit: string; receiptId: string }) 
           <Button variant="outline" size="sm" onClick={() => void send(true)}>Copiar link</Button>
         </div>
       </div>
-    ) : <Button variant="outline" size="sm" loading={busy} onClick={() => void prepare()}>Compartilhar</Button>}
+    )}
     {message && <small>{message}</small>}
   </>;
 }
 
-export function FinanceEntryConfirmation({ saved, unit, month, canIssue }: {
+export function FinanceEntryConfirmation({ saved, unit, month, canIssue, onDismiss }: {
   saved: ConfirmedEntry;
   unit: string;
   month: string;
   canIssue: boolean;
+  onDismiss?: () => void;
 }) {
   const desktop = useFinanceDesktop();
   const receipt = saved.receiptId
     ? financeLocation(`/financeiro/comprovantes/${saved.receiptId}`, unit, month)
     : null;
+  if (onDismiss) {
+    return (
+      <div className="notice finance-entry-saved entry-saved-mobile" role="status" tabIndex={-1}>
+        <div className="entry-saved-title">
+          <strong>Lançamento confirmado.</strong>
+          <button type="button" aria-label="Fechar confirmação" onClick={onDismiss}>
+            <X size={19} aria-hidden="true" />
+          </button>
+        </div>
+        {saved.printing === "blocked" && canIssue && receipt && (
+          <span>A janela de impressão não abriu. Toque em Imprimir para tentar novamente.</span>
+        )}
+        {!receipt && <span>Comprovante indisponível. Consulte os detalhes do lançamento.</span>}
+        {canIssue && receipt && saved.receiptId && (
+          <div className="finance-saved-actions entry-receipt-actions">
+            <a href={receipt + "&imprimir=1"} target="_blank" rel="noopener noreferrer">
+              <Printer size={16} aria-hidden="true" /> Imprimir
+            </a>
+            <ShareReceipt unit={unit} receiptId={saved.receiptId} />
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="notice finance-entry-saved" role="status" tabIndex={-1}>
       <strong>Lançamento confirmado.</strong>

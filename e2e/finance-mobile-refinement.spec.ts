@@ -156,7 +156,7 @@ for (const width of [320, 1440]) {
     const icon = (await identity.locator('svg').boundingBox())!;
     const name = (await identity.locator('strong').boundingBox())!;
     expect(name.x - icon.x - icon.width).toBeLessThanOrEqual(12);
-    const remove = selected.getByRole('button', { name: 'Trocar pessoa' });
+    const remove = selected.getByRole('button', { name: width < 761 ? 'Remover pessoa selecionada' : 'Trocar pessoa' });
     const rb = (await remove.boundingBox())!;
     expect(rb.x).toBeGreaterThanOrEqual(ib.x + ib.width);
     expect(Math.abs(rb.y + rb.height / 2 - ib.y - ib.height / 2)).toBeLessThanOrEqual(1);
@@ -170,7 +170,7 @@ for (const width of [320, 1440]) {
     if (width < 761) {
       await dialog.getByLabel("Categoria", { exact: true }).selectOption(f.offeringId);
       await dialog.getByRole("button", { name: "Conferir", exact: true }).click();
-      const save = (await dialog.getByRole("button", { name: "Salvar entrada", exact: true }).boundingBox())!;
+      const save = (await dialog.getByRole("button", { name: "Salvar", exact: true }).boundingBox())!;
       const total = dialog.getByText(/99\.999\.999,99/);
       const tb = (await total.boundingBox())!;
       expect(tb.y + tb.height).toBeLessThan(save.y);

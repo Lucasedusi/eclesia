@@ -4,6 +4,7 @@ import { useFinanceSubmission } from "../hooks/use-finance-submission";
 import { FinanceDateField } from "./finance-date-field";
 import { FinanceSelect } from "./finance-select";
 import { FinanceMoneyInput } from "./finance-money-input";
+import { useFinanceEntryViewport } from "../hooks/use-finance-entry-viewport";
 import { useFinanceEntrySteps } from "../hooks/use-finance-entry-steps";
 import {
   EntryField, EntryHeading, EntryPaymentSummary, EntryProgress, EntryReview, EntryStepActions,
@@ -227,6 +228,7 @@ export function FinanceEntryForm({
       if (ambiguous) action = retryAction.current;
       else if (steps.step !== 4 || unconfirmedFile || !steps.validate()) return false;
     }
+    if (action === "PRINT" && !canIssueReceipts) return false;
     if (!ambiguous && !state.contributor) {
       setError("Selecione uma pessoa ou escolha o tipo de identificação adequado.");
       form.current?.querySelector<HTMLElement>("[data-person-search]")?.focus();
@@ -338,7 +340,7 @@ export function FinanceEntryForm({
           ) + "&imprimir=1";
         saved.printing = showPrintWindow(popup, url) ? "requested" : "blocked";
       } else closePrintWindow(popup);
-      if (initialTransaction || action === "SAVE") {
+      if (initialTransaction || (!guided && action === "SAVE")) {
         if (newManualEntry) onConfirmed?.(saved);
         onClose?.();
       } else {
@@ -405,9 +407,12 @@ export function FinanceEntryForm({
     if (focusAfterSelection.current && guided) {
       focusAfterSelection.current = false;
       const selected = form.current?.querySelector<HTMLElement>(".finance-selected-person");
-      const next = selected?.querySelector("button") ?? form.current?.querySelector<HTMLElement>("[data-person-search]");
+      const next = selected?.matches(".finance-member-choice")
+        ? selected
+        : selected?.querySelector("button") ?? form.current?.querySelector<HTMLElement>("[data-person-search]");
       next?.focus({ preventScroll: true });
-      (selected ?? next)?.scrollIntoView({ block: "nearest" });
+      if (selected?.matches(".finance-member-choice")) selected.closest("[data-entry-scroll]")?.scrollTo(0, 0);
+      else next?.scrollIntoView({ block: "nearest" });
     } else if (focusAfterSelection.current) {
       focusAfterSelection.current = false;
       focusNextField();
@@ -416,22 +421,16 @@ export function FinanceEntryForm({
   useLayoutEffect(() => {
     if (!identityVersion) return;
     if (guided || window.matchMedia("(max-width: 760px)").matches) {
+      form.current?.querySelector("[data-entry-scroll]")?.scrollTo(0, 0);
       form.current?.closest("[data-modal-body]")?.scrollTo(0, 0);
       form.current?.querySelector<HTMLElement>('[role="status"]')?.focus({ preventScroll: true });
     } else focusNextField();
   }, [identityVersion, guided]);
+  useFinanceEntryViewport(form, guided);
   useEffect(() => {
     const viewport = window.visualViewport;
-    if (!viewport) return;
-    const dialog = guided ? form.current?.closest<HTMLElement>(".entry-guided") : null;
-    const fitDialog = () => {
-      if (dialog && viewport.scale === 1) {
-        dialog.style.setProperty("--entry-height", viewport.height + "px");
-        dialog.style.setProperty("--entry-top", viewport.offsetTop + "px");
-      }
-    };
+    if (guided || !viewport) return;
     const keepFocusedFieldVisible = () => {
-      fitDialog();
       if (
         !window.matchMedia("(max-width: 760px)").matches ||
         viewport.height >= window.innerHeight * 0.85
@@ -447,13 +446,7 @@ export function FinanceEntryForm({
     };
     keepFocusedFieldVisible();
     viewport.addEventListener("resize", keepFocusedFieldVisible);
-    if (dialog) viewport.addEventListener("scroll", fitDialog);
-    return () => {
-      viewport.removeEventListener("resize", keepFocusedFieldVisible);
-      viewport.removeEventListener("scroll", fitDialog);
-      dialog?.style.removeProperty("--entry-height");
-      dialog?.style.removeProperty("--entry-top");
-    };
+    return () => viewport.removeEventListener("resize", keepFocusedFieldVisible);
   }, [guided]);
   useLayoutEffect(() => {
     if (!guided || !error) return;
@@ -485,7 +478,12 @@ export function FinanceEntryForm({
       {guided && <EntryProgress steps={steps} direction={direction} />}
       <div data-entry-scroll={guided || undefined} className={guided ? "entry-scroll stack" : "entry-contents"}>
       {confirmation && (!guided || (steps.step === 1 && !dirty)) && (
-        <FinanceEntryConfirmation saved={confirmation} unit={unit} month={month} canIssue={canIssueReceipts} />
+        <FinanceEntryConfirmation saved={confirmation} unit={unit} month={month} canIssue={canIssueReceipts}
+          onDismiss={guided ? () => {
+            setConfirmation(null);
+            form.current?.querySelector<HTMLElement>("[data-entry-heading]")?.focus({ preventScroll: true });
+          } : undefined}
+        />
       )}
       {guided && <EntryHeading steps={steps} direction={direction} person={person} />}
       {error && <div role="alert" tabIndex={-1} data-entry-error>{error}</div>}
@@ -518,6 +516,7 @@ export function FinanceEntryForm({
               value={state.contributor}
               label={state.personLabel}
               canLookup={capabilities.lookupContributors}
+              guided={guided}
               allowCredential={!newManualEntry}
               initialKind={state.identificationKind}
               detail={memberDetail}
@@ -910,7 +909,7 @@ export function FinanceEntryForm({
       </div>
       {guided ? (
         <EntryStepActions steps={steps} direction={direction} busy={busy || uploading || unconfirmedFile}
-          active={active} ambiguous={ambiguous} save={action => void save(action)} />
+          active={active} ambiguous={ambiguous} canPrint={canIssueReceipts} save={action => void save(action)} />
       ) : (
       <aside
         className={

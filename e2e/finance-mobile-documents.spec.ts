@@ -48,9 +48,11 @@ test("thermal receipt keeps width and print controls within the phone", async ({
   await page.getByRole("combobox", { name: "Categoria" }).selectOption(f.offeringId);
   await page.getByLabel("Valor (R$)").fill("1234");
   await page.getByRole("button", { name: "Conferir", exact: true }).click();
-  await page.getByRole("button", { name: "Salvar e continuar", exact: true }).click();
-  const href = await page.getByRole("link", { name: "Ver comprovante", exact: true }).getAttribute("href");
-  await page.goto(href!);
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  const href = await page.getByRole("link", { name: "Imprimir", exact: true }).getAttribute("href");
+  const preview = new URL(href!, page.url());
+  preview.searchParams.delete("imprimir");
+  await page.goto(preview.href);
   const width = page.getByRole("combobox", { name: "Largura do papel" });
   await expect(width).toBeVisible();
   for (const mm of [58, 80]) {
