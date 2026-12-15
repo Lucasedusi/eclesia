@@ -104,7 +104,79 @@ test("layout resize keeps the query accessible when scrolling several matches", 
   await expect(button("Continuar")).toBeVisible();
 });
 
+test("member lookup shows placeholders without losing focus and clears them on cancellation or completion", async ({ page }) => {
+  const { dialog } = await open(page);
+  const field = dialog.getByLabel("Nome para busca", { exact: true });
+  const rows = dialog.locator(".finance-member-results .finance-skeleton-block");
+  const release = Promise.withResolvers<void>();
+  let calls = 0;
+  await page.route(page.url(), async route => {
+    if (route.request().headers()["next-action"]) {
+      calls++;
+      await release.promise;
+    }
+    await route.continue();
+  });
+  await field.tap();
+  await viewport(page, 340, 0);
+  await field.fill("Pe");
+  await expect(rows).toHaveCount(0);
+  await field.fill("Pes");
+  try {
+    await expect.poll(() => calls).toBe(1);
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toHaveAttribute("aria-hidden", "true");
+    await expect(dialog.getByText("Buscando…")).toBeVisible();
+    await expect(field).toBeFocused();
+    const row = (await rows.first().boundingBox())!;
+    expect(row.height).toBeGreaterThanOrEqual(44);
+    expect(row.y + row.height).toBeLessThanOrEqual(340);
+    await field.fill("");
+    await expect(rows).toHaveCount(0);
+    await expect(dialog.getByText("Buscando…")).toHaveCount(0);
+  } finally {
+    release.resolve();
+  }
+  await field.fill("Pessoa Financeiro");
+  await expect(dialog.locator("[data-member-option]").first()).toContainText("Pessoa Financeiro");
+  await expect(rows).toHaveCount(0);
+  await expect(field).toBeFocused();
+  expect(calls).toBe(2);
+});
+
 for (const expense of [false, true]) {
+  test(`new person after saving a mobile ${expense ? "payment" : "receipt"} follows all four steps`, async ({ page }) => {
+    const { dialog, button, f } = await open(page, expense);
+    const kind = dialog.getByRole("combobox", { name: /Identificação/ });
+    await kind.selectOption("UNREGISTERED");
+    await dialog.getByLabel("Nome da pessoa").fill("Pessoa fictícia");
+    await button("Continuar").tap();
+    const account = dialog.getByLabel("Caixa ou conta", { exact: true });
+    await account.selectOption(f.boxes[f.unitId].cash);
+    await button("Continuar").tap();
+    const amount = dialog.getByLabel("Valor (R$)");
+    await amount.fill("321");
+    await dialog.getByLabel("Categoria", { exact: true }).selectOption(expense ? f.expenseId : f.offeringId);
+    await button("Conferir").tap();
+    await button("Salvar").tap();
+    await expect(dialog.getByText("Lançamento confirmado.")).toBeVisible();
+    await kind.selectOption("MEMBER");
+    await dialog.getByLabel("Nome para busca", { exact: true }).fill("Pessoa Financeiro");
+    await dialog.locator("[data-member-option]").first().tap();
+    await expect(dialog.getByText(/Recebimento anterior|Pagamento anterior/)).toHaveCount(0);
+    await expect(button("Manter e informar valor")).toHaveCount(0);
+    await expect(button(expense ? "Alterar pagamento" : "Alterar recebimento")).toHaveCount(0);
+    await button("Continuar").tap();
+    await expect(dialog.getByText("Etapa 2 de 4")).toBeVisible();
+    await expect(account).toHaveValue(f.boxes[f.unitId].cash);
+    await button("Continuar").tap();
+    await expect(amount).toHaveValue("");
+    await amount.fill("100");
+    await button("Conferir").tap();
+    await expect(dialog.getByText("Etapa 4 de 4")).toBeVisible();
+    await expect(dialog.getByText("Pessoa fictícia")).toHaveCount(0);
+  });
+
   test(`mobile ${expense ? "expense" : "income"} prints only after confirmation and reuses the receipt`, async ({ page, context }) => {
     await context.addInitScript(() => {
       window.print = () => { document.documentElement.dataset.printed = "yes"; };

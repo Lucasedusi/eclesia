@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { ContributorOption, ContributorSearch, ContributorPage } from "../types/finance-contributor.types";
 import { searchFinanceContributorsAction } from "../actions/finance-contributor.actions";
 import { FinanceCredentialReader } from "./finance-credential-reader";
+import { FinanceSkeletonRows } from "./finance-skeleton";
 import { FinanceSelect } from "./finance-select";
 import { useFinanceNavigation } from "./finance-shell";
 
@@ -32,7 +33,9 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
   const [page, setPage] = useState(1);
   const [matches, setMatches] = useState<ContributorPage | null>(null);
   const [camera, setCamera] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "waiting" | "searching">("idle");
+  const busy = phase === "searching";
+  const showSkeleton = guided && phase !== "idle";
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
@@ -46,7 +49,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
   }, []);
 
   useLayoutEffect(() => {
-    if (!matches || !window.matchMedia("(max-width: 760px)").matches) return;
+    if ((!matches && !showSkeleton) || !window.matchMedia("(max-width: 760px)").matches) return;
     const field = input.current;
     const body = field?.closest<HTMLElement>("[data-entry-scroll], [data-modal-body]");
     const list = results.current;
@@ -56,13 +59,13 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
     // changing the user's focus or reopening the software keyboard.
     const top = field.getBoundingClientRect().top - body.getBoundingClientRect().top;
     if (top > 44) body.scrollTop += top - 34;
-  }, [matches]);
+  }, [matches, showSkeleton]);
 
   function reset() {
     ++sequence.current;
     window.clearTimeout(timer.current);
     timer.current = undefined;
-    setBusy(false);
+    setPhase("idle");
     setMatches(null);
     setError("");
     setPage(1);
@@ -71,7 +74,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
   async function search(value = query, nextPage = 1, memberUnit = filter, credential = false) {
     reset();
     const request = sequence.current;
-    setBusy(true);
+    setPhase("searching");
     setPage(nextPage);
     try {
       const result = await searchFinanceContributorsAction(unit, {
@@ -86,7 +89,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
     } catch {
       if (request === sequence.current) setError("Não foi possível concluir a busca.");
     } finally {
-      if (request === sequence.current) setBusy(false);
+      if (request === sequence.current) setPhase("idle");
     }
   }
 
@@ -145,8 +148,11 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
                   const next = e.target.value;
                   reset();
                   setQuery(next);
-                  if (kind === "NAME" && next.trim().replace(/\s+/g, " ").length >= 3)
+                  if (kind === "NAME" && next.trim().replace(/\s+/g, " ").length >= 3) {
+                    // Show feedback during the debounce without disabling an explicit search.
+                    if (guided) setPhase("waiting");
                     timer.current = window.setTimeout(() => void search(next), 300);
+                  }
                 }}
                 onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing) return;
@@ -173,12 +179,13 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
         </div>
       </div>
       {!guided && congregationFilter}
-      <div ref={results} id={id + "-results"} aria-busy={busy} tabIndex={-1} className="finance-member-results">
+      <div ref={results} id={id + "-results"} aria-busy={busy || showSkeleton} tabIndex={-1} className="finance-member-results">
         <span className="muted" role="status">
-          {busy ? "Buscando…" : matches && (matches.items.length
+          {busy || showSkeleton ? "Buscando…" : matches && (matches.items.length
             ? `Página ${page} · ${matches.items.length} ${matches.items.length === 1 ? "resultado" : "resultados"}`
             : "Nenhuma pessoa encontrada. Confira os dados da busca.")}
         </span>
+        {showSkeleton && <FinanceSkeletonRows count={2} overlay />}
         {error && <p role="alert">{error}</p>}
         {matches?.items.map((person, index) => (
           <Button key={person.id} data-member-option variant="outline" fullWidth

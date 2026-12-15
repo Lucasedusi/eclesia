@@ -144,7 +144,12 @@ test("manual steps stay local, Back preserves data and review edits return direc
   await expect(dialog.getByText("Lançamento confirmado.")).toBeHidden();
   await expect(dialog.getByRole("link", { name: "Imprimir", exact: true })).toBeHidden();
   await expect(button("Compartilhar")).toBeHidden();
-  await button("Manter e informar valor").click();
+  await expect(dialog.getByText("Recebimento anterior")).toHaveCount(0);
+  await expect(button("Manter e informar valor")).toHaveCount(0);
+  await button("Continuar").click();
+  await expect(dialog.getByText("Etapa 2 de 4")).toBeVisible();
+  await expect(dialog.getByLabel("Caixa ou conta", { exact: true })).toHaveValue(f.boxes[f.unitId].cash);
+  await button("Continuar").click();
   await expect(amount).toBeVisible();
   await expect(amount).toHaveValue("");
   await expect(dialog.getByLabel("Categoria", { exact: true })).toHaveValue(f.offeringId);

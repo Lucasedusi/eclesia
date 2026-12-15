@@ -36,10 +36,6 @@ function paymentIssue(state: EntryFormState, catalogs: FinanceEntryCatalogs): En
   return null;
 }
 
-export function reusablePayment(state: EntryFormState, catalogs: FinanceEntryCatalogs) {
-  return !paymentIssue({ ...state, paymentReference: "" }, catalogs);
-}
-
 // Check the current section on advance, and all dependencies after a review edit.
 export function entryStepIssue(
   state: EntryFormState,

@@ -115,7 +115,7 @@ function SummaryGroup({
   );
 }
 
-export function EntryPaymentSummary({
+function EntryPaymentSummary({
   state,
   catalogs,
 }: {
@@ -255,15 +255,6 @@ export function EntryStepActions({
             </Button>
           )}
         </>
-      ) : steps.shortcut ? (
-        <>
-          <Button disabled={busy} onClick={() => steps.advance(true)}>
-            Manter e informar valor <ArrowRight size={18} aria-hidden="true" />
-          </Button>
-          <Button variant="outline" disabled={busy} onClick={() => steps.advance()}>
-            {income ? "Alterar recebimento" : "Alterar pagamento"}
-          </Button>
-        </>
       ) : (
         <div className="entry-step-row">
           {steps.step !== 1 && !steps.editing && (
@@ -272,7 +263,7 @@ export function EntryStepActions({
               Voltar
             </Button>
           )}
-          <Button disabled={busy} onClick={() => steps.advance()}>
+          <Button disabled={busy} onClick={steps.advance}>
             {steps.editing ? "Voltar à conferência" : steps.step === 3 ? "Conferir" : "Continuar"}
             {steps.editing ? (
               <Check size={18} aria-hidden="true" />

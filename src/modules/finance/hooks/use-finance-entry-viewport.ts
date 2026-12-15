@@ -56,18 +56,27 @@ export function useFinanceEntryViewport(form: RefObject<HTMLFormElement | null>,
         fit();
       });
     }
+    function focusIn(event: FocusEvent) {
+      // A resize can precede focus in the same frame. Measure the new baseline
+      // before the keyboard opens, keeping it when switching between fields.
+      const previous = event.relatedTarget;
+      if (!(previous instanceof HTMLElement && previous.matches("input, textarea"))) {
+        expanded = window.innerHeight;
+      }
+      schedule();
+    }
     fit();
     viewport?.addEventListener("resize", schedule);
     viewport?.addEventListener("scroll", schedule);
     window.addEventListener("resize", schedule);
-    dialog.addEventListener("focusin", schedule);
+    dialog.addEventListener("focusin", focusIn);
     dialog.addEventListener("focusout", schedule);
     return () => {
       window.cancelAnimationFrame(frame);
       viewport?.removeEventListener("resize", schedule);
       viewport?.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
-      dialog.removeEventListener("focusin", schedule);
+      dialog.removeEventListener("focusin", focusIn);
       dialog.removeEventListener("focusout", schedule);
       dialog.removeAttribute("data-entry-compact");
       dialog.removeAttribute("data-entry-searching");

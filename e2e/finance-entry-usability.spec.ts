@@ -131,6 +131,7 @@ test("at 320px the first search result clears the fixed action bar", async ({ pa
   const option = dialog.locator("[data-member-option]").first();
   await expect(option).toBeVisible();
   const next = dialog.getByRole("button", { name: "Continuar", exact: true });
+  await expect(next).toBeVisible();
   await expect.poll(async () => {
     const result = (await option.boundingBox())!;
     return result.y + result.height <= (await next.boundingBox())!.y;

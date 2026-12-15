@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newEntryState } from "./finance-entry-session";
-import { entryStepIssue, reusablePayment } from "./finance-entry-steps";
+import { entryStepIssue } from "./finance-entry-steps";
 import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 
 const active = { status: "ACTIVE", name: "Exemplo" };
@@ -59,23 +59,23 @@ describe("mobile manual entry", () => {
     expect(entryStepIssue({ ...entry, contributor: null }, catalogs, "INCOME")?.step).toBe(1);
   });
 
-  it("never skips a required payment reference or reuses an inactive choice", () => {
-    expect(reusablePayment(entry, catalogs)).toBe(true);
+  it("validates payment references and active options on the second step of each entry", () => {
+    expect(entryStepIssue(entry, catalogs, "INCOME", 2)).toBeNull();
     const required = {
       ...catalogs,
       paymentMethods: [{ ...catalogs.paymentMethods[0], requiresReference: true }],
     };
-    expect(reusablePayment(entry, required)).toBe(false);
+    expect(entryStepIssue(entry, required, "EXPENSE", 2)?.field).toBe("paymentReference");
     expect(entryStepIssue({ ...entry, paymentReference: "  " }, required, "INCOME", 2)?.field).toBe(
       "paymentReference",
     );
     expect(entryStepIssue({ ...entry, paymentReference: "123" }, required, "INCOME", 2)).toBeNull();
-    expect(reusablePayment(entry, { ...catalogs, cashboxes: [] })).toBe(false);
+    expect(entryStepIssue(entry, { ...catalogs, cashboxes: [] }, "INCOME", 2)?.field).toBe("cashboxId");
     expect(
-      reusablePayment(entry, {
+      entryStepIssue(entry, {
         ...catalogs,
         paymentMethods: [{ ...catalogs.paymentMethods[0], status: "INACTIVE" }],
-      }),
-    ).toBe(false);
+      }, "EXPENSE", 2)?.field,
+    ).toBe("paymentMethodId");
   });
 });

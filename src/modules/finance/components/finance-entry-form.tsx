@@ -7,7 +7,7 @@ import { FinanceMoneyInput } from "./finance-money-input";
 import { useFinanceEntryViewport } from "../hooks/use-finance-entry-viewport";
 import { useFinanceEntrySteps } from "../hooks/use-finance-entry-steps";
 import {
-  EntryField, EntryHeading, EntryPaymentSummary, EntryProgress, EntryReview, EntryStepActions,
+  EntryField, EntryHeading, EntryProgress, EntryReview, EntryStepActions,
 } from "./finance-entry-steps";
 import { useFinanceDesktop } from "../hooks/use-finance-desktop";
 import { closePrintWindow, reservePrintWindow, showPrintWindow } from "../utils/finance-print-window";
@@ -564,12 +564,6 @@ export function FinanceEntryForm({
               <small className="muted">
                 Opcional. Esta descrição aparecerá no relatório.
               </small>
-            </div>
-          )}
-          {steps.shortcut && (
-            <div className="entry-repeat">
-              <strong>{direction === "INCOME" ? "Recebimento anterior" : "Pagamento anterior"}</strong>
-              <EntryPaymentSummary state={state} catalogs={catalogs} />
             </div>
           )}
         </section>

@@ -63,6 +63,25 @@ export const entryStepStyles = css`
     }
     .entry-scroll, .finance-entry-fields, .grid, .finance-form-section { gap: 16px; }
     .finance-person-search { grid-template-columns: minmax(0, 1fr); }
+    .finance-member-results .finance-skeleton-block {
+      grid-template-columns: minmax(0, 1fr) auto;
+      min-height: 64px;
+      padding: 9px 12px;
+      border: 1px solid #DCE7DF;
+      border-radius: 8px;
+      --placeholder: #C6D9CE;
+    }
+    .finance-member-results .finance-skeleton-block > span {
+      order: 1;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+    }
+    .finance-member-results .finance-skeleton-block i {
+      display: block;
+      background: var(--placeholder);
+      border-radius: 4px;
+    }
     .entry-saved-mobile.notice { padding: 4px 10px 12px; }
     .entry-saved-title {
       display: flex;
@@ -140,7 +159,7 @@ export const entryStepStyles = css`
       gap: 12px;
       grid-template-columns: minmax(0, 1fr);
     }
-    .entry-check-total, .entry-repeat {
+    .entry-check-total {
       display: grid;
       gap: 3px;
       padding: 14px 16px;

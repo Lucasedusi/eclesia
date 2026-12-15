@@ -5,7 +5,6 @@ import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type { EntryFormState } from "../utils/finance-entry-session";
 import {
   entryStepIssue,
-  reusablePayment,
   type EntryIssue,
   type EntryStep,
 } from "../utils/finance-entry-steps";
@@ -71,17 +70,13 @@ export function useFinanceEntrySteps({
 }) {
   const [step, setStep] = useState<EntryStep>(1);
   const [editing, setEditing] = useState(false);
-  const [repeat, setRepeat] = useState(false);
   const [issue, setIssue] = useState<EntryIssue | null>(null);
-  const shortcut = enabled && step === 1 && !editing && repeat &&
-    !entryStepIssue(state, catalogs, direction, 1) && reusablePayment(state, catalogs);
 
   function show(next: EntryStep, edit = false) {
     setStep(next);
     setEditing(edit);
     setIssue(null);
     clearError();
-    setRepeat(false);
   }
   function validate(only?: EntryIssue["step"]) {
     const error = entryStepIssue(state, catalogs, direction, only);
@@ -90,12 +85,11 @@ export function useFinanceEntrySteps({
     setStep(error.step);
     return false;
   }
-  function advance(reuse = false) {
+  function advance() {
     if (locked || step === 4 || !validate(step)) return;
     if (editing || step === 3) {
       if (validate()) show(4);
-    } else if (step === 1) show(reuse && shortcut ? 3 : 2);
-    else show(3);
+    } else show(step === 1 ? 2 : 3);
   }
   function back() {
     if (locked) return;
@@ -150,17 +144,13 @@ export function useFinanceEntrySteps({
     step,
     editing,
     issue,
-    shortcut,
     validate,
     advance,
     back,
     edit: (next: EntryIssue["step"]) => {
       if (!locked) show(next, true);
     },
-    restart: () => {
-      show(1);
-      setRepeat(state.referenceMonth === state.date.slice(0, 7));
-    },
+    restart: () => show(1),
     clearIssue: () => setIssue(null),
   };
 }
