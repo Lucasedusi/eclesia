@@ -66,6 +66,9 @@ test("mobile transaction cards share filters, totals and details with the deskto
 
   await page.getByRole("button", { name: /^Filtros/ }).click();
   await page.getByRole("combobox", { name: "Situação" }).selectOption("CANCELLED");
+  await expect(page).not.toHaveURL(/status=CANCELLED/);
+  await page.getByRole("button", { name: "Aplicar filtros" }).click();
+  await expect(page).toHaveURL(/status=CANCELLED/);
   const toggle = page.getByRole("button", { name: /1 filtro ativo/ });
   await expect(toggle).toBeVisible();
   const badge = toggle.locator(".finance-active-filter-count");

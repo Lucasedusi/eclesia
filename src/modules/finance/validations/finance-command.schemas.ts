@@ -62,11 +62,12 @@ const record = z
     (v) => v.mode !== "ATTENDANCE" || v.direction === "INCOME",
     "Atendimento aceita somente entradas.",
   );
+export const financeCorrectionReasonSchema = z.string().trim().min(5).max(1000);
 const correction = {
   ...base,
   id: z.uuid(),
   expectedRevision: z.number().int().positive(),
-  reason: z.string().trim().min(5).max(1000),
+  reason: financeCorrectionReasonSchema,
 };
 const transfer = {
   date: localDateSchema,

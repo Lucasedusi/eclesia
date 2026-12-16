@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Check, Pencil, Printer, Save } from "lucide-react";
-import { useId, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type { EntryFormState } from "../utils/finance-entry-session";
@@ -72,7 +72,7 @@ export function EntryHeading({
     income ? "De quem você recebeu?" : "Para quem você pagou?",
     income ? "Como você recebeu?" : "Como você pagou?",
     income ? "Qual o valor da entrada?" : "Qual o valor da saída?",
-    "Confira os dados",
+    steps.correction ? "Confira a correção" : "Confira os dados",
   ];
   return (
     <div className="entry-heading">
@@ -94,21 +94,21 @@ function SummaryGroup({
   children,
 }: {
   title: string;
-  onEdit: () => void;
+  onEdit?: () => void;
   children: ReactNode;
 }) {
   return (
     <section>
       <div className="entry-review-head">
         <h4>{title}</h4>
-        <Button
+        {onEdit && <Button
           variant="outline"
           size="sm"
           aria-label={`Editar ${title.toLowerCase()}`}
           onClick={onEdit}
         >
           <Pencil size={15} aria-hidden="true" /> Editar
-        </Button>
+        </Button>}
       </div>
       {children}
     </section>
@@ -146,6 +146,7 @@ export function EntryReview({
   detail,
   steps,
   locked,
+  linkedDocuments = 0,
 }: {
   state: EntryFormState;
   catalogs: FinanceEntryCatalogs;
@@ -155,6 +156,7 @@ export function EntryReview({
   detail: string;
   steps: Steps;
   locked: boolean;
+  linkedDocuments?: number;
 }) {
   const income = direction === "INCOME";
   const category = catalogs.categories.find((c) => c.id === state.categoryId);
@@ -164,9 +166,12 @@ export function EntryReview({
         <span>{income ? "Entrada" : "Saída"}</span>
         <strong>{formatMoney(total)}</strong>
       </div>
-      <SummaryGroup title="Identificação" onEdit={() => steps.edit(1)}>
+      <SummaryGroup title="Identificação" onEdit={steps.correction === "attendance" ? undefined : () => steps.edit(1)}>
         <strong>{person}</strong>
         {detail && <span>{detail}</span>}
+        {steps.correction === "attendance" && (
+          <span>A identificação, a data, o caixa e a forma de pagamento pertencem ao atendimento e ficam bloqueados.</span>
+        )}
         {state.contributor?.kind === "COLLECTIVE" && income && state.description && (
           <span>{state.description}</span>
         )}
@@ -188,7 +193,8 @@ export function EntryReview({
           <span>{state.description}</span>
         )}
         {state.documentNumber && <span>Documento · {state.documentNumber}</span>}
-        {state.documentIds.length > 0 && <span>Anexos · {state.documentIds.length}</span>}
+        {state.notes && <span>Observações · {state.notes}</span>}
+        {linkedDocuments + state.documentIds.length > 0 && <span>Anexos · {linkedDocuments + state.documentIds.length}</span>}
       </SummaryGroup>
     </fieldset>
   );
@@ -201,6 +207,7 @@ export function EntryStepActions({
   active,
   ambiguous,
   canPrint,
+  reason,
   save,
 }: {
   steps: Steps;
@@ -209,10 +216,13 @@ export function EntryStepActions({
   active: string | null;
   ambiguous: boolean;
   canPrint: boolean;
+  reason: string;
   save: (action: "SAVE" | "PRINT") => void;
 }) {
   const income = direction === "INCOME";
   const lastTap = useRef<{ x: number; y: number; time: number } | null>(null);
+  // Editing the reason between taps is a deliberate interaction, not a double tap.
+  useLayoutEffect(() => { lastTap.current = null; }, [reason]);
   return (
     <div
       className="entry-step-actions"
@@ -247,9 +257,9 @@ export function EntryStepActions({
             onClick={() => save("SAVE")}
           >
             <Save size={18} aria-hidden="true" />
-            Salvar
+            {steps.correction ? "Salvar correção" : "Salvar"}
           </Button>
-          {canPrint && (
+          {canPrint && !steps.correction && (
             <Button variant="outline" disabled={busy} loading={active === "PRINT"} onClick={() => save("PRINT")}>
               <Printer size={18} aria-hidden="true" /> Salvar e imprimir
             </Button>

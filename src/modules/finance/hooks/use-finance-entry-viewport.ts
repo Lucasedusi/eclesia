@@ -4,10 +4,10 @@ import { useLayoutEffect, type RefObject } from "react";
 
 // Keep the opaque dialog at full height. Only its content follows the keyboard.
 // Browsers can shrink the visual viewport, the layout viewport, or both.
-export function useFinanceEntryViewport(form: RefObject<HTMLFormElement | null>, guided: boolean) {
+export function useFinanceMobileViewport(form: RefObject<HTMLElement | null>, guided = true) {
   useLayoutEffect(() => {
     if (!guided) return;
-    const dialog = form.current?.closest<HTMLElement>(".entry-guided");
+    const dialog = form.current?.closest<HTMLElement>(".entry-guided, .finance-mobile-surface");
     if (!dialog) return;
     const viewport = window.visualViewport;
     let width = window.innerWidth;

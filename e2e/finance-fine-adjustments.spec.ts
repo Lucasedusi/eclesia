@@ -26,8 +26,9 @@ test("mobile resets only advanced filters, keeps nature/search and gives active 
   await advanced.click();
   await expect(advanced).toHaveCSS('background-color', 'rgb(229, 244, 236)');
   await page.getByRole('combobox', { name: 'Situação' }).selectOption('CONFIRMED');
+  await expect(page).not.toHaveURL(/status=CONFIRMED/);
+  await page.getByRole("button", { name: "Aplicar filtros" }).click();
   await expect(page).toHaveURL(/status=CONFIRMED/);
-  await advanced.click();
   await expect(advanced).toHaveAttribute('aria-expanded', 'false');
   await expect(advanced).not.toHaveCSS('background-color', 'rgb(229, 244, 236)');
   await expect(advanced).toHaveAccessibleName(/1 filtro ativo/);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { wasFinanceDialogReturn } from "./use-finance-dialog-back";
 
 const signal = "eclesia:finance:invalidate";
 const wake = "eclesia:finance:unlocked";
@@ -58,6 +59,7 @@ export function useFinanceResume(
   useEffect(() => {
     if (!active) return;
     let pending = false;
+    let disposed = false;
     let timer: number | undefined;
     let observer: MutationObserver | undefined;
     const target = channel();
@@ -94,6 +96,13 @@ export function useFinanceResume(
       pending = true;
       retry();
     }
+    function historyChange(event: PopStateEvent) {
+      // Window listeners can run before the dialog consumes the same event.
+      // Wait for dispatch to finish without cancelling a real pending refresh.
+      window.setTimeout(() => {
+        if (!disposed && !wasFinanceDialogReturn(event)) request();
+      }, 0);
+    }
     const show = (event: PageTransitionEvent) => { if (event.persisted) request(); };
     const visibility = () => { if (!document.hidden) request(); };
     const storage = (event: StorageEvent) => {
@@ -106,18 +115,19 @@ export function useFinanceResume(
     window.addEventListener("storage", storage);
     window.addEventListener("online", request);
     window.addEventListener("focus", request);
-    window.addEventListener("popstate", request);
+    window.addEventListener("popstate", historyChange);
     window.addEventListener("pageshow", show);
     window.addEventListener(wake, retry);
     document.addEventListener("visibilitychange", visibility);
     return () => {
+      disposed = true;
       window.clearTimeout(timer);
       observer?.disconnect();
       target?.removeEventListener("message", message);
       window.removeEventListener("storage", storage);
       window.removeEventListener("online", request);
       window.removeEventListener("focus", request);
-      window.removeEventListener("popstate", request);
+      window.removeEventListener("popstate", historyChange);
       window.removeEventListener("pageshow", show);
       window.removeEventListener(wake, retry);
       document.removeEventListener("visibilitychange", visibility);

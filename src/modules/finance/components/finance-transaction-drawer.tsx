@@ -19,7 +19,7 @@ export function FinanceTransactionDrawer(
   const [openedSmall] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches,
   );
-  const guided = openedSmall && !props.initialTransaction && !props.bankImport;
+  const guided = openedSmall && !props.bankImport;
   return (
     <Modal
       title={
@@ -45,7 +45,7 @@ export function FinanceTransactionDrawer(
           : "finance-drawer finance-entry-drawer"
       }
       busy={status.busy}
-      initialFocus={props.initialTransaction ? undefined : focusEntry}
+      initialFocus={props.initialTransaction && !guided ? undefined : focusEntry}
       onClose={() => {
         if (
           !status.busy &&

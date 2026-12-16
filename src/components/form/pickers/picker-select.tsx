@@ -36,7 +36,7 @@ export function PickerSelect({
   fieldClassName,
   popupWidth,
   renderValue,
-  optionsPanel: OptionsPanel,
+  optionsPanel,
   alwaysSearch,
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & {
@@ -53,7 +53,13 @@ export function PickerSelect({
   const id = suppliedId ?? generatedId;
   const [optionLabel, setOptionLabel] = useState("");
   const select = useRef<HTMLSelectElement>(null);
-  const [panel, setPanel] = useState<Pick<PickerPanelProps, "choices" | "field"> | null>(null);
+  const [panel, setPanel] = useState<{
+    choices: Choice[];
+    field: HTMLSelectElement;
+    component?: ComponentType<PickerPanelProps>;
+  } | null>(null);
+  // Keep the presentation chosen at opening through viewport changes.
+  const OptionsPanel = panel?.component;
   const [selected, setSelected] = useState("");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -85,7 +91,8 @@ export function PickerSelect({
     }
     setOptionLabel(accessibleName || "Opções");
     setSelected(field.value);
-    setPanel({ field, choices: options });
+    if (optionsPanel) field.focus({ preventScroll: true });
+    setPanel({ field, choices: options, component: optionsPanel });
     setQuery("");
     setActive(
       Math.max(
@@ -104,7 +111,7 @@ export function PickerSelect({
   }
   useEffect(() => {
     const field = select.current;
-    if (!field || !OptionsPanel) return;
+    if (!field || !optionsPanel) return;
     // A touch opens the full panel on pointerup. Suppress the subsequent
     // compatibility click, which can otherwise hit a newly mounted option.
     function finishTouch(event: TouchEvent) {
@@ -112,7 +119,7 @@ export function PickerSelect({
     }
     field.addEventListener("touchend", finishTouch, { passive: false });
     return () => field.removeEventListener("touchend", finishTouch);
-  }, [OptionsPanel]);
+  }, [optionsPanel]);
   useEffect(() => {
     if (open) (search.current ?? list.current)?.focus({ preventScroll: true });
   }, [open]);
@@ -212,7 +219,7 @@ export function PickerSelect({
         <ChevronDown size={17} aria-hidden="true" className={styles.chevron} />
       </div>
       {panel && (OptionsPanel ? (
-        <OptionsPanel {...panel} label={optionLabel} selected={selected} alwaysSearch={alwaysSearch}
+        <OptionsPanel field={panel.field} choices={panel.choices} label={optionLabel} selected={selected} alwaysSearch={alwaysSearch}
           listId={id + "-list"} choose={choose} dismiss={() => setPanel(null)} />
       ) : (
         <FieldPopup anchor={select} width={popupWidth} onDismiss={() => setPanel(null)}>

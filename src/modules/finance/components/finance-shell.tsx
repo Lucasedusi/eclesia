@@ -354,6 +354,7 @@ export function FinanceShell({
             {cathedralPage ? <div className="finance-context finance-payables-context"><span className="finance-single-unit">Administração · Catedral</span></div> : <FinanceContextBar
               units={context.units}
               selectedUnitId={unit.id}
+              isPending={isPending}
               month={month}
               transactionPeriod={activePath === "/financeiro/lancamentos" ? <FinanceTransactionPeriod
                 month={month}

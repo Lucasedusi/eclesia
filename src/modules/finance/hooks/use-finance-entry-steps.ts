@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useLayoutEffect, useState, type RefObject } from "react";
+import { useLayoutEffect, useState, type RefObject } from "react";
 import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type { EntryFormState } from "../utils/finance-entry-session";
 import {
@@ -8,47 +8,11 @@ import {
   type EntryIssue,
   type EntryStep,
 } from "../utils/finance-entry-steps";
-
-// One same-URL history entry for the whole dialog. Never put the draft in history.
-function useEntryBack(enabled: boolean, back: () => void) {
-  const onBack = useEffectEvent(back);
-  useEffect(() => {
-    if (!enabled) return;
-    const href = location.href;
-    const marker = crypto.randomUUID();
-    const push = () => history.pushState({ financeEntry: marker }, "");
-    let mounted = true;
-    function pop(event: PopStateEvent) {
-      if (location.href !== href || event.state?.financeEntry === marker) return;
-      // This is local dialog navigation. Do not trigger a route resume/reload.
-      event.stopImmediatePropagation();
-      push();
-      onBack();
-    }
-    // Avoid adding two entries when effects are replayed in development.
-    queueMicrotask(() => {
-      if (!mounted || location.href !== href) return;
-      push();
-      window.addEventListener("popstate", pop, true);
-    });
-    return () => {
-      mounted = false;
-      window.removeEventListener("popstate", pop, true);
-      if (location.href !== href || history.state?.financeEntry !== marker) return;
-      window.addEventListener(
-        "popstate",
-        (event) => {
-          if (location.href === href) event.stopImmediatePropagation();
-        },
-        { capture: true, once: true },
-      );
-      history.back();
-    };
-  }, [enabled]);
-}
+import { dismissFinanceOptions, useFinanceDialogBack } from "./use-finance-dialog-back";
 
 export function useFinanceEntrySteps({
   enabled,
+  correction,
   form,
   state,
   catalogs,
@@ -59,6 +23,7 @@ export function useFinanceEntrySteps({
   clearError,
 }: {
   enabled: boolean;
+  correction?: "single" | "attendance";
   form: RefObject<HTMLFormElement | null>;
   state: EntryFormState;
   catalogs: FinanceEntryCatalogs;
@@ -68,7 +33,7 @@ export function useFinanceEntrySteps({
   onClose?: () => void;
   clearError: () => void;
 }) {
-  const [step, setStep] = useState<EntryStep>(1);
+  const [step, setStep] = useState<EntryStep>(correction ? 4 : 1);
   const [editing, setEditing] = useState(false);
   const [issue, setIssue] = useState<EntryIssue | null>(null);
 
@@ -81,7 +46,16 @@ export function useFinanceEntrySteps({
   function validate(only?: EntryIssue["step"]) {
     const error = entryStepIssue(state, catalogs, direction, only);
     if (!error) return true;
+    if (correction === "attendance" &&
+        ["contributor", "date", "cashboxId", "paymentMethodId"].includes(error.field)) {
+      // A locked field cannot be repaired from the item's editor.
+      setStep(4);
+      setEditing(false);
+      setIssue({ ...error, message: "Confira os dados do atendimento com a tesouraria. Um campo compartilhado está inválido e não pode ser corrigido neste item." });
+      return false;
+    }
     setIssue(error);
+    if (correction) setEditing(true);
     setStep(error.step);
     return false;
   }
@@ -95,17 +69,12 @@ export function useFinanceEntrySteps({
     if (locked) return;
     if (editing) {
       if (validate()) show(4);
-    } else if (step === 1) {
+    } else if (step === 1 || correction) {
       if (!dirty || window.confirm("Descartar as alterações deste lançamento?")) onClose?.();
     } else show(step === 4 ? 3 : step === 3 ? 2 : 1);
   }
-  useEntryBack(enabled, () => {
-    const closeOptions = form.current?.closest(".entry-guided")
-      ?.querySelector<HTMLButtonElement>("[data-entry-options-close]");
-    if (closeOptions) {
-      closeOptions.click();
-      return;
-    }
+  useFinanceDialogBack(enabled, () => {
+    if (dismissFinanceOptions(form.current)) return;
     const popup = form.current?.querySelector<HTMLElement>(
       '[aria-expanded="true"][aria-controls], [aria-haspopup="dialog"][aria-expanded="true"]',
     );
@@ -126,11 +95,18 @@ export function useFinanceEntrySteps({
   useLayoutEffect(() => {
     const root = form.current;
     if (enabled && issue && root) {
+      if (step === 4) {
+        root.querySelector<HTMLElement>("[data-correction-alert]")?.focus();
+        return;
+      }
       const group = root.querySelector<HTMLElement>(`[data-entry-field="${issue.field}"]`);
       const input =
         group?.querySelector<HTMLElement>("[data-person-search]") ??
         group?.querySelector<HTMLElement>("select, input:not([type=hidden])");
-      if (!input) return;
+      if (!input || input.matches(":disabled")) {
+        group?.querySelector<HTMLElement>('[role="alert"]')?.scrollIntoView({ block: "center" });
+        return;
+      }
       const message = group?.querySelector<HTMLElement>('[role="alert"][id]');
       const description = input.getAttribute("aria-describedby");
       const managesValidity = issue.field !== "date" && issue.field !== "referenceMonth";
@@ -144,17 +120,18 @@ export function useFinanceEntrySteps({
         if (managesValidity) input.removeAttribute("aria-invalid");
       };
     }
-  }, [enabled, form, issue]);
+  }, [enabled, form, issue, step]);
 
   return {
     step,
+    correction,
     editing,
     issue,
     validate,
     advance,
     back,
     edit: (next: EntryIssue["step"]) => {
-      if (!locked) show(next, true);
+      if (!locked && !(correction === "attendance" && next === 1)) show(next, true);
     },
     restart: () => show(1),
     clearIssue: () => setIssue(null),

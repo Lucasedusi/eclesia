@@ -1,6 +1,9 @@
 "use client";
 import { useFinanceReview } from "../hooks/use-finance-resume";
+import { useFinanceDesktop } from "../hooks/use-finance-desktop";
 import { FinanceSelect } from "./finance-select";
+import { MobileTransactionFilters, TransactionFilterFields } from "./finance-transaction-filters";
+import { advancedValues, applyAdvanced, countAdvanced } from "../utils/finance-transaction-filters";
 import { FinanceEmpty } from "./finance-empty";
 import { useFinanceNavigation } from "./finance-shell";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
@@ -60,6 +63,9 @@ export function FinanceTransactionsTable({
     [error, setError] = useState(""),
     [loading, setLoading] = useState<string | null>(null);
   const [advanced, setAdvanced] = useState(false);
+  const [mobileFilters, setMobileFilters] = useState(false);
+  const desktop = useFinanceDesktop();
+  const showInline = desktop && advanced && !mobileFilters;
   const [request, setRequest] = useState<{ direction: string; page: number | null }>({ direction: filters.direction, page: null });
   const activeDirection = filtering ? request.direction : filters.direction;
   const paginating = filtering && request.page !== null;
@@ -70,15 +76,8 @@ export function FinanceTransactionsTable({
         select.value = String(filters[select.name as keyof FinanceFilters] ?? "");
     }
   }, [filters]);
-  const advancedFilterCount = [
-    filters.status !== "ALL",
-    filters.titheClassificationId,
-    filters.departmentId,
-    filters.categoryId,
-    filters.cashboxId,
-    filters.paymentMethodId,
-    filters.memberId,
-  ].filter(Boolean).length;
+  const values = advancedValues(filters);
+  const advancedFilterCount = countAdvanced(values);
   const desktopFilterCount = advancedFilterCount + Number(filters.direction !== "ALL");
   const hasActiveFilters = desktopFilterCount > 0;
   function filter(data: FormData, page: number | null = null) {
@@ -137,10 +136,10 @@ export function FinanceTransactionsTable({
     <Button className="finance-desktop-only finance-filter-reset" variant="ghost" size="sm" onClick={() => filter(new FormData())}>
       <X size={14} />Limpar filtros
     </Button>
-    {advancedFilterCount > 0 && (
+    {!mobileFilters && advancedFilterCount > 0 && (
       <Button className="finance-mobile-only finance-filter-reset" variant="ghost" size="sm" onClick={() => {
         const data = new FormData(filterForm.current!);
-        for (const key of ["status", "titheClassificationId", "departmentId", "categoryId", "cashboxId", "paymentMethodId", "memberId"]) data.delete(key);
+        applyAdvanced(data, advancedValues({}));
         filter(data);
       }}>
         <X size={14} />Limpar filtros
@@ -186,9 +185,13 @@ export function FinanceTransactionsTable({
               type="button"
               className="finance-filter-toggle finance-mobile-only"
               aria-label={advancedFilterCount ? `Filtros, ${filterCountLabel(advancedFilterCount)}` : "Filtros"}
-              aria-expanded={advanced}
-              aria-controls="finance-advanced-filters"
-              onClick={() => setAdvanced(!advanced)}
+              aria-expanded={mobileFilters}
+              aria-haspopup="dialog"
+              disabled={isPending}
+              onClick={event => {
+                event.currentTarget.focus({ preventScroll: true });
+                setMobileFilters(true);
+              }}
             >
               <Funnel size={18} aria-hidden="true" />
               {advancedFilterCount > 0 && (
@@ -234,63 +237,25 @@ export function FinanceTransactionsTable({
               </button>
             ))}
           </div>
-          <div id="finance-advanced-filters" hidden={!advanced}>
-            <div className="grid finance-transaction-filter-grid">
+          <div id="finance-advanced-filters" hidden={!showInline}>
+            {showInline ? <div className="grid finance-transaction-filter-grid">
+              {filters.memberId && <input type="hidden" name="memberId" value={filters.memberId} />}
               <FinanceSelect label="Movimento" fieldClassName="finance-advanced-direction" name="direction" value={activeDirection} onChange={changeFilter}>
                 <option value="ALL">Todos</option>
                 <option value="INCOME">Entradas</option>
                 <option value="EXPENSE">Saídas</option>
               </FinanceSelect>
-              <FinanceSelect label="Situação" name="status" onChange={changeFilter} defaultValue={filters.status}>
-                <option value="ALL">Todas</option>
-                <option value="CONFIRMED">Confirmados</option>
-                <option value="CANCELLED">Cancelados</option>
-              </FinanceSelect>
-              {[
-                {
-                  name: "titheClassificationId",
-                  label: "Classificação do dízimo",
-                  items: catalogs.classifications,
-                },
-                {
-                  name: "departmentId",
-                  label: "Departamento",
-                  items: catalogs.departments,
-                },
-                {
-                  name: "categoryId",
-                  label: "Categoria",
-                  items: catalogs.categories,
-                },
-                {
-                  name: "cashboxId",
-                  label: "Caixa ou conta",
-                  items: catalogs.cashboxes,
-                },
-                {
-                  name: "paymentMethodId",
-                  label: "Forma de pagamento",
-                  items: catalogs.paymentMethods,
-                },
-              ].map((f) => (
-                <FinanceSelect label={f.label} key={f.name}
-                  name={f.name}
-                  onChange={changeFilter}
-                  defaultValue={filters[f.name as keyof FinanceFilters] ?? ""}
-                >
-                  <option value="">Todos</option>
-                  {f.items.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                      {v.status === "INACTIVE" ? " (inativo)" : ""}
-                    </option>
-                  ))}
-                </FinanceSelect>
+              <TransactionFilterFields catalogs={catalogs} values={values} onChange={changeFilter} />
+              {(!filters.search || hasActiveFilters) && resetButtons}
+            </div> : <>
+              {/* Keep quick searches and movement tabs scoped without mounting a second catalog. */}
+              <input type="hidden" name="direction" value={activeDirection} />
+              {Object.entries(values).map(([name, value]) => (
+                <input type="hidden" key={name} name={name} value={value} />
               ))}
-              {advanced && (!filters.search || hasActiveFilters) && resetButtons}
-            </div>
+            </>}
           </div>
-          {!advanced && hasActiveFilters && resetButtons}
+          {!showInline && hasActiveFilters && resetButtons}
         </form>
         <div className="row spread notice finance-filter-totals finance-desktop-only">
           <span>
@@ -419,6 +384,18 @@ export function FinanceTransactionsTable({
           </div>
         </div>
       </section>
+      {mobileFilters && (
+        <MobileTransactionFilters key={unit} catalogs={catalogs} values={values}
+          onClose={() => setMobileFilters(false)}
+          onApply={draft => {
+            setMobileFilters(false);
+            if (!filterForm.current) return;
+            const data = new FormData(filterForm.current);
+            applyAdvanced(data, draft);
+            filter(data);
+          }}
+        />
+      )}
       {selectedTransaction && (
         <FinanceTransactionDetails
           canIssueReceipts={canIssueReceipts}

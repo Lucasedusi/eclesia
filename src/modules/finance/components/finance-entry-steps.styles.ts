@@ -5,12 +5,12 @@ export const entryStepStyles = css`
   :is(.finance, #finance-modal-root) [data-entry-field] {
     display: contents;
   }
-  #finance-modal-root > :has(> .entry-guided) {
+  #finance-modal-root > :has(> :is(.entry-guided, .finance-mobile-surface)) {
     overflow: hidden;
     background: #FFF;
     padding: 0;
   }
-  #finance-modal-root .entry-guided {
+  #finance-modal-root :is(.entry-guided, .finance-mobile-surface) {
     --drawer-inset: 16px;
     inset: 0;
     height: 100dvh;
@@ -27,6 +27,19 @@ export const entryStepStyles = css`
       align-items: center;
     }
     [data-modal-header] h2 { font-size: 20px; }
+    &.finance-unit-panel [data-modal-header] { display: none; }
+    &.finance-filter-panel [data-modal-header] {
+      margin: -16px -16px 0;
+      background: #F0F7E9;
+    }
+    &.finance-filter-panel [data-modal-header] h2 { color: #194B39; }
+    .finance-filter-draft {
+      height: 100%;
+      display: grid;
+      grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    }
+    .finance-filter-draft .entry-step-row button { flex: 1; padding-inline: 6px; }
+    .finance-filter-draft select { min-height: 48px; }
     [data-modal-header] button { min-width: 44px; min-height: 44px; }
     [data-modal-body] { flex: 1; overflow: hidden; margin: 0 -16px; }
     form.entry-steps {
@@ -37,6 +50,9 @@ export const entryStepStyles = css`
       padding: 0;
       overflow-wrap: anywhere;
     }
+    form.entry-correction { grid-template-rows: minmax(0, 1fr) auto; }
+    form.entry-correction textarea { min-height: 84px; font-size: 16px; }
+    form.entry-correction textarea::placeholder { color: #52695E; opacity: 1; }
     [hidden] { display: none !important; }
     .entry-progress {
       padding: 20px 16px;

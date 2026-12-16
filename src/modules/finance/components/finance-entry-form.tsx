@@ -4,7 +4,7 @@ import { useFinanceSubmission } from "../hooks/use-finance-submission";
 import { FinanceDateField } from "./finance-date-field";
 import { FinanceSelect } from "./finance-select";
 import { FinanceMoneyInput } from "./finance-money-input";
-import { useFinanceEntryViewport } from "../hooks/use-finance-entry-viewport";
+import { useFinanceMobileViewport } from "../hooks/use-finance-entry-viewport";
 import { useFinanceEntrySteps } from "../hooks/use-finance-entry-steps";
 import {
   EntryField, EntryHeading, EntryProgress, EntryReview, EntryStepActions,
@@ -14,6 +14,7 @@ import { closePrintWindow, reservePrintWindow, showPrintWindow } from "../utils/
 import { FinanceEntryConfirmation, type ConfirmedEntry } from "./finance-entry-confirmation";
 import {
   useEffect,
+  useId,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -30,7 +31,7 @@ import type {
   FinanceCommand,
   FinanceMutationResult,
 } from "../types/finance-command.types";
-import { financeCommandSchema } from "../validations/finance-command.schemas";
+import { financeCommandSchema, financeCorrectionReasonSchema } from "../validations/finance-command.schemas";
 import { submitFinanceCommand } from "../actions/finance-command.actions";
 import {
   parseMoneyInput,
@@ -156,16 +157,21 @@ export function FinanceEntryForm({
       null,
     ),
     [reason, setReason] = useState(""),
+    [invalidReason, setInvalidReason] = useState(false),
     [identityVersion, setIdentityVersion] = useState(0);
+  const reasonField = useRef<HTMLTextAreaElement>(null);
+  const reasonError = useId();
+  const correcting = guided && Boolean(initialTransaction);
+  const groupCorrection = Boolean(initialTransaction?.attendanceId);
   const newManualEntry = !initialTransaction && !bankImport;
   const steps = useFinanceEntrySteps({
+    correction: correcting ? (groupCorrection ? "attendance" : "single") : undefined,
     enabled: guided, form, state, catalogs, direction, dirty: dirty || unconfirmedFile, onClose,
     locked: busy || uploading || ambiguous || unconfirmedFile, clearError: () => setError(""),
   });
   const person = state.personLabel.trim() || state.beneficiaryName ||
     (direction === "INCOME" ? "Contribuição coletiva" : "Sem identificação");
   const lines: Line[] = [state, ...extra],
-    groupCorrection = Boolean(initialTransaction?.attendanceId),
     collective =
       direction === "INCOME" && state.contributor?.kind === "COLLECTIVE";
   const boxes = catalogs.cashboxes.filter(
@@ -227,6 +233,12 @@ export function FinanceEntryForm({
     if (guided) {
       if (ambiguous) action = retryAction.current;
       else if (steps.step !== 4 || unconfirmedFile || !steps.validate()) return false;
+      else if (correcting && !financeCorrectionReasonSchema.safeParse(reason).success) {
+        setInvalidReason(true);
+        reasonField.current?.focus({ preventScroll: true });
+        reasonField.current?.scrollIntoView({ block: "center" });
+        return false;
+      }
     }
     if (action === "PRINT" && !canIssueReceipts) return false;
     if (!ambiguous && !state.contributor) {
@@ -428,7 +440,7 @@ export function FinanceEntryForm({
       form.current?.querySelector<HTMLElement>('[role="status"]')?.focus({ preventScroll: true });
     } else focusNextField();
   }, [identityVersion, guided]);
-  useFinanceEntryViewport(form, guided);
+  useFinanceMobileViewport(form, guided);
   useEffect(() => {
     const viewport = window.visualViewport;
     if (guided || !viewport) return;
@@ -461,6 +473,23 @@ export function FinanceEntryForm({
     guided ? undefined : () => (bankImport ? saveDraft() : save("SAVE")),
     discard,
   );
+  const justification = initialTransaction && (
+    <div className="stack">
+      <label>
+        Justificativa da correção
+        <textarea ref={reasonField} required minLength={5} maxLength={1000}
+          placeholder={correcting ? "Explique o motivo da alteração" : undefined}
+          aria-invalid={invalidReason || undefined} aria-describedby={invalidReason ? reasonError : undefined}
+          disabled={busy || ambiguous} value={reason}
+          onChange={event => {
+            setReason(event.target.value);
+            setInvalidReason(false);
+            setDirty(true);
+          }} />
+      </label>
+      {invalidReason && <span role="alert" id={reasonError}>Informe uma justificativa com pelo menos 5 caracteres.</span>}
+    </div>
+  );
   return (
     <form
       ref={form}
@@ -469,7 +498,7 @@ export function FinanceEntryForm({
       onChangeCapture={guided && confirmation ? event => {
         if (!(event.target as HTMLElement).closest("[data-entry-options]")) setConfirmation(null);
       } : undefined}
-      className={guided ? "entry-steps" :
+      className={guided ? (correcting ? "entry-steps entry-correction" : "entry-steps") :
         bankImport
           ? "finance-attendance-form"
           : "stack"
@@ -479,7 +508,7 @@ export function FinanceEntryForm({
         if (!guided) void save();
       }}
     >
-      {guided && <EntryProgress steps={steps} direction={direction} />}
+      {guided && !correcting && <EntryProgress steps={steps} direction={direction} />}
       <div data-entry-scroll={guided || undefined} className={guided ? "entry-scroll stack" : "entry-contents"}>
       {confirmation && (!guided || (steps.step === 1 && !dirty)) && (
         <FinanceEntryConfirmation saved={confirmation} unit={unit} month={month} canIssue={canIssueReceipts}
@@ -490,6 +519,9 @@ export function FinanceEntryForm({
         />
       )}
       {guided && <EntryHeading steps={steps} direction={direction} person={person} />}
+      {correcting && steps.step === 4 && steps.issue && (
+        <div role="alert" tabIndex={-1} data-correction-alert>{steps.issue.message}</div>
+      )}
       {error && <div role="alert" tabIndex={-1} data-entry-error>{error}</div>}
       {ambiguous && (
         <div className="notice">
@@ -521,13 +553,13 @@ export function FinanceEntryForm({
               label={state.personLabel}
               canLookup={capabilities.lookupContributors}
               guided={guided}
-              allowCredential={!newManualEntry}
+              allowCredential={!newManualEntry && !correcting}
               initialKind={state.identificationKind}
               detail={memberDetail}
               onChange={(contributor, personLabel, suggested, detail) => {
                 setMemberDetail(detail ?? "");
                 setError("");
-                focusAfterSelection.current = newManualEntry && (
+                focusAfterSelection.current = (newManualEntry || correcting) && (
                   !contributor || contributor.kind === "MEMBER" || contributor.kind === "CONGREGATION"
                 );
                 change({
@@ -631,11 +663,11 @@ export function FinanceEntryForm({
             </FinanceSelect>
           </EntryField>
         </div>
-        {newManualEntry && requiresReference && (
+        {((newManualEntry && requiresReference) || correcting) && (
           <EntryField name="paymentReference" issue={steps.issue}>
             <label>
               Referência do pagamento
-              <input required pattern=".*\S.*" maxLength={160} value={state.paymentReference}
+              <input required={requiresReference} pattern=".*\S.*" maxLength={160} value={state.paymentReference}
                 onChange={(e) => change({ paymentReference: e.target.value })} />
             </label>
           </EntryField>
@@ -843,15 +875,21 @@ export function FinanceEntryForm({
                     onChange={(e) => change({ notes: e.target.value })}
                   />
                 </label>
-                <label>
+                {!correcting && <label>
                   Referência do pagamento
                   <input
                     maxLength={160}
                     value={state.paymentReference}
                     onChange={(e) => change({ paymentReference: e.target.value })}
                   />
-                </label>
+                </label>}
               </>
+            )}
+            {correcting && initialTransaction && initialTransaction.documents.length > 0 && (
+              <div className="stack">
+                <strong>Anexos já vinculados</strong>
+                {initialTransaction.documents.map(document => <span key={document.id}>{document.name}</span>)}
+              </div>
             )}
             <FinanceDocumentFields
               unit={unit}
@@ -883,30 +921,18 @@ export function FinanceEntryForm({
             )}
           </div>
         </details>
-        {initialTransaction && (
-          <label>
-            Justificativa da correção
-            <textarea
-              required
-              minLength={5}
-              maxLength={1000}
-              value={reason}
-              onChange={(e) => {
-                setReason(e.target.value);
-                setDirty(true);
-              }}
-            />
-          </label>
-        )}
+        {!guided && justification}
         </div>
       </fieldset>
       {guided && steps.step === 4 && (
         <EntryReview state={state} catalogs={catalogs} direction={direction} total={total}
+          linkedDocuments={initialTransaction?.documents.length}
           person={person} detail={memberDetail} steps={steps} locked={busy || ambiguous} />
       )}
+      {guided && steps.step === 4 && justification}
       </div>
       {guided ? (
-        <EntryStepActions steps={steps} direction={direction} busy={busy || uploading || unconfirmedFile}
+        <EntryStepActions steps={steps} direction={direction} reason={reason} busy={busy || uploading || unconfirmedFile}
           active={active} ambiguous={ambiguous} canPrint={canIssueReceipts} save={action => void save(action)} />
       ) : (
       <aside

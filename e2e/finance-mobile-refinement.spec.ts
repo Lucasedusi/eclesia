@@ -59,8 +59,11 @@ for (const width of [320, 393, 430]) {
     expect(fb.width).toBe(44);
     await filters.click();
     await page.getByRole("combobox", { name: "Situação" }).selectOption("CONFIRMED");
-    await expect(filters).toHaveAccessibleName(/1 filtro ativo/);
     await expect(filters).toHaveAttribute("aria-expanded", "true");
+    await expect(filters).toHaveAccessibleName("Filtros");
+    await page.getByRole("button", { name: "Aplicar filtros" }).click();
+    await expect(filters).toHaveAccessibleName(/1 filtro ativo/);
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
     const buttons = movement.getByRole("button");
     await expect(buttons).toHaveText(["Todos", "Entradas", "Saídas"]);
     const bounds = await buttons.evaluateAll(elements => elements.map(el => {
@@ -77,7 +80,6 @@ for (const width of [320, 393, 430]) {
     expect(bounds[2].right).toBeCloseTo(fb.x + fb.width, 0);
     const badge = (await filters.locator(".finance-active-filter-count").boundingBox())!;
     expect(badge.x + badge.width).toBeLessThanOrEqual(fb.x + fb.width);
-    await filters.click();
     await input.fill('Nenhum lançamento deste teste');
     await search.click();
     await expect(page).toHaveURL(/search=Nenhum/);

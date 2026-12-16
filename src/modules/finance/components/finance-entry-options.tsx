@@ -2,13 +2,15 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState, type KeyboardEven
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, Search, X } from "lucide-react";
 import type { PickerPanelProps } from "@/components/form/pickers/picker-select";
+import { useFinanceMobileViewport } from "../hooks/use-finance-entry-viewport";
 import { filterEntryOptions, prepareEntryOptions } from "../utils/finance-entry-options";
 
-export function FinanceEntryOptions({
+export function FinanceMobileOptions({
   field, choices, selected, listId, label, alwaysSearch, choose, dismiss,
 }: PickerPanelProps) {
-  const dialog = field.closest<HTMLElement>(".entry-guided");
+  const dialog = field.closest<HTMLElement>(".entry-guided, .finance-mobile-surface");
   const list = useRef<HTMLDivElement>(null);
+  useFinanceMobileViewport(list, !dialog);
   const back = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const { options, grouped, searchable } = useMemo(
@@ -20,14 +22,14 @@ export function FinanceEntryOptions({
   const visible = useMemo(() => filterEntryOptions(options, query), [options, query]);
   const activeId = visible[active] ? listId + "-" + active : undefined;
 
-  // The picker shares the wizard's viewport and history. Keep the form mounted,
-  // but exclude the other controls from touch, tab order and screen readers.
+  // In a nested panel the draft stays mounted but inert. A standalone panel
+  // already has a modal and owns its viewport.
   useLayoutEffect(() => {
     if (!dialog) return;
+    list.current?.focus({ preventScroll: true });
     const siblings = dialog.querySelectorAll<HTMLElement>(":scope > :not([data-entry-options], [inert])");
     const scroll = field.closest<HTMLElement>("[data-entry-scroll]");
     const previous = scroll?.scrollTop ?? 0;
-    list.current?.focus({ preventScroll: true });
     siblings.forEach(element => { element.inert = true; });
     return () => {
       siblings.forEach(element => { element.inert = false; });
@@ -106,8 +108,7 @@ export function FinanceEntryOptions({
       event.preventDefault();
     }
   }
-  if (!dialog) return null;
-  return createPortal(
+  const panel = (
     <div data-entry-options="" onKeyDown={navigate}>
       <div className="entry-options-header">
         <button type="button" ref={back} data-entry-options-close="" aria-label="Voltar sem alterar"
@@ -150,7 +151,7 @@ export function FinanceEntryOptions({
           </Fragment>
         ))}
       </div>
-    </div>,
-    dialog,
+    </div>
   );
+  return dialog ? createPortal(panel, dialog) : panel;
 }
