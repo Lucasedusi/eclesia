@@ -42,7 +42,7 @@ export function FinanceContributorPicker({
   );
   return (
     <div className="stack">
-      <FinanceSelect label={direction === "INCOME" ? "Recebido de" : "Pago a"}
+      <FinanceSelect guided={guided} label={direction === "INCOME" ? "Recebido de" : "Pago a"}
         aria-label={`${direction === "INCOME" ? "Recebido de" : "Pago a"} — Identificação`}
         value={kind}
         onChange={(e) => {

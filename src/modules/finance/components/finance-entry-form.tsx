@@ -406,6 +406,8 @@ export function FinanceEntryForm({
   useLayoutEffect(() => {
     if (focusAfterSelection.current && guided) {
       focusAfterSelection.current = false;
+      // Changing the identification type must not open the next field's keyboard.
+      if (document.activeElement instanceof HTMLSelectElement && form.current?.contains(document.activeElement)) return;
       const selected = form.current?.querySelector<HTMLElement>(".finance-selected-person");
       const next = selected?.matches(".finance-member-choice")
         ? selected
@@ -464,7 +466,9 @@ export function FinanceEntryForm({
       ref={form}
       key={identityVersion}
       noValidate={guided}
-      onChangeCapture={guided && confirmation ? () => setConfirmation(null) : undefined}
+      onChangeCapture={guided && confirmation ? event => {
+        if (!(event.target as HTMLElement).closest("[data-entry-options]")) setConfirmation(null);
+      } : undefined}
       className={guided ? "entry-steps" :
         bankImport
           ? "finance-attendance-form"
@@ -583,7 +587,7 @@ export function FinanceEntryForm({
         </div>
         <div className="grid">
           <EntryField name="cashboxId" issue={steps.issue}>
-            <FinanceSelect label="Caixa ou conta"
+            <FinanceSelect guided={guided} label="Caixa ou conta"
               value={state.cashboxId}
               required
               disabled={groupCorrection || Boolean(bankImport)}
@@ -612,7 +616,7 @@ export function FinanceEntryForm({
             </FinanceSelect>
           </EntryField>
           <EntryField name="paymentMethodId" issue={steps.issue}>
-            <FinanceSelect label="Forma de pagamento"
+            <FinanceSelect guided={guided} label="Forma de pagamento"
               value={state.paymentMethodId}
               required
               disabled={groupCorrection}
@@ -726,7 +730,7 @@ export function FinanceEntryForm({
               {guided && amountField}
               <div className="grid">
                 <EntryField name="categoryId" issue={steps.issue}>
-                  <FinanceSelect label="Categoria"
+                  <FinanceSelect guided={guided} alwaysSearch label="Categoria"
                     value={line.categoryId}
                     required
                     onChange={(e) => {
@@ -748,7 +752,7 @@ export function FinanceEntryForm({
                   </FinanceSelect>
                 </EntryField>
                 <EntryField name="departmentId" issue={steps.issue}>
-                  <FinanceSelect label="Departamento"
+                  <FinanceSelect guided={guided} label="Departamento"
                     value={line.departmentId}
                     required
                     onChange={(e) =>
@@ -770,7 +774,7 @@ export function FinanceEntryForm({
                 {!guided && amountField}
                 {category?.isTithe && (
                   <EntryField name="titheClassificationId" issue={steps.issue}>
-                    <FinanceSelect label="Classificação do dízimo"
+                    <FinanceSelect guided={guided} alwaysSearch label="Classificação do dízimo"
                       value={line.titheClassificationId ?? ""}
                       required
                       onChange={(e) =>

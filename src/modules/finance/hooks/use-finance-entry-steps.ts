@@ -100,6 +100,12 @@ export function useFinanceEntrySteps({
     } else show(step === 4 ? 3 : step === 3 ? 2 : 1);
   }
   useEntryBack(enabled, () => {
+    const closeOptions = form.current?.closest(".entry-guided")
+      ?.querySelector<HTMLButtonElement>("[data-entry-options-close]");
+    if (closeOptions) {
+      closeOptions.click();
+      return;
+    }
     const popup = form.current?.querySelector<HTMLElement>(
       '[aria-expanded="true"][aria-controls], [aria-haspopup="dialog"][aria-expanded="true"]',
     );

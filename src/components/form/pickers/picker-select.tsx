@@ -5,6 +5,7 @@ import {
   useId,
   useRef,
   useState,
+  type ComponentType,
   type KeyboardEvent,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -15,6 +16,16 @@ import { FieldPopup } from "./field-popup";
 import styles from "./pickers.module.css";
 
 type Choice = { value: string; text: string };
+export type PickerPanelProps = {
+  field: HTMLSelectElement;
+  choices: Choice[];
+  selected: string;
+  listId: string;
+  label: string;
+  alwaysSearch?: boolean;
+  choose: (choice: Choice) => void;
+  dismiss: () => void;
+};
 
 export function PickerSelect({
   label,
@@ -25,6 +36,8 @@ export function PickerSelect({
   fieldClassName,
   popupWidth,
   renderValue,
+  optionsPanel: OptionsPanel,
+  alwaysSearch,
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & {
   label?: string;
@@ -33,20 +46,23 @@ export function PickerSelect({
   fieldClassName?: string;
   popupWidth?: number;
   renderValue?: (value: string) => ReactNode;
+  optionsPanel?: ComponentType<PickerPanelProps>;
+  alwaysSearch?: boolean;
 }) {
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
   const [optionLabel, setOptionLabel] = useState("");
   const select = useRef<HTMLSelectElement>(null);
-  const [choices, setChoices] = useState<Choice[] | null>(null);
+  const [panel, setPanel] = useState<Pick<PickerPanelProps, "choices" | "field"> | null>(null);
   const [selected, setSelected] = useState("");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const handledTouch = useRef(false);
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const open = choices !== null;
-  const searchable = (choices?.length ?? 0) > 8;
+  const open = panel !== null;
+  const choices = OptionsPanel ? undefined : panel?.choices;
+  const searchable = alwaysSearch || (choices?.length ?? 0) > 8;
   const visible =
     choices?.filter((option) =>
       normalizeSearchText(option.text).includes(normalizeSearchText(query)),
@@ -69,7 +85,7 @@ export function PickerSelect({
     }
     setOptionLabel(accessibleName || "Opções");
     setSelected(field.value);
-    setChoices(options);
+    setPanel({ field, choices: options });
     setQuery("");
     setActive(
       Math.max(
@@ -83,9 +99,20 @@ export function PickerSelect({
     if (!field || field.matches(":disabled")) return;
     field.value = choice.value;
     field.dispatchEvent(new Event("change", { bubbles: true }));
-    setChoices(null);
-    field.focus();
+    setPanel(null);
+    if (!OptionsPanel) field.focus();
   }
+  useEffect(() => {
+    const field = select.current;
+    if (!field || !OptionsPanel) return;
+    // A touch opens the full panel on pointerup. Suppress the subsequent
+    // compatibility click, which can otherwise hit a newly mounted option.
+    function finishTouch(event: TouchEvent) {
+      if (handledTouch.current && event.cancelable) event.preventDefault();
+    }
+    field.addEventListener("touchend", finishTouch, { passive: false });
+    return () => field.removeEventListener("touchend", finishTouch);
+  }, [OptionsPanel]);
   useEffect(() => {
     if (open) (search.current ?? list.current)?.focus({ preventScroll: true });
   }, [open]);
@@ -120,7 +147,7 @@ export function PickerSelect({
         break;
       case "Tab":
         select.current?.focus();
-        setChoices(null);
+        setPanel(null);
         return;
       default: {
         if (
@@ -162,14 +189,14 @@ export function PickerSelect({
             // WebKit may finish a touch on a select without dispatching a click.
             if (event.pointerType !== "touch") return;
             handledTouch.current = true;
-            if (open) setChoices(null);
+            if (open) setPanel(null);
             else show();
           }}
           onMouseDown={(event) => event.preventDefault()}
           onClick={(event) => {
             event.preventDefault();
             if (handledTouch.current && event.detail > 0) return;
-            if (open) setChoices(null);
+            if (open) setPanel(null);
             else show();
           }}
           onKeyDown={(event) => {
@@ -184,8 +211,11 @@ export function PickerSelect({
         {renderValue && <span aria-hidden="true" className={styles.selectedContent}>{renderValue(String(props.value ?? ""))}</span>}
         <ChevronDown size={17} aria-hidden="true" className={styles.chevron} />
       </div>
-      {open && (
-        <FieldPopup anchor={select} width={popupWidth} onDismiss={() => setChoices(null)}>
+      {panel && (OptionsPanel ? (
+        <OptionsPanel {...panel} label={optionLabel} selected={selected} alwaysSearch={alwaysSearch}
+          listId={id + "-list"} choose={choose} dismiss={() => setPanel(null)} />
+      ) : (
+        <FieldPopup anchor={select} width={popupWidth} onDismiss={() => setPanel(null)}>
           <div onKeyDown={navigate}>
             {searchable && (
               <input
@@ -243,7 +273,7 @@ export function PickerSelect({
             )}
           </div>
         </FieldPopup>
-      )}
+      ))}
     </div>
   );
 }

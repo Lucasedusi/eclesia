@@ -101,7 +101,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
   }
 
   const congregationFilter = memberUnits && kind === "NAME" && (
-    <FinanceSelect label="Congregação do membro" value={filter} onChange={(e) => {
+    <FinanceSelect guided={guided} alwaysSearch label="Congregação do membro" value={filter} onChange={(e) => {
       const next = e.target.value;
       reset();
       setFilter(next);
@@ -123,7 +123,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
         }
       }}>
       <div className="finance-person-search">
-        <FinanceSelect label="Buscar por" value={kind} onChange={(e) => {
+        <FinanceSelect guided={guided} label="Buscar por" value={kind} onChange={(e) => {
           reset();
           setKind(e.target.value as typeof kind);
           setQuery("");

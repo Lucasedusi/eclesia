@@ -62,6 +62,117 @@ export const entryStepStyles = css`
       scroll-padding-block: 12px;
     }
     .entry-scroll, .finance-entry-fields, .grid, .finance-form-section { gap: 16px; }
+    [data-entry-options] {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      background: #FFF;
+      overflow: hidden;
+      overscroll-behavior: contain;
+      overflow-wrap: anywhere;
+      padding-top: var(--entry-top, 0px);
+      padding-bottom: max(0px, calc(100dvh - var(--entry-top, 0px) - var(--entry-height, 100dvh)));
+      --left: max(16px, env(safe-area-inset-left));
+      --right: max(16px, env(safe-area-inset-right));
+    }
+    [data-entry-options] button {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      flex-shrink: 0;
+      background: transparent;
+      border: 0;
+      border-radius: 8px;
+      color: #194B39;
+    }
+    [data-entry-options] button:active { background: #DCE7DF; }
+    [data-entry-options] :is(button, input):focus-visible {
+      outline: 2px solid #087F5B;
+      outline-offset: -2px;
+    }
+    .entry-options-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #F0F7E9;
+      color: #194B39;
+      padding: calc(8px + env(safe-area-inset-top)) var(--right) 8px calc(var(--left) - 8px);
+    }
+    .entry-options-header h3 { margin: 0; font-size: 18px; line-height: 1.3; }
+    .entry-options-search {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin: 16px var(--right) 0 var(--left);
+      color: #52695E;
+    }
+    .entry-options-search > svg { position: absolute; left: 12px; pointer-events: none; }
+    .entry-options-search button { position: absolute; right: 2px; }
+    .entry-options-search input {
+      width: 100%;
+      min-width: 0;
+      min-height: 48px;
+      padding-inline: 40px 46px;
+      border-color: #728E80;
+      font-size: 16px;
+      appearance: none;
+      scroll-margin: 0;
+    }
+    .entry-options-search input::placeholder { color: #52695E; opacity: 1; }
+    .entry-options-search input::-webkit-search-cancel-button { display: none; }
+    .entry-options-status {
+      padding: 12px var(--right) 8px var(--left);
+      color: #52695E;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .entry-options-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      outline: none;
+      padding: 0 var(--right) calc(16px + env(safe-area-inset-bottom)) var(--left);
+    }
+    .entry-options-letter {
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #365D4C;
+      background: #F5F8F6;
+      border-radius: 8px;
+    }
+    .entry-options-list [role="option"] {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 52px;
+      padding: 12px;
+      gap: 12px;
+      line-height: 1.45;
+      font-size: 16px;
+      color: #223B31;
+      border-bottom: 1px solid #E3EAE6;
+      cursor: pointer;
+    }
+    .entry-options-list svg { flex-shrink: 0; }
+    .entry-options-list [aria-selected="true"] {
+      background: #EDF6EF;
+      border-radius: 8px;
+      color: #076445;
+      font-weight: 600;
+    }
+    .entry-options-list [role="option"]:active { background: #E3EAE6; }
+    .entry-options-list:focus-visible [data-active="true"] {
+      outline: 2px solid #087F5B;
+      outline-offset: -2px;
+      border-radius: 8px;
+    }
     .finance-person-search { grid-template-columns: minmax(0, 1fr); }
     .finance-member-results .finance-skeleton-block {
       grid-template-columns: minmax(0, 1fr) auto;
@@ -202,6 +313,9 @@ export const entryStepStyles = css`
       white-space: normal;
     }
     &[data-entry-compact] {
+      .entry-options-header { padding-block: env(safe-area-inset-top) 0; }
+      .entry-options-search { margin-top: 8px; }
+      .entry-options-status { padding-block: 6px; }
       [data-modal-header] { padding-block: 2px; }
       [data-modal-header] h2 { font-size: 17px; }
       .entry-progress, .entry-step-actions { padding-block: 6px; }
