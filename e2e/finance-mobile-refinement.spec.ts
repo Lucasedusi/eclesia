@@ -148,9 +148,9 @@ for (const width of [320, 1440]) {
     await page.goto(`/financeiro/lancamentos?unidade=${f.headquartersId}&mes=2026-10`);
     await page.getByRole('button', { name: width < 761 ? 'Entrada' : 'Nova entrada', exact: true }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('textbox', { name: 'Nome para busca' }).fill('Pessoa Financeiro Teste');
+    await dialog.getByRole(width < 761 ? 'textbox' : 'combobox', { name: 'Nome para busca' }).fill('Pessoa Financeiro Teste');
     await dialog.getByRole('button', { name: 'Buscar pessoa', exact: true }).click();
-    await dialog.getByRole('button', { name: /Pessoa Financeiro Teste/ }).click();
+    await dialog.getByRole(width < 761 ? 'button' : 'option', { name: /Pessoa Financeiro Teste/ }).click();
     const selected = dialog.locator('.finance-selected-person');
     await expect(selected).toBeVisible();
     const identity = selected.locator('.finance-selected-person-identity');
@@ -181,7 +181,7 @@ for (const width of [320, 1440]) {
     }
     await remove.click();
     await expect(selected).toHaveCount(0);
-    await expect(dialog.getByRole('textbox', { name: 'Nome para busca' })).toBeVisible();
+    await expect(dialog.getByRole(width < 761 ? 'textbox' : 'combobox', { name: 'Nome para busca' })).toBeVisible();
     await expect(dialog.getByLabel('Valor (R$)')).toHaveValue('99.999.999,99');
     await fitsViewport(page);
   });

@@ -1,5 +1,4 @@
-import { ArrowRight, Check, Pencil, Printer, Save } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowRight, Check, Printer, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type { EntryFormState } from "../utils/finance-entry-session";
@@ -7,7 +6,6 @@ import type { FinanceTransactionDetail } from "../types/finance-query.types";
 import { formatMoney } from "../utils/finance-money";
 import { transactionContributor } from "../utils/finance-identification";
 
-type Section = "contributor" | "date" | "amount";
 type Action = "CONTINUE" | "SAVE" | "PRINT";
 
 export function desktopChanges(
@@ -39,7 +37,7 @@ export function desktopChanges(
 }
 
 export function DesktopEntryReview({
-  state, initial, catalogs, income, detail, total, locked, edit, changes,
+  state, initial, catalogs, income, detail, total, changes,
 }: {
   state: EntryFormState;
   changes: ReturnType<typeof desktopChanges>;
@@ -48,8 +46,6 @@ export function DesktopEntryReview({
   income: boolean;
   detail: string;
   total: number;
-  locked: boolean;
-  edit: (field: Section) => void;
 }) {
   const category = catalogs.categories.find(item => item.id === state.categoryId);
   const department = catalogs.departments.find(item => item.id === state.departmentId);
@@ -66,49 +62,64 @@ export function DesktopEntryReview({
     (state.contributor?.kind !== "COLLECTIVE" ? "Pendente" : income ? "Contribuição coletiva" : "Sem identificação");
   const difference = initial ? total - initial.amountCents : 0;
 
-  function section(field: Section, title: string, changed: boolean | undefined, children: ReactNode) {
-    return <div className="desk-review-part" data-changed={changed || undefined}>
-      <div className="desk-review-label">
-        <strong>{title}</strong>
-        {!(field === "contributor" && initial?.attendanceId) &&
-          <button type="button" aria-label={"Editar " + title.toLowerCase()} title={"Editar " + title.toLowerCase()}
-            disabled={locked} onClick={() => edit(field)}><Pencil size={15} aria-hidden="true" /></button>}
-      </div>
-      {changed && <small className="desk-changed"><Check size={13} aria-hidden="true" /> Alterado</small>}
-      {children}
-    </div>;
-  }
-  return <section className="finance-entry-review desk-review" aria-label="Conferência do lançamento">
+  const marker = <small className="desk-changed"><Check size={13} aria-hidden="true" /> Alterado</small>;
+  return <section className="finance-entry-review stack desk-review" aria-label="Conferência do lançamento">
     <h3>Conferir antes de confirmar</h3>
-    <div className="desk-review-grid">
-      {section("contributor", "Identificação", changes.contributor, <>
-        <span>{income ? "Recebido de" : "Pago a"} · {person}</span>
-        {detail && <small>{detail}</small>}
-      </>)}
-      {section("date", income ? "Recebimento" : "Pagamento", differentPayment, <>
-        <span>{box?.name || "Caixa pendente"} · {method?.name || "Forma pendente"}</span>
-        <span>{state.date.split("-").reverse().join("/") || "—"} · Ref. {state.referenceMonth.split("-").reverse().join("/") || "—"}</span>
-        {state.paymentReference && <span>Referência · {state.paymentReference}</span>}
-      </>)}
-      {section("amount", income ? "Dados da entrada" : "Dados da saída", differentData, <>
-        <span className="finance-entry-review-items">{category?.name || "Categoria pendente"}{department && " · " + department.name}</span>
-        {classification && <span>Dízimo · {classification.name}</span>}
-        {state.description && <span>{state.description}</span>}
-        {state.documentNumber && <span>Documento · {state.documentNumber}</span>}
-        {state.notes && <span>{state.notes}</span>}
-        {fileCount > 0 && <span>Anexos · {fileCount}</span>}
-      </>)}
+    <dl>
+      <div>
+        <dt>{income ? "Recebido de" : "Pago a"}</dt>
+        <dd>{person}{detail && <small>{detail}</small>}{changes.contributor && marker}</dd>
+      </div>
+      <div>
+        <dt>Data</dt>
+        <dd>{state.date.split("-").reverse().join("/") || "—"}</dd>
+      </div>
+      <div>
+        <dt>Mês de referência</dt>
+        <dd>{state.referenceMonth.split("-").reverse().join("/") || "—"}</dd>
+      </div>
+      <div>
+        <dt>Caixa ou conta</dt>
+        <dd>{box?.name || "Não selecionado"}</dd>
+      </div>
+      <div>
+        <dt>Forma de pagamento</dt>
+        <dd>{method?.name || "Não selecionada"}</dd>
+      </div>
+      {state.paymentReference && <div>
+        <dt>Referência do pagamento</dt>
+        <dd>{state.paymentReference}</dd>
+      </div>}
+    </dl>
+    {differentPayment && <div className="desk-original">{income ? "Recebimento" : "Pagamento"} {marker}</div>}
+    <div className="finance-entry-review-items">
+      <div className="desk-original">
+        <span className="muted">{income ? "1 contribuição" : "1 item"}</span>
+        {differentData && marker}
+      </div>
+      <div className="finance-entry-review-item-label">
+        <span>{category?.name || "Item 1 sem categoria"}</span>
+        {department && <small className="muted">{department.name}</small>}
+        {classification && <small className="muted">Dízimo · {classification.name}</small>}
+      </div>
+      {state.description && <span>{state.description}</span>}
+      {state.documentNumber && <span>Documento · {state.documentNumber}</span>}
+      {state.notes && <span>{state.notes}</span>}
+      {fileCount > 0 && <span>Anexos · {fileCount}</span>}
     </div>
     {initial && <div className="desk-comparison" role="group" aria-label="Comparação de valores">
       <span>Anterior <strong>{formatMoney(initial.amountCents)}</strong></span>
       <span>Novo <strong>{total > 0 ? formatMoney(total) : "—"}</strong></span>
       <span>Diferença <strong>{total > 0 ? (difference > 0 ? "+" : "") + formatMoney(difference) : "—"}</strong></span>
     </div>}
+    <div className="finance-entry-review-total row spread">
+      <span>Total do lançamento</span>
+      <strong>{formatMoney(total)}</strong>
+    </div>
   </section>;
 }
 
-export function DesktopEntryActions({ total, correction, income, active, locked, ambiguous, canPrint, save }: {
-  total: number;
+export function DesktopEntryActions({ correction, income, active, locked, ambiguous, canPrint, save }: {
   correction: boolean;
   income: boolean;
   active: Action | "DRAFT" | null;
@@ -119,10 +130,6 @@ export function DesktopEntryActions({ total, correction, income, active, locked,
 }) {
   const variant = income ? "primary" : "danger";
   return <div className="desk-footer">
-    <div className="finance-entry-review-total">
-      <span>Total do lançamento</span>
-      <strong>{formatMoney(total)}</strong>
-    </div>
     <div className="finance-entry-actions">
       {ambiguous ? <Button aria-busy={Boolean(active)} loading={Boolean(active)} onClick={() => save("SAVE")}>Verificar lançamento</Button> :
         correction ? <Button variant={variant} disabled={locked} aria-busy={active === "SAVE"} loading={active === "SAVE"} onClick={() => save("SAVE")}>

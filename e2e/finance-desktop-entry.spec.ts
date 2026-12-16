@@ -20,6 +20,8 @@ async function open(page: Page, expense = false) {
   await button(page, expense ? "Nova saída" : "Nova entrada").click();
   const panel = page.getByRole("dialog");
   await expect(panel).toBeVisible();
+  // The drawer translates and scales for 220 ms. Measure only the settled layout.
+  await panel.evaluate(async el => { await Promise.all(el.getAnimations().map(animation => animation.finished)); });
   return { panel, name, f };
 }
 async function fill(page: Page, expense = false) {
@@ -35,7 +37,7 @@ async function fill(page: Page, expense = false) {
 }
 
 for (const expense of [false, true]) {
-  test("desktop " + (expense ? "expense" : "income") + " keeps its total and actions visible and review returns to the field", async ({ page }) => {
+  test("desktop " + (expense ? "expense" : "income") + " keeps its actions visible and shows a two-column summary without edit buttons", async ({ page }) => {
     const { panel, amount } = await fill(page, expense);
     const summary = panel.getByRole("region", { name: "Conferência do lançamento" });
     for (const [width, height] of [[1366,768],[1280,720],[768,620],[1920,1080]]) {
@@ -47,15 +49,115 @@ for (const expense of [false, true]) {
       await expect(panel.locator(".finance-entry-review-total")).toContainText("12,34");
       expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     }
-    await button(summary, expense ? "Editar dados da saída" : "Editar dados da entrada").click();
-    await expect(amount).toBeFocused();
+    await expect(summary.getByRole("button")).toHaveCount(0);
+    await expect(summary.getByRole("term").first()).toHaveText(expense ? "Pago a" : "Recebido de");
+    await expect(summary).toContainText("12,34");
+    await amount.focus();
     await amount.press("Enter");
     await expect(panel).toBeVisible();
     await expect(amount).toHaveValue("12,34");
-    await button(summary, "Editar identificação").click();
-    await expect(panel.getByLabel("Nome da pessoa")).toBeFocused();
+    await expect(amount).toBeFocused();
   });
 }
+
+for (const expense of [false, true]) {
+  test("desktop layout pairs fields and emphasizes the " + (expense ? "expense" : "income") + " amount", async ({ page }) => {
+    const { panel, f } = await open(page, expense);
+    const rect = async (name: string) => (await panel.getByLabel(name, { exact: true }).boundingBox())!;
+    await expect(panel).toHaveCSS("width", "650px");
+    const date = await rect("Data");
+    const month = await rect("Mês de referência");
+    const box = await rect("Caixa ou conta");
+    const method = await rect("Forma de pagamento");
+    const value = await rect("Valor (R$)");
+    const category = await rect("Categoria");
+    const department = await rect("Departamento");
+    expect(date.y).toBe(month.y);
+    expect(box.y).toBe(method.y);
+    expect(box.y).toBeGreaterThan(date.y + date.height);
+    expect(category.y).toBe(department.y);
+    expect(category.y).toBeGreaterThan(value.y + value.height);
+    expect(value.height).toBeGreaterThanOrEqual(56);
+    expect(value.width).toBeCloseTo(department.x + department.width - category.x, 0);
+    expect([box.x, value.x, category.x]).toEqual([date.x, date.x, date.x]);
+    if (!expense) {
+      await panel.getByLabel("Categoria", { exact: true }).selectOption(f.titheId);
+      const classification = await rect("Classificação do dízimo");
+      expect(classification.width).toBeCloseTo(value.width, 0);
+      expect(classification.y).toBeGreaterThan(category.y);
+    }
+  });
+}
+
+test("floating results preserve the fields, support paging and dismiss without changing the person", async ({ page }) => {
+  const { panel } = await open(page);
+  const name = panel.getByLabel("Nome para busca", { exact: true });
+  const value = panel.getByLabel("Valor (R$)");
+  const top = (await value.boundingBox())!.y;
+  const results = panel.getByRole("listbox", { name: "Resultados da busca de membros" });
+  await name.fill("Cadastro simulado");
+  await expect(results.getByRole("option")).toHaveCount(5);
+  await expect(name).toBeFocused();
+  expect((await value.boundingBox())!.y).toBe(top);
+  await button(panel, "Próxima").click();
+  await expect(panel.getByText(/Página 2 ·/)).toBeVisible();
+  await expect(name).toBeFocused();
+  await name.press("ArrowDown");
+  await expect(name).toHaveAttribute("aria-activedescendant", /option-0$/);
+  await name.press("ArrowDown");
+  await expect(name).toHaveAttribute("aria-activedescendant", /option-1$/);
+  await name.press("ArrowUp");
+  await name.press("PageUp");
+  await expect(panel.getByText(/Página 1 ·/)).toBeVisible();
+  await expect(name).toBeFocused();
+  await name.press("Escape");
+  await expect(results).toHaveCount(0);
+  await expect(name).toHaveValue("Cadastro simulado");
+  await name.press("Enter");
+  await expect(results).toBeVisible();
+  await panel.getByRole("heading", { name: "Identificação" }).click();
+  await expect(results).toHaveCount(0);
+  await expect(name).toHaveValue("Cadastro simulado");
+  expect((await value.boundingBox())!.y).toBe(top);
+});
+
+test("desktop lookup keeps the query when the unit changes and handles an empty page", async ({ page }) => {
+  const { panel, f } = await open(page);
+  const name = panel.getByRole("combobox", {name: "Nome para busca"});
+  const filter = panel.getByLabel("Congregação do membro");
+  const found = panel.getByRole("option", { name: /Pessoa Financeiro Teste/ });
+  await name.fill("Teste Financeiro");
+  await expect(found).toBeVisible();
+  await filter.selectOption(f.unitId);
+  await expect(name).toHaveValue("Teste Financeiro");
+  await expect(panel.getByText(/Nenhuma pessoa encontrada/)).toBeVisible();
+  await expect(found).toHaveCount(0);
+  await filter.selectOption(f.headquartersId);
+  await expect(found).toBeVisible();
+  await name.fill("Te");
+  await expect(name).toHaveAttribute("aria-expanded", "false");
+  await expect(found).toHaveCount(0);
+});
+
+test("dismissing a pending search invalidates late results and leaves the modal intact", async ({ page }) => {
+  const { panel } = await open(page);
+  const name = panel.getByLabel("Nome para busca", { exact: true });
+  const hold = Promise.withResolvers<void>();
+  const lookup = page.waitForResponse(r => Boolean(r.request().headers()["next-action"]));
+  await page.route("**/financeiro/lancamentos?**", async route => {
+    if (route.request().headers()["next-action"]) await hold.promise;
+    await route.continue();
+  });
+  try {
+    await name.fill("Cadastro simulado");
+    await expect(button(panel, "Buscar pessoa")).toHaveAttribute("aria-busy", "true");
+    await name.press("Escape");
+  } finally { hold.resolve(); }
+  await lookup;
+  await expect(name).toHaveAttribute("aria-expanded", "false");
+  await expect(panel.getByRole("listbox")).toHaveCount(0);
+  await expect(name).toBeFocused();
+});
 
 test("member filter precedes name and typing shows feedback before results", async ({ page }) => {
   const { panel } = await open(page);
@@ -63,6 +165,7 @@ test("member filter precedes name and typing shows feedback before results", asy
   await expect(name).toBeFocused();
   const unit = panel.getByLabel("Congregação do membro");
   expect((await unit.boundingBox())!.y).toBeLessThan((await name.boundingBox())!.y);
+  const top = (await panel.getByLabel("Valor (R$)").boundingBox())!.y;
   const hold = Promise.withResolvers<void>();
   await page.route("**/financeiro/lancamentos?**", async route => {
     if (route.request().headers()["next-action"]) await hold.promise;
@@ -71,17 +174,18 @@ test("member filter precedes name and typing shows feedback before results", asy
   try {
     await name.fill("Teste Financeiro");
     await expect(panel.getByText("Buscando…")).toBeVisible();
+    expect((await panel.getByLabel("Valor (R$)").boundingBox())!.y).toBe(top);
     await expect(panel.locator(".finance-member-results [aria-hidden=true]").first()).toBeVisible();
     await expect(name).toBeFocused();
   } finally { hold.resolve(); }
-  await expect(panel.getByRole("button", { name: /Pessoa Financeiro Teste/ })).toBeVisible();
+  await expect(panel.getByRole("option", { name: /Pessoa Financeiro Teste/ })).toBeVisible();
   await name.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(button(panel, "Trocar pessoa")).toBeVisible();
   await expect(panel.getByLabel("Caixa ou conta")).toBeFocused();
 });
 
-test("a short desktop viewport shows the whole amount input above the fixed footer", async ({ page }) => {
+test("a short desktop viewport scrolls to the amount without covering it with the fixed footer", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 650 });
   await visitList(page);
   // WebKit may exclude the scrollbar from the width used by media queries.
@@ -96,9 +200,31 @@ test("a short desktop viewport shows the whole amount input above the fixed foot
   expect(await page.evaluate(() => window.matchMedia("(max-width: 760px)").matches)).toBe(false);
   await button(page, "Nova entrada").click();
   const panel = page.getByRole("dialog", { name: "Nova entrada" });
-  await expect(panel.getByLabel("Valor (R$)")).toBeInViewport({ ratio: 1 });
-  await expect(button(panel, "Salvar e continuar")).toBeInViewport({ ratio: 1 });
   await expect(panel.getByLabel("Nome para busca", { exact: true })).toBeFocused();
+  const amount = panel.getByLabel("Valor (R$)");
+  await amount.scrollIntoViewIfNeeded();
+  await expect(amount).toBeInViewport({ ratio: 1 });
+  await expect(button(panel, "Salvar e continuar")).toBeInViewport({ ratio: 1 });
+});
+
+test("short windows keep member pagination and highlighted options above the footer", async ({ page }) => {
+  await page.setViewportSize({width: 1024, height: 650});
+  const { panel } = await open(page);
+  const name = panel.getByLabel("Nome para busca", { exact: true });
+  await name.fill("Cadastro simulado");
+  const list = panel.getByRole("listbox", { name: "Resultados da busca de membros" });
+  await expect(list.getByRole("option")).toHaveCount(5);
+  const next = button(panel, "Próxima");
+  await expect(next).toBeInViewport({ratio: 1});
+  const bounds = (await next.boundingBox())!;
+  expect(bounds.y + bounds.height).toBeLessThan((await button(panel, "Salvar e continuar").boundingBox())!.y);
+  await name.press("ArrowUp");
+  await expect(list.getByRole("option", { selected: true })).toBeInViewport({ratio: 1});
+  await name.press("PageDown");
+  await expect(panel.getByText(/Página 2 ·/)).toBeVisible();
+  await list.getByRole("option").first().click();
+  await expect(button(panel, "Trocar pessoa")).toBeVisible();
+  await expect(panel.getByLabel("Caixa ou conta")).toBeFocused();
 });
 
 test("desktop category search matches tokens in any order and keeps keyboard selection local", async ({ page }) => {

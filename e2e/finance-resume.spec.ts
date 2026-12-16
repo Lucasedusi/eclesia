@@ -74,7 +74,7 @@ for (const editing of [false, true]) {
     const writer = await context.newPage();
     await submit(writer, name);
     if (editing) {
-      await expect(page.getByText(/Atualização pendente/)).toBeVisible();
+      await expect(page.getByText(/Atualização pendente/)).toHaveCount(0);
       await expect(draft).toHaveValue("7,89");
       await expect(row).toHaveCount(0);
       page.once("dialog", prompt => prompt.accept());
@@ -84,6 +84,28 @@ for (const editing of [false, true]) {
     await expect(page.getByText(/Atualização pendente/)).toHaveCount(0);
   });
 }
+
+test("resuming with an untouched desktop form silently refreshes once on close", async ({page}) => {
+  await page.goto(list(fixture().unitId, "Retomada sem edição"));
+  await ready(page);
+  await button(page, "Nova entrada").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  let reads = 0;
+  page.on("request", request => {
+    if (request.method() === "GET" && request.headers().rsc &&
+      !request.headers()["next-router-prefetch"] && request.url().includes("/financeiro/lancamentos")) reads++;
+  });
+  await focus(page);
+  await focus(page);
+  await page.waitForTimeout(360);
+  await expect(page.getByText(/Atualização pendente/)).toHaveCount(0);
+  expect(reads).toBe(0);
+  await button(page, "Fechar modal").click();
+  await expect.poll(() => reads).toBe(1);
+  await ready(page);
+  await expect(page.getByText(/Atualização pendente/)).toHaveCount(0);
+  expect(reads).toBe(1);
+});
 
 test("resume after a different user's entry and retroactive edit refreshes the detail and both periods", async ({ page }) => {
   const name = "Retomada " + randomUUID();
@@ -177,7 +199,7 @@ test("slow navigation exposes a fallback and an interrupted lookup preserves the
   await ready(page);
   await button(page, "Nova entrada").click();
   const dialog = page.getByRole("dialog");
-  const input = dialog.getByRole("textbox", { name: "Nome para busca" });
+  const input = dialog.getByRole("combobox", { name: "Nome para busca" });
   const lookup = dialog.getByRole("button", { name: "Buscar pessoa" });
   const respond = Promise.withResolvers<void>();
   await page.route(page.url(), async route => {

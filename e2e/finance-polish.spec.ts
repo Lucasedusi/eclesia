@@ -15,7 +15,7 @@ test("entry identifies first, masks currency and resets native validation", asyn
   const f = fixture();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/financeiro/lancamentos?novo=entrada&unidade=${f.unitId}&mes=2026-10`);
-  const name = page.getByRole("textbox", {
+  const name = page.getByRole("combobox", {
     name: "Nome para busca",
     exact: true,
   });
@@ -27,7 +27,7 @@ test("entry identifies first, masks currency and resets native validation", asyn
   await page
     .getByRole("button", { name: "Buscar pessoa", exact: true })
     .click();
-  await page.getByRole("button", { name: /Pessoa Financeiro Teste/ }).click();
+  await page.getByRole("option", { name: /Pessoa Financeiro Teste/ }).click();
   await date.fill("2026-10-07");
   await page
     .getByRole("combobox", { name: "Caixa ou conta", exact: true })

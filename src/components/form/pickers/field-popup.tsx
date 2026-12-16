@@ -10,12 +10,16 @@ export function FieldPopup({
   onDismiss,
   alignTo,
   width,
+  focusOnOpen = true,
+  boundary,
 }: {
   anchor: RefObject<HTMLElement | null>;
   children: ReactNode;
   onDismiss: () => void;
   alignTo?: RefObject<HTMLElement | null>;
   width?: number;
+  focusOnOpen?: boolean;
+  boundary?: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const dismiss = useRef(onDismiss);
@@ -27,14 +31,21 @@ export function FieldPopup({
     const field = anchor.current;
     if (!el || !field) return;
     const bounds = alignTo?.current ?? field;
+    const container = boundary ? field.closest(boundary) : null;
     el.showPopover?.();
     function position() {
       if (!el || !field) return;
       const rect = bounds.getBoundingClientRect();
       const viewport = window.visualViewport;
-      const top = viewport?.offsetTop ?? 0;
+      const limit = container?.getBoundingClientRect();
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const top = Math.max(viewportTop, limit?.top ?? 0);
       const left = viewport?.offsetLeft ?? 0;
-      const bottom = top + (viewport?.height ?? window.innerHeight);
+      const bottom = Math.min(viewportTop + (viewport?.height ?? window.innerHeight), limit?.bottom ?? Infinity);
+      if (limit && (rect.bottom < top || rect.top > bottom)) {
+        dismiss.current();
+        return;
+      }
       const right =
         left + (viewport?.width ?? document.documentElement.clientWidth);
       const panelWidth = Math.min(width ?? rect.width, right - left - 16);
@@ -54,10 +65,11 @@ export function FieldPopup({
     }
     position();
     // Keep Escape inside this panel while a lazy calendar is still loading.
-    el.focus({ preventScroll: true });
+    if (focusOnOpen) el.focus({ preventScroll: true });
     const observer = new ResizeObserver(position);
     observer.observe(el);
     observer.observe(bounds);
+    if (container) observer.observe(container);
     function outside(event: Event) {
       const target = event.target;
       if (
@@ -80,7 +92,7 @@ export function FieldPopup({
       window.visualViewport?.removeEventListener("resize", position);
       window.visualViewport?.removeEventListener("scroll", position);
     };
-  }, [anchor, alignTo, width]);
+  }, [anchor, alignTo, width, focusOnOpen, boundary]);
   return (
     <div
       ref={panel}

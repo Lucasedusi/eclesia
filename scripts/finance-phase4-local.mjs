@@ -162,7 +162,7 @@ export async function measureFinance(env) {
     const dialog = page.getByRole("dialog");
     await sample("lookup", async () => {
       await button(page, "Nova entrada").click();
-      await dialog.getByRole("textbox", { name: "Nome para busca" }).fill("Fictício");
+      await dialog.getByLabel("Nome para busca", { exact: true }).fill("Fictício");
       await Promise.all([page.waitForResponse(r => r.request().headers()["next-action"] && r.ok()), button(dialog, "Buscar pessoa").click()]);
     });
     page.once("dialog", d => d.accept());
@@ -245,7 +245,7 @@ export async function measureFinance(env) {
       await dialog.getByLabel("Valor (R$)", { exact: true }).waitFor();
     });
     await sample("slowLookup", async () => {
-      await dialog.getByRole("textbox", { name: "Nome para busca" }).fill("Fictício");
+      await dialog.getByLabel("Nome para busca", { exact: true }).fill("Fictício");
       await Promise.all([page.waitForResponse(r => r.request().headers()["next-action"] && r.ok()), button(dialog, "Buscar pessoa").click()]);
     });
   } catch (error) {

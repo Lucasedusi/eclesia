@@ -186,13 +186,15 @@ export function FinanceShell({
       if (g.dirty) releaseFinanceGuard();
     };
   }, []);
+  const hasDirtyGuard = useCallback(() => [...guards.current].some(guard => guard.dirty), []);
+  // A PWA reload discards even a hidden draft. Resume only checks visible
+  // editors, including data-finance-dirty, in useFinanceResume.
   const hasUnsavedChanges = useCallback(
-    () => [...guards.current].some((guard) => guard.dirty) ||
-      Boolean(document.querySelector('.finance-main [data-finance-dirty="true"]')),
-    [],
+    () => hasDirtyGuard() || Boolean(document.querySelector('.finance-main [data-finance-dirty="true"]')),
+    [hasDirtyGuard],
   );
-  const deferred = useFinanceResume(refresh,
-    () => hasUnsavedChanges() || isPending || saving || Boolean(pending), { workspace: true });
+  useFinanceResume(refresh,
+    () => hasDirtyGuard() || isPending || saving || Boolean(pending), { workspace: true });
   const navigate = useCallback(
     (url: string, feedback?: "results") => {
       const dirty = [...guards.current].filter(g => g.dirty);
@@ -207,14 +209,14 @@ export function FinanceShell({
   );
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
-      if ([...guards.current].some((g) => g.dirty)) {
+      if (hasDirtyGuard()) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, []);
+  }, [hasDirtyGuard]);
   const cathedralPage = activePath === "/financeiro/contas-a-pagar" || activePath === "/financeiro/fluxo-de-caixa";
   const links = [
     {
@@ -399,9 +401,6 @@ export function FinanceShell({
               <span className="finance-mobile-only">Atualizando</span>
             </div>
           )}
-          {deferred && <div className="notice no-print" role="status">
-            Atualização pendente. O financeiro será atualizado ao concluir a edição.
-          </div>}
           <FinancePwaController hasUnsavedChanges={hasUnsavedChanges} />
           <main className="finance-main" key={unit.id} aria-busy={isPending}>
             {activePath !== path && screen ? <FinanceRouteLoading screen={screen} /> : children}

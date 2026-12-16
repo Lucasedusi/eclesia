@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { wasFinanceDialogReturn } from "./use-finance-dialog-back";
 
 const signal = "eclesia:finance:invalidate";
@@ -51,7 +51,7 @@ export function useFinanceResume(
   options: { active?: boolean; workspace?: boolean } = {},
 ) {
   const { active = true, workspace = false } = options;
-  const [deferred, setDeferred] = useState(false);
+  const retryDeferred = useRef<(() => void) | null>(null);
   const resumed = useRef(false);
   const ready = useEffectEvent(() => !blocked());
   const reload = useEffectEvent(refresh);
@@ -71,7 +71,7 @@ export function useFinanceResume(
         '[role="dialog"] form, [role="dialog"] textarea, [role="dialog"] input, [data-finance-dirty="true"]',
       )).some(field => field.getClientRects().length);
       if (!ready() || editor) {
-        setDeferred(true);
+        retryDeferred.current = retry;
         if (editor && !observer) {
           observer = new MutationObserver(retry);
           observer.observe(document.body, {
@@ -83,7 +83,7 @@ export function useFinanceResume(
       pending = false;
       observer?.disconnect();
       observer = undefined;
-      setDeferred(false);
+      retryDeferred.current = null;
       reload();
       if (workspace) window.dispatchEvent(new Event(review));
     };
@@ -121,6 +121,7 @@ export function useFinanceResume(
     document.addEventListener("visibilitychange", visibility);
     return () => {
       disposed = true;
+      retryDeferred.current = null;
       window.clearTimeout(timer);
       observer?.disconnect();
       target?.removeEventListener("message", message);
@@ -133,8 +134,9 @@ export function useFinanceResume(
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [active, workspace]);
-  // A pending refresh can also be waiting on the end of a transition, a
-  // member download or a dialog. This event never schedules a new request.
-  useEffect(() => { if (deferred) releaseFinanceGuard(); });
-  return deferred;
+  // A transition or download can end without a DOM mutation. Recheck only
+  // this hook's queued refresh, without broadcasting or rendering a notice.
+  useEffect(() => {
+    if (retryDeferred.current && ready()) retryDeferred.current();
+  });
 }

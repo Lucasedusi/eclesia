@@ -143,7 +143,7 @@ test("admin configures, restricted operator receives and monthly versions preser
   );
   const incomeDialog = operator.getByRole("dialog", { name: "Nova entrada" });
   await expect(
-    incomeDialog.getByRole("textbox", { name: "Nome para busca", exact: true }),
+    incomeDialog.getByRole("combobox", { name: "Nome para busca", exact: true }),
   ).toBeVisible();
   await expect(incomeDialog.getByRole("button", { name: /Ler credencial/ })).toHaveCount(0);
   await expect(incomeDialog.locator('option[value="CREDENTIAL"]')).toHaveCount(0);

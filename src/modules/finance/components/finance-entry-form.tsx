@@ -475,15 +475,6 @@ export function FinanceEntryForm({
     guided || ambiguous || uploading || unconfirmedFile ? undefined : () => (bankImport ? saveDraft() : save("SAVE")),
     discard,
   );
-  function editField(field: "contributor" | "date" | "amount") {
-    const root = form.current;
-    const target = field === "date" && groupCorrection ? "referenceMonth" : field;
-    const group = root?.querySelector<HTMLElement>(`[data-entry-field="${target}"]`);
-    const input = group?.querySelector<HTMLElement>("[data-person-search], .finance-member-choice button")
-      ?? group?.querySelector<HTMLElement>("input:not([disabled]), select:not([disabled])");
-    input?.focus({ preventScroll: true });
-    input?.scrollIntoView({ block: "center", behavior: "instant" });
-  }
 
   const justification = initialTransaction && (
     <div className="stack">
@@ -506,6 +497,7 @@ export function FinanceEntryForm({
     <form
       ref={form}
       key={identityVersion}
+      data-direction={desktopEntry ? direction : undefined}
       noValidate={!bankImport}
       onKeyDown={desktopEntry && newManualEntry ? event => {
         if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.altKey ||
@@ -514,7 +506,7 @@ export function FinanceEntryForm({
         if (event.repeat || busy || uploading || ambiguous || unconfirmedFile ||
             event.currentTarget.querySelector('[aria-expanded="true"], [role="listbox"]') ||
             !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) ||
-            event.target.matches('[data-person-search][aria-controls], [type="file"]')) return;
+            event.target.matches('[data-person-search], [type="file"]')) return;
         if (event.shiftKey && !canIssueReceipts) return;
         void save(event.shiftKey ? "PRINT" : "CONTINUE");
       } : undefined}
@@ -969,8 +961,7 @@ export function FinanceEntryForm({
       )}
       {desktopEntry && (
         <DesktopEntryReview changes={changes} state={state} initial={initialTransaction} catalogs={catalogs}
-          income={direction === "INCOME"} total={total} detail={memberDetail}
-          locked={busy || ambiguous || uploading} edit={editField} />
+          income={direction === "INCOME"} total={total} detail={memberDetail} />
       )}
       {(desktopEntry || (guided && steps.step === 4)) && justification}
       </div>
@@ -978,7 +969,7 @@ export function FinanceEntryForm({
         <EntryStepActions steps={steps} direction={direction} reason={reason} busy={busy || uploading || unconfirmedFile}
           active={active} ambiguous={ambiguous} canPrint={canIssueReceipts} save={action => void save(action)} />
       ) : desktopEntry ? (
-        <DesktopEntryActions income={direction === "INCOME"} total={total} correction={correcting}
+        <DesktopEntryActions income={direction === "INCOME"} correction={correcting}
           active={active} locked={busy || uploading || unconfirmedFile} ambiguous={ambiguous}
           canPrint={canIssueReceipts} save={action => void save(action)} />
       ) : (

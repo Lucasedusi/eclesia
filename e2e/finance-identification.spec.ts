@@ -50,7 +50,9 @@ test("manual income and expense share identity and retain congregation through c
     .getByRole("button", { name: "Mais Filtros", exact: true })
     .click();
   await expect(page.getByLabel("Nome da congregação")).toHaveCount(0);
-  await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-10&contributorCongregationId=${randomUUID()}`);
+  // Later entries can push the target off the first page of the month.
+  await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-10` +
+    `&dateFrom=2026-10-05&dateTo=2026-10-05&contributorCongregationId=${randomUUID()}`);
   await page
     .getByRole("row")
     .filter({ hasText: "05/10/2026" })

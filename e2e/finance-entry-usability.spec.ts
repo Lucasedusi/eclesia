@@ -29,7 +29,7 @@ test("search by keyboard requires a deliberate choice, restores focus and keeps 
   await expect(filter).toBeVisible();
   await filter.selectOption(f.headquartersId);
   await name.fill("Teste Financeiro");
-  const result = dialog.getByRole("button", { name: /Pessoa Financeiro Teste/ });
+  const result = dialog.getByRole("option", { name: /Pessoa Financeiro Teste/ });
   await expect(result).toBeVisible();
   await name.press("Escape");
   await expect(result).toHaveCount(0);
@@ -105,22 +105,24 @@ for (const width of [320, 393, 430, 1440]) {
     await expect(trigger).toBeFocused();
   });
 }
-test("treasurer cannot find the member assigned to headquarters", async ({ browser }) => {
-  const context = await browser.newContext({ storageState: "tmp/finance-treasurer-session.json", serviceWorkers: "block" });
-  try {
-    const page = await context.newPage();
-    const { dialog } = await openEntry(page, 393);
-    await expect(dialog.getByLabel("Congregação do membro")).toHaveCount(0);
-    const name = dialog.getByLabel("Nome para busca", { exact: true });
-    await name.fill("Pessoa Financeiro Teste");
-    await expect(dialog.getByText(/Nenhuma pessoa encontrada/)).toBeVisible();
-    await expect(dialog.locator("[data-member-option]")).toHaveCount(0);
-    await dialog.getByLabel("Buscar por").selectOption("MEMBER_CODE");
-    await dialog.getByLabel("Matrícula", { exact: true }).fill("FIN001");
-    await dialog.getByRole("button", { name: "Buscar pessoa" }).click();
-    await expect(dialog.getByText(/Nenhuma pessoa encontrada/)).toBeVisible();
-  } finally { await context.close(); }
-});
+for (const width of [393, 1366]) {
+  test(`treasurer cannot find the member assigned to headquarters at ${width}px`, async ({ browser }) => {
+    const context = await browser.newContext({ storageState: "tmp/finance-treasurer-session.json", serviceWorkers: "block" });
+    try {
+      const page = await context.newPage();
+      const { dialog } = await openEntry(page, width);
+      await expect(dialog.getByLabel("Congregação do membro")).toHaveCount(0);
+      const name = dialog.getByLabel("Nome para busca", { exact: true });
+      await name.fill("Pessoa Financeiro Teste");
+      await expect(dialog.getByText(/Nenhuma pessoa encontrada/)).toBeVisible();
+      await expect(dialog.locator("[data-member-option]")).toHaveCount(0);
+      await dialog.getByLabel("Buscar por").selectOption("MEMBER_CODE");
+      await dialog.getByLabel("Matrícula", { exact: true }).fill("FIN001");
+      await dialog.getByRole("button", { name: "Buscar pessoa" }).click();
+      await expect(dialog.getByText(/Nenhuma pessoa encontrada/)).toBeVisible();
+    } finally { await context.close(); }
+  });
+}
 
 test("at 320px the first search result clears the fixed action bar", async ({ page }) => {
   const { dialog } = await openEntry(page, 320);

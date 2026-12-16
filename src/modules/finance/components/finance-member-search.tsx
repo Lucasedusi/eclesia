@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import { Search, UserCheck, QrCode, Loader2 } from "lucide-react";
+import { FieldPopup } from "@/components/form/pickers/field-popup";
 import { Button } from "@/components/ui/button";
 import type { ContributorOption, ContributorSearch, ContributorPage } from "../types/finance-contributor.types";
 import { searchFinanceContributorsAction } from "../actions/finance-contributor.actions";
@@ -40,6 +41,9 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
+  const searchRow = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(-1);
+  const expanded = desktopEntry && Boolean(showSkeleton || matches || error);
   const id = useId();
   const sequence = useRef(0);
   const timer = useRef<number | undefined>(undefined);
@@ -50,7 +54,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
   }, []);
 
   useLayoutEffect(() => {
-    if ((!matches && !showSkeleton) || !window.matchMedia("(max-width: 760px)").matches) return;
+    if (desktopEntry || (!matches && !showSkeleton) || !window.matchMedia("(max-width: 760px)").matches) return;
     const field = input.current;
     const body = field?.closest<HTMLElement>("[data-entry-scroll], [data-modal-body]");
     const list = results.current;
@@ -60,9 +64,16 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
     // changing the user's focus or reopening the software keyboard.
     const top = field.getBoundingClientRect().top - body.getBoundingClientRect().top;
     if (top > 44) body.scrollTop += top - 34;
-  }, [matches, showSkeleton]);
+  }, [desktopEntry, matches, showSkeleton]);
+
+  useLayoutEffect(() => {
+    if (desktopEntry && active >= 0) {
+      results.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    }
+  }, [active, desktopEntry]);
 
   function reset() {
+    setActive(-1);
     ++sequence.current;
     window.clearTimeout(timer.current);
     timer.current = undefined;
@@ -74,6 +85,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
 
   async function search(value = query, nextPage = 1, memberUnit = filter, credential = false) {
     reset();
+    if (desktopEntry) input.current?.focus({ preventScroll: true });
     const request = sequence.current;
     setPhase("searching");
     setPage(nextPage);
@@ -92,6 +104,11 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
     } finally {
       if (request === sequence.current) setPhase("idle");
     }
+  }
+
+  function choose(person: ContributorOption) {
+    reset();
+    onSelect(person);
   }
 
   function focusResult(index: number) {
@@ -113,6 +130,58 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
     </FinanceSelect>
   );
 
+  const resultList = (
+    <div ref={results} id={desktopEntry ? undefined : id + "-results"} aria-busy={busy || showSkeleton} tabIndex={-1} className="finance-member-results">
+      <span className="muted" role="status">
+        {busy || showSkeleton ? "Buscando…" : matches && (matches.items.length
+          ? `Página ${page} · ${matches.items.length} ${matches.items.length === 1 ? "resultado" : "resultados"}`
+          : "Nenhuma pessoa encontrada. Confira os dados da busca.")}
+      </span>
+      {showSkeleton && <FinanceSkeletonRows count={2} overlay />}
+      {error && <p role="alert">{error}</p>}
+      {desktopEntry ? (
+        <div role="listbox" aria-label="Resultados da busca de membros" id={id + "-results"}>
+          {matches?.items.map((person, index) => (
+            <div key={person.id} data-member-option role="option" id={id + "-option-" + index}
+              aria-selected={index === active}
+              onMouseDown={event => event.preventDefault()} onClick={() => choose(person)}>
+              <span>{person.name}<small>{memberDescription(person)}</small></span>
+              <UserCheck size={17} aria-hidden="true" />
+            </div>
+          ))}
+        </div>
+      ) : matches?.items.map((person, index) => (
+        <Button key={person.id} data-member-option variant="outline" fullWidth
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              focusResult(index + (event.key === "ArrowDown" ? 1 : -1));
+            }
+          }}
+          onClick={() => choose(person)}>
+          <span>{person.name}<small>{memberDescription(person)}</small></span>
+          <UserCheck size={17} aria-hidden="true" />
+        </Button>
+      ))}
+      {matches && (matches.hasMore || page > 1) && (
+        <div className="row spread">
+          {[-1, 1].map(delta => (
+            <Button key={delta} variant="outline" size="sm"
+              aria-keyshortcuts={desktopEntry ? (delta < 0 ? "PageUp" : "PageDown") : undefined}
+              disabled={delta < 0 ? page === 1 : !matches.hasMore}
+              onClick={() => {
+                if (!desktopEntry) {
+                  const target = window.matchMedia("(max-width: 760px)").matches ? results : input;
+                  target.current?.focus({ preventScroll: true });
+                }
+                void search(query, page + delta);
+              }}>{delta < 0 ? "Anterior" : "Próxima"}</Button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="stack finance-member-search"
       onKeyDown={(event) => {
@@ -124,7 +193,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
         }
       }}>
       {desktopEntry && congregationFilter}
-      <div className="finance-person-search">
+      <div className="finance-person-search" ref={searchRow}>
         <FinanceSelect desktopEntry={desktopEntry} guided={guided} label="Buscar por" value={kind} onChange={(e) => {
           reset();
           setKind(e.target.value as typeof kind);
@@ -142,7 +211,12 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
           <div className="finance-search-controls">
             <div className="finance-search-input">
               <input ref={input} id={id} data-person-search autoComplete="off"
-                aria-controls={id + "-results"} enterKeyHint="search"
+                role={desktopEntry ? "combobox" : undefined}
+                aria-autocomplete={desktopEntry ? "list" : undefined}
+                aria-expanded={desktopEntry ? expanded : undefined}
+                aria-controls={!desktopEntry || expanded ? id + "-results" : undefined}
+                aria-activedescendant={desktopEntry && active >= 0 ? id + "-option-" + active : undefined}
+                enterKeyHint="search"
                 inputMode={kind === "CPF" ? "numeric" : "text"}
                 placeholder={kind === "NAME" ? "Nome ou partes do nome" : undefined}
                 maxLength={{ NAME: 160, MEMBER_CODE: 80, CREDENTIAL: 2048, CPF: 14 }[kind]}
@@ -158,9 +232,23 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
                 }}
                 onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing) return;
-                  if (event.key === "Enter") {
+                  if (desktopEntry && matches && (event.key === "PageDown" || event.key === "PageUp")) {
                     event.preventDefault();
-                    if (!busy) void search();
+                    const forward = event.key === "PageDown";
+                    if (!event.repeat && (forward ? matches.hasMore : page > 1)) {
+                      void search(query, page + (forward ? 1 : -1));
+                    }
+                  } else if (desktopEntry && matches?.items.length &&
+                      (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+                    event.preventDefault();
+                    const last = matches.items.length - 1;
+                    setActive(event.key === "ArrowDown" ? Math.min(active + 1, last) :
+                      active < 0 ? last : Math.max(-1, active - 1));
+                  } else if (event.key === "Enter") {
+                    event.preventDefault();
+                    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+                    if (desktopEntry && matches?.items[active]) choose(matches.items[active]);
+                    else if (!busy) void search();
                   } else if (event.key === "ArrowDown" && matches?.items.length) {
                     event.preventDefault();
                     focusResult(0);
@@ -181,41 +269,12 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
         </div>
       </div>
       {!guided && !desktopEntry && congregationFilter}
-      <div ref={results} id={id + "-results"} aria-busy={busy || showSkeleton} tabIndex={-1} className="finance-member-results">
-        <span className="muted" role="status">
-          {busy || showSkeleton ? "Buscando…" : matches && (matches.items.length
-            ? `Página ${page} · ${matches.items.length} ${matches.items.length === 1 ? "resultado" : "resultados"}`
-            : "Nenhuma pessoa encontrada. Confira os dados da busca.")}
-        </span>
-        {showSkeleton && <FinanceSkeletonRows count={2} overlay />}
-        {error && <p role="alert">{error}</p>}
-        {matches?.items.map((person, index) => (
-          <Button key={person.id} data-member-option variant="outline" fullWidth
-            onKeyDown={(event) => {
-              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                event.preventDefault();
-                focusResult(index + (event.key === "ArrowDown" ? 1 : -1));
-              }
-            }}
-            onClick={() => { reset(); onSelect(person); }}>
-            <span>{person.name}<small>{memberDescription(person)}</small></span>
-            <UserCheck size={17} aria-hidden="true" />
-          </Button>
-        ))}
-        {matches && (matches.hasMore || page > 1) && (
-          <div className="row spread">
-            {[-1, 1].map(delta => (
-              <Button key={delta} variant="outline" size="sm"
-                disabled={delta < 0 ? page === 1 : !matches.hasMore}
-                onClick={() => {
-                  const target = window.matchMedia("(max-width: 760px)").matches ? results : input;
-                  target.current?.focus({ preventScroll: true });
-                  void search(query, page + delta);
-                }}>{delta < 0 ? "Anterior" : "Próxima"}</Button>
-            ))}
-          </div>
-        )}
-      </div>
+      {desktopEntry ? expanded && (
+        <FieldPopup anchor={input} alignTo={searchRow} boundary="[data-entry-scroll]"
+          focusOnOpen={false} onDismiss={reset}>
+          {resultList}
+        </FieldPopup>
+      ) : resultList}
       {allowCredential && camera && (
         <FinanceCredentialReader onClose={() => setCamera(false)}
           onRead={(raw) => { setCamera(false); void search(raw, 1, "", true); }} />

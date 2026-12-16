@@ -56,7 +56,7 @@ test("continuous entry preserves defaults, then supports correction and cancella
     release.resolve();
   }
   await expect(dialog.getByRole("status")).toContainText("confirmado");
-  await expect(dialog.getByRole("textbox", { name: "Nome para busca" })).toBeFocused();
+  await expect(dialog.getByRole("combobox", { name: "Nome para busca" })).toBeFocused();
   await expect(
     dialog.getByRole("combobox", { name: "Categoria", exact: true }),
   ).toHaveValue(f.offeringId);

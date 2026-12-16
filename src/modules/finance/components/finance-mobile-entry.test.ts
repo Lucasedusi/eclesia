@@ -90,6 +90,17 @@ describe("finance entry review", () => {
     },
   );
 
+  it.each(["INCOME", "EXPENSE"] as const)("uses the labelled desktop summary for %s", (direction) => {
+    const html = renderEntry(direction);
+    const review = html.split('aria-label="Conferência do lançamento"')[1].split("</section>")[0];
+    expect(review).toContain("<dl>");
+    expect(review).toContain(direction === "INCOME" ? "<dt>Recebido de</dt>" : "<dt>Pago a</dt>");
+    expect(review).toContain("<dt>Caixa ou conta</dt>");
+    expect(review).toContain("Total do lançamento");
+    expect(review).not.toContain("<button");
+    expect(html.match(/Total do lançamento/g)).toHaveLength(1);
+  });
+
   it("offers name, CPF and member code without credential reading", () => {
     const html = renderEntry();
     expect(html).not.toContain("Ler credencial com a câmera");
