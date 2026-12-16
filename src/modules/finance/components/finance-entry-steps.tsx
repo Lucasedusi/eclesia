@@ -15,16 +15,18 @@ type Direction = "INCOME" | "EXPENSE";
 export function EntryField({
   name,
   issue,
+  changed,
   children,
 }: {
   name: EntryIssue["field"];
   issue: EntryIssue | null;
+  changed?: boolean;
   children: ReactNode;
 }) {
   const invalid = issue?.field === name;
   const id = useId();
   return (
-    <div data-entry-field={name} className={invalid ? "entry-invalid" : undefined}>
+    <div data-entry-field={name} data-changed={changed || undefined} className={invalid ? "entry-invalid" : undefined}>
       {children}
       {invalid && (
         <span id={id} role="alert">

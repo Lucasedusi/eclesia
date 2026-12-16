@@ -100,6 +100,13 @@
   color: var(--picker-selected, #076445);
   font-weight: 600;
 }
+.count, .initial {
+  font-size: 12px;
+  color: var(--picker-muted, #52695e);
+}
+.count { padding: 6px 10px; }
+.initial { font-weight: 700; flex-basis: 100%; }
+.option:has(.initial) { flex-wrap: wrap; }
 .empty {
   padding: 12px;
   margin: 0;

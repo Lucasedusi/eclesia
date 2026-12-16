@@ -25,7 +25,7 @@ async function createEntry(page: Page) {
   await form.getByRole("combobox", { name: "Categoria", exact: true }).selectOption(f.offeringId);
   await form.getByLabel("Valor (R$)", { exact: true }).fill("150,00");
   await expect(form.getByRole("button", { name: /imprimir/i })).toBeVisible();
-  await form.getByRole("button", { name: "Salvar", exact: true }).click();
+  await form.getByRole("button", { name: "Salvar e fechar", exact: true }).click();
   await expect(form).toHaveCount(0);
   return name;
 }

@@ -291,7 +291,7 @@ test("a cathedral repasse delivers the payer's report and allows a manual date",
   await form.getByLabel("Mês de referência", { exact: true }).fill("08/2026");
   await expect(form.getByText(/conta para a entrega do relatório de 08\/2026/)).toBeVisible();
   await form.getByLabel("Valor (R$)", { exact: true }).fill("123,45");
-  await form.getByRole("button", { name: "Salvar", exact: true }).click();
+  await form.getByRole("button", { name: "Salvar e fechar", exact: true }).click();
   await expect(form).toHaveCount(0);
 
   await page.goto(deliveries);

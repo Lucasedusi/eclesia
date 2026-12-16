@@ -44,7 +44,7 @@ test("manual income and expense share identity and retain congregation through c
   await expect(dialog.locator(".finance-entry-review")).toContainText(
     "Headquarters",
   );
-  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+  await dialog.getByRole("button", { name: "Salvar e fechar", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await page
     .getByRole("button", { name: "Mais Filtros", exact: true })
@@ -98,7 +98,7 @@ test("manual income and expense share identity and retain congregation through c
   await expect(dialog.locator(".finance-entry-review")).not.toContainText(vendor);
   await dialog.getByRole("combobox", { name: /Pago a/ }).selectOption("COLLECTIVE");
   await dialog.getByLabel("Valor (R$)", { exact: true }).fill("12,00");
-  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+  await dialog.getByRole("button", { name: "Salvar e fechar", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await page.goto(
     `/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-10&search=${encodeURIComponent(vendor)}`,

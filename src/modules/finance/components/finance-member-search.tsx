@@ -20,10 +20,11 @@ export function memberDescription(person: ContributorOption) {
   return [person.congregationName, person.memberCode || "Sem matrícula"].join(" · ");
 }
 
-export function FinanceMemberSearch({ unit, allowCredential, guided = false, onSelect }: {
+export function FinanceMemberSearch({ unit, allowCredential, guided = false, desktopEntry = false, onSelect }: {
   unit: string;
   allowCredential: boolean;
   guided?: boolean;
+  desktopEntry?: boolean;
   onSelect: (person: ContributorOption) => void;
 }) {
   const { memberUnits } = useFinanceNavigation();
@@ -35,7 +36,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
   const [camera, setCamera] = useState(false);
   const [phase, setPhase] = useState<"idle" | "waiting" | "searching">("idle");
   const busy = phase === "searching";
-  const showSkeleton = guided && phase !== "idle";
+  const showSkeleton = (guided || desktopEntry) && phase !== "idle";
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
@@ -101,7 +102,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
   }
 
   const congregationFilter = memberUnits && kind === "NAME" && (
-    <FinanceSelect guided={guided} alwaysSearch label="Congregação do membro" value={filter} onChange={(e) => {
+    <FinanceSelect desktopEntry={desktopEntry} guided={guided} alwaysSearch label="Congregação do membro" value={filter} onChange={(e) => {
       const next = e.target.value;
       reset();
       setFilter(next);
@@ -122,8 +123,9 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
           input.current?.focus();
         }
       }}>
+      {desktopEntry && congregationFilter}
       <div className="finance-person-search">
-        <FinanceSelect guided={guided} label="Buscar por" value={kind} onChange={(e) => {
+        <FinanceSelect desktopEntry={desktopEntry} guided={guided} label="Buscar por" value={kind} onChange={(e) => {
           reset();
           setKind(e.target.value as typeof kind);
           setQuery("");
@@ -150,7 +152,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
                   setQuery(next);
                   if (kind === "NAME" && next.trim().replace(/\s+/g, " ").length >= 3) {
                     // Show feedback during the debounce without disabling an explicit search.
-                    if (guided) setPhase("waiting");
+                    if (guided || desktopEntry) setPhase("waiting");
                     timer.current = window.setTimeout(() => void search(next), 300);
                   }
                 }}
@@ -178,7 +180,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, onS
           </div>
         </div>
       </div>
-      {!guided && congregationFilter}
+      {!guided && !desktopEntry && congregationFilter}
       <div ref={results} id={id + "-results"} aria-busy={busy || showSkeleton} tabIndex={-1} className="finance-member-results">
         <span className="muted" role="status">
           {busy || showSkeleton ? "Buscando…" : matches && (matches.items.length

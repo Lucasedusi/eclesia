@@ -388,7 +388,7 @@ test("links a manual expense, creates a transfer and recognizes an overlapping s
     .getByRole("combobox", { name: "Categoria", exact: true })
     .selectOption(f.expenseId);
   await manual.getByLabel("Valor (R$)", { exact: true }).fill(value);
-  await manual.getByRole("button", { name: "Salvar", exact: true }).click();
+  await manual.getByRole("button", { name: "Salvar e fechar", exact: true }).click();
   await expect(manual).toHaveCount(0);
   const workbook = new ExcelJS.Workbook(),
     sheet = workbook.addWorksheet("LANÇAMENTOS");

@@ -25,5 +25,18 @@ export function filterEntryOptions(options: EntryOption[], query: string) {
   const normalized = normalizeSearchText(query);
   if (!normalized) return options;
   const terms = normalized.split(/\s+/);
-  return options.filter(option => terms.every(term => option.normalized.includes(term)));
+  const codes = terms.filter(term => /^\d+$/.test(term));
+  return options.filter(option => {
+    if (!terms.every(term => option.normalized.includes(term))) return false;
+    if (codes.length < 2) return true;
+    // "2026 0" must not use the zero in the year as the second code.
+    const available = option.normalized.match(/\d+/g);
+    if (!available || available.length < codes.length) return false;
+    for (const code of codes) {
+      const index = available.indexOf(code);
+      if (index === -1) return false;
+      available.splice(index, 1);
+    }
+    return true;
+  });
 }

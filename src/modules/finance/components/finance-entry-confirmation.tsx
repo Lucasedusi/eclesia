@@ -1,12 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Printer, Share2, X } from "lucide-react";
+import { FileText, Printer, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { financeLocation } from "../utils/finance-navigation";
 import { createFinanceDigitalReceiptLinkAction } from "../actions/finance-digital-receipt.actions";
 import type { DigitalReceiptLink } from "../types/finance-digital-receipt.types";
-import { useFinanceDesktop } from "../hooks/use-finance-desktop";
 
 export type ConfirmedEntry = {
   receiptId: string | null;
@@ -78,18 +77,18 @@ function ShareReceipt({ unit, receiptId }: { unit: string; receiptId: string }) 
   </>;
 }
 
-export function FinanceEntryConfirmation({ saved, unit, month, canIssue, onDismiss }: {
+export function FinanceEntryConfirmation({ saved, unit, month, canIssue, onDismiss, mobile = true }: {
   saved: ConfirmedEntry;
   unit: string;
   month: string;
   canIssue: boolean;
-  onDismiss?: () => void;
+  onDismiss: () => void;
+  mobile?: boolean;
 }) {
-  const desktop = useFinanceDesktop();
   const receipt = saved.receiptId
     ? financeLocation(`/financeiro/comprovantes/${saved.receiptId}`, unit, month)
     : null;
-  if (onDismiss) {
+  if (mobile) {
     return (
       <div className="notice finance-entry-saved entry-saved-mobile" role="status" tabIndex={-1}>
         <div className="entry-saved-title">
@@ -115,19 +114,22 @@ export function FinanceEntryConfirmation({ saved, unit, month, canIssue, onDismi
   }
   return (
     <div className="notice finance-entry-saved" role="status" tabIndex={-1}>
-      <strong>Lançamento confirmado.</strong>
+      <div className="desk-confirm-title">
+        <strong>Lançamento confirmado.</strong>
+        <button type="button" aria-label="Fechar confirmação" onClick={onDismiss}><X size={18} aria-hidden="true" /></button>
+      </div>
       {saved.printing === "blocked" && <span> A janela de impressão não abriu.</span>}
       {!receipt && <span> Comprovante indisponível. Consulte os detalhes do lançamento.</span>}
       {receipt && saved.receiptId && (
         <div className="finance-saved-actions">
           <a className="finance-secondary-link" href={receipt} target="_blank" rel="noopener noreferrer">
-            {saved.printing === "blocked" ? "Abrir comprovante" : "Ver comprovante"}
+            <FileText size={16} aria-hidden="true" /> {saved.printing === "blocked" ? "Abrir comprovante" : "Ver comprovante"}
           </a>
           {canIssue && <a className="finance-secondary-link" href={receipt + "&imprimir=1"} target="_blank" rel="noopener noreferrer">
             <Printer size={16} aria-hidden="true" />
             {saved.printing === "none" ? "Imprimir" : "Imprimir novamente"}
           </a>}
-          {!desktop && canIssue && <ShareReceipt unit={unit} receiptId={saved.receiptId} />}
+          {canIssue && <ShareReceipt unit={unit} receiptId={saved.receiptId} />}
         </div>
       )}
     </div>

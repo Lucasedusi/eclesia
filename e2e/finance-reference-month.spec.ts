@@ -33,7 +33,7 @@ for (const direction of ["entrada", "saída"] as const) {
     await form.getByRole("combobox", { name: "Categoria", exact: true }).selectOption(direction === "entrada" ? f.repasseId : f.prebendId);
     await form.getByLabel("Valor (R$)", { exact: true }).fill("113,00");
     await expect(form.locator(".finance-entry-review")).toContainText("10/2026");
-    await form.getByRole("button", { name: "Salvar", exact: true }).click();
+    await form.getByRole("button", { name: "Salvar e fechar", exact: true }).click();
     await expect(form).toHaveCount(0);
     await page.getByRole("button", { name: new RegExp(`Detalhes.*${name}`) }).click();
     await expect(form).toContainText("05/11/2026");

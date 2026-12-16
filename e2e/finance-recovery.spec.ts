@@ -88,7 +88,9 @@ for (const committed of [false, true]) {
     expect(await page.evaluate(k => localStorage.getItem(k), key)).toMatch(/^\d{13}$/);
     const confirmed = [{ records: 1, receipt: true }];
     expect(await effects(key)).toEqual(committed ? confirmed : []);
-    await save.click();
+    await expect(save).toHaveCount(0);
+    await expect(dialog.getByRole("button", {name: "Salvar e imprimir"})).toHaveCount(0);
+    await dialog.getByRole("button", {name: "Verificar lançamento", exact: true}).click();
     await expect(dialog.getByRole("status")).toContainText("confirmado");
     expect(keys.length === 2 && keys.every(value => value === key)).toBe(true);
     expect(await effects(key)).toEqual(confirmed);

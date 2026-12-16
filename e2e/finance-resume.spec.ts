@@ -54,7 +54,7 @@ async function submit(page: Page, name: string) {
   await dialog.getByLabel("Nome da pessoa", { exact: true }).fill(name);
   await dialog.getByRole("combobox", { name: "Categoria", exact: true }).selectOption(f.offeringId);
   await dialog.getByLabel("Valor (R$)", { exact: true }).fill("1,23");
-  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+  await dialog.getByRole("button", { name: "Salvar e fechar", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(1);
 }
@@ -151,7 +151,7 @@ for (const width of [320, 360, 390, 430, 768, 1440]) {
       await expect(form.getByRole("button", { name: /Salvar/ })).toHaveCount(0);
     } else await expect(form.getByLabel("Valor (R$)", { exact: true })).toBeVisible();
     await expect(form.getByRole("combobox", { name: /Identificação/ })).toBeVisible();
-    await expect(form.getByRole("button", { name: mobile ? "Continuar" : "Salvar", exact: true })).toBeVisible();
+    await expect(form.getByRole("button", { name: mobile ? "Continuar" : "Salvar e fechar", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   });
 }

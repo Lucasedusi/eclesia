@@ -34,6 +34,18 @@ describe("guided entry options", () => {
     expect(filterEntryOptions(options, "  ")).toBe(options);
   });
 
+  it("matches separate numbers without reusing digits from another code", () => {
+    const { options } = prepareEntryOptions([
+      { value: "a", text: "Doação 2026 0" },
+      { value: "b", text: "Doação 2026 1" },
+      { value: "c", text: "Doação 2026 2026" },
+    ], true);
+    expect(filterEntryOptions(options, "doacao 2026 0")).toEqual([options[0]]);
+    expect(filterEntryOptions(options, "0 2026 DOA")).toEqual([options[0]]);
+    expect(filterEntryOptions(options, "2026 2026")).toEqual([options[2]]);
+    expect(filterEntryOptions(options, "202 doa")).toEqual(options);
+  });
+
   it.each([300, 500, 1000])("groups and filters %i synthetic categories without losing ids", count => {
     const items = Array.from({ length: count }, (_, i) => ({
       value: String(i), text: (i % 2 ? "Zeladoria" : "Água") + " do salão " + i,

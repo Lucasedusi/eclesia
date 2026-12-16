@@ -49,7 +49,7 @@ test("continuous entry preserves defaults, then supports correction and cancella
     await expect.poll(() => writes).toBe(1);
     await expect(save).toHaveAttribute("aria-busy", "true");
     await expect(save).toBeDisabled();
-    await expect(dialog.getByRole("button", { name: "Salvar", exact: true })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Salvar e fechar", exact: true })).toBeDisabled();
     await expect(dialog.getByRole("status")).toHaveCount(0);
     await dialog.locator("form").evaluate((form: HTMLFormElement) => form.requestSubmit());
   } finally {

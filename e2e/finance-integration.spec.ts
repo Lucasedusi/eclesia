@@ -85,7 +85,7 @@ test("admin configures, restricted operator receives and monthly versions preser
   await expect(
     dialog.getByText("comprovante.pdf", { exact: true }),
   ).toBeVisible();
-  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+  await dialog.getByRole("button", { name: "Salvar e fechar", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await operator
     .getByRole("button", {

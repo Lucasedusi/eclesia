@@ -117,7 +117,7 @@ for (const width of [320, 1440]) {
       await dialog.getByLabel('Valor (R$)').fill('1234');
       const review = dialog.getByRole('region', { name: 'Conferência do lançamento' });
       await expect(review.locator('.finance-entry-review-items')).not.toContainText('12,34');
-      await expect(review.locator('.finance-entry-review-total')).toContainText('12,34');
+      await expect(dialog.locator('.finance-entry-review-total')).toContainText('12,34');
       await expect(dialog.getByText('A confirmação registra o lançamento e atualiza o caixa.', { exact: true })).toBeVisible();
       await expect(dialog.locator('[data-modal-header]')).toHaveCSS('box-shadow', 'none');
     }

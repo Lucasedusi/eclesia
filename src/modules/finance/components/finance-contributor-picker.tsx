@@ -1,7 +1,7 @@
 "use client";
 import { FinanceSelect } from "./finance-select";
 import { useState } from "react";
-import { Trash2, UserCheck } from "lucide-react";
+import { ArrowLeftRight, Trash2, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ContributorRef } from "../types/finance-command.types";
 import { FinanceCongregationPicker } from "./finance-congregation-picker";
@@ -13,6 +13,7 @@ export function FinanceContributorPicker({
   canLookup,
   allowCredential,
   guided = false,
+  desktopEntry = false,
   initialKind,
   detail,
   onChange,
@@ -25,6 +26,7 @@ export function FinanceContributorPicker({
   canLookup: boolean;
   allowCredential: boolean;
   guided?: boolean;
+  desktopEntry?: boolean;
   initialKind?: ContributorRef["kind"];
   detail?: string;
   onChange: (
@@ -41,8 +43,8 @@ export function FinanceContributorPicker({
       : initialKind ?? (canLookup ? "MEMBER" : "UNREGISTERED")),
   );
   return (
-    <div className="stack">
-      <FinanceSelect guided={guided} label={direction === "INCOME" ? "Recebido de" : "Pago a"}
+    <div className={desktopEntry ? "desktop-person" : "stack"}>
+      <FinanceSelect desktopEntry={desktopEntry} guided={guided} label={direction === "INCOME" ? "Recebido de" : "Pago a"}
         aria-label={`${direction === "INCOME" ? "Recebido de" : "Pago a"} — Identificação`}
         value={kind}
         onChange={(e) => {
@@ -114,13 +116,14 @@ export function FinanceContributorPicker({
               <Trash2 size={18} aria-hidden="true" />
             </Button>
           ) : (
-            <Button variant="outline" size="sm" onClick={() => onChange(null, "")}>
-              Trocar pessoa
+            <Button variant="outline" size="sm" aria-label="Trocar pessoa" onClick={() => onChange(null, "")}>
+              {desktopEntry && <ArrowLeftRight size={15} aria-hidden="true" />}
+              {desktopEntry ? "Trocar" : "Trocar pessoa"}
             </Button>
           )}
         </div>
       ) : kind === "MEMBER" && canLookup && (
-        <FinanceMemberSearch key={unit} unit={unit} guided={guided} allowCredential={allowCredential}
+        <FinanceMemberSearch desktopEntry={desktopEntry} key={unit} unit={unit} guided={guided} allowCredential={allowCredential}
           onSelect={(person) => onChange(
             { kind: "MEMBER", memberId: person.id },
             person.name, person.suggestedClassificationId, memberDescription(person),

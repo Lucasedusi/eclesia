@@ -103,7 +103,8 @@ describe("finance entry review", () => {
     const html = renderEntry();
     expect(html).toContain("Conferir antes de confirmar");
     expect(html).toContain("14/10/2026");
-    expect(html).toContain("finance-entry-primary-action");
+    expect(html).toContain("Salvar e fechar");
+    expect(html.indexOf("Valor (R$)")).toBeLessThan(html.indexOf("Categoria"));
     expect(html).not.toContain("Adicionar contribuição");
   });
 
@@ -117,7 +118,7 @@ describe("finance entry review", () => {
 });
 
 describe("guided mobile entry", () => {
-  it("places the unit before the name on mobile and after it on desktop", () => {
+  it("places the unit before the name on both mobile and desktop", () => {
     const mobile = renderEntry("INCOME", true);
     const desktop = renderEntry();
     for (const markup of [mobile, desktop]) {
@@ -125,7 +126,7 @@ describe("guided mobile entry", () => {
       expect(markup).toContain("Nome para busca");
     }
     expect(mobile.indexOf("Congregação do membro")).toBeLessThan(mobile.indexOf("Nome para busca"));
-    expect(desktop.indexOf("Congregação do membro")).toBeGreaterThan(desktop.indexOf("Nome para busca"));
+    expect(desktop.indexOf("Congregação do membro")).toBeLessThan(desktop.indexOf("Nome para busca"));
   });
 
   function confirmation(canIssue: boolean, receiptId: string | null) {

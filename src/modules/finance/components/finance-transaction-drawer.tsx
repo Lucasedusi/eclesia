@@ -4,10 +4,14 @@ import { Modal } from "@/components/ui/modal";
 import { FinanceEntryForm } from "./finance-entry-form";
 
 function focusEntry(dialog: HTMLElement) {
-  if (window.matchMedia("(max-width: 760px)").matches) return dialog;
+  if (dialog.classList.contains("entry-guided")) return dialog;
   return dialog.querySelector<HTMLElement>(
     "[data-person-search], select:required:invalid, [data-entry-amount]",
   );
+}
+
+function focusCorrection(dialog: HTMLElement) {
+  return dialog.querySelector<HTMLElement>("[data-desktop-correction]");
 }
 
 export function FinanceTransactionDrawer(
@@ -33,7 +37,9 @@ export function FinanceTransactionDrawer(
         guided ? undefined : (
           <>
             <span className="finance-desktop-only">
-              A confirmação registra o lançamento e atualiza o caixa.
+              {props.initialTransaction
+                ? "A correção ficará registrada no histórico do lançamento."
+                : "A confirmação registra o lançamento e atualiza o caixa."}
             </span>
             <span className="finance-mobile-only">A confirmação registra o lançamento.</span>
           </>
@@ -42,10 +48,10 @@ export function FinanceTransactionDrawer(
       className={
         guided
           ? "finance-drawer finance-entry-drawer entry-guided"
-          : "finance-drawer finance-entry-drawer"
+          : props.bankImport ? "finance-drawer finance-entry-drawer" : "finance-drawer finance-entry-drawer entry-desktop"
       }
       busy={status.busy}
-      initialFocus={props.initialTransaction && !guided ? undefined : focusEntry}
+      initialFocus={props.initialTransaction && !guided ? focusCorrection : focusEntry}
       onClose={() => {
         if (
           !status.busy &&

@@ -1,8 +1,6 @@
 "use client";
-import { useFinanceDesktop } from "../hooks/use-finance-desktop";
 import { useFinanceNavigation } from "./finance-shell";
-import { useState, useRef } from "react";
-import { FinanceEntryConfirmation, type ConfirmedEntry } from "./finance-entry-confirmation";
+import { useEffect, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { financeLocation } from "../utils/finance-navigation";
 import { Plus, ArrowUpRight, ArrowLeftRight, FileInput, Pencil, X } from "lucide-react";
@@ -47,8 +45,12 @@ export function FinanceTransactionsWorkspace({
   transfers: { items: TransferRow[]; page: number; pageCount: number };
   initialEntry: "INCOME" | "EXPENSE" | null;
 }) {
-  const desktop = useFinanceDesktop();
-  const [saved, setSaved] = useState<ConfirmedEntry | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!saved) return;
+    const timer = window.setTimeout(() => setSaved(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [saved]);
   const workspace = useRef<HTMLDivElement>(null);
   const [entry, setEntry] = useState<{
       direction: "INCOME" | "EXPENSE";
@@ -96,8 +98,7 @@ export function FinanceTransactionsWorkspace({
   }
   return (
     <div className="stack" ref={workspace}>
-      {desktop && saved && !entry && <FinanceEntryConfirmation key={saved.receiptId} saved={saved}
-        unit={unit} month={month} canIssue={canIssueReceipts} />}
+      {saved && !entry && <div className="desk-saved-toast" role="status">Lançamento confirmado.</div>}
       <FinanceTransactionsTable
         canIssueReceipts={canIssueReceipts}
         initialDetail={initialDetail}
@@ -122,7 +123,7 @@ export function FinanceTransactionsWorkspace({
                   className="finance-expense-action"
                   onClick={(event) => {
                     event.currentTarget.focus({ preventScroll: true });
-                    setSaved(null);
+                    setSaved(false);
                     setEntry({ direction: "EXPENSE" });
                   }}
                 >
@@ -134,7 +135,7 @@ export function FinanceTransactionsWorkspace({
                   className="finance-income-action"
                   onClick={(event) => {
                     event.currentTarget.focus({ preventScroll: true });
-                    setSaved(null);
+                    setSaved(false);
                     setEntry({ direction: "INCOME" });
                   }}
                 >
@@ -273,7 +274,7 @@ export function FinanceTransactionsWorkspace({
           direction={entry.direction}
           initialTransaction={entry.transaction}
           canIssueReceipts={canIssueReceipts}
-          onConfirmed={setSaved}
+          onConfirmed={() => setSaved(true)}
           onClose={() => {
             setEntry(null);
             if (!entry.transaction) {

@@ -9,7 +9,7 @@ import { useFinanceEntrySteps } from "../hooks/use-finance-entry-steps";
 import {
   EntryField, EntryHeading, EntryProgress, EntryReview, EntryStepActions,
 } from "./finance-entry-steps";
-import { useFinanceDesktop } from "../hooks/use-finance-desktop";
+import { desktopChanges, DesktopEntryActions, DesktopEntryReview } from "./finance-desktop-entry";
 import { closePrintWindow, reservePrintWindow, showPrintWindow } from "../utils/finance-print-window";
 import { FinanceEntryConfirmation, type ConfirmedEntry } from "./finance-entry-confirmation";
 import {
@@ -22,7 +22,7 @@ import {
   type Ref,
 } from "react";
 
-import { Printer, Save, ArrowRight } from "lucide-react";
+import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type { FinanceCapabilities } from "../types/finance.types";
@@ -127,7 +127,7 @@ export function FinanceEntryForm({
   guided?: boolean;
   bankImport?: BankImportEntry;
 }) {
-  const desktop = useFinanceDesktop();
+  const desktopEntry = !guided && !bankImport;
   const submitTracked = useTrackedFinanceAction(submitFinanceCommand);
   const { active, busy, begin, finish } = useFinanceSubmission<SaveAction | "DRAFT">();
   const financeNavigation = useFinanceNavigation(),
@@ -161,12 +161,12 @@ export function FinanceEntryForm({
     [identityVersion, setIdentityVersion] = useState(0);
   const reasonField = useRef<HTMLTextAreaElement>(null);
   const reasonError = useId();
-  const correcting = guided && Boolean(initialTransaction);
+  const correcting = !bankImport && Boolean(initialTransaction);
   const groupCorrection = Boolean(initialTransaction?.attendanceId);
   const newManualEntry = !initialTransaction && !bankImport;
   const steps = useFinanceEntrySteps({
     correction: correcting ? (groupCorrection ? "attendance" : "single") : undefined,
-    enabled: guided, form, state, catalogs, direction, dirty: dirty || unconfirmedFile, onClose,
+    enabled: guided, desktopEntry, form, state, catalogs, direction, dirty: dirty || unconfirmedFile, onClose,
     locked: busy || uploading || ambiguous || unconfirmedFile, clearError: () => setError(""),
   });
   const person = state.personLabel.trim() || state.beneficiaryName ||
@@ -199,8 +199,10 @@ export function FinanceEntryForm({
       return sum;
     }
   }, 0);
+  const changes = desktopChanges(desktopEntry ? initialTransaction : undefined, state, total,
+    Boolean(initialTransaction && categories.find(category => category.id === state.categoryId)?.isTithe));
   function change(patch: Partial<EntryFormState>) {
-    if (guided) {
+    if (!bankImport) {
       if (steps.issue && steps.issue.field in patch) steps.clearIssue();
       setError("");
     }
@@ -230,9 +232,9 @@ export function FinanceEntryForm({
   }
   async function save(action: SaveAction = "SAVE"): Promise<boolean> {
     if (busy || uploading) return false;
-    if (guided) {
+    if (!bankImport) {
       if (ambiguous) action = retryAction.current;
-      else if (steps.step !== 4 || unconfirmedFile || !steps.validate()) return false;
+      else if ((guided && steps.step !== 4) || unconfirmedFile || !steps.validate()) return false;
       else if (correcting && !financeCorrectionReasonSchema.safeParse(reason).success) {
         setInvalidReason(true);
         reasonField.current?.focus({ preventScroll: true });
@@ -246,7 +248,7 @@ export function FinanceEntryForm({
       form.current?.querySelector<HTMLElement>("[data-person-search]")?.focus();
       return false;
     }
-    if ((!guided && !ambiguous && !form.current?.reportValidity()) || !begin(action)) return false;
+    if ((bankImport && !ambiguous && !form.current?.reportValidity()) || !begin(action)) return false;
     let popup: Window | null = null;
     setConfirmation(null);
     setError("");
@@ -463,16 +465,26 @@ export function FinanceEntryForm({
     return () => viewport.removeEventListener("resize", keepFocusedFieldVisible);
   }, [guided]);
   useLayoutEffect(() => {
-    if (!guided || !error) return;
+    if (bankImport || !error) return;
     const notice = form.current?.querySelector<HTMLElement>("[data-entry-error]");
     notice?.focus({ preventScroll: true });
     notice?.scrollIntoView({ block: "nearest" });
-  }, [guided, error]);
+  }, [bankImport, error]);
   useFinanceDirtyGuard(
-    dirty || ambiguous || (guided && (uploading || unconfirmedFile)),
-    guided ? undefined : () => (bankImport ? saveDraft() : save("SAVE")),
+    dirty || ambiguous || (!bankImport && (uploading || unconfirmedFile)),
+    guided || ambiguous || uploading || unconfirmedFile ? undefined : () => (bankImport ? saveDraft() : save("SAVE")),
     discard,
   );
+  function editField(field: "contributor" | "date" | "amount") {
+    const root = form.current;
+    const target = field === "date" && groupCorrection ? "referenceMonth" : field;
+    const group = root?.querySelector<HTMLElement>(`[data-entry-field="${target}"]`);
+    const input = group?.querySelector<HTMLElement>("[data-person-search], .finance-member-choice button")
+      ?? group?.querySelector<HTMLElement>("input:not([disabled]), select:not([disabled])");
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: "center", behavior: "instant" });
+  }
+
   const justification = initialTransaction && (
     <div className="stack">
       <label>
@@ -494,29 +506,48 @@ export function FinanceEntryForm({
     <form
       ref={form}
       key={identityVersion}
-      noValidate={guided}
-      onChangeCapture={guided && confirmation ? event => {
+      noValidate={!bankImport}
+      onKeyDown={desktopEntry && newManualEntry ? event => {
+        if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.altKey ||
+            event.defaultPrevented || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        if (event.repeat || busy || uploading || ambiguous || unconfirmedFile ||
+            event.currentTarget.querySelector('[aria-expanded="true"], [role="listbox"]') ||
+            !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) ||
+            event.target.matches('[data-person-search][aria-controls], [type="file"]')) return;
+        if (event.shiftKey && !canIssueReceipts) return;
+        void save(event.shiftKey ? "PRINT" : "CONTINUE");
+      } : undefined}
+      onChangeCapture={confirmation ? event => {
         if (!(event.target as HTMLElement).closest("[data-entry-options]")) setConfirmation(null);
       } : undefined}
       className={guided ? (correcting ? "entry-steps entry-correction" : "entry-steps") :
         bankImport
           ? "finance-attendance-form"
-          : "stack"
+          : "desktop-entry-form"
       }
       onSubmit={(e) => {
         e.preventDefault();
-        if (!guided) void save();
+        if (bankImport) void save();
       }}
     >
       {guided && !correcting && <EntryProgress steps={steps} direction={direction} />}
-      <div data-entry-scroll={guided || undefined} className={guided ? "entry-scroll stack" : "entry-contents"}>
+      <div data-entry-scroll={!bankImport || undefined}
+        className={guided ? "entry-scroll stack" : desktopEntry ? "desk-scroll stack" : "entry-contents"}>
       {confirmation && (!guided || (steps.step === 1 && !dirty)) && (
         <FinanceEntryConfirmation saved={confirmation} unit={unit} month={month} canIssue={canIssueReceipts}
-          onDismiss={guided ? () => {
+          onDismiss={() => {
             setConfirmation(null);
-            form.current?.querySelector<HTMLElement>("[data-entry-heading]")?.focus({ preventScroll: true });
-          } : undefined}
+            if (guided) form.current?.querySelector<HTMLElement>("[data-entry-heading]")?.focus({ preventScroll: true });
+            else focusNextField();
+          }} mobile={guided}
         />
+      )}
+      {desktopEntry && initialTransaction && (
+        <div tabIndex={-1} data-desktop-correction className="desk-original">
+          <strong>{direction === "INCOME" ? "Entrada" : "Saída"} · {formatMoney(initialTransaction.amountCents)}</strong>
+          <span>Revise as alterações e informe a justificativa antes de salvar.</span>
+        </div>
       )}
       {guided && <EntryHeading steps={steps} direction={direction} person={person} />}
       {correcting && steps.step === 4 && steps.issue && (
@@ -537,7 +568,7 @@ export function FinanceEntryForm({
       >
         <section hidden={guided && steps.step !== 1} className="stack finance-form-section">
           {!guided && <h3>Identificação</h3>}
-          <EntryField name="contributor" issue={steps.issue}>
+          <EntryField name="contributor" changed={changes.contributor} issue={steps.issue}>
           {groupCorrection ? (
             <p className="notice">
               A identificação e o recebimento pertencem ao atendimento inteiro.
@@ -553,7 +584,8 @@ export function FinanceEntryForm({
               label={state.personLabel}
               canLookup={capabilities.lookupContributors}
               guided={guided}
-              allowCredential={!newManualEntry && !correcting}
+              desktopEntry={desktopEntry}
+              allowCredential={!newManualEntry && !(guided && correcting)}
               initialKind={state.identificationKind}
               detail={memberDetail}
               onChange={(contributor, personLabel, suggested, detail) => {
@@ -594,7 +626,7 @@ export function FinanceEntryForm({
                   maxLength={1000}
                   placeholder="Ex.: Oferta do culto de ensino"
                   value={state.description}
-                  onChange={(e) => change({ description: e.target.value })}
+                  data-changed={changes.description || undefined} onChange={(e) => change({ description: e.target.value })}
                 />
               </label>
               <small className="muted">
@@ -607,19 +639,20 @@ export function FinanceEntryForm({
         {!guided && <h3 className="finance-section-title">
           {direction === "EXPENSE" ? "Pagamento" : "Recebimento"}
         </h3>}
+        <div className={desktopEntry ? "desk-payment" : "entry-contents"}>
         <div className="grid finance-entry-dates">
-          <EntryField name="date" issue={steps.issue}>
+          <EntryField name="date" changed={changes.date} issue={steps.issue}>
             <FinanceDateField label="Data" value={state.date} withCalendar entryFocus
               disabled={groupCorrection || Boolean(bankImport)} onChange={date => change({ date })} />
           </EntryField>
-          <EntryField name="referenceMonth" issue={steps.issue}>
+          <EntryField name="referenceMonth" changed={changes.referenceMonth} issue={steps.issue}>
             <FinanceDateField label="Mês de referência" monthOnly withCalendar value={state.referenceMonth}
               onChange={iso => change({ referenceMonth: iso })} />
           </EntryField>
         </div>
         <div className="grid">
-          <EntryField name="cashboxId" issue={steps.issue}>
-            <FinanceSelect guided={guided} label="Caixa ou conta"
+          <EntryField name="cashboxId" changed={changes.cashboxId} issue={steps.issue}>
+            <FinanceSelect desktopEntry={desktopEntry} guided={guided} label="Caixa ou conta"
               value={state.cashboxId}
               required
               disabled={groupCorrection || Boolean(bankImport)}
@@ -647,8 +680,8 @@ export function FinanceEntryForm({
               ))}
             </FinanceSelect>
           </EntryField>
-          <EntryField name="paymentMethodId" issue={steps.issue}>
-            <FinanceSelect guided={guided} label="Forma de pagamento"
+          <EntryField name="paymentMethodId" changed={changes.paymentMethodId} issue={steps.issue}>
+            <FinanceSelect desktopEntry={desktopEntry} guided={guided} label="Forma de pagamento"
               value={state.paymentMethodId}
               required
               disabled={groupCorrection}
@@ -663,8 +696,9 @@ export function FinanceEntryForm({
             </FinanceSelect>
           </EntryField>
         </div>
+        </div>
         {((newManualEntry && requiresReference) || correcting) && (
-          <EntryField name="paymentReference" issue={steps.issue}>
+          <EntryField name="paymentReference" changed={changes.paymentReference} issue={steps.issue}>
             <label>
               Referência do pagamento
               <input required={requiresReference} pattern=".*\S.*" maxLength={160} value={state.paymentReference}
@@ -714,11 +748,12 @@ export function FinanceEntryForm({
             (c) => c.id === line.categoryId,
           );
           const amountField = (
-            <EntryField name="amount" issue={steps.issue}>
+            <EntryField name="amount" changed={changes.amount} issue={steps.issue}>
               <label>
                   Valor (R$)
                   <FinanceMoneyInput
                     data-entry-amount
+                    aria-description={changes.amount ? "Valor alterado nesta correção" : undefined}
                     readOnly={Boolean(bankImport) && extra.length === 0}
                     inputMode="decimal"
                     value={line.amount}
@@ -760,9 +795,11 @@ export function FinanceEntryForm({
                 </label>
               )}
               {guided && amountField}
+              <div className={desktopEntry ? "desk-data" : "entry-contents"}>
+              {desktopEntry && amountField}
               <div className="grid">
-                <EntryField name="categoryId" issue={steps.issue}>
-                  <FinanceSelect guided={guided} alwaysSearch label="Categoria"
+                <EntryField name="categoryId" changed={changes.categoryId} issue={steps.issue}>
+                  <FinanceSelect desktopEntry={desktopEntry} guided={guided} alwaysSearch label="Categoria"
                     value={line.categoryId}
                     required
                     onChange={(e) => {
@@ -783,8 +820,8 @@ export function FinanceEntryForm({
                     ))}
                   </FinanceSelect>
                 </EntryField>
-                <EntryField name="departmentId" issue={steps.issue}>
-                  <FinanceSelect guided={guided} label="Departamento"
+                <EntryField name="departmentId" changed={changes.departmentId} issue={steps.issue}>
+                  <FinanceSelect desktopEntry={desktopEntry} guided={guided} label="Departamento"
                     value={line.departmentId}
                     required
                     onChange={(e) =>
@@ -803,10 +840,10 @@ export function FinanceEntryForm({
                 </EntryField>
               </div>
               <div className="grid">
-                {!guided && amountField}
+                {bankImport && amountField}
                 {category?.isTithe && (
-                  <EntryField name="titheClassificationId" issue={steps.issue}>
-                    <FinanceSelect guided={guided} alwaysSearch label="Classificação do dízimo"
+                  <EntryField name="titheClassificationId" changed={changes.titheClassificationId} issue={steps.issue}>
+                    <FinanceSelect desktopEntry={desktopEntry} guided={guided} alwaysSearch label="Classificação do dízimo"
                       value={line.titheClassificationId ?? ""}
                       required
                       onChange={(e) =>
@@ -827,13 +864,14 @@ export function FinanceEntryForm({
                   </EntryField>
                 )}
               </div>
+              </div>
             </fieldset>
           );
         })}
         <details
           open={state.detailsOpen}
           onToggle={(e) => {
-            if (guided && (uploading || unconfirmedFile)) {
+            if (!bankImport && (uploading || unconfirmedFile)) {
               e.currentTarget.open = true;
               return;
             }
@@ -852,7 +890,7 @@ export function FinanceEntryForm({
               <input
                 maxLength={80}
                 value={state.documentNumber}
-                onChange={(e) => change({ documentNumber: e.target.value })}
+                data-changed={changes.documentNumber || undefined} onChange={(e) => change({ documentNumber: e.target.value })}
               />
             </label>
             {!collective && (
@@ -861,7 +899,7 @@ export function FinanceEntryForm({
                 <input
                   maxLength={1000}
                   value={state.description}
-                  onChange={(e) => change({ description: e.target.value })}
+                  data-changed={changes.description || undefined} onChange={(e) => change({ description: e.target.value })}
                 />
               </label>
             )}
@@ -872,7 +910,7 @@ export function FinanceEntryForm({
                   <textarea
                     maxLength={1000}
                     value={state.notes}
-                    onChange={(e) => change({ notes: e.target.value })}
+                    data-changed={changes.notes || undefined} onChange={(e) => change({ notes: e.target.value })}
                   />
                 </label>
                 {!correcting && <label>
@@ -901,7 +939,7 @@ export function FinanceEntryForm({
                 });
               }}
               onBusy={setUploading}
-              onPending={guided ? setUnconfirmedFile : undefined}
+              onPending={bankImport ? undefined : setUnconfirmedFile}
             />
             {bankImport && savedDocumentIds.length > 0 && (
               <div className="row">
@@ -921,7 +959,7 @@ export function FinanceEntryForm({
             )}
           </div>
         </details>
-        {!guided && justification}
+        {bankImport && justification}
         </div>
       </fieldset>
       {guided && steps.step === 4 && (
@@ -929,19 +967,22 @@ export function FinanceEntryForm({
           linkedDocuments={initialTransaction?.documents.length}
           person={person} detail={memberDetail} steps={steps} locked={busy || ambiguous} />
       )}
-      {guided && steps.step === 4 && justification}
+      {desktopEntry && (
+        <DesktopEntryReview changes={changes} state={state} initial={initialTransaction} catalogs={catalogs}
+          income={direction === "INCOME"} total={total} detail={memberDetail}
+          locked={busy || ambiguous || uploading} edit={editField} />
+      )}
+      {(desktopEntry || (guided && steps.step === 4)) && justification}
       </div>
       {guided ? (
         <EntryStepActions steps={steps} direction={direction} reason={reason} busy={busy || uploading || unconfirmedFile}
           active={active} ambiguous={ambiguous} canPrint={canIssueReceipts} save={action => void save(action)} />
+      ) : desktopEntry ? (
+        <DesktopEntryActions income={direction === "INCOME"} total={total} correction={correcting}
+          active={active} locked={busy || uploading || unconfirmedFile} ambiguous={ambiguous}
+          canPrint={canIssueReceipts} save={action => void save(action)} />
       ) : (
-      <aside
-        className={
-          bankImport
-            ? "finance-attendance-summary finance-entry-summary stack"
-            : "finance-entry-summary stack"
-        }
-      >
+      <aside className="finance-attendance-summary finance-entry-summary stack">
         <section
           className="finance-entry-review stack"
           aria-label="Conferência do lançamento"
@@ -1053,51 +1094,11 @@ export function FinanceEntryForm({
                 )}
               </span>
               <span className="finance-action-label">
-                <span className="finance-desktop-only">
-                  {bankImport
-                    ? "Salvar"
-                    : initialTransaction
-                      ? "Salvar correção"
-                      : "Salvar"}
-                </span>
-                <span className="finance-mobile-only">Salvar</span>
+                Salvar
               </span>
             </Button>
           </div>
-          {newManualEntry && (
-            <div className="finance-entry-secondary-actions">
-              <Button
-                variant="outline"
-                disabled={busy || uploading}
-                aria-busy={active === "CONTINUE"}
-                onClick={() => void save("CONTINUE")}
-              >
-                <span className="finance-action-icon">
-                  {active === "CONTINUE" ? (
-                    <span className="finance-spinner" aria-hidden="true" />
-                  ) : (
-                    <ArrowRight size={16} aria-hidden="true" />
-                  )}
-                </span>
-                <span className="finance-action-label">Salvar e continuar</span>
-              </Button>
-              {desktop && canIssueReceipts && <Button
-                variant="outline"
-                disabled={busy || uploading}
-                aria-busy={active === "PRINT"}
-                onClick={() => void save("PRINT")}
-              >
-                <span className="finance-action-icon">
-                  {active === "PRINT" ? (
-                    <span className="finance-spinner" aria-hidden="true" />
-                  ) : (
-                    <Printer size={16} aria-hidden="true" />
-                  )}
-                </span>
-                <span className="finance-action-label">Salvar e imprimir</span>
-              </Button>}
-            </div>
-          )}
+
         </div>
       </aside>
       )}

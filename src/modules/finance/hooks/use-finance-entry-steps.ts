@@ -12,6 +12,7 @@ import { dismissFinanceOptions, useFinanceDialogBack } from "./use-finance-dialo
 
 export function useFinanceEntrySteps({
   enabled,
+  desktopEntry = false,
   correction,
   form,
   state,
@@ -23,6 +24,7 @@ export function useFinanceEntrySteps({
   clearError,
 }: {
   enabled: boolean;
+  desktopEntry?: boolean;
   correction?: "single" | "attendance";
   form: RefObject<HTMLFormElement | null>;
   state: EntryFormState;
@@ -94,7 +96,7 @@ export function useFinanceEntrySteps({
   }, [enabled, step, form]);
   useLayoutEffect(() => {
     const root = form.current;
-    if (enabled && issue && root) {
+    if ((enabled || desktopEntry) && issue && root) {
       if (step === 4) {
         root.querySelector<HTMLElement>("[data-correction-alert]")?.focus();
         return;
@@ -120,7 +122,7 @@ export function useFinanceEntrySteps({
         if (managesValidity) input.removeAttribute("aria-invalid");
       };
     }
-  }, [enabled, form, issue, step]);
+  }, [enabled, desktopEntry, form, issue, step]);
 
   return {
     step,

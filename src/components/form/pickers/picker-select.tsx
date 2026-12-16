@@ -15,7 +15,13 @@ import { normalizeSearchText } from "@/utils/normalize-search-text";
 import { FieldPopup } from "./field-popup";
 import styles from "./pickers.module.css";
 
-type Choice = { value: string; text: string };
+type Choice = { value: string; text: string; group?: string };
+type PreparedList = {
+  options: Choice[];
+  filter: (query: string) => Choice[];
+  searchable: boolean;
+  grouped: boolean;
+};
 export type PickerPanelProps = {
   field: HTMLSelectElement;
   choices: Choice[];
@@ -37,6 +43,7 @@ export function PickerSelect({
   popupWidth,
   renderValue,
   optionsPanel,
+  prepareList,
   alwaysSearch,
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & {
@@ -47,6 +54,7 @@ export function PickerSelect({
   popupWidth?: number;
   renderValue?: (value: string) => ReactNode;
   optionsPanel?: ComponentType<PickerPanelProps>;
+  prepareList?: (choices: Choice[], required: boolean, alwaysSearch: boolean) => PreparedList;
   alwaysSearch?: boolean;
 }) {
   const generatedId = useId();
@@ -57,6 +65,7 @@ export function PickerSelect({
     choices: Choice[];
     field: HTMLSelectElement;
     component?: ComponentType<PickerPanelProps>;
+    prepared?: PreparedList;
   } | null>(null);
   // Keep the presentation chosen at opening through viewport changes.
   const OptionsPanel = panel?.component;
@@ -68,8 +77,9 @@ export function PickerSelect({
   const list = useRef<HTMLDivElement>(null);
   const open = panel !== null;
   const choices = OptionsPanel ? undefined : panel?.choices;
-  const searchable = alwaysSearch || (choices?.length ?? 0) > 8;
-  const visible =
+  const prepared = panel?.prepared;
+  const searchable = prepared?.searchable ?? (alwaysSearch || (choices?.length ?? 0) > 8);
+  const visible = prepared?.filter(query) ??
     choices?.filter((option) =>
       normalizeSearchText(option.text).includes(normalizeSearchText(query)),
     ) ?? [];
@@ -92,12 +102,13 @@ export function PickerSelect({
     setOptionLabel(accessibleName || "Opções");
     setSelected(field.value);
     if (optionsPanel) field.focus({ preventScroll: true });
-    setPanel({ field, choices: options, component: optionsPanel });
+    const prepared = optionsPanel ? undefined : prepareList?.(options, field.required, Boolean(alwaysSearch));
+    setPanel({ field, choices: options, component: optionsPanel, prepared });
     setQuery("");
     setActive(
       Math.max(
         0,
-        options.findIndex((option) => option.value === field.value),
+        (prepared?.options ?? options).findIndex((option) => option.value === field.value),
       ),
     );
   }
@@ -129,7 +140,8 @@ export function PickerSelect({
   }, [active, open, query]);
 
   function navigate(event: KeyboardEvent) {
-    const last = visible.length - 1;
+    if (event.nativeEvent.isComposing) return;
+    const last = Math.max(0, visible.length - 1);
     switch (event.key) {
       case "ArrowDown":
         setActive(Math.min(active + 1, last));
@@ -242,6 +254,11 @@ export function PickerSelect({
                 }}
               />
             )}
+            {prepared && visible.length > 0 && (
+              <div className={styles.count} role="status">
+                {visible.length === 1 ? "1 opção" : visible.length + " opções"}
+              </div>
+            )}
             <div
               id={id + "-list"}
               role="listbox"
@@ -266,6 +283,8 @@ export function PickerSelect({
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={(event) => { event.preventDefault(); choose(option); }}
                 >
+                  {prepared?.grouped && !query.trim() && option.group && option.group !== visible[i - 1]?.group &&
+                    <span aria-hidden="true" className={styles.initial}>{option.group}</span>}
                   {renderValue ? renderValue(option.value) : option.text}
                   {option.value === selected && (
                     <Check size={16} aria-hidden="true" />
