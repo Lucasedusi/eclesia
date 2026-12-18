@@ -24,7 +24,7 @@ export function CongregationReportModal({ filters }: Props) {
     <S.Content aria-busy={busy}>
       <S.Options disabled={busy}>
         <S.Field>Filtros<S.SelectBox><S.SelectControl value={useFilters ? "FILTERED" : "ALL"} onChange={(e) => setUseFilters(e.target.value === "FILTERED")}><option value="ALL">Todas as congregações</option><option value="FILTERED">Resultados filtrados na tela</option></S.SelectControl></S.SelectBox></S.Field>
-        {useFilters && <S.Hint>{filters.search ? `Busca: ${filters.search}. ` : ""}Inclui todas as páginas dos resultados filtrados.</S.Hint>}
+        {useFilters && <S.Hint>{filters.search ? `Busca: ${filters.search}. ` : ""}{filters.sort === "MEMBERS_DESC" && "Membros e crianças ativos, do maior ao menor. "}Inclui todas as páginas dos resultados filtrados.</S.Hint>}
       </S.Options>
       <S.Options disabled={busy}><legend>Campos opcionais</legend>
         {congregationReportFields.map(({ key, label }) => <S.Choice key={key} $selected={fields[key]}><input type="checkbox" checked={fields[key]} onChange={(e) => setFields({ ...fields, [key]: e.target.checked })} /><strong>{label}</strong></S.Choice>)}

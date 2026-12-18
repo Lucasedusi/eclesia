@@ -341,7 +341,7 @@ export const entryStepStyles = css`
     }
     &[data-entry-searching] {
       .entry-step-actions { display: none; }
-      .finance-person-search { display: contents; }
+      .finance-person-search, .finance-congregation-search { display: contents; }
       .finance-person-query {
         position: sticky;
         top: 0;

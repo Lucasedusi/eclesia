@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
-import { Search, UserCheck, QrCode, Loader2 } from "lucide-react";
+import { Church, Search, UserCheck, QrCode, Loader2 } from "lucide-react";
 import { FieldPopup } from "@/components/form/pickers/field-popup";
 import { Button } from "@/components/ui/button";
-import type { ContributorOption, ContributorSearch, ContributorPage } from "../types/finance-contributor.types";
-import { searchFinanceContributorsAction } from "../actions/finance-contributor.actions";
+import type { ContributorOption, ContributorSearch, FinanceCongregationOption } from "../types/finance-contributor.types";
+import { searchFinanceCongregationsAction, searchFinanceContributorsAction } from "../actions/finance-contributor.actions";
 import { FinanceCredentialReader } from "./finance-credential-reader";
 import { FinanceSkeletonRows } from "./finance-skeleton";
 import { FinanceSelect } from "./finance-select";
@@ -21,19 +21,27 @@ export function memberDescription(person: ContributorOption) {
   return [person.congregationName, person.memberCode || "Sem matrícula"].join(" · ");
 }
 
-export function FinanceMemberSearch({ unit, allowCredential, guided = false, desktopEntry = false, onSelect }: {
+type SearchOption = ContributorOption | FinanceCongregationOption;
+type SearchProps = {
   unit: string;
-  allowCredential: boolean;
   guided?: boolean;
   desktopEntry?: boolean;
-  onSelect: (person: ContributorOption) => void;
-}) {
+} & (
+  | { congregation: true; onSelect: (option: FinanceCongregationOption) => void }
+  | { congregation?: false; allowCredential: boolean; onSelect: (person: ContributorOption) => void }
+);
+
+export function FinanceContributorSearch(props: SearchProps) {
+  const { unit, guided = false, desktopEntry = false, congregation } = props;
+  const allowCredential = !congregation && props.allowCredential;
+  const Icon = congregation ? Church : UserCheck;
+  const searchLabel = congregation ? "Buscar congregação" : "Buscar pessoa";
   const { memberUnits } = useFinanceNavigation();
   const [kind, setKind] = useState<ContributorSearch["kind"]>("NAME");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
   const [page, setPage] = useState(1);
-  const [matches, setMatches] = useState<ContributorPage | null>(null);
+  const [matches, setMatches] = useState<{ items: SearchOption[]; hasMore: boolean } | null>(null);
   const [camera, setCamera] = useState(false);
   const [phase, setPhase] = useState<"idle" | "waiting" | "searching">("idle");
   const busy = phase === "searching";
@@ -84,12 +92,26 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
   }
 
   async function search(value = query, nextPage = 1, memberUnit = filter, credential = false) {
+    // Every edit clears the results. Reuse a visible result if the explicit search
+    // lands right after the automatic one, keeping retries available after errors.
+    if (congregation && value === query && (matches || busy)) {
+      input.current?.focus({ preventScroll: true });
+      return;
+    }
     reset();
+    if (congregation && value.trim().length < 2) return;
     if (desktopEntry) input.current?.focus({ preventScroll: true });
     const request = sequence.current;
     setPhase("searching");
     setPage(nextPage);
     try {
+      if (congregation) {
+        const result = await searchFinanceCongregationsAction(unit, value);
+        if (request !== sequence.current) return;
+        if (result.ok) setMatches({ items: result.data, hasMore: false });
+        else setError(result.message);
+        return;
+      }
       const result = await searchFinanceContributorsAction(unit, {
         kind: credential ? "CREDENTIAL" : kind,
         value,
@@ -106,9 +128,10 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
     }
   }
 
-  function choose(person: ContributorOption) {
+  function choose(option: SearchOption) {
     reset();
-    onSelect(person);
+    if (props.congregation) props.onSelect(option);
+    else if ("congregationName" in option) props.onSelect(option);
   }
 
   function focusResult(index: number) {
@@ -118,7 +141,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
     else buttons[Math.min(index, buttons.length - 1)].focus();
   }
 
-  const congregationFilter = memberUnits && kind === "NAME" && (
+  const congregationFilter = !congregation && memberUnits && kind === "NAME" && (
     <FinanceSelect desktopEntry={desktopEntry} guided={guided} alwaysSearch label="Congregação do membro" value={filter} onChange={(e) => {
       const next = e.target.value;
       reset();
@@ -134,19 +157,21 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
     <div ref={results} id={desktopEntry ? undefined : id + "-results"} aria-busy={busy || showSkeleton} tabIndex={-1} className="finance-member-results">
       <span className="muted" role="status">
         {busy || showSkeleton ? "Buscando…" : matches && (matches.items.length
-          ? `Página ${page} · ${matches.items.length} ${matches.items.length === 1 ? "resultado" : "resultados"}`
-          : "Nenhuma pessoa encontrada. Confira os dados da busca.")}
+          ? congregation && matches.items.length === 20
+            ? "Exibindo 20 resultados. Digite mais letras para refinar."
+            : `${congregation ? "" : "Página " + page + " · "}${matches.items.length} ${matches.items.length === 1 ? "resultado" : "resultados"}`
+          : congregation ? "Nenhuma congregação encontrada." : "Nenhuma pessoa encontrada. Confira os dados da busca.")}
       </span>
       {showSkeleton && <FinanceSkeletonRows count={2} overlay />}
       {error && <p role="alert">{error}</p>}
       {desktopEntry ? (
-        <div role="listbox" aria-label="Resultados da busca de membros" id={id + "-results"}>
+        <div role="listbox" aria-label={congregation ? "Resultados da busca de congregações" : "Resultados da busca de membros"} id={id + "-results"}>
           {matches?.items.map((person, index) => (
             <div key={person.id} data-member-option role="option" id={id + "-option-" + index}
               aria-selected={index === active}
               onMouseDown={event => event.preventDefault()} onClick={() => choose(person)}>
-              <span>{person.name}<small>{memberDescription(person)}</small></span>
-              <UserCheck size={17} aria-hidden="true" />
+              <span>{person.name}{"congregationName" in person && <small>{memberDescription(person)}</small>}</span>
+              <Icon size={17} aria-hidden="true" />
             </div>
           ))}
         </div>
@@ -159,8 +184,8 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
             }
           }}
           onClick={() => choose(person)}>
-          <span>{person.name}<small>{memberDescription(person)}</small></span>
-          <UserCheck size={17} aria-hidden="true" />
+          <span>{person.name}{"congregationName" in person && <small>{memberDescription(person)}</small>}</span>
+          <Icon size={17} aria-hidden="true" />
         </Button>
       ))}
       {matches && (matches.hasMore || page > 1) && (
@@ -193,8 +218,8 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
         }
       }}>
       {desktopEntry && congregationFilter}
-      <div className="finance-person-search" ref={searchRow}>
-        <FinanceSelect desktopEntry={desktopEntry} guided={guided} label="Buscar por" value={kind} onChange={(e) => {
+      <div className={congregation ? "finance-congregation-search" : "finance-person-search"} ref={searchRow}>
+        {!congregation && <FinanceSelect desktopEntry={desktopEntry} guided={guided} label="Buscar por" value={kind} onChange={(e) => {
           reset();
           setKind(e.target.value as typeof kind);
           setQuery("");
@@ -204,10 +229,10 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
           <option value="CPF">CPF</option>
           <option value="MEMBER_CODE">Matrícula</option>
           {allowCredential && <option value="CREDENTIAL">QR da credencial</option>}
-        </FinanceSelect>
+        </FinanceSelect>}
         {guided && congregationFilter}
         <div className="finance-person-query">
-          <label htmlFor={id}>{labels[kind]}</label>
+          <label htmlFor={id}>{congregation ? "Nome da congregação" : labels[kind]}</label>
           <div className="finance-search-controls">
             <div className="finance-search-input">
               <input ref={input} id={id} data-person-search autoComplete="off"
@@ -218,7 +243,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
                 aria-activedescendant={desktopEntry && active >= 0 ? id + "-option-" + active : undefined}
                 enterKeyHint="search"
                 inputMode={kind === "CPF" ? "numeric" : "text"}
-                placeholder={kind === "NAME" ? "Nome ou partes do nome" : undefined}
+                placeholder={congregation ? "Digite pelo menos 2 caracteres" : kind === "NAME" ? "Nome ou partes do nome" : undefined}
                 maxLength={{ NAME: 160, MEMBER_CODE: 80, CREDENTIAL: 2048, CPF: 14 }[kind]}
                 value={query} onChange={(e) => {
                   const next = e.target.value;
@@ -255,8 +280,9 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
                   }
                 }}
               />
-              <button type="button" aria-label="Buscar pessoa" title="Buscar pessoa"
-                disabled={busy} aria-busy={busy} onClick={() => void search()}>
+              <button type="button" aria-label={searchLabel} title={searchLabel}
+                onMouseDown={congregation && desktopEntry ? event => event.preventDefault() : undefined}
+                disabled={busy || (congregation && query.trim().length < 2)} aria-busy={busy} onClick={() => void search()}>
                 {busy ? <Loader2 size={18} className="finance-spin" /> : <Search size={18} />}
               </button>
             </div>
@@ -270,7 +296,7 @@ export function FinanceMemberSearch({ unit, allowCredential, guided = false, des
       </div>
       {!guided && !desktopEntry && congregationFilter}
       {desktopEntry ? expanded && (
-        <FieldPopup anchor={input} alignTo={searchRow} boundary="[data-entry-scroll]"
+        <FieldPopup anchor={congregation ? searchRow : input} alignTo={searchRow} boundary="[data-entry-scroll]"
           focusOnOpen={false} onDismiss={reset}>
           {resultList}
         </FieldPopup>

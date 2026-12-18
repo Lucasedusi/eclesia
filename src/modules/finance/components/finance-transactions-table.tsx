@@ -66,7 +66,9 @@ export function FinanceTransactionsTable({
   const [mobileFilters, setMobileFilters] = useState(false);
   const desktop = useFinanceDesktop();
   const showInline = desktop && advanced && !mobileFilters;
-  const [request, setRequest] = useState<{ direction: string; page: number | null }>({ direction: filters.direction, page: null });
+  const [request, setRequest] = useState<{ direction: string; page: number | null; searched: boolean }>({
+    direction: filters.direction, page: null, searched: Boolean(filters.search),
+  });
   const activeDirection = filtering ? request.direction : filters.direction;
   const paginating = filtering && request.page !== null;
   const filterForm = useRef<HTMLFormElement>(null);
@@ -81,7 +83,7 @@ export function FinanceTransactionsTable({
   const desktopFilterCount = advancedFilterCount + Number(filters.direction !== "ALL");
   const hasActiveFilters = desktopFilterCount > 0;
   function filter(data: FormData, page: number | null = null) {
-    setRequest({ direction: String(data.get("direction") || "ALL"), page });
+    setRequest({ direction: String(data.get("direction") || "ALL"), page, searched: Boolean(data.get("search")) });
     const query = new URLSearchParams({ unidade: unit, mes: month });
     if (filters.dateFrom && filters.dateTo) {
       query.set("dateFrom", filters.dateFrom);
@@ -174,6 +176,7 @@ export function FinanceTransactionsTable({
               <TransactionSearch
                 initialValue={filters.search ?? ""}
                 busy={isPending}
+                searched={filtering ? request.searched : Boolean(filters.search)}
                 onClear={() => {
                   const data = new FormData(filterForm.current!);
                   data.delete("search");
@@ -418,7 +421,8 @@ function filterCountLabel(count: number) {
   return count === 1 ? "1 filtro ativo" : `${count} filtros ativos`;
 }
 
-function TransactionSearch({ initialValue, busy, onClear }: {
+function TransactionSearch({ initialValue, busy, searched, onClear }: {
+  searched: boolean;
   initialValue: string;
   busy: boolean;
   onClear: () => void;
@@ -432,11 +436,15 @@ function TransactionSearch({ initialValue, busy, onClear }: {
     });
   }
   const input = useRef<HTMLInputElement>(null);
+  function change(text: string) {
+    const clear = !text.trim() && searched;
+    setDraft({ applied: initialValue, text: clear ? "" : text, editedWhileBusy: busy && !clear });
+    if (clear) onClear();
+  }
   return <span className="finance-search-input">
-    <input ref={input} aria-label="Buscar" name="search" value={draft.text} onChange={event => setDraft({ applied: initialValue, text: event.target.value, editedWhileBusy: busy })} placeholder="Nome, descrição ou documento" maxLength={160} />
+    <input ref={input} aria-label="Buscar" name="search" value={draft.text} onChange={event => change(event.target.value)} placeholder="Nome, descrição ou documento" maxLength={160} />
     {(draft.text || initialValue) && <button type="button" className="finance-clear-search" aria-label="Limpar busca" onClick={() => {
-      setDraft({ applied: initialValue, text: "", editedWhileBusy: false });
-      if (initialValue || busy) onClear();
+      change("");
       input.current?.focus();
     }}><X size={15} aria-hidden="true" /></button>}
     <button type="submit" className="finance-mobile-only finance-submit-search" aria-label="Buscar lançamentos" disabled={busy || !draft.text.trim()}>

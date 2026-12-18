@@ -10,6 +10,22 @@ vi.mock("server-only", () => ({}));
 afterEach(() => vi.restoreAllMocks());
 async function save(name: string, bytes: Uint8Array) { if (process.env.CONGREGATION_REPORT_QA_DIR) { await mkdir(process.env.CONGREGATION_REPORT_QA_DIR, { recursive: true }); await writeFile(path.join(process.env.CONGREGATION_REPORT_QA_DIR, name), bytes); } }
 const combinations = Array.from({ length: 8 }, (_, mask) => ({ spouse: !!(mask & 1), phone: !!(mask & 2), address: !!(mask & 4) }));
+it("mostra o total do ranking no PDF e como número na planilha", async () => {
+  const data = congregationReportFixture();
+  data.ranked = true;
+  data.congregations = data.congregations.map(row => ({ ...row, memberCount: 327 }));
+  const draw = vi.spyOn(PDFPage.prototype, "drawText");
+  await createCongregationReportPdf(data);
+  const text = draw.mock.calls.map(([value]) => value);
+  expect(text).toContain("MEMBROS");
+  expect(text).toContain("327");
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await createCongregationReportWorkbook(data) as never);
+  const sheet = workbook.worksheets[0];
+  expect(sheet.getRow(6).getCell(3).value).toBe("Membros");
+  expect(sheet.getRow(7).getCell(3).value).toBe(327);
+});
+
 describe("congregation report documents", () => {
   it.each(combinations)("renders only selected PDF and Excel fields %j", async (fields) => {
     const drawn = vi.spyOn(PDFPage.prototype, "drawText");

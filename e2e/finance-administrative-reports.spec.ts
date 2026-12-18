@@ -283,7 +283,7 @@ test("a cathedral repasse delivers the payer's report and allows a manual date",
   await form.getByRole("combobox", { name: /Identificação/ }).selectOption("CONGREGATION");
   await form.getByLabel("Nome da congregação").fill("Unit A");
   await form.getByRole("button", { name: "Buscar congregação" }).click();
-  await form.getByRole("button", { name: "Unit A", exact: true }).click();
+  await form.getByRole("option", { name: "Unit A", exact: true }).click();
   await form.getByLabel("Data", { exact: true }).fill("05/10/2026");
   await form.getByLabel("Caixa ou conta", { exact: true }).selectOption(f.boxes[f.headquartersId].cash);
   await form.getByLabel("Categoria", { exact: true }).selectOption(f.repasseId);

@@ -4,7 +4,9 @@ import { AdministrativeReady } from "@/components/navigation/administrative-read
 import { usePathname } from "next/navigation";
 import { createContext, useContext, type ReactNode } from "react";
 import type { OrganizationData, OrganizationTab, PositionPage } from "../types/organization.types";
-import { OrganizationManagement } from "./organization-management";
+import { ResultsSkeleton } from "@/components/ui/results-skeleton";
+import * as S from "./organization.styles";
+import { OrganizationManagement, OrganizationStats } from "./organization-management";
 
 function tabFromPathname(pathname: string): OrganizationTab {
   if (pathname.endsWith("/congregacoes")) return "congregations";
@@ -24,6 +26,17 @@ export function OrganizationWorkspace({ data, children }: { data: OrganizationDa
       {children}
     </CatalogContext>
   );
+}
+
+export function PositionsLoading() {
+  const data = useContext(CatalogContext);
+  return <S.Module>
+    {data && <OrganizationStats data={data} />}
+    <S.Panel>
+      <S.PanelHeader><div><h2>Cargos</h2><p>Organize os cargos dos membros.</p></div></S.PanelHeader>
+      <ResultsSkeleton label="Preparando lista de cargos" columns={7} />
+    </S.Panel>
+  </S.Module>;
 }
 
 export function PositionsWorkspace({ initial }: { initial: PositionPage | null }) {

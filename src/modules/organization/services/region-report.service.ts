@@ -1,5 +1,7 @@
 import "server-only";
 
+import { canRankMembers, readMemberCounts } from "./member-ranking.service";
+import { rankByMembers } from "../utils/member-ranking";
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
 import { loadOrganizationReportChurch, loadOrganizationReportRows } from "./organization-report-data.service";
@@ -39,6 +41,8 @@ export async function loadRegionReportDocument(context: AuthContext, options: Re
   if (![PERMISSIONS.organizationView, PERMISSIONS.regionsReportsExport].every((p) => hasPermission(context.permissions, p))) {
     throw new RegionReportError("REGION_REPORT_PERMISSION_DENIED");
   }
+  const ranked = options.kind === "simplified" && options.sort === "MEMBERS_DESC";
+  if (ranked && !canRankMembers(context)) throw new RegionReportError("REGION_REPORT_PERMISSION_DENIED");
   try {
     const client = await createClient();
     const churchId = context.church.id;
@@ -63,26 +67,28 @@ export async function loadRegionReportDocument(context: AuthContext, options: Re
         return query.order("display_order").order("name").order("id").range(start, end);
       });
     });
-    const [regionRows, congregations, church] = await Promise.all([
+    const [regionRows, congregations, church, counts] = await Promise.all([
       selection, linked, loadOrganizationReportChurch(client, context, options.format),
+      ranked ? readMemberCounts(context, "regions") : null,
     ]);
     let filtered = regionRows;
     if (options.kind === "simplified") {
       const needle = normalize(options.search);
       filtered = regionRows.filter((row) => !needle || normalize(`${value(row, "name")} ${value(row, "coordinator_name")} ${value(row, "description")}`).includes(needle));
-      filtered.sort((a, b) => {
+      if (!ranked) filtered.sort((a, b) => {
         const name = value(a, "name").localeCompare(value(b, "name"), "pt-BR") || a.id.localeCompare(b.id);
         return options.sort === "NAME" ? name : options.sort === "CREATED" ? value(b, "created_at").localeCompare(value(a, "created_at")) || name : Number(a.display_order) - Number(b.display_order) || name;
       });
     }
+    const regions = filtered.map(mapRegion);
     return {
-      kind: options.kind, issuedAt: new Date().toISOString(),
+      ranked, kind: options.kind, issuedAt: new Date().toISOString(),
       church,
       scopeLabel: context.access.scope === "CHURCH" ? "" : "Visão restrita: somente registros autorizados para o seu acesso.",
       filters: options.kind === "simplified"
-        ? [statusLabel(options.status), ...(options.search ? [`Busca: ${options.search}`] : [])]
+        ? [statusLabel(options.status), ...(ranked ? ["Membros e crianças ativos, do maior ao menor"] : []), ...(options.search ? [`Busca: ${options.search}`] : [])]
         : [`Congregações: ${statusLabel(options.congregationStatus).toLocaleLowerCase("pt-BR")}`],
-      regions: filtered.map(mapRegion), region: options.kind === "individual" ? mapRegion(regionRows[0]) : null,
+      regions: counts ? rankByMembers(regions, counts) : regions, region: options.kind === "individual" ? mapRegion(regionRows[0]) : null,
       congregations: congregations.map((row) => ({ id: row.id, name: value(row, "name"), pastorName: text(value(row, "pastor_name")), contactPhone: text(formatBrazilPhone(value(row, "whatsapp") || value(row, "phone"))), status: value(row, "status") })),
     };
   } catch (error) {

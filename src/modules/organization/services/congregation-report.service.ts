@@ -1,5 +1,7 @@
 import "server-only";
 
+import { canRankMembers, readMemberCounts } from "./member-ranking.service";
+import { rankByMembers } from "../utils/member-ranking";
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
 import { loadOrganizationReportChurch, loadOrganizationReportRows } from "./organization-report-data.service";
@@ -22,6 +24,8 @@ export async function loadCongregationReportDocument(context: AuthContext, optio
   if (scope !== "CHURCH" && !(scope === "REGION" && regionId) && !(scope === "CONGREGATION" && congregationId)) throw new CongregationReportError("CONGREGATION_REPORT_PERMISSION_DENIED");
   const individual = options.kind === "individual";
   const fields = individual ? { spouse: true, phone: true, address: true, energy: true, water: true } : options.fields;
+  const ranked = options.kind === "simplified" && options.sort === "MEMBERS_DESC";
+  if (ranked && !canRankMembers(context)) throw new CongregationReportError("CONGREGATION_REPORT_PERMISSION_DENIED");
   try {
     const client = await createClient();
     const churchId = context.church.id;
@@ -47,12 +51,15 @@ export async function loadCongregationReportDocument(context: AuthContext, optio
       }
       return query.order("display_order").order("name").order("id").range(start, end);
     });
-    const [rows, church] = await Promise.all([selection, loadOrganizationReportChurch(client, context, options.format)]);
+    const [rows, church, counts] = await Promise.all([
+      selection, loadOrganizationReportChurch(client, context, options.format),
+      ranked ? readMemberCounts(context, "congregations") : null,
+    ]);
     if (individual && rows.length !== 1) throw new CongregationReportError("CONGREGATION_REPORT_NOT_FOUND");
     let selected = rows;
     if (!individual) {
       selected = rows.filter((r) => !search || normalize(`${value(r, "name")} ${value(r, "code")} ${value(r, "pastor_name")} ${value(r, "city")} ${regionName(r, churchId)}`).includes(search));
-      selected.sort((a, b) => {
+      if (!ranked) selected.sort((a, b) => {
         const name = value(a, "name").localeCompare(value(b, "name"), "pt-BR") || a.id.localeCompare(b.id);
         if (options.sort === "NAME") return name;
         if (options.sort === "REGION") return (a.region_id ? regionName(a, churchId) : "zzz").localeCompare(b.region_id ? regionName(b, churchId) : "zzz", "pt-BR") || name;
@@ -77,14 +84,15 @@ export async function loadCongregationReportDocument(context: AuthContext, optio
       if (individual) { item.whatsapp = text(formatBrazilPhone(value(row, "whatsapp"))); item.notes = value(row, "notes"); }
       return item;
     });
-    const filters: string[] = [];
+    const filters: string[] = ranked ? ["Membros e crianças ativos, do maior ao menor"] : [];
     if (!individual) {
       if (options.status !== "ALL") filters.push(options.status === "ACTIVE" ? "Somente ativas" : "Somente inativas");
       if (options.region !== "ALL") filters.push(options.region === "NONE" ? "Sem regional" : `Regional: ${rows[0] ? regionName(rows[0], churchId) : "selecionada"}`);
       if (options.congregationType !== "ALL") filters.push(options.congregationType === "HEADQUARTERS" ? "Somente sede" : "Somente congregações");
       if (options.search) filters.push(`Busca: ${options.search}`);
     }
-    return { kind: options.kind, issuedAt: new Date().toISOString(), fields, filters, congregations,
+    return { kind: options.kind, issuedAt: new Date().toISOString(), fields, filters, ranked,
+      congregations: counts ? rankByMembers(congregations, counts) : congregations,
       scopeLabel: scope === "CHURCH" ? "" : "Visão restrita: somente registros autorizados para o seu acesso.",
       church,
     };

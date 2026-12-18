@@ -1,11 +1,11 @@
 "use client";
 import { FinanceSelect } from "./finance-select";
 import { useState } from "react";
-import { ArrowLeftRight, Trash2, UserCheck } from "lucide-react";
+import { ArrowLeftRight, Church, Trash2, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ContributorRef } from "../types/finance-command.types";
 import { FinanceCongregationPicker } from "./finance-congregation-picker";
-import { FinanceMemberSearch, memberDescription } from "./finance-member-search";
+import { FinanceContributorSearch, memberDescription } from "./finance-member-search";
 export function FinanceContributorPicker({
   unit,
   value,
@@ -42,6 +42,10 @@ export function FinanceContributorPicker({
     value?.kind ?? (initialKind === "MEMBER" && !canLookup ? "UNREGISTERED"
       : initialKind ?? (canLookup ? "MEMBER" : "UNREGISTERED")),
   );
+  const receivingUnit = kind === "CONGREGATION" && direction === "INCOME" && (desktopEntry || guided);
+  const selected = receivingUnit ? value?.kind === "CONGREGATION" : kind === "MEMBER" && value?.kind === "MEMBER";
+  const ChoiceIcon = receivingUnit ? Church : UserCheck;
+  const entity = receivingUnit ? "congregação" : "pessoa";
   return (
     <div className={desktopEntry ? "desktop-person" : "stack"}>
       <FinanceSelect desktopEntry={desktopEntry} guided={guided} label={direction === "INCOME" ? "Recebido de" : "Pago a"}
@@ -86,7 +90,7 @@ export function FinanceContributorPicker({
           />
         </label>
       )}
-      {kind === "CONGREGATION" && (
+      {kind === "CONGREGATION" && !receivingUnit && (
         <FinanceCongregationPicker
           unit={unit}
           value={
@@ -104,26 +108,30 @@ export function FinanceContributorPicker({
           }
         />
       )}
-      {kind === "MEMBER" && value?.kind === "MEMBER" ? (
+      {selected ? (
         <div className="notice finance-selected-person finance-member-choice" tabIndex={guided ? -1 : undefined}>
           <span className="finance-selected-person-identity">
-            <UserCheck size={20} aria-hidden="true" />
+            <ChoiceIcon size={20} aria-hidden="true" />
             <span><strong>{label}</strong>{detail && <small>{detail}</small>}</span>
           </span>
           {guided ? (
             <Button variant="outline" size="sm" className="finance-selected-person-remove"
-              aria-label="Remover pessoa selecionada" onClick={() => onChange(null, "")}>
+              aria-label={`Remover ${entity} selecionada`} onClick={() => onChange(null, "")}>
               <Trash2 size={18} aria-hidden="true" />
             </Button>
           ) : (
-            <Button variant="outline" size="sm" aria-label="Trocar pessoa" onClick={() => onChange(null, "")}>
+            <Button variant="outline" size="sm" aria-label={`Trocar ${entity}`} onClick={() => onChange(null, "")}>
               {desktopEntry && <ArrowLeftRight size={15} aria-hidden="true" />}
               {desktopEntry ? "Trocar" : "Trocar pessoa"}
             </Button>
           )}
         </div>
+      ) : receivingUnit ? (
+        <FinanceContributorSearch congregation desktopEntry={desktopEntry} key={`congregation-${unit}`} unit={unit} guided={guided}
+          onSelect={option => onChange({ kind: "CONGREGATION", congregationId: option.id }, option.name)}
+        />
       ) : kind === "MEMBER" && canLookup && (
-        <FinanceMemberSearch desktopEntry={desktopEntry} key={unit} unit={unit} guided={guided} allowCredential={allowCredential}
+        <FinanceContributorSearch desktopEntry={desktopEntry} key={unit} unit={unit} guided={guided} allowCredential={allowCredential}
           onSelect={(person) => onChange(
             { kind: "MEMBER", memberId: person.id },
             person.name, person.suggestedClassificationId, memberDescription(person),

@@ -461,6 +461,7 @@ export const Table = styled.table<{ $lastColumnAlign?: "left" | "right" }>`
   tr:last-child td {
     border-bottom: 0;
   }
+  tr[data-open-details] td:not([data-row-actions]) { cursor: pointer; }
   tr:hover td {
     background: #fcfcfd;
   }

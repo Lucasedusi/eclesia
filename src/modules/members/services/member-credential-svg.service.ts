@@ -207,7 +207,6 @@ function renderBack(preview: MemberCredentialPreview, bleed?: CredentialBleed) {
     ${text(preview.member.baptismDate, 58, 410, 25, 16, 332, { weight: 650 })}
     ${text(preview.issuedDate, 474, 410, 25, 16, 324, { weight: 650 })}
     <path d="M433 356V426" stroke="${C.lightBlue}" stroke-width="1.2"/>
-    <path d="M225 501H631" stroke="${C.navy}" stroke-width="1.5"/>
   </g>`;
 }
 

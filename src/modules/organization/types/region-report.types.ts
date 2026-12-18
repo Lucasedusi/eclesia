@@ -11,6 +11,7 @@ export type ReportChurchIdentity = {
 };
 
 export type ReportRegion = {
+  memberCount?: number;
   id: string;
   name: string;
   coordinatorName: string;
@@ -20,6 +21,7 @@ export type ReportRegion = {
 };
 
 export type RegionReportDocument = {
+  ranked?: boolean;
   kind: "simplified" | "individual";
   issuedAt: string;
   church: ReportChurchIdentity;

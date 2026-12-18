@@ -3,6 +3,7 @@
 import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 
 import { useMobileTransition } from "@/components/navigation/mobile-transition";
+import { openRowDetails } from "@/components/ui/open-row-details";
 import { ResultsSkeleton } from "@/components/ui/results-skeleton";
 
 import { DateField } from "@/components/form/pickers/date-field";
@@ -445,7 +446,11 @@ export function MemberManagement({
 
           <S.Toolbar className={styles.toolbar}>
             <MemberSearchField label="Pesquisar membros" placeholder={capabilities.viewSensitiveIdentity ? "Nome, código ou CPF" : "Nome ou código"}
-              value={searchInput} maxLength={80} pending={pending} onChange={event => setSearchInput(event.target.value)}
+              value={searchInput} maxLength={80} pending={pending} onChange={event => {
+                const value = event.target.value;
+                if (!value.trim() && params.search) clearSearch();
+                else setSearchInput(value);
+              }}
               appliedSearch={params.search} onSubmit={submitSearch} onClear={clearSearch} />
             <button type="button" className={styles.filterTrigger} data-active={filterChips.length > 0} aria-expanded={filterSheetOpen} aria-haspopup="dialog" aria-label="Abrir filtros de membros" onClick={() => setFilterSheetOpen(true)}>
               <SlidersHorizontal aria-hidden size={20} />
@@ -900,7 +905,7 @@ function MemberRows({ rows, capabilities, onDetails, onMenu, onEdit }: {
           </thead>
           <tbody>
             {result.items.map((member) => (
-              <tr key={member.id}>
+              <tr key={member.id} data-open-details onClick={openRowDetails}>
                 <td>
                   <MemberIdentity name={member.fullName} code={member.memberCode} />
                 </td>
@@ -918,10 +923,10 @@ function MemberRows({ rows, capabilities, onDetails, onMenu, onEdit }: {
                       : memberStatusLabels[member.memberStatus]}
                   </S.Status>
                 </td>
-                <td>
+                <td data-row-actions>
                   <S.Actions>
                     <S.IconButton
-                      title="Ver ficha"
+                      data-row-details title="Ver ficha"
                       onClick={() => onDetails(member)}
                     >
                       <Eye />

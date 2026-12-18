@@ -46,6 +46,7 @@ export async function createCongregationReportPdf(data: CongregationReportDocume
     const columns: Column[] = [
       { label: "Nº", weight: 0, fixed: 40, value: (_, i) => String(i + 1) },
       { label: "Congregação", weight: 1.6, value: (r) => r.name },
+      ...(data.ranked ? [{ label: "Membros", weight: 0, fixed: 66, value: (r: ReportCongregation) => String(r.memberCount) }] : []),
       { label: "Dirigente", weight: 1.2, value: (r) => formatPersonName(r.pastorName) },
       ...(data.fields.spouse ? [{ label: "Cônjuge", weight: 1, value: (r: ReportCongregation) => formatPersonName(r.spouseName || "Não informado") }] : []),
       ...(data.fields.phone ? [{ label: "WhatsApp", weight: 0, fixed: 108, value: (r: ReportCongregation) => r.contactPhone || "Não informado" }] : []),

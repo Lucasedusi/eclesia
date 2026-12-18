@@ -11,7 +11,7 @@ export const congregationReportSchema = z.discriminatedUnion("kind", [
     status: z.enum(["ALL", "ACTIVE", "INACTIVE"]).default("ALL"),
     region: z.union([z.literal("ALL"), z.literal("NONE"), z.uuid()]).default("ALL"),
     congregationType: z.enum(["ALL", "HEADQUARTERS", "CONGREGATION"]).default("ALL"),
-    sort: z.enum(["ORDER", "NAME", "REGION", "CREATED"]).default("ORDER"),
+    sort: z.enum(["ORDER", "NAME", "REGION", "CREATED", "MEMBERS_DESC"]).default("ORDER"),
     fields: congregationReportFieldsSchema.default({ spouse: false, phone: true, address: false }),
   }).strict(),
   z.object({ kind: z.literal("individual"), format: z.literal("pdf"), congregationId: z.uuid() }).strict(),

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { PositionsWorkspace } from "@/modules/organization/components/organization-workspace";
+import { PositionsLoading, PositionsWorkspace } from "@/modules/organization/components/organization-workspace";
 import { readPositionPage } from "@/modules/organization/services/position-page.service";
 
 async function PositionsContent() {
@@ -9,7 +9,7 @@ async function PositionsContent() {
 
 export default function PositionsPage() {
   return (
-    <Suspense fallback={<p role="status">Carregando cargos…</p>}>
+    <Suspense fallback={<PositionsLoading />}>
       <PositionsContent />
     </Suspense>
   );

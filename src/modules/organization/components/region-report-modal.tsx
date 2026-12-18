@@ -29,7 +29,7 @@ export function RegionReportModal({ regions, filters }: Props) {
     if (kind === "individual" && !regionId) return;
     const input: RegionReportOptions = kind === "individual"
       ? { kind, format: "pdf", regionId, congregationStatus: "ALL" }
-      : { kind, format, search: useFilters ? filters.search : "", status: useFilters ? validStatus(filters.status) : "ALL", sort: useFilters && (filters.sort === "NAME" || filters.sort === "CREATED") ? filters.sort : "ORDER" };
+      : { kind, format, search: useFilters ? filters.search : "", status: useFilters ? validStatus(filters.status) : "ALL", sort: useFilters && (filters.sort === "NAME" || filters.sort === "CREATED" || filters.sort === "MEMBERS_DESC") ? filters.sort : "ORDER" };
     await downloadReport(input);
   }
 
@@ -50,7 +50,7 @@ export function RegionReportModal({ regions, filters }: Props) {
         <S.Options disabled={busy}>
           {kind === "simplified" ? <>
             <S.Field>Filtros<S.SelectBox><S.SelectControl value={useFilters ? "FILTERED" : "ALL"} onChange={(e) => setUseFilters(e.target.value === "FILTERED")}><option value="ALL">Todas as regionais</option><option value="FILTERED">Resultados filtrados na tela</option></S.SelectControl></S.SelectBox></S.Field>
-            {useFilters && <S.Hint>{filters.search ? `Busca: ${filters.search}. ` : ""}Inclui todas as páginas dos resultados.</S.Hint>}
+            {useFilters && <S.Hint>{filters.search ? `Busca: ${filters.search}. ` : ""}{filters.sort === "MEMBERS_DESC" && "Membros e crianças ativos, do maior ao menor. "}Inclui todas as páginas dos resultados.</S.Hint>}
             <S.Field>Formato<S.SelectBox><S.SelectControl value={format} onChange={(e) => setFormat(e.target.value === "xlsx" ? "xlsx" : "pdf")}><option value="pdf">PDF · pronto para impressão</option><option value="xlsx">Excel · planilha .xlsx</option></S.SelectControl></S.SelectBox></S.Field>
           </> : <>
             <S.Field>Regional<S.SelectBox><S.SelectControl value={regionId} onChange={(e) => setRegionId(e.target.value)}><option value="">Selecione uma regional</option>{regions.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</S.SelectControl></S.SelectBox></S.Field>

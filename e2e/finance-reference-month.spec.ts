@@ -76,20 +76,20 @@ test("congregation lookup shows a spinner; entry saves reference; month filter d
   await page.goto(`/financeiro/lancamentos?novo=entrada&unidade=${f.unitId}&mes=2026-11`);
   const form = page.getByRole("dialog", {name: "Nova entrada"});
   await form.getByRole("combobox", { name: /Identificação/ }).selectOption("CONGREGATION");
-  await form.getByLabel("Nome da congregação").fill("Headquarters");
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/financeiro/lancamentos**", async route => {
     if (route.request().method() === "POST") await gate;
     await route.continue();
   });
+  await form.getByLabel("Nome da congregação").fill("Headquarters");
   const search = form.getByRole("button", { name: "Buscar congregação", exact: true });
   try {
     await search.click();
     await expect(search).toHaveAttribute("aria-busy", "true");
     await expect(search.locator(".finance-spin")).toBeVisible();
   } finally { release(); }
-  await form.getByRole("button", { name: "Headquarters", exact: true }).click();
+  await form.getByRole("option", { name: "Headquarters", exact: true }).click();
   await page.unroute("**/financeiro/lancamentos**");
   await expect(search).toHaveCount(0);
   await form.getByLabel("Data", { exact: true }).fill("2026-11-07");

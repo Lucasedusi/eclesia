@@ -7,7 +7,7 @@ export const regionReportSchema = z.discriminatedUnion("kind", [
     format: z.enum(["pdf", "xlsx"]),
     status: status.default("ALL"),
     search: z.string().trim().max(200).default(""),
-    sort: z.enum(["ORDER", "NAME", "CREATED"]).default("ORDER"),
+    sort: z.enum(["ORDER", "NAME", "CREATED", "MEMBERS_DESC"]).default("ORDER"),
   }).strict(),
   z.object({
     kind: z.literal("individual"),

@@ -39,7 +39,9 @@ export async function createRegionReportPdf(data: RegionReportDocument): Promise
   }
   function table(headers: string[], rows: string[][], empty: string) {
     const dataWidth = CONTENT_WIDTH - 44;
-    const widths = [44, dataWidth * 0.38, dataWidth * 0.36, dataWidth * 0.26];
+    const widths = data.ranked
+      ? [44, dataWidth * 0.31, dataWidth * 0.29, dataWidth * 0.24, dataWidth * 0.16]
+      : [44, dataWidth * 0.38, dataWidth * 0.36, dataWidth * 0.26];
     const padding = (column: number) => column === 0 ? 6 : 10;
     const labels = ["Nº", ...headers].map((label, i) => wrap(label.toLocaleUpperCase("pt-BR"), bold, 8, widths[i] - padding(i) * 2));
     const height = Math.max(...labels.map((lines) => lines.length)) * 11 + 18;
@@ -80,7 +82,9 @@ export async function createRegionReportPdf(data: RegionReportDocument): Promise
   if (data.kind === "simplified") {
     const activeFilters = data.filters.filter((filter) => filter !== "Ativas e inativas");
     if (activeFilters.length) paragraph(activeFilters.join(" · "), 9, regular, PDF_COLORS.muted);
-    table(["Nome da regional", "Coordenador", "Telefone"], data.regions.map((r) => [r.name, formatPersonName(r.coordinatorName), r.coordinatorPhone]), "Nenhuma regional encontrada para este relatório.");
+    table(["Nome da regional", "Coordenador", "Telefone", ...(data.ranked ? ["Membros"] : [])],
+      data.regions.map((r) => [r.name, formatPersonName(r.coordinatorName), r.coordinatorPhone,
+        ...(data.ranked ? [String(r.memberCount)] : [])]), "Nenhuma regional encontrada para este relatório.");
   } else if (data.region) {
     const activeFilters = data.filters.filter((filter) => !/^(Congregações: )?ativas e inativas$/i.test(filter));
     if (activeFilters.length) paragraph(activeFilters.join(" · "), 9, regular, PDF_COLORS.muted);

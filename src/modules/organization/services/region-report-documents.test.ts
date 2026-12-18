@@ -16,6 +16,22 @@ async function saveQa(name: string, bytes: Uint8Array) {
   if (dir) { await mkdir(dir, { recursive: true }); await writeFile(path.join(dir, name), bytes); }
 }
 
+it("mostra o total do ranking no PDF e como número na planilha", async () => {
+  const data = regionReportFixture();
+  data.ranked = true;
+  data.regions = data.regions.map(row => ({ ...row, memberCount: 327 }));
+  const draw = vi.spyOn(PDFPage.prototype, "drawText");
+  await createRegionReportPdf(data);
+  const text = draw.mock.calls.map(([value]) => value);
+  expect(text).toContain("MEMBROS");
+  expect(text).toContain("327");
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await createRegionReportWorkbook(data) as never);
+  const sheet = workbook.worksheets[0];
+  expect(sheet.getRow(6).getCell(4).value).toBe("Membros");
+  expect(sheet.getRow(7).getCell(4).value).toBe(327);
+});
+
 describe("regional report documents", () => {
   it.each(["simplified", "individual"] as const)("creates %s A4 PDF in the member sheet visual identity", async (kind) => {
     const drawn = vi.spyOn(PDFPage.prototype, "drawText");

@@ -132,6 +132,7 @@ export const Stat = styled.article<{
 `;
 
 export const Panel = styled.section`
+  container-type: inline-size;
   overflow: hidden;
   border: 1px solid ${({ theme }) => theme.colors.border.soft};
   border-radius: 6px;
@@ -167,7 +168,7 @@ export const PanelHeader = styled.header`
   }
 `;
 
-export const Toolbar = styled.div<{ $filterCount: 2 | 4 }>`
+export const Toolbar = styled.div<{ $filterCount: 2 | 4; $memberOrder: boolean }>`
   display: grid;
   grid-template-columns: ${({ $filterCount }) =>
     organizationToolbarColumns($filterCount)};
@@ -177,6 +178,14 @@ export const Toolbar = styled.div<{ $filterCount: 2 | 4 }>`
   background: #fbfcfd;
   padding: 14px 22px;
 
+  /* Allow for the sidebar and keep ordering and reset controls inside the panel. */
+  ${({ $filterCount, $memberOrder }) => $memberOrder && ($filterCount === 4
+    ? "grid-template-columns: minmax(164px, 1fr) minmax(154px, 175px) minmax(168px, 175px) minmax(145px, 175px) 218px 44px;"
+    : "grid-template-columns: minmax(230px, 1fr) minmax(135px, 175px) 218px 44px;")}
+
+  @container (max-width: ${({ $filterCount }) => $filterCount === 4 ? "989px" : "700px"}) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   @media (max-width: 960px) {
     grid-template-columns: 1fr 1fr;
   }
@@ -355,6 +364,7 @@ export const Table = styled.table`
   tbody tr {
     transition: background 140ms ease;
   }
+  tbody tr:has([data-row-details]:enabled) td:not([data-row-actions]) { cursor: pointer; }
   tbody tr:hover {
     background: #fbfcff;
   }
@@ -579,6 +589,8 @@ export const MobileList = styled.div`
 `;
 
 export const MobileCard = styled.article`
+  &:has([data-row-details]:enabled) { cursor: pointer; }
+  @media (hover: hover) { &:hover { background: #fbfcff; } }
   border: 1px solid #e8ebf1;
   border-radius: 6px;
   background: #fff;

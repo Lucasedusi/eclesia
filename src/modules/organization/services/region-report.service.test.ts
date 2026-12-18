@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { loadRegionReportDocument, generateRegionReportDownload } from "./region-report.service";
 
-const mocks = vi.hoisted(() => ({ client: vi.fn(), logo: vi.fn(), pdf: vi.fn(), workbook: vi.fn() }));
+const mocks = vi.hoisted(() => ({ summary: vi.fn(), client: vi.fn(), logo: vi.fn(), pdf: vi.fn(), workbook: vi.fn() }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/modules/dashboard/services/dashboard.service", () => ({ getDashboardSummary: mocks.summary }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.client }));
 vi.mock("@/modules/auth/services/church-logo.service", () => ({ loadChurchLogoDataUri: mocks.logo }));
 vi.mock("./region-report-pdf.service", () => ({ createRegionReportPdf: mocks.pdf }));
@@ -152,5 +153,35 @@ describe("regional reports authorization and data", () => {
     expect(result.contentType).toContain("spreadsheetml.sheet");
     expect(result.fileName).toMatch(/\.xlsx$/);
     expect(mocks.pdf).not.toHaveBeenCalled();
+  });
+});
+
+describe("ranking de membros", () => {
+  const admin = {
+    ...context,
+    access: { ...context.access, role: "ADMIN", status: "ACTIVE", churchId },
+    permissions: [...context.permissions, "dashboard.view", "members.view_basic"],
+  } as AuthContext;
+  const options = { ...simple, sort: "MEMBERS_DESC" } as const;
+
+  it("usa o resumo autorizado uma vez, inclui zeros e preserva a ordem padrão sem consulta adicional", async () => {
+    database({ regions: [region, { ...region, id: "segunda", name: "Segunda" }] });
+    await loadRegionReportDocument(admin, simple);
+    expect(mocks.summary).not.toHaveBeenCalled();
+    mocks.summary.mockResolvedValue({ regions: [{ id: region.id, count: 0 }, { id: "segunda", count: 44 }] });
+    const doc = await loadRegionReportDocument(admin, options);
+    expect(doc.regions.map(row => [row.id, row.memberCount])).toEqual([["segunda", 44], [region.id, 0]]);
+    expect(mocks.summary).toHaveBeenCalledExactlyOnceWith(admin);
+  });
+
+  it("impede ranking fora do escopo e emissão com contagem incompleta", async () => {
+    const { rpc } = database();
+    await expect(loadRegionReportDocument(context, options)).rejects.toMatchObject({ code: "REGION_REPORT_PERMISSION_DENIED" });
+    await expect(loadRegionReportDocument({ ...admin, access: { ...admin.access, scope: "CONGREGATION", congregationId: "unit" } }, options)).rejects.toMatchObject({ code: "REGION_REPORT_PERMISSION_DENIED" });
+    expect(mocks.summary).not.toHaveBeenCalled();
+    mocks.summary.mockResolvedValue({ regions: [] });
+    await expect(generateRegionReportDownload(admin, options)).rejects.toMatchObject({ code: "REGION_REPORT_LOAD_FAILED" });
+    expect(mocks.pdf).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

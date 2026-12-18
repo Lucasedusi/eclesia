@@ -17,9 +17,8 @@ async function chooseCongregation(scope: Page | Locator) {
   await scope
     .getByRole("button", { name: "Buscar congregação", exact: true })
     .click();
-  await scope
-    .getByRole("button", { name: "Headquarters", exact: true })
-    .click();
+  const result = { name: "Headquarters", exact: true };
+  await scope.getByRole("option", result).or(scope.getByRole("button", result)).click();
 }
 
 test("manual income and expense share identity and retain congregation through correction and ignore obsolete list filters", async ({

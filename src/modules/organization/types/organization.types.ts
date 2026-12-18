@@ -21,6 +21,7 @@ export type CongregationDocumentItem = {
 };
 
 export type RegionItem = {
+  memberCount?: number;
   id: string;
   name: string;
   description: string | null;
@@ -35,6 +36,7 @@ export type RegionItem = {
 };
 
 export type CongregationListItem = {
+  memberCount?: number;
   id: string;
   regionId: string | null;
   regionName: string | null;
@@ -107,6 +109,7 @@ export type OrganizationStats = {
 };
 
 export type OrganizationManagement = {
+  memberRanking: boolean;
   regions: boolean;
   regionReports: boolean;
   congregationReports: boolean;

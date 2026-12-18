@@ -136,7 +136,7 @@ describe("renderMemberCredentialSvg", () => {
       svg.indexOf(">PAI</text>"),
     );
     expect(svg).not.toContain(">ASSINATURA</text>");
-    expect(svg).toContain('d="M225 501H631"');
+    expect(svg).not.toContain('d="M225 501H631"');
     expect(svg).toContain(
       '<rect width="856" height="72" fill="url(#navy-gradient)"/>',
     );
@@ -161,15 +161,23 @@ describe("renderMemberCredentialSvg", () => {
     expect(svg).not.toContain("Igreja Batista Central");
   });
 
-  it("usa a logo oficial como marca d'água discreta no verso sem cobrir a assinatura", () => {
+  it("usa a logo oficial como marca d'água discreta no verso sem linha de assinatura", () => {
     const svg = renderMemberCredentialSvg({
       ...preview,
       church: { ...preview.church, logoDataUri: "data:image/png;base64,iVBORw0KGgo=" },
     }, "back");
     expect(svg).toMatch(/<image href="data:image\/png;base64,iVBORw0KGgo=" x="248" y="110" width="360" height="360"[^>]*opacity="0\.08"/);
     expect(svg.indexOf('opacity="0.08"')).toBeLessThan(svg.indexOf('>PAI</text>'));
-    expect(svg).toContain('d="M225 501H631"');
+    expect(svg).not.toContain('d="M225 501H631"');
     expect(renderMemberCredentialSvg(preview, "back")).not.toContain('opacity="0.08"');
+  });
+
+  it("omite a linha de assinatura nas duas sangrias do verso impresso", () => {
+    for (const right of [0, 3]) {
+      const svg = renderMemberCredentialPrintSvg(preview, "back", { left: 3, right, top: 3, bottom: 3 });
+      expect(svg).not.toContain("M225 501H631");
+      expect(svg).toContain("M433 356V426");
+    }
   });
 
   it("escapa conteúdo dinâmico e mantém texto longo em uma linha", () => {

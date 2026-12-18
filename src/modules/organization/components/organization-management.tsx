@@ -21,6 +21,8 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import { openRowDetails } from "@/components/ui/open-row-details";
+import { ResultsSkeleton } from "@/components/ui/results-skeleton";
 import { Button } from "@/components/ui/button";
 import { positionAnchoredMenu } from "@/components/ui/menu-position";
 import { Modal, ModalLoading } from "@/components/ui/modal";
@@ -43,6 +45,8 @@ import type {
   PositionPage,
   RegionItem,
 } from "../types/organization.types";
+import { rankByMembers } from "../utils/member-ranking";
+import { useMemberRanking } from "../hooks/use-member-ranking";
 import { usePositionPage } from "../hooks/use-position-page";
 import { getRegionDetailsAction, getCongregationDetailsAction } from "../actions/organization-details.actions";
 import { loadOrganizationDialog } from "./load-organization-dialog";
@@ -172,7 +176,7 @@ function Status({ value }: { value: OrganizationStatus }) {
   return <S.StatusBadge $status={value}>{value === "ACTIVE" ? "Ativo" : "Inativo"}</S.StatusBadge>;
 }
 
-function OrganizationStats({ data }: { data: OrganizationData }) {
+export function OrganizationStats({ data }: { data: OrganizationData }) {
   const stats = [
     { icon: Network, label: "Regionais ativas", value: data.stats.activeRegions, tone: "primary" as const },
     { icon: Church, label: "Congregações ativas", value: data.stats.activeCongregations, tone: "success" as const },
@@ -201,6 +205,8 @@ export function OrganizationManagement({ data, activeTab, initialPositions }: {
   const [sort, setSort] = useState("ORDER");
   const [page, setPage] = useState(1);
   const positions = usePositionPage(initialPositions, search, status, sort, page);
+  const ranking = useMemberRanking(data, activeTab, sort === "MEMBERS_DESC");
+  const counts = ranking.counts;
   const reloadPositions = positions.reload;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -250,23 +256,25 @@ export function OrganizationManagement({ data, activeTab, initialPositions }: {
   }, [notify, reloadPositions]);
 
   const visibleItems = useMemo(() => {
-    const needle = normalize(search);
+    const needle = normalize(search.trim());
     if (activeTab === "regions") {
-      return [...data.regions]
+      const items = data.regions
         .filter((item) => status === "ALL" || item.status === status)
-        .filter((item) => !needle || normalize(`${item.name} ${item.coordinatorName} ${item.description}`).includes(needle))
-        .sort((a, b) => sort === "NAME" ? a.name.localeCompare(b.name, "pt-BR") : sort === "CREATED" ? b.createdAt.localeCompare(a.createdAt) : a.displayOrder - b.displayOrder || a.name.localeCompare(b.name, "pt-BR"));
+        .filter((item) => !needle || normalize([item.name, item.coordinatorName, item.description].join(" ")).includes(needle));
+      if (sort === "MEMBERS_DESC") return counts ? rankByMembers(items, counts) : [];
+      return items.sort((a, b) => sort === "NAME" ? a.name.localeCompare(b.name, "pt-BR") : sort === "CREATED" ? b.createdAt.localeCompare(a.createdAt) : a.displayOrder - b.displayOrder || a.name.localeCompare(b.name, "pt-BR"));
     }
     if (activeTab === "congregations") {
-      return [...data.congregations]
+      const items = data.congregations
         .filter((item) => status === "ALL" || item.status === status)
         .filter((item) => region === "ALL" || (region === "NONE" ? !item.regionId : item.regionId === region))
         .filter((item) => congregationType === "ALL" || (congregationType === "HEADQUARTERS" ? item.isHeadquarters : !item.isHeadquarters))
-        .filter((item) => !needle || normalize(`${item.name} ${item.code} ${item.pastorName} ${item.city} ${item.regionName}`).includes(needle))
-        .sort((a, b) => sort === "NAME" ? a.name.localeCompare(b.name, "pt-BR") : sort === "REGION" ? (a.regionName ?? "zzz").localeCompare(b.regionName ?? "zzz", "pt-BR") : sort === "CREATED" ? b.createdAt.localeCompare(a.createdAt) : a.displayOrder - b.displayOrder || a.name.localeCompare(b.name, "pt-BR"));
+        .filter((item) => !needle || normalize([item.name, item.code, item.pastorName, item.city, item.regionName ?? (item.regionId ? "Regional indisponível" : "Sem regional")].join(" ")).includes(needle));
+      if (sort === "MEMBERS_DESC") return counts ? rankByMembers(items, counts) : [];
+      return items.sort((a, b) => sort === "NAME" ? a.name.localeCompare(b.name, "pt-BR") : sort === "REGION" ? (a.regionName ?? "zzz").localeCompare(b.regionName ?? "zzz", "pt-BR") : sort === "CREATED" ? b.createdAt.localeCompare(a.createdAt) : a.displayOrder - b.displayOrder || a.name.localeCompare(b.name, "pt-BR"));
     }
     return [];
-  }, [activeTab, congregationType, data, region, search, sort, status]);
+  }, [activeTab, congregationType, counts, data, region, search, sort, status]);
 
   const total = positions.data?.total ?? visibleItems.length;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -347,13 +355,13 @@ export function OrganizationManagement({ data, activeTab, initialPositions }: {
         <S.PanelHeader>
           <div><h2>{descriptions[activeTab].title}</h2><p>{descriptions[activeTab].text}</p></div>
           <S.HeaderActions>
-            {activeTab === "regions" && data.management.regionReports ? <S.ReportButton variant="outline" title="Relatório" onClick={() => setRegionReport(true)}><FileChartColumn size={17} aria-hidden="true" />Relatório</S.ReportButton> : null}
-            {activeTab === "congregations" && data.management.congregationReports ? <S.ReportButton variant="outline" title="Relatório" onClick={() => setCongregationReport(true)}><FileChartColumn size={17} aria-hidden="true" />Relatório</S.ReportButton> : null}
+            {activeTab === "regions" && data.management.regionReports ? <S.ReportButton disabled={ranking.loading || ranking.error} variant="outline" title="Relatório" onClick={() => setRegionReport(true)}><FileChartColumn size={17} aria-hidden="true" />Relatório</S.ReportButton> : null}
+            {activeTab === "congregations" && data.management.congregationReports ? <S.ReportButton disabled={ranking.loading || ranking.error} variant="outline" title="Relatório" onClick={() => setCongregationReport(true)}><FileChartColumn size={17} aria-hidden="true" />Relatório</S.ReportButton> : null}
             {canManage ? <Button onClick={openCreate}><Plus size={15} /> Novo cadastro</Button> : null}
           </S.HeaderActions>
         </S.PanelHeader>
-        <S.Toolbar $filterCount={activeTab === "congregations" ? 4 : 2}>
-          <S.Search><Search aria-hidden="true" /><S.Control aria-label={`Buscar em ${descriptions[activeTab].title}`} placeholder="Buscar por nome ou identificação..." maxLength={activeTab === "positions" ? 300 : undefined} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></S.Search>
+        <S.Toolbar $memberOrder={ranking.allowed} $filterCount={activeTab === "congregations" ? 4 : 2}>
+          <S.Search><Search aria-hidden="true" /><S.Control aria-label={`Buscar em ${descriptions[activeTab].title}`} placeholder={activeTab === "congregations" ? "Nome ou código" : "Buscar por nome ou identificação..."} maxLength={activeTab === "positions" ? 300 : undefined} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></S.Search>
           <S.SelectControl aria-label="Filtrar por status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
             <option value="ALL">Todos os status</option><option value="ACTIVE">Ativos</option><option value="INACTIVE">Inativos</option>
           </S.SelectControl>
@@ -363,17 +371,19 @@ export function OrganizationManagement({ data, activeTab, initialPositions }: {
                 <option value="ALL">Todas as regionais</option><option value="NONE">Sem regional</option>{data.regions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </S.SelectControl>
               <S.SelectControl aria-label="Filtrar por tipo" value={congregationType} onChange={(event) => { setCongregationType(event.target.value); setPage(1); }}>
-                <option value="ALL">Todos os tipos</option><option value="HEADQUARTERS">Somente Sede</option><option value="COMMON">Congregações</option>
+                <option value="ALL">Todos os tipos</option><option value="HEADQUARTERS">Somente Sede</option><option value="CONGREGATION">Congregações</option>
               </S.SelectControl>
             </>
           ) : (
             <S.SelectControl aria-label="Ordenar resultados" value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }}>
               <option value="ORDER">Ordem de exibição</option><option value="NAME">Nome (A–Z)</option><option value="CREATED">Mais recentes</option>
+              {ranking.allowed && <option value="MEMBERS_DESC">Membros — Maior ao menor</option>}
             </S.SelectControl>
           )}
           {activeTab === "congregations" ? (
             <S.SelectControl aria-label="Ordenar resultados" value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }}>
               <option value="ORDER">Ordem de exibição</option><option value="NAME">Nome (A–Z)</option><option value="REGION">Regional</option><option value="CREATED">Mais recentes</option>
+              {ranking.allowed && <option value="MEMBERS_DESC">Membros — Maior ao menor</option>}
             </S.SelectControl>
           ) : null}
           <S.ResetFiltersButton
@@ -387,8 +397,15 @@ export function OrganizationManagement({ data, activeTab, initialPositions }: {
           </S.ResetFiltersButton>
         </S.Toolbar>
 
-        {positions.loading ? (
-          <S.Empty role="status" aria-busy="true">Carregando cargos…</S.Empty>
+        {ranking.error ? (
+          <S.Empty role="alert">
+            <p>Não foi possível conferir o total de membros.</p>
+            <Button variant="outline" onClick={ranking.retry}>Tentar novamente</Button>
+          </S.Empty>
+        ) : ranking.loading ? (
+          <ResultsSkeleton label="Conferindo totais de membros" columns={6} />
+        ) : positions.loading ? (
+          <ResultsSkeleton label="Atualizando cargos" columns={7} />
         ) : positions.error ? (
           <S.Empty role="alert">
             <p>{positions.error}</p>
@@ -445,12 +462,20 @@ function Actions({ item, kind, canManage, busy, protectedItem = false, onDetails
   useEffect(() => {
     if (!menu) return;
     const close = (event?: Event) => {
+      if (event?.type === "scroll") {
+        // A delayed scroll event from revealing the action must not dismiss a stationary menu.
+        const anchor = menuButtonRef.current?.getBoundingClientRect();
+        if (anchor && Math.abs(anchor.left - menu.anchorLeft) < 1 && Math.abs(anchor.bottom - menu.anchorBottom) < 1) return;
+      }
       if (event instanceof MouseEvent && menuRef.current?.contains(event.target as Node)) return;
       if (event instanceof MouseEvent && menuButtonRef.current?.contains(event.target as Node)) return;
       setMenu(null);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenu(null);
+      if (event.key === "Escape") {
+        setMenu(null);
+        menuButtonRef.current?.focus({ preventScroll: true });
+      }
     };
     window.addEventListener("resize", close);
     window.addEventListener("scroll", close, true);
@@ -485,7 +510,7 @@ function Actions({ item, kind, canManage, busy, protectedItem = false, onDetails
 
   return <>
     <S.RowActions>
-      {layout.showDetails && onDetails ? <S.IconButton type="button" title="Ver detalhes" aria-label={`Ver detalhes de ${item.name}`} onPointerEnter={prepareDetails[kind]} onFocus={prepareDetails[kind]} onClick={onDetails} disabled={busy}><Eye /></S.IconButton> : null}
+      {layout.showDetails && onDetails ? <S.IconButton type="button" data-row-details title="Ver detalhes" aria-label={`Ver detalhes de ${item.name}`} onPointerEnter={prepareDetails[kind]} onFocus={prepareDetails[kind]} onClick={onDetails} disabled={busy}><Eye /></S.IconButton> : null}
       {layout.showEdit ? <S.IconButton type="button" title="Editar" aria-label={`Editar ${item.name}`} onPointerEnter={prepareEditor[kind]} onFocus={prepareEditor[kind]} onClick={onEdit} disabled={busy}><Pencil /></S.IconButton> : null}
       {layout.showOverflow ? <S.IconButton ref={menuButtonRef} type="button" title="Outras ações" aria-label={`Outras ações de ${item.name}`} aria-haspopup="menu" aria-expanded={Boolean(menu)} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setMenu((current) => current ? null : { anchorLeft: rect.left, anchorRight: rect.right, anchorTop: rect.top, anchorBottom: rect.bottom }); }} disabled={busy}>{busy ? <S.InlineSpinner /> : <EllipsisVertical />}</S.IconButton> : null}
     </S.RowActions>
@@ -498,15 +523,15 @@ function Actions({ item, kind, canManage, busy, protectedItem = false, onDetails
 }
 
 function RegionTable({ items, canManage, busyId, onEdit, onStatus, onDelete, onDetails }: CommonTableProps<RegionItem> & { onDetails: (item: RegionItem) => void }) {
-  return <><S.TableWrap><S.Table><thead><tr><th>Regional</th><th>Coordenação</th><th>Congregações</th><th>Status</th><th>Ações</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><S.PrimaryCell><strong><Network size={14} />{item.name}</strong><small>{item.description || "Sem descrição"}</small></S.PrimaryCell></td><td>{item.coordinatorName || "Não informado"}<br /><small>{item.coordinatorPhone || ""}</small></td><td>{item.congregationCount} total · {item.activeCongregationCount} ativa{item.activeCongregationCount === 1 ? "" : "s"}</td><td><Status value={item.status} /></td><td><Actions item={item} kind="region" canManage={canManage} busy={busyId === item.id} onDetails={() => onDetails(item)} onEdit={() => onEdit(item)} onStatus={() => onStatus(item)} onDelete={() => onDelete({ kind: "region", id: item.id, name: item.name, details: "A regional só pode ser arquivada quando não houver congregações vinculadas." })} /></td></tr>)}</tbody></S.Table></S.TableWrap><MobileRows items={items} canManage={canManage} busyId={busyId} kind="region" onEdit={onEdit} onStatus={onStatus} onDelete={onDelete} onDetails={onDetails} /></>;
+  return <><S.TableWrap><S.Table><thead><tr><th>Regional</th><th>Coordenação</th><th>Congregações</th>{items[0]?.memberCount !== undefined && <th>Membros</th>}<th>Status</th><th>Ações</th></tr></thead><tbody>{items.map((item) => <tr key={item.id} onClick={openRowDetails}><td><S.PrimaryCell><strong><Network size={14} />{item.name}</strong><small>{item.description || "Sem descrição"}</small></S.PrimaryCell></td><td>{item.coordinatorName || "Não informado"}<br /><small>{item.coordinatorPhone || ""}</small></td><td>{item.congregationCount} total · {item.activeCongregationCount} ativa{item.activeCongregationCount === 1 ? "" : "s"}</td>{item.memberCount !== undefined && <td><strong>{item.memberCount}</strong></td>}<td><Status value={item.status} /></td><td data-row-actions><Actions item={item} kind="region" canManage={canManage} busy={busyId === item.id} onDetails={() => onDetails(item)} onEdit={() => onEdit(item)} onStatus={() => onStatus(item)} onDelete={() => onDelete({ kind: "region", id: item.id, name: item.name, details: "A regional só pode ser arquivada quando não houver congregações vinculadas." })} /></td></tr>)}</tbody></S.Table></S.TableWrap><MobileRows items={items} canManage={canManage} busyId={busyId} kind="region" onEdit={onEdit} onStatus={onStatus} onDelete={onDelete} onDetails={onDetails} /></>;
 }
 
 function CongregationTable({ items, canManage, canViewDocuments, busyId, onEdit, onStatus, onDelete, onDocuments, onDetails }: CommonTableProps<CongregationListItem> & { canViewDocuments: boolean; onDocuments: (item: CongregationListItem) => void; onDetails: (item: CongregationListItem) => void }) {
-  return <><S.TableWrap><S.Table><thead><tr><th>Congregação</th><th>Dirigente</th><th>Localidade</th><th>Status</th><th>Ações</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><S.PrimaryCell><strong><Church size={14} />{item.name}{item.isHeadquarters && <S.HeadquartersBadge>Sede</S.HeadquartersBadge>}</strong><small>{item.regionName || "Sem regional"}</small></S.PrimaryCell></td><td><S.PrimaryCell><span>{item.pastorName || "Não informado"}</span>{item.pastorSpouseName && <small>{item.pastorSpouseName}</small>}</S.PrimaryCell></td><td>{[item.city, item.state].filter(Boolean).join(" / ") || "Não informada"}</td><td><Status value={item.status} /></td><td><Actions item={item} kind="congregation" canManage={canManage} busy={busyId === item.id} protectedItem={item.isHeadquarters} onDetails={() => onDetails(item)} onEdit={() => onEdit(item)} onStatus={() => onStatus(item)} onDelete={() => onDelete({ kind: "congregation", id: item.id, name: item.name, details: "O arquivamento é bloqueado quando existem membros, usuários, documentos ou outros vínculos dependentes." })} onDocuments={canViewDocuments ? () => onDocuments(item) : undefined} /></td></tr>)}</tbody></S.Table></S.TableWrap><MobileRows items={items} canManage={canManage} canViewDocuments={canViewDocuments} busyId={busyId} kind="congregation" onEdit={onEdit} onStatus={onStatus} onDelete={onDelete} onDocuments={onDocuments} onDetails={onDetails} /></>;
+  return <><S.TableWrap><S.Table><thead><tr><th>Congregação</th><th>Dirigente</th><th>Localidade</th>{items[0]?.memberCount !== undefined && <th>Membros</th>}<th>Status</th><th>Ações</th></tr></thead><tbody>{items.map((item) => <tr key={item.id} onClick={openRowDetails}><td><S.PrimaryCell><strong><Church size={14} />{item.name}{item.isHeadquarters && <S.HeadquartersBadge>Sede</S.HeadquartersBadge>}</strong><small>{item.regionName || "Sem regional"}</small></S.PrimaryCell></td><td><S.PrimaryCell><span>{item.pastorName || "Não informado"}</span>{item.pastorSpouseName && <small>{item.pastorSpouseName}</small>}</S.PrimaryCell></td><td>{[item.city, item.state].filter(Boolean).join(" / ") || "Não informada"}</td>{item.memberCount !== undefined && <td><strong>{item.memberCount}</strong></td>}<td><Status value={item.status} /></td><td data-row-actions><Actions item={item} kind="congregation" canManage={canManage} busy={busyId === item.id} protectedItem={item.isHeadquarters} onDetails={() => onDetails(item)} onEdit={() => onEdit(item)} onStatus={() => onStatus(item)} onDelete={() => onDelete({ kind: "congregation", id: item.id, name: item.name, details: "O arquivamento é bloqueado quando existem membros, usuários, documentos ou outros vínculos dependentes." })} onDocuments={canViewDocuments ? () => onDocuments(item) : undefined} /></td></tr>)}</tbody></S.Table></S.TableWrap><MobileRows items={items} canManage={canManage} canViewDocuments={canViewDocuments} busyId={busyId} kind="congregation" onEdit={onEdit} onStatus={onStatus} onDelete={onDelete} onDocuments={onDocuments} onDetails={onDetails} /></>;
 }
 
 function PositionTable({ items, canManage, busyId, onEdit, onStatus, onDelete, onDetails }: CommonTableProps<PositionItem> & { onDetails: (item: PositionItem) => void }) {
-  return <><S.TableWrap><S.Table><thead><tr><th>Cargo</th><th>Forma feminina</th><th>Siglas</th><th>Ordem</th><th>Status</th><th>Atualização</th><th>Ações</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><S.PrimaryCell><strong><ShieldCheck size={14} />{item.name}</strong><small>{item.description || "Sem descrição"}</small></S.PrimaryCell></td><td>{item.femaleName || "—"}</td><td>{[item.abbreviation, item.femaleAbbreviation].filter(Boolean).join(" / ") || "—"}</td><td>{item.displayOrder}</td><td><Status value={item.status} /></td><td>{formatDate(item.updatedAt)}</td><td><Actions item={item} kind="position" canManage={canManage} busy={busyId === item.id} onDetails={() => onDetails(item)} onEdit={() => onEdit(item)} onStatus={() => onStatus(item)} onDelete={() => onDelete({ kind: "position", id: item.id, name: item.name, details: "O cargo só pode ser arquivado quando não estiver atribuído a nenhum membro." })} /></td></tr>)}</tbody></S.Table></S.TableWrap><MobileRows items={items} canManage={canManage} busyId={busyId} kind="position" onEdit={onEdit} onStatus={onStatus} onDelete={onDelete} onDetails={onDetails} /></>;
+  return <><S.TableWrap><S.Table><thead><tr><th>Cargo</th><th>Forma feminina</th><th>Siglas</th><th>Ordem</th><th>Status</th><th>Atualização</th><th>Ações</th></tr></thead><tbody>{items.map((item) => <tr key={item.id} onClick={openRowDetails}><td><S.PrimaryCell><strong><ShieldCheck size={14} />{item.name}</strong><small>{item.description || "Sem descrição"}</small></S.PrimaryCell></td><td>{item.femaleName || "—"}</td><td>{[item.abbreviation, item.femaleAbbreviation].filter(Boolean).join(" / ") || "—"}</td><td>{item.displayOrder}</td><td><Status value={item.status} /></td><td>{formatDate(item.updatedAt)}</td><td data-row-actions><Actions item={item} kind="position" canManage={canManage} busy={busyId === item.id} onDetails={() => onDetails(item)} onEdit={() => onEdit(item)} onStatus={() => onStatus(item)} onDelete={() => onDelete({ kind: "position", id: item.id, name: item.name, details: "O cargo só pode ser arquivado quando não estiver atribuído a nenhum membro." })} /></td></tr>)}</tbody></S.Table></S.TableWrap><MobileRows items={items} canManage={canManage} busyId={busyId} kind="position" onEdit={onEdit} onStatus={onStatus} onDelete={onDelete} onDetails={onDetails} /></>;
 }
 
 function MobileRows<T extends RegionItem | CongregationListItem | PositionItem>({ items, canManage, canViewDocuments = false, busyId, kind, onEdit, onStatus, onDelete, onDocuments, onDetails }: CommonTableProps<T> & { kind: DeleteTarget["kind"]; canViewDocuments?: boolean; onDocuments?: (item: CongregationListItem) => void }) {
@@ -517,7 +542,7 @@ function MobileRows<T extends RegionItem | CongregationListItem | PositionItem>(
     const congregation = item as CongregationListItem;
     const position = item as PositionItem;
     const protectedItem = isCongregation && congregation.isHeadquarters;
-    const showActions = canManage || isRegion || isCongregation;
-    return <S.MobileCard key={item.id}><S.MobileCardTop><S.PrimaryCell><strong>{isRegion ? <Network size={14} /> : isCongregation ? <Church size={14} /> : <BadgeCheck size={14} />}{item.name}{protectedItem && <S.HeadquartersBadge>Sede</S.HeadquartersBadge>}</strong><small>{isRegion ? regionItem.description || "Sem descrição" : isCongregation ? congregation.regionName || "Sem regional" : position.description || "Sem descrição"}</small></S.PrimaryCell><Status value={item.status} /></S.MobileCardTop><S.MobileMeta><div><dt>{isRegion ? "Coordenação" : isCongregation ? "Dirigente" : "Forma feminina"}</dt><dd>{isRegion ? regionItem.coordinatorName || "Não informada" : isCongregation ? <>{congregation.pastorName || "Não informado"}{congregation.pastorSpouseName && <><br /><small>{congregation.pastorSpouseName}</small></>}</> : position.femaleName || "—"}</dd></div><div><dt>{isRegion ? "Congregações" : isCongregation ? "Localidade" : "Ordem"}</dt><dd>{isRegion ? regionItem.congregationCount : isCongregation ? [congregation.city, congregation.state].filter(Boolean).join(" / ") || "Não informada" : position.displayOrder}</dd></div></S.MobileMeta>{showActions && <S.MobileActions><Actions item={item} kind={kind} canManage={canManage} busy={busyId === item.id} protectedItem={protectedItem} onDetails={onDetails ? () => onDetails(item) : undefined} onEdit={() => onEdit(item)} onStatus={() => onStatus(item)} onDelete={() => onDelete({ kind, id: item.id, name: item.name, details: isRegion ? "A regional só pode ser arquivada sem congregações vinculadas." : isCongregation ? "A Sede e congregações com dependências não podem ser arquivadas." : "Cargos atribuídos a membros não podem ser arquivados." } as DeleteTarget)} onDocuments={isCongregation && canViewDocuments && onDocuments ? () => onDocuments(congregation) : undefined} /></S.MobileActions>}</S.MobileCard>;
+    const showActions = Boolean(onDetails) || canManage || isRegion || isCongregation;
+    return <S.MobileCard key={item.id} onClick={openRowDetails}><S.MobileCardTop><S.PrimaryCell><strong>{isRegion ? <Network size={14} /> : isCongregation ? <Church size={14} /> : <BadgeCheck size={14} />}{item.name}{protectedItem && <S.HeadquartersBadge>Sede</S.HeadquartersBadge>}</strong><small>{isRegion ? regionItem.description || "Sem descrição" : isCongregation ? congregation.regionName || "Sem regional" : position.description || "Sem descrição"}</small></S.PrimaryCell><Status value={item.status} /></S.MobileCardTop><S.MobileMeta><div><dt>{isRegion ? "Coordenação" : isCongregation ? "Dirigente" : "Forma feminina"}</dt><dd>{isRegion ? regionItem.coordinatorName || "Não informada" : isCongregation ? <>{congregation.pastorName || "Não informado"}{congregation.pastorSpouseName && <><br /><small>{congregation.pastorSpouseName}</small></>}</> : position.femaleName || "—"}</dd></div><div><dt>{isRegion ? "Congregações" : isCongregation ? "Localidade" : "Ordem"}</dt><dd>{isRegion ? regionItem.congregationCount : isCongregation ? [congregation.city, congregation.state].filter(Boolean).join(" / ") || "Não informada" : position.displayOrder}</dd></div>{"memberCount" in item && item.memberCount !== undefined && <div><dt>Membros</dt><dd>{item.memberCount}</dd></div>}</S.MobileMeta>{showActions && <S.MobileActions data-row-actions><Actions item={item} kind={kind} canManage={canManage} busy={busyId === item.id} protectedItem={protectedItem} onDetails={onDetails ? () => onDetails(item) : undefined} onEdit={() => onEdit(item)} onStatus={() => onStatus(item)} onDelete={() => onDelete({ kind, id: item.id, name: item.name, details: isRegion ? "A regional só pode ser arquivada sem congregações vinculadas." : isCongregation ? "A Sede e congregações com dependências não podem ser arquivadas." : "Cargos atribuídos a membros não podem ser arquivados." } as DeleteTarget)} onDocuments={isCongregation && canViewDocuments && onDocuments ? () => onDocuments(congregation) : undefined} /></S.MobileActions>}</S.MobileCard>;
   })}</S.MobileList>;
 }

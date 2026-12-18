@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { loadCongregationReportDocument, generateCongregationReportDownload } from "./congregation-report.service";
 
-const mocks = vi.hoisted(() => ({ client: vi.fn(), logo: vi.fn(), pdf: vi.fn(), workbook: vi.fn() }));
+const mocks = vi.hoisted(() => ({ summary: vi.fn(), client: vi.fn(), logo: vi.fn(), pdf: vi.fn(), workbook: vi.fn() }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/modules/dashboard/services/dashboard.service", () => ({ getDashboardSummary: mocks.summary }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.client }));
 vi.mock("@/modules/auth/services/church-logo.service", () => ({ loadChurchLogoDataUri: mocks.logo }));
 vi.mock("./congregation-report-pdf.service", () => ({ createCongregationReportPdf: mocks.pdf }));
@@ -160,5 +161,35 @@ describe("congregation report data", () => {
     await expect(generateCongregationReportDownload(context, simple)).rejects.toThrow("CONGREGATION_REPORT_AUDIT_FAILED");
     database();
     expect((await generateCongregationReportDownload(context, { ...simple, format: "xlsx" })).contentType).toContain("spreadsheetml");
+  });
+});
+
+describe("ranking de membros", () => {
+  const admin = {
+    ...context,
+    access: { ...context.access, role: "ADMIN", status: "ACTIVE", churchId },
+    permissions: [...context.permissions, "dashboard.view", "members.view_basic"],
+  } as AuthContext;
+  const options = { ...simple, sort: "MEMBERS_DESC" } as const;
+
+  it("usa o resumo autorizado uma vez, inclui zeros e preserva a ordem padrão sem consulta adicional", async () => {
+    database({ congregations: [congregation, { ...congregation, id: "segunda", name: "Segunda" }] });
+    await loadCongregationReportDocument(admin, simple);
+    expect(mocks.summary).not.toHaveBeenCalled();
+    mocks.summary.mockResolvedValue({ congregations: [{ id: congregation.id, count: 0 }, { id: "segunda", count: 44 }] });
+    const doc = await loadCongregationReportDocument(admin, options);
+    expect(doc.congregations.map(row => [row.id, row.memberCount])).toEqual([["segunda", 44], [congregation.id, 0]]);
+    expect(mocks.summary).toHaveBeenCalledExactlyOnceWith(admin);
+  });
+
+  it("impede ranking fora do escopo e emissão com contagem incompleta", async () => {
+    const { rpc } = database();
+    await expect(loadCongregationReportDocument(context, options)).rejects.toMatchObject({ code: "CONGREGATION_REPORT_PERMISSION_DENIED" });
+    await expect(loadCongregationReportDocument({ ...admin, access: { ...admin.access, scope: "CONGREGATION", congregationId: "unit" } }, options)).rejects.toMatchObject({ code: "CONGREGATION_REPORT_PERMISSION_DENIED" });
+    expect(mocks.summary).not.toHaveBeenCalled();
+    mocks.summary.mockResolvedValue({ congregations: [] });
+    await expect(generateCongregationReportDownload(admin, options)).rejects.toMatchObject({ code: "CONGREGATION_REPORT_LOAD_FAILED" });
+    expect(mocks.pdf).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

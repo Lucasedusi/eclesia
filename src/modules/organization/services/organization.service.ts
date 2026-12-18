@@ -7,6 +7,7 @@ import { cacheTags } from "@/lib/cache-tags";
 import { createClient } from "@/lib/supabase/server";
 import { measureServerOperation } from "@/lib/performance/server-performance";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
+import { canRankMembers } from "./member-ranking.service";
 import { requireOrganizationAccess } from "./organization-access.service";
 import type {
   CongregationItem,
@@ -345,6 +346,7 @@ async function loadOrganizationData(): Promise<OrganizationData> {
       ).length,
     },
     management: {
+      memberRanking: canRankMembers(context),
       regions: canManage(PERMISSIONS.regionsManage),
       congregationReports: context.access.scope !== "MINISTRY" && context.permissions.includes(PERMISSIONS.congregationsReportsExport),
       regionReports: context.access.scope !== "MINISTRY" && context.permissions.includes(PERMISSIONS.regionsReportsExport),

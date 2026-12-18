@@ -9,7 +9,15 @@ import {
   getCongregationDetails,
   getRegionDetails,
 } from "../services/organization.service";
+import { requireOrganizationAccess } from "../services/organization-access.service";
+import { readMemberCounts } from "../services/member-ranking.service";
 import { entityIdSchema } from "../validations/organization.schemas";
+
+export async function getMemberCountsAction(group: "regions" | "congregations") {
+  if (group !== "regions" && group !== "congregations") return null;
+  const { context } = await requireOrganizationAccess();
+  return readMemberCounts(context, group).catch(() => null);
+}
 
 export async function getRegionDetailsAction(
   idValue: string,
