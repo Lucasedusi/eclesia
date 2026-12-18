@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { DEFAULT_DOCUMENT_LIST_PARAMS } from "../types/document.types";
-import { finalizeDocumentUploads, getDocumentWorkspaceParts, prepareDocumentUploads } from "./document.service";
+import { cleanupStaleAdministrativeUploads, finalizeDocumentUploads, getDocumentWorkspaceParts, prepareDocumentUploads, finalizeDocumentReplacement, cancelDocumentReplacement } from "./document.service";
 
-const mocks = vi.hoisted(() => ({ client: vi.fn(), context: vi.fn() }));
+const mocks = vi.hoisted(() => ({ client: vi.fn(), admin: vi.fn(), context: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.client }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
 vi.mock("@/modules/auth/services/access-context.service", () => ({ requireAccessContext: mocks.context }));
 
 const context = {
@@ -16,7 +16,7 @@ const context = {
   church: { id: "church" }, profile: { id: "profile" },
 };
 const pending = ["one", "two", "three", "four"].map(id => ({
-  id, storage_bucket: "administrative-documents", storage_path: `church/${id}`, original_file_name: `${id}.pdf`,
+  id, storage_bucket: "administrative-documents", storage_path: `church/category/folder/${id}/file.pdf`, folder_id: "folder", original_file_name: `${id}.pdf`,
 }));
 
 function database(categoryStatus = "ACTIVE") {
@@ -56,10 +56,11 @@ function database(categoryStatus = "ACTIVE") {
   });
   const download = vi.fn(async (path: string) => {
     await waitForStorage();
-    return { data: new Blob([path === "church/two" ? "invalid" : "%PDF-1.5"]), error: null };
+    return { data: new Blob([path === "church/category/folder/two/file.pdf" ? "invalid" : "%PDF-1.5"]), error: null };
   });
   const remove = vi.fn(async () => ({ error: null }));
   mocks.client.mockResolvedValue({ from, storage: { from: () => ({ createSignedUploadUrl: sign, download, remove }) } });
+  mocks.admin.mockReturnValue({ storage: { from: () => ({ remove }) } });
   return { calls, insert, download, remove, peak: () => peak };
 }
 
@@ -125,8 +126,35 @@ describe("administrative documents", () => {
     expect(db.download).toHaveBeenCalledTimes(4);
     expect(results.map(item => item.documentId)).toEqual(ids);
     expect(results.map(item => item.status)).toEqual(["success", "error", "success", "success", "error", "error"]);
-    expect(db.remove).toHaveBeenCalledExactlyOnceWith(["church/two"]);
+    expect(db.calls.find(c => c.update?.deleted_at)?.filters.storage_path).toBe("church/category/folder/two/file.pdf");
+    expect(db.remove).toHaveBeenCalledExactlyOnceWith(["church/category/folder/two/file.pdf"]);
     for (const call of db.calls) expect(call.filters).toMatchObject({ church_id: "church", upload_status: "PENDING", deleted_at: null });
     expect(JSON.stringify(log.mock.calls)).not.toContain("two.pdf");
   });
+});
+
+it("uma resposta de uma troca anterior não cancela nem confirma o envio atual", async () => {
+  const db = database();
+  const current = { ...pending[0], pending_by: "profile", pending_storage_path: "next", pending_original_file_name: "file.pdf" };
+  const read = { select: () => read, eq: () => read, is: () => read, maybeSingle: async () => ({ data: current }) };
+  mocks.client.mockResolvedValue({ from: () => read, storage: { from: () => db } });
+  await cancelDocumentReplacement("one", "stale");
+  await expect(finalizeDocumentReplacement("one", "stale")).rejects.toThrow(/substituição/i);
+  expect(db.remove).not.toHaveBeenCalled();
+  expect(db.download).not.toHaveBeenCalled();
+});
+
+it("contabiliza uma interrupção de rede e libera a referência para tentar novamente", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const rpc = vi.fn().mockResolvedValueOnce({ data: [
+    { queue_id: "item", storage_bucket: "member-documents", storage_path: "private" },
+    { queue_id: "another", storage_bucket: "member-documents", storage_path: "second" },
+  ] }).mockResolvedValueOnce({ error: null }).mockRejectedValueOnce(new Error("lost"));
+  const remove = vi.fn().mockRejectedValueOnce(new Error("private")).mockResolvedValueOnce({ error: null });
+  mocks.admin.mockReturnValue({ rpc, storage: { from: () => ({ remove }) } });
+  expect(await cleanupStaleAdministrativeUploads()).toEqual({ disabled: false, processed: 0, failed: 2 });
+  expect(rpc).toHaveBeenCalledWith("record_administrative_document_cleanup_attempt", {
+    p_queue_id: "item", p_succeeded: false, p_error_code: "STORAGE_REMOVE_FAILED",
+  });
+  expect(JSON.stringify(log.mock.calls)).not.toContain("private");
 });

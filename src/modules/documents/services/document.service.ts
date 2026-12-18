@@ -32,7 +32,6 @@ import type {
   UploadFinalizationResult,
 } from "../types/document.types";
 
-type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 type DocumentAccess = Awaited<ReturnType<typeof requireDocumentAccess>>;
 
 type FileCandidate = {
@@ -42,7 +41,7 @@ type FileCandidate = {
   size: number;
 };
 
-const DOCUMENT_SELECT = "id, folder_id, title, original_file_name, storage_bucket, storage_path, mime_type, file_size, deleted_at, pending_storage_path, pending_original_file_name";
+const DOCUMENT_SELECT = "id, folder_id, title, original_file_name, storage_bucket, storage_path, mime_type, file_size, deleted_at, pending_by, pending_storage_path, pending_original_file_name";
 type DocumentRow = Awaited<ReturnType<typeof loadDocument>>;
 
 export class DocumentServiceError extends Error {
@@ -213,46 +212,37 @@ async function loadDocument(
   return data;
 }
 
-async function removeStorageObject(
-  supabase: SupabaseServerClient,
-  bucket: string,
-  path: string | null,
-) {
-  if (!path) return true;
-  const { error } = await supabase.storage.from(bucket).remove([path]);
-  if (error) {
-    logServiceError("remove storage object", error);
-    return false;
+// A successful transition queues the old path before it disappears from the
+// authenticated Storage policy. The service client can remove only that object.
+async function removeRetiredFile(access: DocumentAccess, document: DocumentRow, path: string) {
+  const [churchId, , folderId, documentId, file, extra] = path.split("/");
+  if (document.storage_bucket !== ADMINISTRATIVE_DOCUMENT_BUCKET ||
+      churchId !== access.context.church.id || folderId !== document.folder_id ||
+      documentId !== document.id || !file || extra !== undefined || path.includes("..")) return;
+  try {
+    const result = await createAdminClient().storage.from(ADMINISTRATIVE_DOCUMENT_BUCKET).remove([path]);
+    if (result.error) logServiceError("retired file cleanup queued", result.error);
+  } catch {
+    console.warn("[documents] retired file cleanup queued");
   }
-  return true;
 }
 
 async function discardPendingDocument(access: DocumentAccess, document: DocumentRow) {
-  const storageRemoved = await removeStorageObject(
-    access.supabase,
-    document.storage_bucket,
-    document.storage_path,
-  );
-  if (!storageRemoved) return;
-  const { error } = await access.supabase
-    .from("administrative_documents")
-    .update({ deleted_at: new Date().toISOString(), deleted_by: access.context.profile.id })
+  const { count, error } = await access.supabase.from("administrative_documents")
+    .update({ deleted_at: new Date().toISOString(), deleted_by: access.context.profile.id }, { count: "exact" })
     .eq("id", document.id)
     .eq("church_id", access.context.church.id)
+    .eq("storage_path", document.storage_path)
     .eq("upload_status", "PENDING")
     .is("deleted_at", null);
   if (error) logServiceError("discard pending metadata", error);
+  if (!error && count === 1) await removeRetiredFile(access, document, document.storage_path);
 }
 
 async function clearPendingReplacement(access: DocumentAccess, document: DocumentRow) {
-  const storageRemoved = await removeStorageObject(
-    access.supabase,
-    document.storage_bucket,
-    document.pending_storage_path,
-  );
-  if (!storageRemoved) return;
-  const { error } = await access.supabase
-    .from("administrative_documents")
+  const path = document.pending_storage_path;
+  if (!path || path === document.storage_path || document.pending_by !== access.context.profile.id) return;
+  const { count, error } = await access.supabase.from("administrative_documents")
     .update({
       pending_storage_path: null,
       pending_original_file_name: null,
@@ -262,10 +252,16 @@ async function clearPendingReplacement(access: DocumentAccess, document: Documen
       pending_started_at: null,
       pending_by: null,
       updated_by: access.context.profile.id,
-    })
+    }, { count: "exact" })
     .eq("id", document.id)
-    .eq("church_id", access.context.church.id);
+    .eq("church_id", access.context.church.id)
+    .eq("upload_status", "ACTIVE")
+    .eq("storage_path", document.storage_path)
+    .eq("pending_storage_path", path)
+    .eq("pending_by", access.context.profile.id)
+    .is("deleted_at", null);
   if (error) logServiceError("clear pending replacement", error);
+  if (!error && count === 1) await removeRetiredFile(access, document, path);
 }
 
 export async function cleanupStaleAdministrativeUploads() {
@@ -288,41 +284,34 @@ export async function cleanupStaleAdministrativeUploads() {
     throw new Error("DOCUMENT_CLEANUP_CLAIM_FAILED");
   }
 
-  let processed = 0;
-  let failed = 0;
   const queue = (data ?? []) as unknown as Array<{
     queue_id: string;
     storage_bucket: string;
     storage_path: string;
   }>;
 
-  await Promise.allSettled(queue.map(async (item) => {
-    const { error: storageError } = await admin.storage
-      .from(item.storage_bucket)
-      .remove([item.storage_path]);
-    const errorCode = storageError?.statusCode || storageError?.name || "STORAGE_REMOVE_FAILED";
-    const { error: recordError } = await admin.rpc(
-      "record_administrative_document_cleanup_attempt",
-      {
-        p_queue_id: item.queue_id,
-        p_succeeded: !storageError,
-        p_error_code: storageError ? String(errorCode).slice(0, 80) : null,
-      },
-    );
-    if (recordError) {
-      failed += 1;
-      logServiceError("scheduled cleanup queue update", recordError);
-      return;
+  const results = await Promise.allSettled(queue.map(async (item) => {
+    let errorCode: string | null = null;
+    try {
+      const { error } = await admin.storage.from(item.storage_bucket).remove([item.storage_path]);
+      if (error) {
+        errorCode = String(error.statusCode || error.name || "STORAGE_REMOVE_FAILED").slice(0, 80);
+        logServiceError("scheduled cleanup storage", error);
+      }
+    } catch {
+      errorCode = "STORAGE_REMOVE_FAILED";
     }
-    if (storageError) {
-      failed += 1;
-      logServiceError("scheduled cleanup storage", storageError);
-      return;
-    }
-    processed += 1;
+    const { error } = await admin.rpc("record_administrative_document_cleanup_attempt", {
+      p_queue_id: item.queue_id,
+      p_succeeded: errorCode === null,
+      p_error_code: errorCode,
+    });
+    if (error) logServiceError("scheduled cleanup queue update", error);
+    return !error && errorCode === null;
   }));
-
-  return { disabled: false, processed, failed };
+  // If recording the outcome fails, the existing lease expires and the job can be claimed again.
+  const processed = results.filter(result => result.status === "fulfilled" && result.value).length;
+  return { disabled: false, processed, failed: results.length - processed };
 }
 
 function mapCategory(row: Record<string, unknown>): DocumentCategoryItem {
@@ -1109,6 +1098,9 @@ export async function prepareDocumentReplacement(input: {
     }, { count: "exact" })
     .eq("id", document.id)
     .eq("church_id", access.context.church.id)
+    .eq("storage_path", document.storage_path)
+    .eq("upload_status", "ACTIVE")
+    .is("pending_storage_path", null)
     .is("deleted_at", null);
   if (prepareError || count !== 1) {
     throw new DocumentServiceError("Não foi possível preparar a substituição.");
@@ -1119,7 +1111,7 @@ export async function prepareDocumentReplacement(input: {
     .createSignedUploadUrl(path, { upsert: false });
   if (error || !data) {
     const prepared = await loadDocument(access, document.id, { uploadStatus: "ACTIVE" });
-    await clearPendingReplacement(access, prepared);
+    if (prepared.pending_storage_path === path) await clearPendingReplacement(access, prepared);
     throw new DocumentServiceError("Não foi possível preparar o envio do novo arquivo.");
   }
   return {
@@ -1132,10 +1124,12 @@ export async function prepareDocumentReplacement(input: {
   };
 }
 
-export async function finalizeDocumentReplacement(id: string) {
+export async function finalizeDocumentReplacement(id: string, expectedPath: string) {
   const access = await requireDocumentAccess(true);
   const document = await loadDocument(access, id, { uploadStatus: "ACTIVE" });
-  if (!document.pending_storage_path || !document.pending_original_file_name) {
+  if (expectedPath && document.storage_path === expectedPath) return;
+  if (!expectedPath || document.pending_storage_path !== expectedPath ||
+      document.pending_by !== access.context.profile.id || !document.pending_original_file_name) {
     throw new DocumentServiceError("Não há uma substituição pendente.");
   }
   const { data, error: downloadError } = await access.supabase.storage
@@ -1175,18 +1169,23 @@ export async function finalizeDocumentReplacement(id: string) {
     }, { count: "exact" })
     .eq("id", document.id)
     .eq("church_id", access.context.church.id)
+    .eq("upload_status", "ACTIVE")
+    .eq("storage_path", oldPath)
+    .eq("pending_storage_path", newPath)
+    .eq("pending_by", access.context.profile.id)
     .is("deleted_at", null);
   if (error || count !== 1) {
-    await removeStorageObject(access.supabase, document.storage_bucket, newPath);
-    throw new DocumentServiceError("A substituição falhou. O arquivo atual foi preservado.");
+    const latest = await loadDocument(access, id, { uploadStatus: "ACTIVE" });
+    if (latest.storage_path === newPath) return;
+    throw new DocumentServiceError("Não foi possível confirmar a substituição. Atualize a lista antes de repetir.");
   }
-  await removeStorageObject(access.supabase, document.storage_bucket, oldPath);
+  await removeRetiredFile(access, document, oldPath);
 }
 
-export async function cancelDocumentReplacement(id: string) {
+export async function cancelDocumentReplacement(id: string, expectedPath: string) {
   const access = await requireDocumentAccess(true);
   const document = await loadDocument(access, id, { uploadStatus: "ACTIVE" });
-  if (document.pending_storage_path) await clearPendingReplacement(access, document);
+  if (expectedPath && document.pending_storage_path === expectedPath) await clearPendingReplacement(access, document);
 }
 
 export async function createAdministrativeDocumentUrl(id: string, download: boolean) {

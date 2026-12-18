@@ -439,7 +439,18 @@ export function MemberImportWorkspace({ initial }: Props) {
     if (!batch || !accepted || busy) return;
     setBusy("confirm");
     try {
-      const response = await confirmMemberImportAction(batch.id);
+      const response = await confirmMemberImportAction(batch.id).catch(() => null);
+      if (!response || (!response.success && response.code === "IMPORT_CONFIRMATION_UNKNOWN")) {
+        setAccepted(false);
+        const updated = await getMemberImportWorkspaceAction({ batchId: batch.id }).catch(() => null);
+        if (updated?.success && updated.data.batch?.status === "COMPLETED") {
+          applyWorkspace(updated.data);
+          showResult(true, "Importação confirmada no histórico.");
+        } else {
+          showResult(false, response?.message ?? "Confira este lote no histórico antes de repetir a importação.");
+        }
+        return;
+      }
       if (response.success) {
         setWorkspace(previous => ({ ...previous, ...response.data, items: null }));
         setStep(5);

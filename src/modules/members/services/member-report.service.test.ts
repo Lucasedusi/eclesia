@@ -220,6 +220,18 @@ describe("member report data", () => {
     expect(mocks.preparedLogo).not.toHaveBeenCalled();
   });
 
+  it("inclui 10.000 aniversariantes e interrompe o excedente antes de renderizar", async () => {
+    const rows = Array.from({ length: 10_001 }, (_, i) => ({ ...member, id: String(i), birthday_mmdd: 210 }));
+    const options = birthdayReportSchema.parse({ kind: "birthdays", format: "pdf", filters: { period: "all" } });
+    database(rows.slice(0, 10_000));
+    await generateMemberReportDownload(context, options);
+    const [document] = mocks.pdf.mock.calls[0] as [MemberReportDocument];
+    expect(document.rows).toHaveLength(10_000);
+    database(rows);
+    await expect(generateMemberReportDownload(context, options)).rejects.toThrow("MEMBER_REPORT_TOO_LARGE");
+    expect(mocks.pdf).toHaveBeenCalledTimes(1);
+  });
+
   it("counts birthday exports once and still rejects missing or duplicate members", async () => {
     const rows = Array.from({ length: 1001 }, (_, i) => ({ ...member, id: `m${i}`, birthday_mmdd: 210 }));
     const db = database(rows);

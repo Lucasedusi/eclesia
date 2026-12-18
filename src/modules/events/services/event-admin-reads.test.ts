@@ -1,8 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, expect, it, vi } from "vitest";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
-import { eventListSchema } from "../validations/event.schemas";
-import { getEvent, getEventCheckin, getEventWorkspace, listEvents } from "./event.service";
+import { checkinSearchSchema, eventListSchema } from "../validations/event.schemas";
+import { getEvent, getEventCheckin, getEventWorkspace, getPublicEvent, listEvents, searchCheckinRegistrations } from "./event.service";
 
 const mocks = vi.hoisted(() => ({
   context: vi.fn(), admin: vi.fn(), client: vi.fn(),
@@ -36,7 +36,7 @@ beforeEach(() => {
         expect(requests.has(resource)).toBe(false);
         requests.set(resource, url.searchParams);
         if (resource === "rpc/get_event_occupancy") occupancy(JSON.parse(String(init?.body)));
-        return Response.json(rows.get(resource) ?? [], { headers: { "Content-Range": "0-0/43" } });
+        return Response.json(rows.get(resource) ?? [], { headers: { "Content-Range": resource === "events" ? "0-0/43" : `*/${(rows.get(resource) as unknown[] | undefined)?.length ?? 0}` } });
       },
     },
   });
@@ -161,4 +161,73 @@ it("carrega itens e respostas somente das inscrições e caravanas exibidas e pr
   });
   expect(result.groups[0].items[0]).toMatchObject({ itemId: "item", name: "Camiseta", quantity: 12 });
   expect(result.event.occupied).toBe(1302);
+});
+
+it("pagina a busca na portaria antes de devolver apenas os dados de identificação visíveis", async () => {
+  rows.set("event_registrations", Array.from({ length: 31 }, (_, i) => ({
+    id: String(i), participant_name: "Homônimo", participant_phone: "privado",
+  })));
+  const page = await searchCheckinRegistrations({ eventId, query: "Homônimo", congregationId: "unit", page: 7 });
+  const query = requests.get("event_registrations")!;
+  expect(query.get("or")).toContain("participant_name.ilike.");
+  expect(query.get("or")).toContain("participant_phone.ilike.");
+  expect(query.get("congregation_id")).toBe("eq.unit");
+  expect(query.get("status")).toBe("eq.CONFIRMED");
+  expect(query.get("event_checkins")).toBe("is.null");
+  expect(query.get("order")).toBe("registered_at.desc,id.asc");
+  expect(query.get("offset")).toBe("180");
+  expect(query.get("limit")).toBe("31");
+  expect(page.hasMore).toBe(true);
+  expect(page.registrations).toHaveLength(30);
+  expect(page.registrations[0]).not.toHaveProperty("participantPhone");
+  expectScopedReads();
+  expect(mocks.admin).not.toHaveBeenCalled();
+});
+
+it("não libera a pesquisa de inscrições para o operador que tem só o leitor", async () => {
+  mocks.context.mockResolvedValue({ church: { id: churchId }, permissions: [PERMISSIONS.eventsView, PERMISSIONS.eventCheckin] });
+  await expect(searchCheckinRegistrations({ eventId, query: "", congregationId: "", page: 1 })).rejects.toThrow();
+  expect(requests.has("event_registrations")).toBe(false);
+});
+
+it("valida texto literal e página antes de montar a busca", () => {
+  const input = { eventId: "70000000-0000-4000-8000-000000000005", page: 1, query: "D’Ávila" };
+  expect(checkinSearchSchema.safeParse(input).success).toBe(true);
+  for (const query of ["a,b", "%", "*", "x".repeat(121)]) {
+    expect(checkinSearchSchema.safeParse({ ...input, query }).success).toBe(false);
+  }
+  expect(checkinSearchSchema.safeParse({ ...input, page: 0 }).success).toBe(false);
+});
+
+it("soma também a última caravana na ocupação da inscrição pública", async () => {
+  const groups = Array.from({ length: 1001 }, (_, i) => ({ id: String(i), total_registrations: i === 1000 ? 7 : 1 }));
+  const pages: number[] = [];
+  const client = createClient("https://events.test", "test", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        const table = url.pathname.split("/").at(-1);
+        if (table === "events") {
+          expect(url.searchParams.get("select")).not.toMatch(/\*|notes|settings/);
+          return Response.json([event]);
+        }
+        requests.set(table!, url.searchParams);
+        if (table === "event_groups") {
+          const from = Number(url.searchParams.get("offset"));
+          pages.push(from);
+          return Response.json(groups.slice(from, from + 1000), { headers: { "Content-Range": `${from}-${Math.min(from + 999, 1000)}/1001` } });
+        }
+        if (table === "event_registrations") return new Response(null, { headers: { "Content-Range": "*/201" } });
+        return Response.json([]);
+      },
+    },
+  });
+  mocks.admin.mockReturnValue(client);
+  expect((await getPublicEvent("public", "encontro"))?.event.occupied).toBe(1208);
+  expect(pages).toEqual([0, 1000]);
+  for (const [table, query] of requests) {
+    expect(query.get("church_id"), table).toBe("eq.church");
+    if (table.startsWith("event_")) expect(query.get("event_id"), table).toBe("eq.event");
+  }
 });

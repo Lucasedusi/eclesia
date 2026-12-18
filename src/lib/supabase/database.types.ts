@@ -9210,6 +9210,10 @@ export type Database = {
         Args: { p_event_id: string }
         Returns: number
       }
+      expire_unpaid_event_checkout: {
+        Args: { p_checkout_id: string; p_church_id: string; p_event_id: string }
+        Returns: boolean
+      }
       finance_accounting_batch_page: {
         Args: {
           p_after?: Json
@@ -10121,6 +10125,18 @@ export type Database = {
       save_finance_statement_rules: {
         Args: { p_church_id: string; p_payload: Json }
         Returns: Json
+      }
+      save_member_creation: {
+        Args: {
+          p_access_id: string
+          p_church_id: string
+          p_payload?: Json
+          p_request_id: string
+        }
+        Returns: {
+          member_code: string
+          member_id: string
+        }[]
       }
       search_administrative_documents: {
         Args: {

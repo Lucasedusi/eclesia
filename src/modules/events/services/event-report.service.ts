@@ -7,6 +7,7 @@ import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import {
   PAYMENT_METHODS,
+  PAYMENT_TRANSACTION_STATUSES,
   PAYMENT_STATUSES,
   REGISTRATION_STATUSES,
   eventLabel,
@@ -38,6 +39,7 @@ import { aggregateEventFinancialReport } from "./event-financial-report";
 import { createEventFinancialReportPdf } from "./event-financial-report-pdf.service";
 import { organizeEventCaravans } from "./event-caravan-report";
 import { createEventCaravanReportPdf } from "./event-caravan-report-pdf.service";
+import { completeEventRows, confirmExport, EventReportError, verifyReport } from "./event-pages";
 import { loadEventReport } from "./event.service";
 
 type ReportType = "participants" | "financial" | "checkins" | "executive";
@@ -73,12 +75,7 @@ const paymentMethodLabels = new Map<string, string>([
   ...PAYMENT_METHODS,
   ["NOT_APPLICABLE", "Não aplicável"] as const,
 ]);
-export class EventReportError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "EventReportError";
-  }
-}
+export { EventReportError };
 
 function rowsFor(type: ReportType, data: Awaited<ReturnType<typeof loadEventReport>>, status?: string) {
   if (type === "participants") {
@@ -106,8 +103,9 @@ function rowsFor(type: ReportType, data: Awaited<ReturnType<typeof loadEventRepo
     }));
   }
   if (type === "checkins") {
+    const active = new Map(data.checkins.map((item) => [item.registrationId, item]));
     return data.registrations.filter((row) => !status || row.status === status).map((row) => {
-      const checkin = data.checkins.find((item) => item.registrationId === row.id && item.status === "CHECKED_IN");
+      const checkin = active.get(row.id);
       return {
         Inscrição: row.registrationNumber,
         Participante: row.participantName,
@@ -118,7 +116,7 @@ function rowsFor(type: ReportType, data: Awaited<ReturnType<typeof loadEventRepo
     });
   }
   const confirmed = data.registrations.filter((row) => row.status === "CONFIRMED").length;
-  const received = data.payments.filter((row) => row.status === "CONFIRMED").reduce((sum, row) => sum + row.amount, 0);
+  const received = data.payments.filter((row) => row.status === "CONFIRMED").reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
   return [
     { Indicador: "Evento", Valor: data.event.name },
     { Indicador: "Capacidade", Valor: data.event.capacity ?? "Ilimitada" },
@@ -136,7 +134,11 @@ function csvEscape(value: unknown) {
 }
 
 export async function generateEventReport(eventId: string, type: ReportType, format: "xlsx" | "csv", status?: string) {
-  const data = await loadEventReport(eventId);
+  const statuses = type === "financial" ? PAYMENT_TRANSACTION_STATUSES : REGISTRATION_STATUSES;
+  if (status && (type === "executive" || !statuses.some(([key]) => status === key))) {
+    throw new EventReportError("Confira a situação selecionada para o relatório.");
+  }
+  const data = await loadEventReport(eventId, type);
   const rows = rowsFor(type, data, status);
   const columns = Object.keys(rows[0] ?? { Resultado: "Sem dados" });
   let body: Buffer;
@@ -168,8 +170,9 @@ export async function generateEventReport(eventId: string, type: ReportType, for
     contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     extension = "xlsx";
   }
+  verifyReport(data, await loadEventReport(eventId, type));
   const supabase = await createClient();
-  await supabase.rpc("log_audit", {
+  await confirmExport(() => supabase.rpc("log_audit", {
     p_church_id: data.event.churchId,
     p_module: "EVENTS",
     p_action: "EXPORT_REPORT",
@@ -181,7 +184,7 @@ export async function generateEventReport(eventId: string, type: ReportType, for
     p_new_values: null,
     p_metadata: { report: type, format, status: status ?? null, row_count: rows.length },
     p_severity: "INFO",
-  });
+  }));
   return { body, contentType, fileName: `evento-${data.event.publicCode}-${type}.${extension}` };
 }
 
@@ -200,23 +203,21 @@ function nestedValue(row: RecordValue, key: string) {
   return value && typeof value === "object" ? value as RecordValue : null;
 }
 
-async function loadItemRegistrationIds(supabase: SupabaseServerClient, eventId: string, itemId: string) {
+async function loadItemRegistrationIds(supabase: SupabaseServerClient, eventId: string, churchId: string, itemId: string) {
   const ids = new Set<string>();
-  const pageSize = 1000;
-  for (let from = 0; ; from += pageSize) {
-    const result = await supabase
+  const result = await completeEventRows((from, to) => {
+    return supabase
       .from("event_registration_items")
-      .select("event_registration_id")
+      .select("id,event_registration_id", { count: "exact" })
+      .eq("church_id", churchId)
       .eq("event_id", eventId)
       .eq("event_item_id", itemId)
       .is("deleted_at", null)
       .order("id")
-      .range(from, from + pageSize - 1);
-    if (result.error) throw new EventReportError("Não foi possível aplicar o filtro por item.");
-    for (const row of result.data ?? []) {
-      if (row.event_registration_id) ids.add(String(row.event_registration_id));
-    }
-    if ((result.data?.length ?? 0) < pageSize) break;
+      .range(from, to);
+  });
+  for (const row of result.data ?? []) {
+    if (row.event_registration_id) ids.add(String(row.event_registration_id));
   }
   return ids;
 }
@@ -230,16 +231,14 @@ async function loadFilteredRegistrations(
 ) {
   if (config.filters.regionId && congregationIdsForRegion.length === 0) return [];
   const itemRegistrationIds = config.filters.itemId
-    ? await loadItemRegistrationIds(supabase, eventId, config.filters.itemId)
+    ? await loadItemRegistrationIds(supabase, eventId, churchId, config.filters.itemId)
     : null;
   if (itemRegistrationIds && itemRegistrationIds.size === 0) return [];
 
-  const rows: RegistrationRecord[] = [];
-  const pageSize = 1000;
-  for (let from = 0; ; from += pageSize) {
+  const result = await completeEventRows((from, to) => {
     let query = supabase
       .from("event_registrations")
-      .select("id,event_group_id,registration_number,participant_name,participant_phone,congregation_id,participant_gender,preferred_payment_method,status,payment_status,total_amount,paid_amount,remaining_amount,registered_at,metadata")
+      .select("id,event_group_id,registration_number,participant_name,participant_phone,congregation_id,participant_gender,preferred_payment_method,status,payment_status,total_amount,paid_amount,remaining_amount,registered_at,metadata", { count: "exact" })
       .eq("event_id", eventId)
       .eq("church_id", churchId)
       .is("deleted_at", null);
@@ -255,11 +254,9 @@ async function loadFilteredRegistrations(
     if (config.filters.registeredFrom) query = query.gte("registered_at", `${config.filters.registeredFrom}T00:00:00-03:00`);
     if (config.filters.registeredTo) query = query.lte("registered_at", `${config.filters.registeredTo}T23:59:59.999-03:00`);
 
-    const result = await query.order("id").range(from, from + pageSize - 1);
-    if (result.error) throw new EventReportError("Não foi possível calcular as inscrições do relatório.");
-    rows.push(...((result.data ?? []) as RegistrationRecord[]));
-    if ((result.data?.length ?? 0) < pageSize) break;
-  }
+    return query.order("id").range(from, to);
+  });
+  const rows = result.data as RegistrationRecord[];
 
   return rows.filter((row) => {
     const metadata = row.metadata ?? {};
@@ -272,31 +269,30 @@ async function loadFilteredRegistrations(
 async function loadRegistrationItemNames(
   supabase: SupabaseServerClient,
   eventId: string,
+  churchId: string,
   registrationIds: Set<string>,
 ) {
   const namesByRegistration = new Map<string, string[]>();
   if (registrationIds.size === 0) return namesByRegistration;
-  const pageSize = 1000;
-  for (let from = 0; ; from += pageSize) {
-    const result = await supabase
+  const result = await completeEventRows((from, to) => {
+    return supabase
       .from("event_registration_items")
-      .select("event_registration_id,event_items!event_registration_items_event_item_id_fkey(name)")
+      .select("id,event_registration_id,event_items!event_registration_items_event_item_id_fkey(name)", { count: "exact" })
+      .eq("church_id", churchId)
       .eq("event_id", eventId)
       .is("deleted_at", null)
       .order("id")
-      .range(from, from + pageSize - 1);
-    if (result.error) throw new EventReportError("Não foi possível carregar os itens dos participantes.");
-    for (const source of (result.data ?? []) as RecordValue[]) {
-      const registrationId = textValue(source, "event_registration_id");
-      if (!registrationId || !registrationIds.has(registrationId)) continue;
-      const item = nestedValue(source, "event_items");
-      const itemName = item ? textValue(item, "name") : null;
-      if (!itemName) continue;
-      const names = namesByRegistration.get(registrationId) ?? [];
-      names.push(itemName);
-      namesByRegistration.set(registrationId, names);
-    }
-    if ((result.data?.length ?? 0) < pageSize) break;
+      .range(from, to);
+  });
+  for (const source of (result.data ?? []) as RecordValue[]) {
+    const registrationId = textValue(source, "event_registration_id");
+    if (!registrationId || !registrationIds.has(registrationId)) continue;
+    const item = nestedValue(source, "event_items");
+    const itemName = item ? textValue(item, "name") : null;
+    if (!itemName) continue;
+    const names = namesByRegistration.get(registrationId) ?? [];
+    names.push(itemName);
+    namesByRegistration.set(registrationId, names);
   }
   return namesByRegistration;
 }
@@ -310,11 +306,10 @@ async function loadFinancialPayments(
   toDate = "",
 ) {
   const rows: EventFinancialPaymentSource[] = [];
-  const pageSize = 1000;
-  for (let from = 0; ; from += pageSize) {
+  const result = await completeEventRows((from, to) => {
     let query = supabase
       .from("event_payments")
-      .select("id,event_registration_id,event_group_id,payment_method,payment_status,amount,paid_at")
+      .select("id,event_registration_id,event_group_id,payment_method,payment_status,amount,paid_at", { count: "exact" })
       .eq("event_id", eventId)
       .eq("church_id", churchId)
       .eq("payment_status", "CONFIRMED")
@@ -322,20 +317,18 @@ async function loadFinancialPayments(
     if (paymentMethod) query = query.eq("payment_method", paymentMethod);
     if (fromDate) query = query.gte("paid_at", `${fromDate}T00:00:00-03:00`);
     if (toDate) query = query.lte("paid_at", `${toDate}T23:59:59.999-03:00`);
-    const result = await query.order("id").range(from, from + pageSize - 1);
-    if (result.error) throw new EventReportError("Não foi possível calcular os pagamentos confirmados do relatório.");
-    for (const row of (result.data ?? []) as RecordValue[]) {
-      rows.push({
-        id: String(row.id),
-        registrationId: textValue(row, "event_registration_id"),
-        groupId: textValue(row, "event_group_id"),
-        method: String(row.payment_method),
-        status: String(row.payment_status),
-        amount: numberValue(row, "amount"),
-        paidAt: textValue(row, "paid_at"),
-      });
-    }
-    if ((result.data?.length ?? 0) < pageSize) break;
+    return query.order("id").range(from, to);
+  });
+  for (const row of (result.data ?? []) as RecordValue[]) {
+    rows.push({
+      id: String(row.id),
+      registrationId: textValue(row, "event_registration_id"),
+      groupId: textValue(row, "event_group_id"),
+      method: String(row.payment_method),
+      status: String(row.payment_status),
+      amount: numberValue(row, "amount"),
+      paidAt: textValue(row, "paid_at"),
+    });
   }
   return rows;
 }
@@ -347,18 +340,15 @@ async function loadFinancialExpenses(
   filters: EventFinancialReportConfig["expenseFilters"],
 ) {
   const rows: EventFinancialExpenseSource[] = [];
-  const pageSize = 1000;
-  for (let from = 0; ; from += pageSize) {
-    let query = supabase.from("event_expenses").select("id,name,expense_date,amount,receipt_storage_path")
+  const result = await completeEventRows((from, to) => {
+    let query = supabase.from("event_expenses").select("id,name,expense_date,amount,receipt_storage_path", { count: "exact" })
       .eq("event_id", eventId).eq("church_id", churchId).is("deleted_at", null);
     if (filters.name) query = query.ilike("name", `%${filters.name.replace(/[,%()]/g, " ")}%`);
     if (filters.from) query = query.gte("expense_date", filters.from);
     if (filters.to) query = query.lte("expense_date", filters.to);
-    const result = await query.order("expense_date", { ascending: false }).order("id").range(from, from + pageSize - 1);
-    if (result.error) throw new EventReportError("Não foi possível carregar as despesas do relatório.");
-    for (const row of (result.data ?? []) as RecordValue[]) rows.push({ id: String(row.id), name: String(row.name), expenseDate: String(row.expense_date), amount: numberValue(row, "amount"), hasReceipt: Boolean(row.receipt_storage_path) });
-    if ((result.data?.length ?? 0) < pageSize) break;
-  }
+    return query.order("expense_date", { ascending: false }).order("id").range(from, to);
+  });
+  for (const row of (result.data ?? []) as RecordValue[]) rows.push({ id: String(row.id), name: String(row.name), expenseDate: String(row.expense_date), amount: numberValue(row, "amount"), hasReceipt: Boolean(row.receipt_storage_path) });
   return rows;
 }
 
@@ -368,36 +358,41 @@ async function loadFinancialItems(
   churchId: string,
 ) {
   const rows: EventFinancialItemSource[] = [];
-  const pageSize = 1000;
-  for (let from = 0; ; from += pageSize) {
-    const result = await supabase
+  const result = await completeEventRows((from, to) => {
+    return supabase
       .from("event_registration_items")
-      .select("id,event_registration_id,event_group_id,event_item_id,item_name,quantity,total_price")
+      .select("id,event_registration_id,event_group_id,event_item_id,item_name,quantity,total_price", { count: "exact" })
       .eq("event_id", eventId)
       .eq("church_id", churchId)
       .is("deleted_at", null)
       .order("id")
-      .range(from, from + pageSize - 1);
-    if (result.error) throw new EventReportError("Não foi possível calcular os itens selecionados do relatório.");
-    for (const row of (result.data ?? []) as RecordValue[]) {
-      rows.push({
-        id: String(row.id),
-        registrationId: textValue(row, "event_registration_id"),
-        groupId: textValue(row, "event_group_id"),
-        itemId: String(row.event_item_id),
-        itemName: String(row.item_name),
-        quantity: numberValue(row, "quantity"),
-        expectedAmount: numberValue(row, "total_price"),
-      });
-    }
-    if ((result.data?.length ?? 0) < pageSize) break;
+      .range(from, to);
+  });
+  for (const row of (result.data ?? []) as RecordValue[]) {
+    rows.push({
+      id: String(row.id),
+      registrationId: textValue(row, "event_registration_id"),
+      groupId: textValue(row, "event_group_id"),
+      itemId: String(row.event_item_id),
+      itemName: String(row.item_name),
+      quantity: numberValue(row, "quantity"),
+      expectedAmount: numberValue(row, "total_price"),
+    });
   }
   return rows;
 }
 
-async function loadFinancialCaravans(supabase:SupabaseServerClient,eventId:string,churchId:string,paymentStatus:string){
-  const rows:EventFinancialRegistrationSource[]=[];const pageSize=1000;
-  for(let from=0;;from+=pageSize){let query=supabase.from("event_groups").select("id,payment_status,total_amount,paid_amount").eq("event_id",eventId).eq("church_id",churchId).eq("status","CONFIRMED").is("deleted_at",null);if(paymentStatus)query=query.eq("payment_status",paymentStatus);const result=await query.order("id").range(from,from+pageSize-1);if(result.error)throw new EventReportError("Não foi possível calcular as caravanas do relatório financeiro.");for(const row of (result.data??[]) as RecordValue[])rows.push({id:`caravan:${row.id}`,groupId:String(row.id),paymentStatus:String(row.payment_status),totalAmount:numberValue(row,"total_amount"),paidAmount:numberValue(row,"paid_amount"),remainingAmount:Math.max(numberValue(row,"total_amount")-numberValue(row,"paid_amount"),0)});if((result.data?.length??0)<pageSize)break;}return rows;
+async function loadFinancialCaravans(supabase: SupabaseServerClient, eventId: string, churchId: string, paymentStatus: string) {
+  const result = await completeEventRows((from, to) => {
+    let query = supabase.from("event_groups").select("id,payment_status,total_amount,paid_amount", { count: "exact" })
+      .eq("event_id", eventId).eq("church_id", churchId).eq("status", "CONFIRMED").is("deleted_at", null);
+    if (paymentStatus) query = query.eq("payment_status", paymentStatus);
+    return query.order("id").range(from, to);
+  });
+  return result.data.map((row): EventFinancialRegistrationSource => ({
+    id: `caravan:${row.id}`, groupId: row.id, paymentStatus: row.payment_status,
+    totalAmount: row.total_amount, paidAmount: row.paid_amount, remainingAmount: Math.max(row.total_amount - row.paid_amount, 0),
+  }));
 }
 
 function formatShortDate(value: string) {
@@ -410,6 +405,7 @@ function safeSlug(value: string) {
 
 async function loadEventGeneralReportData(eventId: string, config: EventGeneralReportConfig): Promise<EventGeneralReportPreview> {
   const context = await requireAccessContext(PERMISSIONS.eventReportsExport);
+  if (!context.permissions.includes(PERMISSIONS.eventRegistrationsView)) throw new EventReportError("Sem acesso às inscrições deste relatório.");
   const supabase = await createClient();
   const eventResult = await supabase
     .from("events")
@@ -421,9 +417,9 @@ async function loadEventGeneralReportData(eventId: string, config: EventGeneralR
   if (eventResult.error || !eventResult.data) throw new EventReportError("Evento não encontrado ou indisponível para relatórios.");
 
   const [regionsResult, congregationsResult, quotasResult] = await Promise.all([
-    supabase.from("regions").select("id,name,coordinator_name,display_order").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).limit(1000),
-    supabase.from("congregations").select("id,name,region_id,pastor_name,display_order").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).limit(2000),
-    supabase.from("event_congregation_quotas").select("congregation_id,quota_total").eq("event_id", eventId).eq("church_id", context.church.id).is("deleted_at", null).limit(2000),
+    completeEventRows((from, to) => supabase.from("regions").select("id,name,coordinator_name,display_order", { count: "exact" }).eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("id").range(from, to)),
+    completeEventRows((from, to) => supabase.from("congregations").select("id,name,region_id,pastor_name,display_order", { count: "exact" }).eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("id").range(from, to)),
+    completeEventRows((from, to) => supabase.from("event_congregation_quotas").select("id,congregation_id,quota_total", { count: "exact" }).eq("event_id", eventId).eq("church_id", context.church.id).is("deleted_at", null).order("id").range(from, to)),
   ]);
   const referenceError = regionsResult.error ?? congregationsResult.error ?? quotasResult.error;
   if (referenceError) throw new EventReportError("Não foi possível carregar a estrutura e as metas do relatório.");
@@ -525,6 +521,7 @@ async function loadEventParticipantReportData(
   config: EventParticipantReportConfig,
 ): Promise<EventParticipantReportPreview> {
   const context = await requireAccessContext(PERMISSIONS.eventReportsExport);
+  if (!context.permissions.includes(PERMISSIONS.eventRegistrationsView)) throw new EventReportError("Sem acesso às inscrições deste relatório.");
   const supabase = await createClient();
   const eventResult = await supabase
     .from("events")
@@ -536,8 +533,8 @@ async function loadEventParticipantReportData(
   if (eventResult.error || !eventResult.data) throw new EventReportError("Evento não encontrado ou indisponível para relatórios.");
 
   const [regionsResult, congregationsResult] = await Promise.all([
-    supabase.from("regions").select("id,name,display_order").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).limit(1000),
-    supabase.from("congregations").select("id,name,region_id,display_order").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).limit(2000),
+    completeEventRows((from, to) => supabase.from("regions").select("id,name,display_order", { count: "exact" }).eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("id").range(from, to)),
+    completeEventRows((from, to) => supabase.from("congregations").select("id,name,region_id,display_order", { count: "exact" }).eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("id").range(from, to)),
   ]);
   if (regionsResult.error || congregationsResult.error) {
     throw new EventReportError("Não foi possível carregar a estrutura do relatório.");
@@ -571,7 +568,7 @@ async function loadEventParticipantReportData(
   const registrationRows = await loadFilteredRegistrations(supabase, eventId, context.church.id, config, congregationIdsForRegion);
   const registrationIds = new Set(registrationRows.map((row) => row.id));
   const itemNamesByRegistration = config.columns.items
-    ? await loadRegistrationItemNames(supabase, eventId, registrationIds)
+    ? await loadRegistrationItemNames(supabase, eventId, context.church.id, registrationIds)
     : new Map<string, string[]>();
 
   const sources: EventParticipantReportSource[] = registrationRows.map((row) => {
@@ -646,6 +643,13 @@ async function loadEventFinancialReportData(
   config: EventFinancialReportConfig,
 ): Promise<EventFinancialReportPreview> {
   const context = await requireAccessContext(PERMISSIONS.eventReportsExport);
+  if (!context.permissions.includes(PERMISSIONS.eventRegistrationsView)) throw new EventReportError("Sem acesso às inscrições deste relatório.");
+  const includeEntries = config.scope !== "EXPENSES_ONLY" || config.sections.showPaymentMethods || config.sections.showItems;
+  const includeExpenses = config.scope !== "ENTRIES_ONLY" || config.sections.showExpenses;
+  if ((includeEntries && !context.permissions.includes(PERMISSIONS.eventPaymentsView))
+    || (includeExpenses && !context.permissions.includes(PERMISSIONS.eventExpensesView))) {
+    throw new EventReportError("Seu acesso não permite conferir todos os dados financeiros deste relatório.");
+  }
   const supabase = await createClient();
   const eventResult = await supabase
     .from("events")
@@ -657,8 +661,8 @@ async function loadEventFinancialReportData(
   if (eventResult.error || !eventResult.data) throw new EventReportError("Evento não encontrado ou indisponível para relatórios.");
 
   const [regionsResult, congregationsResult] = await Promise.all([
-    supabase.from("regions").select("id,name").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).limit(1000),
-    supabase.from("congregations").select("id,name,region_id").eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).limit(2000),
+    completeEventRows((from, to) => supabase.from("regions").select("id,name", { count: "exact" }).eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("id").range(from, to)),
+    completeEventRows((from, to) => supabase.from("congregations").select("id,name,region_id", { count: "exact" }).eq("church_id", context.church.id).eq("status", "ACTIVE").is("deleted_at", null).order("id").range(from, to)),
   ]);
   if (regionsResult.error || congregationsResult.error) throw new EventReportError("Não foi possível carregar a estrutura do relatório.");
   const regions = ((regionsResult.data ?? []) as RecordValue[]).map((row) => ({ id: String(row.id), name: String(row.name) }));
@@ -677,9 +681,10 @@ async function loadEventFinancialReportData(
   const registrationConfig = { ...config, filters: { ...config.filters, paymentMethod: "", registeredFrom: "", registeredTo: "" } };
   let registrationRows = await loadFilteredRegistrations(supabase, eventId, context.church.id, registrationConfig, congregationIdsForRegion);
   const hasIndividualOnlyFilter=Boolean(config.filters.regionId||config.filters.congregationId||config.filters.roleId||config.filters.gender||config.filters.registrationStatus);
+  if (includeEntries && !hasIndividualOnlyFilter && !context.permissions.includes(PERMISSIONS.eventGroupsView)) {
+    throw new EventReportError("Sem acesso às caravanas deste relatório.");
+  }
   let caravanRows=hasIndividualOnlyFilter?[]:await loadFinancialCaravans(supabase,eventId,context.church.id,config.filters.paymentStatus);
-  const includeEntries = config.scope !== "EXPENSES_ONLY" || config.sections.showPaymentMethods || config.sections.showItems;
-  const includeExpenses = config.scope !== "ENTRIES_ONLY" || config.sections.showExpenses;
   const allPayments = includeEntries ? await loadFinancialPayments(supabase, eventId, context.church.id, config.filters.paymentMethod, config.filters.registeredFrom, config.filters.registeredTo) : [];
 
   if (config.filters.paymentMethod || config.filters.registeredFrom || config.filters.registeredTo) {
@@ -777,9 +782,12 @@ async function loadEventCaravanReportData(eventId:string,config:EventCaravanRepo
   const eventResult=await supabase.from("events").select("id,church_id,name,public_code,registration_mode").eq("id",eventId).eq("church_id",context.church.id).is("deleted_at",null).maybeSingle();
   if(eventResult.error||!eventResult.data)throw new EventReportError("Evento não encontrado ou indisponível para relatórios.");
   if(eventResult.data.registration_mode!=="MIXED")throw new EventReportError("Este relatório está disponível apenas para eventos com caravanas.");
-  const result=await createAdminClient().from("event_groups").select("id,origin_city,origin_state,origin_church_name,pastor_name,responsible_name,total_registrations,source,payment_status,created_at").eq("event_id",eventId).eq("church_id",context.church.id).eq("status","CONFIRMED").is("deleted_at",null).limit(5000);
-  if(result.error)throw new EventReportError("Não foi possível carregar as caravanas do relatório.");
-  const sources:EventCaravanReportSource[]=(result.data??[]).map((row)=>({id:String(row.id),city:String(row.origin_city),state:String(row.origin_state),originChurch:String(row.origin_church_name),pastorName:String(row.pastor_name),responsibleName:String(row.responsible_name),totalRegistrations:Number(row.total_registrations)||0,source:row.source==="PUBLIC"?"PUBLIC":"INTERNAL",paymentStatus:String(row.payment_status),registeredAt:String(row.created_at)}));
+  if (!context.permissions.includes(PERMISSIONS.eventGroupsView)) throw new EventReportError("Sem acesso às caravanas deste relatório.");
+  const result = await completeEventRows((from, to) => supabase.from("event_groups")
+    .select("id,origin_city,origin_state,origin_church_name,pastor_name,responsible_name,total_registrations,source,payment_status,created_at", { count: "exact" })
+    .eq("event_id", eventId).eq("church_id", context.church.id).eq("status", "CONFIRMED").is("deleted_at", null)
+    .order("id").range(from, to));
+  const sources:EventCaravanReportSource[]=result.data.map((row)=>({id:String(row.id),city:String(row.origin_city),state:String(row.origin_state),originChurch:String(row.origin_church_name),pastorName:String(row.pastor_name),responsibleName:String(row.responsible_name),totalRegistrations:Number(row.total_registrations)||0,source:row.source==="PUBLIC"?"PUBLIC":"INTERNAL",paymentStatus:String(row.payment_status),registeredAt:String(row.created_at)}));
   const caravans=organizeEventCaravans(sources,config);const appliedFilters:{label:string;value:string}[]=[];
   if(config.filters.city)appliedFilters.push({label:"Cidade",value:config.filters.city});
   if(config.filters.state)appliedFilters.push({label:"UF",value:config.filters.state});
@@ -813,9 +821,11 @@ export async function generateEventGeneralReport(eventId: string, config: EventG
     throw new EventReportError("Nenhuma inscrição atende aos filtros. Para emitir um relatório zerado, habilite regionais ou congregações e mantenha a opção de congregações sem inscrições marcada.");
   }
   const body = await createEventGeneralReportPdf(report);
+  verifyReport(report, await loadEventGeneralReportData(eventId, config));
+  const context = await requireAccessContext(PERMISSIONS.eventReportsExport);
   const supabase = await createClient();
-  await supabase.rpc("log_audit", {
-    p_church_id: (await requireAccessContext(PERMISSIONS.eventReportsExport)).church.id,
+  await confirmExport(() => supabase.rpc("log_audit", {
+    p_church_id: context.church.id,
     p_module: "EVENTS",
     p_action: "EXPORT_REPORT",
     p_entity_type: "EVENT",
@@ -832,7 +842,7 @@ export async function generateEventGeneralReport(eventId: string, config: EventG
       organization: config.organization,
     },
     p_severity: "INFO",
-  });
+  }));
   return {
     body,
     contentType: "application/pdf",
@@ -846,9 +856,10 @@ export async function generateEventParticipantReport(eventId: string, config: Ev
     throw new EventReportError("Nenhum participante atende aos filtros selecionados.");
   }
   const body = await createEventParticipantReportPdf(report);
+  verifyReport(report, await loadEventParticipantReportData(eventId, config));
   const context = await requireAccessContext(PERMISSIONS.eventReportsExport);
   const supabase = await createClient();
-  await supabase.rpc("log_audit", {
+  await confirmExport(() => supabase.rpc("log_audit", {
     p_church_id: context.church.id,
     p_module: "EVENTS",
     p_action: "EXPORT_REPORT",
@@ -867,7 +878,7 @@ export async function generateEventParticipantReport(eventId: string, config: Ev
       organization: config.organization,
     },
     p_severity: "INFO",
-  });
+  }));
   return {
     body,
     contentType: "application/pdf",
@@ -886,9 +897,10 @@ export async function generateEventFinancialReport(eventId: string, config: Even
     || (config.sections.showExpenses && report.expenses.length > 0);
   if (!hasData) throw new EventReportError("Nenhum dado financeiro atende aos filtros selecionados.");
   const body = await createEventFinancialReportPdf(report);
+  verifyReport(report, await loadEventFinancialReportData(eventId, config));
   const context = await requireAccessContext(PERMISSIONS.eventReportsExport);
   const supabase = await createClient();
-  await supabase.rpc("log_audit", {
+  await confirmExport(() => supabase.rpc("log_audit", {
     p_church_id: context.church.id,
     p_module: "EVENTS",
     p_action: "EXPORT_REPORT",
@@ -909,7 +921,7 @@ export async function generateEventFinancialReport(eventId: string, config: Even
       organization: config.organization,
     },
     p_severity: "INFO",
-  });
+  }));
   return {
     body,
     contentType: "application/pdf",
@@ -919,8 +931,10 @@ export async function generateEventFinancialReport(eventId: string, config: Even
 
 export async function generateEventCaravanReport(eventId:string,config:EventCaravanReportConfig){
   const report=await loadEventCaravanReportData(eventId,config);if(!report.totalCaravans)throw new EventReportError("Nenhuma caravana atende aos filtros selecionados.");
-  const body=await createEventCaravanReportPdf(report);const context=await requireAccessContext(PERMISSIONS.eventReportsExport);const supabase=await createClient();
-  await supabase.rpc("log_audit",{p_church_id:context.church.id,p_module:"EVENTS",p_action:"EXPORT_REPORT",p_entity_type:"EVENT",p_entity_id:eventId,p_entity_label:report.event.name,p_description:"Relatório de caravanas exportado em PDF",p_old_values:null,p_new_values:null,p_metadata:{report:"event_caravans",format:"pdf",total_caravans:report.totalCaravans,total_registrations:report.totalRegistrations,active_filters:report.activeFilterCount,organization:config.organization},p_severity:"INFO"});
+  const body=await createEventCaravanReportPdf(report);
+  verifyReport(report, await loadEventCaravanReportData(eventId, config));
+  const context=await requireAccessContext(PERMISSIONS.eventReportsExport);const supabase=await createClient();
+  await confirmExport(() => supabase.rpc("log_audit",{p_church_id:context.church.id,p_module:"EVENTS",p_action:"EXPORT_REPORT",p_entity_type:"EVENT",p_entity_id:eventId,p_entity_label:report.event.name,p_description:"Relatório de caravanas exportado em PDF",p_old_values:null,p_new_values:null,p_metadata:{report:"event_caravans",format:"pdf",total_caravans:report.totalCaravans,total_registrations:report.totalRegistrations,active_filters:report.activeFilterCount,organization:config.organization},p_severity:"INFO"}));
   return{body,contentType:"application/pdf",fileName:`${safeSlug(report.event.name)}-relatorio-caravanas.pdf`};
 }
 

@@ -257,11 +257,11 @@ export async function prepareDocumentReplacementAction(input: unknown): Promise<
   }
 }
 
-export async function finalizeDocumentReplacementAction(id: string): Promise<DocumentActionState> {
+export async function finalizeDocumentReplacementAction(id: string, expectedPath: string): Promise<DocumentActionState> {
   const parsed = documentIdSchema.safeParse(id);
-  if (!parsed.success) return { status: "error", message: "Documento inválido." };
+  if (!parsed.success || typeof expectedPath !== "string" || !expectedPath || expectedPath.length > 700) return { status: "error", message: "Documento inválido." };
   try {
-    await finalizeDocumentReplacement(parsed.data);
+    await finalizeDocumentReplacement(parsed.data, expectedPath);
     await refreshDocuments();
     return { status: "success", message: "Arquivo substituído com sucesso." };
   } catch (error) {
@@ -269,10 +269,10 @@ export async function finalizeDocumentReplacementAction(id: string): Promise<Doc
   }
 }
 
-export async function cancelDocumentReplacementAction(id: string) {
+export async function cancelDocumentReplacementAction(id: string, expectedPath: string) {
   const parsed = documentIdSchema.safeParse(id);
-  if (!parsed.success) return;
-  await cancelDocumentReplacement(parsed.data);
+  if (!parsed.success || typeof expectedPath !== "string" || !expectedPath || expectedPath.length > 700) return;
+  await cancelDocumentReplacement(parsed.data, expectedPath);
 }
 
 export async function createAdministrativeDocumentUrlAction(input: {

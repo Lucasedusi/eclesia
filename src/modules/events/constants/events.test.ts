@@ -10,7 +10,7 @@ describe("eventLabel", () => {
   it("humaniza um valor novo sem expor o formato do banco", () => {
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(eventLabel(CHECKIN_METHODS, "NEW_METHOD")).toBe("New Method");
-    expect(warning).toHaveBeenCalledWith("[events] enum value without a mapped label", { value: "NEW_METHOD" });
+    expect(warning.mock.calls).toEqual([["[events] enum value without a mapped label"]]);
     warning.mockRestore();
   });
 

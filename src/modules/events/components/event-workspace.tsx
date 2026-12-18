@@ -168,6 +168,23 @@ function groupCaravansByCity(rows: GroupRow[]) {
   return [...values.entries()].map(([label, value]) => ({ label, value })).sort((first, second) => second.value - first.value || first.label.localeCompare(second.label, "pt-BR"));
 }
 
+function useEventTablePage<T>(rows: T[], filters: string[]) {
+  const size = 50;
+  const key = JSON.stringify(filters);
+  const [position, setPosition] = useState({ key, page: 1 });
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const page = position.key === key ? Math.min(position.page, pages) : 1;
+  const go = (next: number) => setPosition({ key, page: next });
+  return {
+    rows: rows.slice((page - 1) * size, page * size),
+    controls: pages > 1 ? <S.HeaderActions aria-label="Paginação">
+      <button type="button" className="app-button-secondary" disabled={page === 1} onClick={() => go(page - 1)}>Anterior</button>
+      <span aria-live="polite">Página {page} de {pages}</span>
+      <button type="button" className="app-button-secondary" disabled={page === pages} onClick={() => go(page + 1)}>Próxima</button>
+    </S.HeaderActions> : null,
+  };
+}
+
 export function EventWorkspace({ initial }: { initial: EventWorkspaceData }) {
   const router = useRouter();
   const [active, setActive] = useState("overview");
@@ -262,6 +279,15 @@ export function EventWorkspace({ initial }: { initial: EventWorkspaceData }) {
     if(caravanTo&&group.createdAt.slice(0,10)>caravanTo)return false;
     return true;
   }),caravanSort),[caravanCity,caravanFrom,caravanItem,caravanList,caravanPayment,caravanPaymentMethod,caravanSearch,caravanSort,caravanSource,caravanState,caravanStatus,caravanTo,initial.groups,initial.payments]);
+  const registrationPage = useEventTablePage(filteredRegistrations, [
+    event.id, registrationCongregation, registrationGender, registrationItem, registrationPaymentMethod,
+    registrationRegion, registrationSearchTerm, registrationStatus,
+  ]);
+  const caravanPage = useEventTablePage(filteredCaravans, [
+    event.id, caravanCity, caravanFrom, caravanItem, caravanList, caravanPayment, caravanPaymentMethod,
+    caravanSearch, caravanSort, caravanSource, caravanState, caravanStatus, caravanTo,
+  ]);
+  const checkinPage = useEventTablePage(initial.checkins, [event.id]);
   const hasCaravanFilters=Boolean(caravanSearch||caravanCity||caravanState||caravanStatus||caravanPayment||caravanPaymentMethod||caravanSource||caravanList||caravanItem||caravanFrom||caravanTo||caravanSort!=="NEWEST");
 
   useEffect(() => {
@@ -370,7 +396,7 @@ export function EventWorkspace({ initial }: { initial: EventWorkspaceData }) {
 
       <S.StatStrip>
         <S.StatBox><span><Users /></span><div><strong>{event.occupied}</strong><small>Ocupação · quantidade de inscrições ativas</small></div></S.StatBox>
-        <S.StatBox><span><BadgeDollarSign /></span><div><strong>{money(received)}</strong><small>Valor recebido em pagamentos confirmados</small></div></S.StatBox>
+        <S.StatBox><span><BadgeDollarSign /></span><div><strong>{can(PERMISSIONS.eventPaymentsView) ? money(received) : "Acesso restrito"}</strong><small>Valor recebido em pagamentos confirmados</small></div></S.StatBox>
         {can(PERMISSIONS.eventExpensesView) ? <S.StatBox $tone="danger"><span><ReceiptText /></span><div><strong>{money(totalExpenses)}</strong><small>Total de despesas reconhecidas</small></div></S.StatBox> : null}
       </S.StatStrip>
 
@@ -405,7 +431,7 @@ export function EventWorkspace({ initial }: { initial: EventWorkspaceData }) {
           </S.AdvancedRegistrationFilters>
           <S.FilterResult>{filteredRegistrations.length} de {initial.registrations.length} inscrições</S.FilterResult>
           {filteredRegistrations.length ? <S.TableWrap><table><thead><tr><th>Participante</th><th>Telefone</th><th>Regional / congregação</th><th>Itens</th><th>Valor</th><th>Pagamento</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
-            {filteredRegistrations.map((registration) => <tr key={registration.id}>
+            {registrationPage.rows.map((registration) => <tr key={registration.id}>
               <td><strong>{registration.participantName}</strong><br /><small>{formatRegistrationDate(registration.registeredAt)}</small></td>
               <td>{registration.participantPhone || "—"}</td>
               <td>{registration.regionName || "Sem regional"}<br /><small>{registration.congregationName || "Sem congregação"}</small></td>
@@ -416,6 +442,7 @@ export function EventWorkspace({ initial }: { initial: EventWorkspaceData }) {
               <td><S.ActionButton type="button" aria-label={`Ações de ${registration.participantName}`} aria-haspopup="menu" aria-expanded={menu?.registrationId === registration.id} onClick={(click) => { const rect = click.currentTarget.getBoundingClientRect(); setMenu((currentMenu) => currentMenu?.registrationId === registration.id ? null : { registrationId: registration.id, left: Math.max(8, rect.right - 210), top: Math.min(window.innerHeight - 220, rect.bottom + 4) }); }}><EllipsisVertical /></S.ActionButton></td>
             </tr>)}
           </tbody></table></S.TableWrap> : <Empty title={hasRegistrationFilters ? "Nenhuma inscrição encontrada" : "Nenhuma inscrição"} text={hasRegistrationFilters ? "Altere ou limpe os filtros para visualizar outros participantes." : "Crie a primeira inscrição ou compartilhe a página pública."} />}
+          {registrationPage.controls}
         </Section>
       ) : null}
 
@@ -442,7 +469,7 @@ export function EventWorkspace({ initial }: { initial: EventWorkspaceData }) {
             <S.Field><span>Cadastro final</span><DateField label="Cadastro final" hideLabel value={caravanTo} onChange={(value)=>setCaravanTo(value)}/></S.Field>
           </S.AdvancedCaravanFilters>
           <S.FilterResult>{filteredCaravans.length} de {initial.groups.length} caravanas</S.FilterResult>
-          {filteredCaravans.length ? <S.TableWrap><table><thead><tr><th>Caravana / origem</th><th>Responsável</th><th>Participantes</th><th>Total / recebido</th><th>Pagamento</th><th>Situação</th><th>Ações</th></tr></thead><tbody>{filteredCaravans.map((group) => <tr key={group.id}>
+          {filteredCaravans.length ? <S.TableWrap><table><thead><tr><th>Caravana / origem</th><th>Responsável</th><th>Participantes</th><th>Total / recebido</th><th>Pagamento</th><th>Situação</th><th>Ações</th></tr></thead><tbody>{caravanPage.rows.map((group) => <tr key={group.id}>
             <td><strong>{`${group.originCity}/${group.originState}`.toLocaleUpperCase("pt-BR")}</strong><br /><small>{group.originChurchName}</small></td>
             <td>{group.responsibleName}<br /><small>{group.responsiblePhone}</small></td>
             <td><strong>{group.total}</strong><br /><small>{group.maleCount} masc. · {group.femaleCount} fem.</small></td>
@@ -451,6 +478,7 @@ export function EventWorkspace({ initial }: { initial: EventWorkspaceData }) {
             <td><S.StatusDot $tone={eventBadgeTone(group.status)}>{eventLabel(GROUP_STATUSES, group.status)}</S.StatusDot></td>
             <td><S.ActionButton type="button" aria-label={`Ações da caravana de ${group.originCity}`} aria-haspopup="menu" aria-expanded={caravanMenu?.groupId===group.id} onClick={(click)=>{const rect=click.currentTarget.getBoundingClientRect();setCaravanMenu((current)=>current?.groupId===group.id?null:{groupId:group.id,left:Math.max(8,rect.right-210),top:Math.min(window.innerHeight-270,rect.bottom+4)});}}><EllipsisVertical /></S.ActionButton></td>
           </tr>)}</tbody></table></S.TableWrap> : <Empty title={initial.groups.length ? "Nenhuma caravana encontrada" : "Nenhuma caravana"} text={initial.groups.length ? "Ajuste os filtros para visualizar outros registros." : "Cadastre a primeira inscrição coletiva deste evento."} />}
+          {caravanPage.controls}
         </Section>
       ) : null}
 
@@ -467,8 +495,9 @@ export function EventWorkspace({ initial }: { initial: EventWorkspaceData }) {
       ) : null}
 
       {active === "checkin" ? (
-        <Section title="Check-in" description="Este fluxo permanece sem alterações até a próxima etapa de remodelagem." action={can(PERMISSIONS.eventCheckin) ? <Link href={`/eventos/${event.id}/check-in`} className="app-button-primary"><QrCodeIcon size={15} />Abrir operação</Link> : null}>
-          {initial.checkins.length ? <S.TableWrap><table><thead><tr><th>Participante</th><th>Método</th><th>Data</th><th>Situação</th></tr></thead><tbody>{initial.checkins.map((checkin) => <tr key={checkin.id}><td><strong>{checkin.participantName}</strong><br /><small>{checkin.registrationNumber}</small></td><td>{eventLabel(CHECKIN_METHODS, checkin.method)}</td><td>{checkin.checkedInAt ? formatDate(checkin.checkedInAt) : "—"}</td><td><S.StatusDot $tone={eventBadgeTone(checkin.status)}>{eventLabel(CHECKIN_STATUSES, checkin.status)}</S.StatusDot></td></tr>)}</tbody></table></S.TableWrap> : <Empty title="Nenhum check-in" text="A operação de presença ainda não foi iniciada." icon={<QrCodeIcon />} />}
+        <Section title="Check-in" description="Confira as entradas e reversões registradas na portaria." action={can(PERMISSIONS.eventCheckin) ? <Link href={`/eventos/${event.id}/check-in`} className="app-button-primary"><QrCodeIcon size={15} />Abrir operação</Link> : null}>
+          {initial.checkins.length ? <S.TableWrap><table><thead><tr><th>Participante</th><th>Método</th><th>Data</th><th>Situação</th></tr></thead><tbody>{checkinPage.rows.map((checkin) => <tr key={checkin.id}><td><strong>{checkin.participantName}</strong><br /><small>{checkin.registrationNumber}</small></td><td>{eventLabel(CHECKIN_METHODS, checkin.method)}</td><td>{checkin.checkedInAt ? formatDate(checkin.checkedInAt) : "—"}</td><td><S.StatusDot $tone={eventBadgeTone(checkin.status)}>{eventLabel(CHECKIN_STATUSES, checkin.status)}</S.StatusDot></td></tr>)}</tbody></table></S.TableWrap> : <Empty title="Nenhum check-in" text="A operação de presença ainda não foi iniciada." icon={<QrCodeIcon />} />}
+          {checkinPage.controls}
         </Section>
       ) : null}
 

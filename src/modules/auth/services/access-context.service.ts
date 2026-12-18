@@ -1,4 +1,6 @@
 import "server-only";
+import { z } from "zod";
+import { createHash } from "node:crypto";
 
 import { activeSession } from "./active-session";
 import { ACTIVITY_COOKIE, sessionWindow } from "./session-window";
@@ -303,6 +305,47 @@ async function loadAccessForIdentity(
       permissions: permissions.filter(key => scopeAllowsPermission(selectedRow.access_scope, key)),
     },
   };
+}
+
+// Used only to invalidate an open administrative screen. Never grants access.
+export function accessVersion({ access, permissions }: Pick<AuthContext, "access" | "permissions">) {
+  return createHash("sha256").update(JSON.stringify([
+    access.id, access.churchId, access.role, access.scope, access.congregationId,
+    [...permissions].sort(),
+  ])).digest("hex");
+}
+
+export async function checkAccessVersion(client: SupabaseServerClient, version: string, memberId: string | null) {
+  if (!/^[a-f0-9]{64}$/.test(version)) return false;
+  const preferred = (await cookies()).get(CHURCH_CONTEXT_COOKIE)?.value;
+  const result = await client.rpc("get_my_access_context", { p_preferred_church_id: preferred ?? null });
+  if (result.error) return null;
+  const payload = result.data as unknown as AccessContextPayload | null;
+  const row = payload?.accesses?.find(item => item.id === payload.selected_access_id);
+  if (!row || !payload?.profile || payload.profile.deleted_at ||
+      ["BLOCKED", "INACTIVE"].includes(payload.profile.status)) return false;
+  const permissions = normalizePermissions(payload.permissions).filter(key => scopeAllowsPermission(row.access_scope, key));
+  const current = accessVersion({
+    access: {
+      id: row.id, churchId: row.church_id, scope: row.access_scope, role: row.role,
+      status: row.status, regionId: row.region_id, congregationId: row.congregation_id,
+      ministryId: row.ministry_id,
+    },
+    permissions,
+  });
+  if (current !== version) return false;
+  if (!memberId) return true;
+  if (!z.uuid().safeParse(memberId).success ||
+      !(permissions.includes(PERMISSIONS.membersViewBasic) || permissions.includes(PERMISSIONS.membersUpdate))) return false;
+  // A transfer can change the scope of the open form without changing the operator.
+  let member = client.from("members").select("id")
+    .eq("church_id", row.church_id).eq("id", memberId).is("deleted_at", null);
+  if (row.access_scope === "CONGREGATION") {
+    if (!row.congregation_id) return false;
+    member = member.eq("congregation_id", row.congregation_id);
+  }
+  const resultMember = await member.maybeSingle();
+  return resultMember.error ? null : !!resultMember.data;
 }
 
 export const resolveAccessContext = cache(() => loadAccessContext());

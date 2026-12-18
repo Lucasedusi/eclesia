@@ -64,6 +64,11 @@ test("reenvio recusado preserva o convite e reenvio confirmado ativa o novo link
     await expect(guest.getByRole("heading", { name: "Crie sua senha" })).toBeVisible();
     await guest.goto(original);
     await expect(guest.getByRole("heading", { name: "Convite indisponível" })).toBeVisible();
+    await card.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Convite cancelado." })).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await guest.goto(lastPath);
+    await expect(guest.getByRole("heading", { name: "Convite indisponível" })).toBeVisible();
   } finally {
     mailbox.closeAllConnections();
     await new Promise<void>(resolve => mailbox.close(() => resolve()));

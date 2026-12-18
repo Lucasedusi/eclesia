@@ -53,7 +53,7 @@ function setupQueries(
   options?: { member?: unknown; memberError?: unknown; logoUrl?: string },
   includePreflight = true,
 ) {
-  const preflight = query({ data: { id: memberId }, error: null });
+  const preflight = query({ data: { id: memberId, member_status: "ACTIVE", member_type: "MEMBER" }, error: null });
   const member = query({
     data: options && "member" in options ? options.member : {
       id: memberId, full_name: "Maria de Souza", gender: "FEMALE", member_code: "MEM000123",
@@ -129,6 +129,16 @@ describe("member credential service", () => {
     await expect(loadMemberCredentialPreview(context, memberId)).rejects.toThrow("MEMBER_CREDENTIAL_NOT_FOUND");
     expect(mocks.createToken).not.toHaveBeenCalled();
   });
+
+  it.each([["INACTIVE", "MEMBER"], ["ACTIVE", "CHILD"], ["ACTIVE", "VISITOR"]])(
+    "recusa %s / %s antes de reservar um token", async (member_status, member_type) => {
+      const queries = setupQueries({ member: { member_status, member_type } });
+      queries.preflight.maybeSingle.mockResolvedValue({ data: { id: memberId, member_status, member_type }, error: null });
+      await expect(loadMemberCredentialPreview(context, memberId)).rejects.toThrow("MEMBER_CREDENTIAL_INELIGIBLE");
+      expect(mocks.createToken).not.toHaveBeenCalled();
+      expect(queries.identity.select).not.toHaveBeenCalled();
+    },
+  );
 
   it("recarrega dados, gera PDF e ativa o token pendente", async () => {
     setupQueries(undefined, false);

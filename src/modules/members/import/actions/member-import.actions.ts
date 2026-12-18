@@ -62,7 +62,7 @@ function friendlyError(message: string) {
     IMPORT_UNRESOLVED_ERRORS: "Resolva ou pule todas as linhas com pendências antes de confirmar.",
     IMPORT_ROLE_INVALID: "Um dos Cargos selecionados não está mais disponível.",
     IMPORT_CPF_CONFLICT: "Um CPF do lote já pertence a outro membro e precisa ser pulado.",
-    IMPORT_DUPLICATE_CHANGED_DURING_CONFIRMATION: "Os dados mudaram durante a confirmação. Revise novamente as duplicidades.",
+    IMPORT_DUPLICATE_CHANGED_DURING_CONFIRMATION: "Foi encontrada uma possível duplicidade após a prévia. Cancele este lote e analise o arquivo novamente antes de confirmar.",
     IMPORT_ROLLBACK_BLOCKED: "O lote não pode ser desfeito porque existem alterações posteriores.",
   };
   const key = Object.keys(errors).find((code) => message.includes(code));
@@ -105,7 +105,7 @@ export async function prepareMemberImportAction(
     const buffer = Buffer.from(await fileValue.arrayBuffer());
     const fileSha256 = createHash("sha256").update(buffer).digest("hex");
     const supabase = await createClient();
-    const { data: existingBatch } = await supabase
+    const { data: existingBatch, error: lookupError } = await supabase
       .from("member_import_batches")
       .select("id")
       .eq("church_id", context.church.id)
@@ -115,6 +115,7 @@ export async function prepareMemberImportAction(
       .is("rolled_back_at", null)
       .is("deleted_at", null)
       .maybeSingle();
+    if (lookupError) return { success: false, message: "Não foi possível conferir o histórico. Atualize a lista antes de enviar o arquivo." };
     if (existingBatch) {
       return {
         success: false,
@@ -400,28 +401,52 @@ export async function confirmMemberImportAction(
   const context = await requireAccessContext(PERMISSIONS.membersImport);
   const parsed = memberImportReviewSchema.shape.batchId.safeParse(batchId);
   if (!parsed.success) return { success: false, message: "O lote informado é inválido." };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("execute_member_import", { p_batch_id: batchId });
-  if (error) {
-    const safeMessage = friendlyError(error.message);
-    await supabase.from("member_import_batches").update({
-      status: "FAILED",
-      failure_code: Object.keys({
-        IMPORT_UNRESOLVED_ERRORS: true,
-        IMPORT_ROLE_INVALID: true,
-        IMPORT_CPF_CONFLICT: true,
-        IMPORT_DUPLICATE_CHANGED_DURING_CONFIRMATION: true,
-      }).find((code) => error.message.includes(code)) ?? "IMPORT_EXECUTION_FAILED",
-      failure_message: safeMessage,
-    }).eq("id", batchId).eq("church_id", context.church.id).in("status", ["READY", "FAILED"]);
-    return { success: false, message: safeMessage };
+  const unknown = {
+    success: false as const,
+    code: "IMPORT_CONFIRMATION_UNKNOWN",
+    message: "Não foi possível confirmar o resultado. Reabra este lote no histórico antes de repetir a importação.",
+  };
+  const before = await getMemberImportBatch(context, batchId).catch(() => undefined);
+  if (before === undefined) return unknown;
+  if (!before) return { success: false, message: friendlyError("IMPORT_BATCH_NOT_FOUND") };
+  let batch = before;
+  if (before.status !== "COMPLETED") {
+    if (before.status !== "READY" && before.status !== "FAILED") {
+      return { success: false, message: friendlyError("IMPORT_BATCH_INVALID_STATUS") };
+    }
+    const supabase = await createClient();
+    let failure = "";
+    try {
+      const result = await supabase.rpc("execute_member_import", { p_batch_id: batchId });
+      failure = result.error?.message ?? "";
+    } catch {
+      // A lost HTTP response does not tell us whether PostgreSQL committed.
+    }
+    const current = await getMemberImportBatch(context, batchId).catch(() => null);
+    if (!current) return unknown;
+    if (current.status !== "COMPLETED") {
+      const code = [
+        "IMPORT_UNRESOLVED_ERRORS", "IMPORT_ROLE_INVALID", "IMPORT_CPF_CONFLICT",
+        "IMPORT_DUPLICATE_CHANGED_DURING_CONFIRMATION", "IMPORT_CONGREGATION_INVALID",
+      ].find(key => failure.includes(key));
+      if (!code || current.updatedAt !== before.updatedAt) return unknown;
+      const message = friendlyError(code);
+      const recorded = await supabase.from("member_import_batches").update({
+        status: "FAILED", failure_code: code, failure_message: message,
+      }).eq("id", batchId).eq("church_id", context.church.id).eq("updated_at", before.updatedAt)
+        .is("deleted_at", null).in("status", ["READY", "FAILED"]).select("id").maybeSingle();
+      if (recorded.error || !recorded.data) return unknown;
+      return { success: false, message, code };
+    }
+    batch = current;
   }
+
   revalidatePath("/membros");
   revalidatePath("/membros/importar");
-  const [batch, omittedCount] = await Promise.all([
-    getMemberImportBatch(context, batchId),
-    countImportedWithoutInvalidCpf(context, batchId),
-  ]);
+  const omittedCount = await countImportedWithoutInvalidCpf(context, batchId).catch(() => null);
+  if (omittedCount === null) {
+    return { ...unknown, message: "Lote concluído. Reabra o histórico para consultar o resumo. Não reenvie o arquivo." };
+  }
   return { success: true, message: "Importação concluída com sucesso.", data: { batch, invalidCpfReview: { candidates: [], omittedCount } } };
 }
 

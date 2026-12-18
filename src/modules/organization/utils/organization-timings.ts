@@ -9,7 +9,7 @@ function report(name: "organization.regions.ready" | "organization.congregation.
   if (!enabled || document.visibilityState !== "visible") return;
   const durationMs = Math.round(performance.now() - startedAt);
   const body = JSON.stringify({ name, durationMs });
-  void fetch("/api/telemetry/web-vitals", { method: "POST", body, keepalive: true }).catch(() => {});
+  void fetch("/api/telemetry/web-vitals", { method: "POST", body, keepalive: true, referrerPolicy: "no-referrer", redirect: "error" }).catch(() => {});
 }
 
 export function reportRegionListReady() {

@@ -221,8 +221,8 @@ export function CongregationDocumentsModal({
         setSelectedFile(null);
         await reloadDocuments();
       }
-    } catch (error) {
-      console.error("[congregation-documents] browser upload failed", error);
+    } catch {
+      console.error("[congregation-documents] browser upload failed");
       if (preparedDocumentId) {
         await cancelCongregationDocumentUploadAction({
           id: preparedDocumentId,

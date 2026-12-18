@@ -132,15 +132,15 @@ async function checkoutRows(checkoutToken: string, publicCode: string, slug: str
   if (!validCheckoutToken(checkoutToken)) throw new PublicCheckoutError("Sessão de inscrição inválida.");
   const admin = createAdminClient();
   const checkoutResult = await admin.from("event_public_checkouts")
-    .select("id,event_id,registration_id,status,payment_method,payment_flow,expires_at,draft_payload")
+    .select("id,church_id,event_id,registration_id,status,payment_method,payment_flow,expires_at,draft_payload")
     .eq("access_token_hash", tokenHash(checkoutToken)).maybeSingle();
   if (checkoutResult.error || !checkoutResult.data) throw new PublicCheckoutError("Sessão de inscrição não encontrada.");
   const [eventResult, registrationResult, itemResult, paymentResult, staticReceiptResult] = await Promise.all([
-    admin.from("events").select("id,church_id,name,public_code,slug,starts_at,location_name,city,state").eq("id", checkoutResult.data.event_id).eq("public_code", publicCode).eq("slug", slug).eq("visibility", "PUBLIC").is("deleted_at", null).maybeSingle(),
-    admin.from("event_registrations").select("id,registration_number,participant_name,congregation_id,status,payment_status,total_amount,registered_at,confirmed_at,credential_version,congregations!event_registrations_congregation_tenant_fkey(name,regions(name))").eq("id", checkoutResult.data.registration_id).is("deleted_at", null).maybeSingle(),
-    admin.from("event_registration_items").select("event_item_id,item_name,quantity,unit_price,total_price").eq("event_registration_id", checkoutResult.data.registration_id).is("deleted_at", null).order("created_at"),
-    admin.from("event_payments").select("id,provider,provider_payment_id,provider_status,payment_status,amount,external_reference,expires_at,created_at,paid_at,receipt_storage_path").eq("event_registration_id", checkoutResult.data.registration_id).is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    admin.from("event_payments").select("receipt_storage_path").eq("event_registration_id", checkoutResult.data.registration_id).eq("payment_method", "PIX").eq("payment_channel", "INTERNAL_MANUAL").contains("metadata", { paymentFlow: "STATIC_PIX" }).is("deleted_at", null).order("created_at", { ascending: true }).limit(1).maybeSingle(),
+    admin.from("events").select("id,church_id,name,public_code,slug,starts_at,location_name,city,state").eq("church_id", checkoutResult.data.church_id).eq("id", checkoutResult.data.event_id).eq("public_code", publicCode).eq("slug", slug).eq("visibility", "PUBLIC").is("deleted_at", null).maybeSingle(),
+    admin.from("event_registrations").select("id,registration_number,participant_name,congregation_id,status,payment_status,total_amount,registered_at,confirmed_at,credential_version,congregations!event_registrations_congregation_tenant_fkey(name,regions(name))").eq("church_id", checkoutResult.data.church_id).eq("event_id", checkoutResult.data.event_id).eq("id", checkoutResult.data.registration_id).is("deleted_at", null).maybeSingle(),
+    admin.from("event_registration_items").select("event_item_id,item_name,quantity,unit_price,total_price").eq("church_id", checkoutResult.data.church_id).eq("event_id", checkoutResult.data.event_id).eq("event_registration_id", checkoutResult.data.registration_id).is("deleted_at", null).order("created_at"),
+    admin.from("event_payments").select("id,provider,provider_payment_id,provider_status,payment_status,amount,external_reference,expires_at,created_at,paid_at,receipt_storage_path").eq("church_id", checkoutResult.data.church_id).eq("event_id", checkoutResult.data.event_id).eq("event_registration_id", checkoutResult.data.registration_id).is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("event_payments").select("receipt_storage_path").eq("church_id", checkoutResult.data.church_id).eq("event_id", checkoutResult.data.event_id).eq("event_registration_id", checkoutResult.data.registration_id).eq("payment_method", "PIX").eq("payment_channel", "INTERNAL_MANUAL").contains("metadata", { paymentFlow: "STATIC_PIX" }).is("deleted_at", null).order("created_at", { ascending: true }).limit(1).maybeSingle(),
   ]);
   if (eventResult.error || !eventResult.data || registrationResult.error || !registrationResult.data
     || itemResult.error || paymentResult.error || staticReceiptResult.error) {
@@ -260,6 +260,10 @@ export async function createPublicPixPayment(input: {
   }
   if (rows.registration.status === "CONFIRMED") return getPublicCheckoutStatus(input.publicCode, input.slug, input.checkoutToken, true);
 
+  if (rows.registration.status !== "PENDING" || ["EXPIRED", "CANCELLED"].includes(String(rows.checkout.status))) {
+    throw new PublicCheckoutError("Reserva indisponível. Confira a inscrição antes de tentar novamente.");
+  }
+
   if (rows.payment?.provider_payment_id && rows.payment.payment_status === "PENDING") {
     const simulated = isSimulatedPaymentId(rows.payment.provider_payment_id);
     if (simulated && !isPaymentSimulationEnabled()) {
@@ -269,7 +273,8 @@ export async function createPublicPixPayment(input: {
       ? simulatedProviderPayment(rows.payment)
       : await getMercadoPagoPayment(String(rows.payment.provider_payment_id));
     const normalized = simulated ? "PENDING" : await applyProviderPayment(existing);
-    if (normalized !== "EXPIRED" && normalized !== "FAILED" && normalized !== "CANCELLED") {
+    if (normalized === "EXPIRED") throw new PublicCheckoutError("A reserva expirou. Faça uma nova inscrição.");
+    if (normalized !== "FAILED" && normalized !== "CANCELLED") {
       return {
         checkout: await getPublicCheckoutStatus(input.publicCode, input.slug, input.checkoutToken, false, existing),
         pix: checkoutPixData(existing, simulated),
@@ -289,6 +294,18 @@ export async function createPublicPixPayment(input: {
     String(rows.checkout.id),
     rows.payment?.provider_payment_id ? String(rows.payment.provider_payment_id) : null,
   );
+  if (!rows.payment && rows.checkout.status === "AWAITING_PAYMENT") {
+    // Claim the reservation before calling the provider. Cleanup locks the same checkout.
+    const now = new Date().toISOString();
+    const claim = await rows.admin.from("event_public_checkouts").update({ status: "PROCESSING", updated_at: now })
+      .eq("church_id", String(rows.event.church_id)).eq("event_id", String(rows.event.id))
+      .eq("id", String(rows.checkout.id)).eq("registration_id", String(rows.registration.id))
+      .eq("status", "AWAITING_PAYMENT").eq("payment_flow", "AUTOMATIC_PIX").gt("expires_at", now)
+      .select("id").maybeSingle();
+    if (claim.error || !claim.data) {
+      throw new PublicCheckoutError("Não foi possível reservar o Pix. Atualize a inscrição antes de tentar novamente.");
+    }
+  }
   const simulationEnabled = isPaymentSimulationEnabled();
   const payment = simulationEnabled
     ? simulatedProviderPayment({
@@ -320,7 +337,7 @@ export async function createPublicPixPayment(input: {
     p_idempotency_key: paymentIdempotencyKey,
   });
   if (attached.error) throw new PublicCheckoutError("O Pix foi criado, mas não foi possível vinculá-lo. Tente novamente.");
-  await rows.admin.from("event_registrations").update({ participant_email: input.payerEmail }).eq("id", rows.registration.id);
+  await rows.admin.from("event_registrations").update({ participant_email: input.payerEmail }).eq("church_id", rows.event.church_id).eq("event_id", rows.event.id).eq("id", rows.registration.id).is("deleted_at", null);
   if (!simulationEnabled) await applyProviderPayment(payment);
   return {
     checkout: await getPublicCheckoutStatus(input.publicCode, input.slug, input.checkoutToken, false, payment),
@@ -384,7 +401,7 @@ export async function getPublicCheckoutStatus(
     rows = await checkoutRows(checkoutToken, publicCode, slug);
   }
   if (rows.registration.status === "CONFIRMED" && rows.checkout.status !== "COMPLETED") {
-    await rows.admin.from("event_public_checkouts").update({ status: "COMPLETED", completed_at: rows.registration.confirmed_at ?? new Date().toISOString(), expires_at: null, updated_at: new Date().toISOString() }).eq("id", rows.checkout.id);
+    await rows.admin.from("event_public_checkouts").update({ status: "COMPLETED", completed_at: rows.registration.confirmed_at ?? new Date().toISOString(), expires_at: null, updated_at: new Date().toISOString() }).eq("church_id", rows.event.church_id).eq("event_id", rows.event.id).eq("id", rows.checkout.id);
     rows.checkout.status = "COMPLETED";
   }
   const credentialToken = await ensureEventCredential({
@@ -572,20 +589,38 @@ export async function cleanupExpiredPublicEventCheckouts() {
   if(drafts.error)throw new PublicCheckoutError("Não foi possível localizar checkouts de caravana expirados.");
   const draftIds=(drafts.data??[]).map((checkout)=>checkout.id);
   if(draftIds.length){const expiredDrafts=await admin.from("event_public_checkouts").update({status:"EXPIRED",draft_payload:{},updated_at:now}).in("id",draftIds).eq("status","DRAFT");if(expiredDrafts.error)throw new PublicCheckoutError("Não foi possível expirar checkouts de caravana.");}
-  const expired = await admin.from("event_public_checkouts").select("id,registration_id").eq("checkout_type","INDIVIDUAL").in("status", ["AWAITING_PAYMENT", "PROCESSING"]).lt("expires_at", now).limit(100);
+  const expired = await admin.from("event_public_checkouts").select("id,church_id,event_id,registration_id,status")
+    .eq("checkout_type", "INDIVIDUAL").eq("payment_flow", "AUTOMATIC_PIX")
+    .in("status", ["AWAITING_PAYMENT", "PROCESSING"]).lt("expires_at", now)
+    .order("expires_at").order("id").limit(100);
   if (expired.error) throw new PublicCheckoutError("Não foi possível localizar checkouts expirados.");
   let reconciled = 0;
   for (const checkout of expired.data ?? []) {
-    const payment = await admin.from("event_payments").select("provider_payment_id").eq("event_registration_id", checkout.registration_id).eq("provider", "MERCADO_PAGO").is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (!payment.data?.provider_payment_id) continue;
+    if (!checkout.registration_id) continue;
+    const payment = await admin.from("event_payments").select("provider_payment_id")
+      .eq("church_id", checkout.church_id).eq("event_id", checkout.event_id)
+      .eq("event_registration_id", checkout.registration_id).eq("provider", "MERCADO_PAGO")
+      .is("deleted_at", null).order("created_at", { ascending: false }).order("id").limit(1).maybeSingle();
+    if (payment.error) throw new PublicCheckoutError("Não foi possível conferir a cobrança da reserva.");
+    if (!payment.data?.provider_payment_id) {
+      if (checkout.status === "AWAITING_PAYMENT") {
+        const result = await admin.rpc("expire_unpaid_event_checkout", {
+          p_church_id: checkout.church_id, p_event_id: checkout.event_id, p_checkout_id: checkout.id,
+        });
+        if (result.error) throw new PublicCheckoutError("Não foi possível expirar a reserva.");
+        if (result.data) reconciled += 1;
+      }
+      continue;
+    }
     if (isSimulatedPaymentId(payment.data.provider_payment_id)) {
-      await admin.rpc("apply_event_provider_payment", {
+      const result = await admin.rpc("apply_event_provider_payment", {
         p_provider_payment_id: String(payment.data.provider_payment_id),
         p_provider_status: "expired",
         p_normalized_status: "EXPIRED",
         p_paid_at: null,
         p_metadata: { simulated: true, simulationSource: "CHECKOUT_CLEANUP" },
       });
+      if (result.error) throw new PublicCheckoutError("Não foi possível conciliar a reserva de teste.");
       reconciled += 1;
       continue;
     }

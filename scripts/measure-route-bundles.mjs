@@ -1,5 +1,5 @@
 import { gzipSync } from "node:zlib";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const nextDir = ".next";
@@ -9,24 +9,25 @@ if (!existsSync(nextDir)) {
 
 const routes = process.argv.slice(2).length
   ? process.argv.slice(2)
-  : ["membros", "documentos", "estrutura-eclesiastica", "usuarios"];
+  : ["membros", "documentos", "estrutura-eclesiastica/regionais", "usuarios"];
 
-function findManifests(directory, route, found = []) {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) findManifests(path, route, found);
-    else if (entry.name === "page_client-reference-manifest.js" && path.includes(`/${route}/`)) found.push(path);
-  }
-  return found;
-}
+// The build maps route groups to public paths. Match whole page keys only.
+const paths = JSON.parse(readFileSync(join(nextDir, "app-path-routes-manifest.json"), "utf8"));
+const pages = Object.entries(paths).filter(([key]) => key.endsWith("/page"));
+// These two administrative pages always redirect, even when the static shell is HTTP 200.
+const redirects = new Map([
+  ["/estrutura-eclesiastica", "/estrutura-eclesiastica/regionais"],
+  ["/membros/cargos", "/estrutura-eclesiastica/cargos"],
+]);
 
-for (const route of routes) {
-  const manifestPath = findManifests(join(nextDir, "server", "app"), route)
-    .sort((left, right) => left.length - right.length)[0];
-  if (!manifestPath) {
-    console.warn(`${route}: manifesto não encontrado`);
-    continue;
+function measure(input) {
+  const route = "/" + input.replace(/^\/+|\/+$/g, "");
+  const matches = pages.filter(([key, pathname]) => pathname === route || key.slice(0, -"/page".length) === route);
+  if (matches.length !== 1) {
+    throw new Error(`Página ${matches.length ? "ambígua" : "não encontrada"} no mapa do build. Use o caminho exato da página.`);
   }
+  const [[page, pathname]] = matches;
+  const manifestPath = join(nextDir, "server", "app", page + "_client-reference-manifest.js");
 
   const source = readFileSync(manifestPath, "utf8");
   const manifest = JSON.parse(source.slice(source.indexOf("= {") + 2).trim().replace(/;$/, ""));
@@ -42,10 +43,15 @@ for (const route of routes) {
     rawBytes += content.length;
     gzipBytes += gzipSync(content).length;
   }
-  console.log(JSON.stringify({
-    route: `/${route}`,
+  return {
+    route,
+    pathname,
+    page,
+    redirectTo: redirects.get(pathname),
     chunks: chunks.size,
     rawKb: Number((rawBytes / 1024).toFixed(1)),
     gzipKb: Number((gzipBytes / 1024).toFixed(1)),
-  }));
+  };
 }
+
+for (const result of routes.map(measure)) console.log(JSON.stringify(result));

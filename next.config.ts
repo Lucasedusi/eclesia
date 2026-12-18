@@ -14,7 +14,8 @@ const nextConfig: NextConfig = {
   logging: {
     // Auth actions receive passwords and invitation tokens in FormData.
     serverFunctions: false,
-    incomingRequests: { ignore: [/^\/(?:comprovante|convite|auth\/callback)(?:[/?]|$)/] },
+    // The development proxy logs only known route templates, never raw URLs.
+    incomingRequests: false,
   },
   compiler: {
     styledComponents: true,

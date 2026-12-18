@@ -306,6 +306,27 @@ describe("loadMemberSheetDocument", () => {
     await expect(loadMemberSheetDocument(context, memberId, basic)).rejects.toThrow("MEMBER_SHEET_LOAD_FAILED");
   });
 
+  it.each(["history", "events"] as const)("confere o limite por seção da ficha em %s", async section => {
+    database();
+    const reader = mocks[section];
+    let current = 0;
+    reader.mockImplementation(async () => {
+      const page = ++current;
+      const items = Array.from({ length: 20 }, (_, i) => ({
+        id: String(page * 20 + i), title: "Teste", name: "Teste",
+        eventDate: "2026-01-01", startsAt: "2026-01-01T12:00:00Z", sensitive: false,
+      }));
+      return { items, page, total: 10_000, pageCount: 500 };
+    });
+    const options = { includeHistory: section === "history", includeEvents: section === "events" };
+    const doc = await loadMemberSheetDocument(context, memberId, options);
+    expect(doc[section]).toHaveLength(10_000);
+    expect(current).toBe(500);
+    reader.mockResolvedValueOnce({ items: [], total: 10_001, page: 1, pageCount: 501 });
+    await expect(loadMemberSheetDocument(context, memberId, options)).rejects.toThrow("MEMBER_SHEET_TOO_LARGE");
+    expect(reader).toHaveBeenCalledTimes(501);
+  });
+
   it("recusa uma exportação acima do limite sem carregar as próximas páginas", async () => {
     database();
     mocks.history.mockResolvedValue({ items: [], total: 10_001, page: 1, pageCount: 501 });

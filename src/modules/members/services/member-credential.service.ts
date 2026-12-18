@@ -167,13 +167,14 @@ export async function assertMemberCredentialAccessible(context: AuthContext, mem
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("members")
-    .select("id")
+    .select("id,member_type,member_status")
     .eq("id", memberId)
     .eq("church_id", context.church.id)
     .is("deleted_at", null)
     .maybeSingle();
   if (error) throw new MemberCredentialError("MEMBER_CREDENTIAL_LOAD_FAILED");
   if (!data) throw new MemberCredentialError("MEMBER_CREDENTIAL_NOT_FOUND");
+  return data;
 }
 
 export async function loadMemberCredentialPreview(
@@ -181,7 +182,11 @@ export async function loadMemberCredentialPreview(
   memberId: string,
   now = new Date(),
 ) {
-  await assertMemberCredentialAccessible(context, memberId);
+  const member = await assertMemberCredentialAccessible(context, memberId);
+  // Revocation only requires access. Issuance also needs an eligible member.
+  if (member.member_type !== "MEMBER" || member.member_status !== "ACTIVE") {
+    throw new MemberCredentialError("MEMBER_CREDENTIAL_INELIGIBLE");
+  }
   const token = await createMemberCredentialToken(context, memberId, now);
   const activeIssuedAt = await loadActiveMemberCredentialIssuedAt(context, memberId);
   const source = await loadMemberCredentialSource(context, memberId, {

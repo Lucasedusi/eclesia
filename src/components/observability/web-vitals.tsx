@@ -9,6 +9,8 @@ let initialPathname: string | null = null;
 
 const reportWebVitals: ReportWebVitalsCallback = (metric) => {
   const pathname = window.location.pathname;
+  const route = telemetryRoute(pathname);
+  if (!route) return;
   const entryKind = initialPathname === null
     ? "first-entry"
     : initialPathname === pathname
@@ -17,29 +19,23 @@ const reportWebVitals: ReportWebVitalsCallback = (metric) => {
   initialPathname ??= pathname;
 
   const body = JSON.stringify({
-    id: metric.id,
     name: metric.name,
     value: metric.value,
     delta: metric.delta,
     rating: metric.rating,
     navigationType: metric.navigationType,
-    route: telemetryRoute(pathname),
+    route,
     entryKind,
   });
 
-  if (navigator.sendBeacon) {
-    navigator.sendBeacon(
-      "/api/telemetry/web-vitals",
-      new Blob([body], { type: "application/json" }),
-    );
-    return;
-  }
   void fetch("/api/telemetry/web-vitals", {
     method: "POST",
     body,
     headers: { "content-type": "application/json" },
     keepalive: true,
-  });
+    referrerPolicy: "no-referrer",
+    redirect: "error",
+  }).catch(() => {});
 };
 
 export function WebVitals() {

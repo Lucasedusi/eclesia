@@ -30,7 +30,7 @@ function actionError(
     return { status: "error", message: error.message };
   }
 
-  console.error("[congregation-documents] unexpected action failure", error);
+  console.error("[congregation-documents] unexpected action failure");
   return { status: "error", message: fallback };
 }
 

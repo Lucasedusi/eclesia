@@ -82,7 +82,7 @@ async function mercadoPagoRequest<T>(path: string, init?: RequestInit) {
   });
   const payload = await response.json().catch(() => null) as (T & { message?: string; error?: string }) | null;
   if (!response.ok || !payload) {
-    console.error("[events] Mercado Pago request failed", { path, status: response.status, providerError: payload?.error });
+    console.error("[events] Mercado Pago request failed", { status: response.status });
     throw new MercadoPagoPixError("Não foi possível gerar ou consultar o Pix agora. Tente novamente.");
   }
   return payload;

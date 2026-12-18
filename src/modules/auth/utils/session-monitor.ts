@@ -35,6 +35,7 @@ export function monitorSession(render: (notice: SessionNotice | null) => void) {
   let pending = false;
   let request: AbortController | undefined;
   let queuedActivity = false;
+  let queuedResume = false;
   let failed = false;
   let dismissed = false;
   let stopped = false;
@@ -66,10 +67,11 @@ export function monitorSession(render: (notice: SessionNotice | null) => void) {
   }
 
   // A read can discover activity in another tab, but never extends the session.
-  async function check(activity: boolean) {
+  async function check(activity: boolean, resumeAccess = false) {
     if (stopped) return;
     if (pending) {
       if (activity) queuedActivity = true;
+      if (resumeAccess) queuedResume = true;
       return;
     }
     pending = true;
@@ -80,19 +82,29 @@ export function monitorSession(render: (notice: SessionNotice | null) => void) {
     const started = Date.now();
     if (session && deadline - started <= WARNING_MS) update();
     try {
+      const version = resumeAccess ? document.querySelector<HTMLElement>("[data-admin-access]")?.dataset.adminAccess : undefined;
+      const member = version ? document.querySelector<HTMLElement>("[data-active-member]")?.dataset.activeMember : undefined;
+      const headers: Record<string, string> = {};
+      if (member) headers["x-active-member"] = member;
+      if (activity && session) headers["x-session-id"] = session.id;
+      if (version) headers["x-access-version"] = version;
       const response = await fetch("/api/auth/session", {
         method: activity ? "POST" : "GET",
-        headers: activity && session ? { "x-session-id": session.id } : {},
+        headers,
+        referrerPolicy: "no-referrer",
         cache: "no-store",
         signal: controller.signal,
       });
       if (stopped) return;
       if (response.status === 401) {
         stopped = true;
-        window.location.replace(LOGIN_FORM_URL + "&erro=sessao-expirada&next=" + encodeURIComponent(location.pathname));
+        const next = location.pathname.startsWith("/verificar/") ? "" : "&next=" + encodeURIComponent(location.pathname);
+        window.location.replace(LOGIN_FORM_URL + "&erro=sessao-expirada" + next);
         return;
       }
       if (response.status === 409) {
+        if (version && version !== document.querySelector<HTMLElement>("[data-admin-access]")?.dataset.adminAccess) return;
+        if (member && member !== document.querySelector<HTMLElement>("[data-active-member]")?.dataset.activeMember) return;
         stopped = true;
         window.location.reload();
         return;
@@ -119,8 +131,13 @@ export function monitorSession(render: (notice: SessionNotice | null) => void) {
       pending = false;
       if (!stopped) {
         update();
-        if (queuedActivity && !failed && deadline - Date.now() > WARNING_MS) void check(true);
-        queuedActivity = false;
+        if (queuedResume) {
+          queuedResume = false;
+          void check(false, true);
+        } else if (queuedActivity) {
+          queuedActivity = false;
+          if (!failed && deadline - Date.now() > WARNING_MS) void check(true);
+        }
       }
     }
   }
@@ -135,7 +152,7 @@ export function monitorSession(render: (notice: SessionNotice | null) => void) {
   }
 
   function resume() {
-    if (!document.hidden) void check(false);
+    if (!document.hidden) void check(false, true);
   }
 
   const options = { passive: true, capture: true, signal: listeners.signal };

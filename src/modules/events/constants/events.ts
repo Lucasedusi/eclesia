@@ -67,7 +67,7 @@ export function options<T extends readonly (readonly [string, string])[]>(values
 export function eventLabel(values: readonly (readonly [string, string])[], value: string) {
   const label = values.find(([key]) => key === value)?.[1];
   if (label) return label;
-  console.warn("[events] enum value without a mapped label", { value });
+  console.warn("[events] enum value without a mapped label");
   return value.toLocaleLowerCase("pt-BR").split("_").filter(Boolean).map((part) => `${part.charAt(0).toLocaleUpperCase("pt-BR")}${part.slice(1)}`).join(" ");
 }
 

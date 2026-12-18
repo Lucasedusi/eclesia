@@ -4,6 +4,8 @@ import { GET, POST } from "./route";
 import { ACTIVITY_COOKIE } from "@/modules/auth/services/session-window";
 import { IDLE_MS } from "@/modules/auth/utils/session-time";
 
+const access = vi.hoisted(() => vi.fn());
+vi.mock("@/modules/auth/services/access-context.service", () => ({ checkAccessVersion: access }));
 const auth = vi.hoisted(() => ({ getClaims: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth }) }));
@@ -55,4 +57,20 @@ it("diferencia ausência de sessão de indisponibilidade temporária", async () 
   expect((await GET(request())).status).toBe(401);
   auth.getClaims.mockResolvedValueOnce({ data: null, error: { status: 503 } });
   expect((await GET(request())).status).toBe(503);
+});
+
+it("confere o vínculo na retomada sem renovar a sessão ou expor permissões", async () => {
+  const resume = request();
+  resume.headers.set("x-access-version", "a".repeat(64));
+  const memberId = crypto.randomUUID();
+  resume.headers.set("x-active-member", memberId);
+  access.mockResolvedValueOnce(true).mockResolvedValueOnce(false).mockResolvedValueOnce(null);
+  expect((await GET(resume)).status).toBe(200);
+  const stale = await GET(resume);
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toBeNull();
+  expect(stale.cookies.get(ACTIVITY_COOKIE)).toBeUndefined();
+  expect((await GET(resume)).status).toBe(503);
+  expect(access).toHaveBeenCalledWith(expect.anything(), "a".repeat(64), memberId);
+  expect(access).toHaveBeenCalledTimes(3);
 });

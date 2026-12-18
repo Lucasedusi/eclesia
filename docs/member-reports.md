@@ -10,7 +10,24 @@ Na versão para computador, abra **Membros** e use o botão **Relatório**, ao l
 
 Na personalizada, a ordem de seleção define a ordem das colunas. Congregação e WhatsApp começam selecionados. Ao atingir quatro opções, é necessário desmarcar uma para escolher outra. Naturalidade / UF e endereço completo são opções compostas; as partes também podem ser selecionadas individualmente.
 
-A tela inicia com membros **Ativos**. O indicador **Total de Cadastros** inclui os arquivados; os outros indicadores são Ativos, Inativos e Arquivados. Selecionar todas as situações continua disponível e permanece após recarregar a página.
+## Como conferir os totais
+
+Antes de comparar duas telas, confira a igreja, o vínculo e os filtros. Cada acesso mostra apenas os cadastros que pode consultar.
+
+| Onde conferir | O que entra na contagem |
+| --- | --- |
+| **Total de Cadastros** em Membros, chamado **Total** no celular | Todas as fichas visíveis, inclusive as arquivadas que o perfil pode consultar. O resumo permanece geral ao filtrar a lista. |
+| **Ativos** e **Inativos** | Fichas sem arquivamento na respectiva situação. Existem outras situações, como transferência e disciplina. Por isso, a soma desses dois cartões pode ficar abaixo do total. |
+| **Registros** na paginação | Todas as páginas que atendem à busca e aos filtros aplicados. A lista abre em **Ativos** e inclui todos os tipos de cadastro. **Todas as Situações** mantém a seleção de arquivamento e permanece após recarregar. |
+| **Total de membros** no Dashboard, quando disponível | Membros e crianças ativos, sem arquivamento, dentro do vínculo selecionado. Congregados e visitantes ativos aparecem na lista de ativos e ficam fora desse indicador. |
+
+Para conferir o Dashboard pela lista, selecione os cadastros atuais e ativos, limpe a busca e os demais filtros e some as contagens dos tipos **Membro** e **Criança** no mesmo escopo. Ao comparar o ranking de regionais com o total da igreja, considere também as unidades sem regional, como a sede quando cadastrada dessa forma.
+
+## Como localizar a ficha certa
+
+Digite pelo menos **dois caracteres** e pressione **Enter** ou use **Buscar membros**. Com um caractere, a tela mantém a última busca aplicada. Use **Limpar pesquisa** para retirar o termo sem desfazer os outros filtros. Na revisão de uma planilha de importação, o campo de busca por nome pede **três caracteres**.
+
+Em caso de homônimos, confira a congregação e a matrícula antes de editar. No celular, abra a ficha para ver a matrícula ou pesquise diretamente pelo código completo. Se a busca por nome não encontrar a pessoa, confira a acentuação e a situação selecionada.
 
 Os filtros principais aparecem na ordem **Situação**, **Regional** e **Congregação**. Cargo, tipo, arquivados e ordenação ficam em **Filtros avançados**, fechado inicialmente. O painel abre ao acessar um endereço que já contenha um desses filtros avançados; o status Ativo inicial não abre o painel.
 
@@ -18,7 +35,8 @@ Os filtros principais aparecem na ordem **Situação**, **Regional** e **Congreg
 
 - **Todos os membros não arquivados**: todos os registros autorizados, em ordem alfabética, independentemente da página aberta.
 - **Resultados filtrados na tela**: mantém busca, regional, congregação, cargo, situação, tipo, lote de importação, seleção de arquivados e ordenação. Inclui todas as páginas.
-- A busca segue o comportamento da tela: pelo menos três caracteres, nome ou matrícula; CPF somente para quem tem a permissão correspondente. A busca por CPF não herda o limite de 100 correspondências da consulta da tela.
+- O relatório filtrado usa a busca já aplicada na lista. Um termo isolado de menos de dois caracteres enviado à consulta é desconsiderado.
+- A busca considera nome e matrícula, inclusive letras e números juntos. Ela diferencia acentos. Uma matrícula alfanumérica não inicia uma consulta de CPF. A pesquisa por CPF exige permissão para consultar a identidade e aceita apenas números, espaços, pontos e hífens.
 - O limite é de **10.000 membros** após aplicar os filtros e a busca. Acima disso, a exportação pede filtros adicionais. Se a leitura detectar uma página incompleta, duplicação ou mudança na divisão entre páginas, a emissão é interrompida e pode ser repetida.
 
 ## Listagens com muitos membros

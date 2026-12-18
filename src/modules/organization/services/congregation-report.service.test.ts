@@ -130,6 +130,11 @@ describe("congregation report data", () => {
     database({ congregations: Array.from({ length: 1001 }, (_, i) => ({ ...congregation, id: `c${i}` })) }, options);
     await expect(loadCongregationReportDocument(context, simple)).rejects.toThrow("CONGREGATION_REPORT_LOAD_FAILED");
   });
+  it("confere a última página de 10.000 registros antes de rejeitar o excedente", async () => {
+    database({ congregations: Array.from({ length: 10_000 }, (_, i) => ({ ...congregation, id: String(i) })) });
+    const doc = await loadCongregationReportDocument(context, simple);
+    expect(doc.congregations).toHaveLength(10_000);
+  });
   it("rejects oversize reports and query failures", async () => {
     database({ congregations: Array.from({ length: 10001 }, (_, i) => ({ ...congregation, id: `c${i}` })) });
     await expect(loadCongregationReportDocument(context, simple)).rejects.toThrow("CONGREGATION_REPORT_TOO_LARGE");

@@ -96,6 +96,11 @@ describe("regional reports authorization and data", () => {
     database({ regions: Array.from({ length: 1001 }, (_, i) => ({ ...region, id: `r${i}` })) }, options);
     await expect(loadRegionReportDocument(context, simple)).rejects.toThrow("REGION_REPORT_LOAD_FAILED");
   });
+  it("confere a última página de 10.000 registros antes de rejeitar o excedente", async () => {
+    database({ regions: Array.from({ length: 10_000 }, (_, i) => ({ ...region, id: String(i) })) });
+    const doc = await loadRegionReportDocument(context, simple);
+    expect(doc.regions).toHaveLength(10_000);
+  });
   it("rejects collections above the limit", async () => {
     database({ regions: Array.from({ length: 10001 }, (_, i) => ({ ...region, id: `r${i}` })) });
     await expect(loadRegionReportDocument(context, simple)).rejects.toThrow("REGION_REPORT_TOO_LARGE");

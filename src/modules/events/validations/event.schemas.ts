@@ -278,6 +278,13 @@ export const lifecycleSchema = z.object({ eventId: z.uuid(), action: z.enum(["PU
 export const cancelRegistrationSchema = z.object({ registrationId: z.uuid(), reason: z.string().trim().min(3).max(1000) });
 export const paymentSchema = z.object({ eventId: z.uuid(), registrationId: z.uuid(), amount: z.coerce.number().positive(), paymentMethod: z.enum(["PIX", "CASH", "CREDIT_CARD", "DEBIT_CARD"]).default("PIX"), receiptPath: z.string().trim().max(900).optional().default(""), receiptFileName: z.string().trim().max(220).optional().default(""), receiptMimeType: z.string().trim().max(100).optional().default(""), receiptFileSize: z.coerce.number().int().min(0).max(10 * 1024 * 1024).optional().default(0) });
 export const paymentStatusSchema = z.object({ paymentId: z.uuid(), status: z.enum(["CONFIRMED", "FAILED", "CANCELLED", "REFUNDED"]), reason: z.string().trim().max(1000).optional().default("") });
+export const checkinSearchSchema = z.object({
+  eventId: eventIdSchema,
+  congregationId: optionalUuid,
+  query: z.string().trim().max(120).regex(/^[\p{L}\p{M}\d .+'’()/-]*$/u, "Use nome, número ou telefone."),
+  page: z.number().int().min(1).max(1_000_000),
+});
+
 export const checkinSchema = z.object({ eventId: z.uuid(), registrationId: optionalUuid, qrToken: z.string().trim().max(300).optional().default(""), method: z.enum(["QR_CODE", "MANUAL", "SEARCH"]).default("MANUAL"), notes: z.string().trim().max(500).optional().default("") }).refine((data) => Boolean(data.registrationId || data.qrToken), { message: "Informe a inscrição ou leia o QR Code." });
 export const reverseCheckinSchema = z.object({ checkinId: z.uuid(), reason: z.string().trim().min(3).max(500) });
 export const itemSchema = z.object({ id: optionalUuid, eventId: z.uuid(), name: z.string().trim().min(2).max(120), description: z.string().trim().max(500).optional().default(""), itemType: z.enum(["REGISTRATION", "SHIRT", "FOOD", "LODGING", "TRANSPORT", "KIT", "DONATION", "OTHER"]), price: z.coerce.number().min(0), isRequired: z.coerce.boolean().default(false), isActive: z.coerce.boolean().default(true), allowQuantity: z.coerce.boolean().default(false), minQuantity: z.coerce.number().int().min(0).default(1), maxQuantity: z.union([z.literal(""), z.coerce.number().int().min(1)]).optional().default(""), availableQuantity: z.union([z.literal(""), z.coerce.number().int().min(0)]).optional().default("") });

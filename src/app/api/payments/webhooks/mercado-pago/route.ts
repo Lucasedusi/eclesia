@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof PublicRequestBodyError) {
       return NextResponse.json({ message: error.message }, { status: error.status, headers: { "Cache-Control": "no-store" } });
     }
-    console.error("[events] Mercado Pago webhook failed", { message: error instanceof Error ? error.message : "UNKNOWN_ERROR" });
+    console.error("[events] Mercado Pago webhook failed");
     return NextResponse.json({ received: false }, { status: 500 });
   }
 }

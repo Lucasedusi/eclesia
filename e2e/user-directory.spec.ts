@@ -45,7 +45,8 @@ test("indica a busca e o carregamento do editor até a resposta chegar", async (
     const status = page.getByRole("status").filter({ hasText: "Buscando usuários" });
     await expect(status.locator('[aria-hidden="true"]')).toBeVisible();
     await expect(search).toBeFocused();
-    await expect(page.getByText(email, { exact: true }).first()).toBeVisible();
+    const previousCards = page.locator('[aria-busy="true"] article');
+    await expect(previousCards.getByText(email, { exact: true }).first()).toBeVisible();
   } finally { finishSearch(); }
   await expect(page.getByText("Buscando usuários…")).toHaveCount(0);
   await page.unrouteAll({ behavior: "wait" });

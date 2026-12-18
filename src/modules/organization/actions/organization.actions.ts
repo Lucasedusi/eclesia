@@ -53,7 +53,6 @@ function denied(): OrganizationActionState {
 function logMutationError(action: string, error: { code?: string; message?: string }) {
   console.error(`[organization] ${action} failed`, {
     code: error.code,
-    message: error.message,
   });
 }
 

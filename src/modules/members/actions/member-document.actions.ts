@@ -94,7 +94,7 @@ function actionFailure(error: unknown, fallback: string): MemberActionResponse {
   if (error instanceof MemberDocumentError) {
     return { success: false, message: error.message };
   }
-  console.error("[member-documents] unexpected failure", error);
+  console.error("[member-documents] unexpected failure");
   return { success: false, message: fallback };
 }
 
@@ -177,7 +177,6 @@ async function authorizeMember(memberId: string) {
   if (error) {
     console.error("[member-documents] member authorization failed", {
       code: error.code,
-      message: error.message,
     });
     throw new MemberDocumentError("Não foi possível validar o membro.");
   }
@@ -206,7 +205,6 @@ async function getCurrentDocument(
   if (error) {
     console.error("[member-documents] document lookup failed", {
       code: error.code,
-      message: error.message,
     });
     throw new MemberDocumentError("Não foi possível localizar o documento.");
   }
@@ -277,10 +275,7 @@ export async function prepareMemberDocumentUploadAction(
       .createSignedUploadUrl(path, { upsert: false });
 
     if (error || !data) {
-      console.error("[member-documents] signed upload URL failed", {
-        code: error?.name,
-        message: error?.message,
-      });
+      console.error("[member-documents] signed upload URL failed");
       throw new MemberDocumentError(
         "Não foi possível preparar o envio do arquivo.",
       );
@@ -313,7 +308,6 @@ export async function finalizeMemberDocumentUploadAction(
     };
   }
 
-  let admin: ReturnType<typeof createAdminClient> | null = null;
   try {
     const access = await authorizeMember(parsed.data.memberId);
     validateSensitiveAccess(
@@ -333,7 +327,24 @@ export async function finalizeMemberDocumentUploadAction(
     if (parsed.data.path !== expectedPath) {
       throw new MemberDocumentError("O envio preparado é inválido.");
     }
-    admin = createAdminClient();
+    const admin = createAdminClient();
+    const targetId = parsed.data.documentId ?? parsed.data.uploadId;
+    const confirmed = () => access.supabase.from("member_documents").select("id")
+      .eq("church_id", access.context.church.id).eq("member_id", parsed.data.memberId)
+      .eq("storage_bucket", MEMBER_DOCUMENT_BUCKET).eq("storage_path", expectedPath)
+      .is("deleted_at", null).maybeSingle();
+    const success = () => {
+      revalidatePath("/membros");
+      return {
+        success: true as const,
+        message: parsed.data.documentId ? "Documento e arquivo atualizados." : "Documento enviado com sucesso.",
+      };
+    };
+    const existing = await confirmed();
+    if (existing.error || (existing.data && existing.data.id !== targetId)) {
+      throw new MemberDocumentError("Não foi possível conferir este envio. Atualize a ficha.");
+    }
+    if (existing.data) return success();
     const { data: uploadedFile, error: downloadError } = await admin.storage
       .from(MEMBER_DOCUMENT_BUCKET)
       .download(expectedPath);
@@ -358,81 +369,47 @@ export async function finalizeMemberDocumentUploadAction(
     };
 
     if (parsed.data.documentId) {
-      const current = await getCurrentDocument(
-        parsed.data.documentId,
-        parsed.data.memberId,
-        access,
-      );
-      const { count, error: updateError } = await access.supabase
+      const current = await getCurrentDocument(targetId, parsed.data.memberId, access);
+      const { count, error } = await access.supabase
         .from("member_documents")
         .update(values, { count: "exact" })
         .eq("id", current.id)
         .eq("member_id", parsed.data.memberId)
         .eq("church_id", access.context.church.id)
+        .eq("storage_path", current.storage_path)
         .is("deleted_at", null);
-
-      if (updateError || count !== 1) {
-        await admin.storage.from(MEMBER_DOCUMENT_BUCKET).remove([expectedPath]);
-        throw new MemberDocumentError(
-          "O arquivo foi enviado, mas o documento não pôde ser atualizado.",
-        );
+      if (error || count !== 1) {
+        if ((await confirmed()).data?.id === targetId) return success();
+        throw new MemberDocumentError("Não foi possível confirmar a substituição. Atualize a ficha.");
       }
 
-      const { error: oldFileError } = await admin.storage
-        .from(current.storage_bucket)
-        .remove([current.storage_path]);
-      if (oldFileError) {
-        await access.supabase
-          .from("member_documents")
-          .update({
-            document_type: current.document_type,
-            title: current.title,
-            description: current.description,
-            file_name: current.file_name,
-            storage_bucket: current.storage_bucket,
-            storage_path: current.storage_path,
-            mime_type: current.mime_type,
-            file_size: current.file_size,
-            is_sensitive: current.is_sensitive,
-          })
-          .eq("id", current.id)
-          .eq("church_id", access.context.church.id);
-        await admin.storage.from(MEMBER_DOCUMENT_BUCKET).remove([expectedPath]);
-        throw new MemberDocumentError(
-          "A substituição foi desfeita porque o arquivo anterior não pôde ser removido.",
-        );
+      // The database has already queued the superseded object in the same transaction.
+      if (current.storage_bucket === MEMBER_DOCUMENT_BUCKET &&
+          current.storage_path.startsWith(`${access.context.church.id}/${parsed.data.memberId}/`) &&
+          !current.storage_path.includes("..") && current.storage_path !== expectedPath) {
+        try {
+          const removal = await admin.storage.from(MEMBER_DOCUMENT_BUCKET).remove([current.storage_path]);
+          if (removal.error) console.warn("[member-documents] previous file cleanup pending");
+        } catch {
+          console.warn("[member-documents] previous file cleanup pending");
+        }
       }
     } else {
-      const { error: insertError } = await access.supabase
-        .from("member_documents")
-        .insert({
-          id: parsed.data.uploadId,
-          church_id: access.context.church.id,
-          member_id: parsed.data.memberId,
-          ...values,
-          uploaded_by: access.context.profile.id,
-        });
-      if (insertError) {
-        await admin.storage.from(MEMBER_DOCUMENT_BUCKET).remove([expectedPath]);
-        throw new MemberDocumentError(
-          "O arquivo foi removido porque o documento não pôde ser registrado.",
-        );
+      const { error } = await access.supabase.from("member_documents").insert({
+        id: parsed.data.uploadId,
+        church_id: access.context.church.id,
+        member_id: parsed.data.memberId,
+        ...values,
+        uploaded_by: access.context.profile.id,
+      });
+      if (error && (await confirmed()).data?.id !== targetId) {
+        throw new MemberDocumentError("Não foi possível confirmar o envio. Atualize a ficha.");
       }
     }
-
-    revalidatePath("/membros");
-    return {
-      success: true,
-      message: parsed.data.documentId
-        ? "Documento e arquivo atualizados."
-        : "Documento enviado com sucesso.",
-    };
+    return success();
   } catch (error) {
-    if (admin && parsed.data?.path) {
-      await admin.storage
-        .from(MEMBER_DOCUMENT_BUCKET)
-        .remove([parsed.data.path]);
-    }
+    // An ambiguous result can refer to a committed object. Only cancel an unlinked upload.
+    await cancelMemberDocumentUploadAction(parsed.data);
     return actionFailure(error, "Não foi possível confirmar o documento.");
   }
 }
@@ -457,19 +434,23 @@ export async function cancelMemberDocumentUploadAction(
     );
     if (expectedPath !== parsed.data.path) return;
 
-    const { count } = await access.supabase
+    // RLS may hide a sensitive link, even from an operator allowed to upload.
+    const admin = createAdminClient();
+    const { count, error } = await admin
       .from("member_documents")
       .select("id", { count: "exact", head: true })
       .eq("storage_bucket", MEMBER_DOCUMENT_BUCKET)
       .eq("storage_path", expectedPath)
+      .eq("church_id", access.context.church.id)
+      .eq("member_id", parsed.data.memberId)
       .is("deleted_at", null);
-    if (count) return;
+    if (error || count !== 0) return;
 
-    await createAdminClient().storage
+    await admin.storage
       .from(MEMBER_DOCUMENT_BUCKET)
       .remove([expectedPath]);
-  } catch (error) {
-    console.error("[member-documents] pending upload cleanup failed", error);
+  } catch {
+    console.error("[member-documents] pending upload cleanup failed");
   }
 }
 
@@ -580,6 +561,7 @@ export async function deleteMemberDocumentAction(
     .update({ deleted_at: new Date().toISOString() }, { count: "exact" })
     .eq("id", documentId)
     .eq("church_id", context.church.id)
+    .eq("storage_path", document.storage_path)
     .is("deleted_at", null);
   if (error || count !== 1) {
     await supabase.storage

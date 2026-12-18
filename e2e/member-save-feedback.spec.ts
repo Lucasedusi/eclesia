@@ -23,7 +23,7 @@ test("mostra a identificação no Desktop enquanto a consulta da ficha está pen
   await expect(dialog.getByLabel("Carregando ficha do membro")).toBeHidden();
 });
 
-async function createMember(page: Page) {
+async function createMember(page: Page, loseResponse = false) {
   const name = `Aaa Teste ${randomUUID()}`;
   await page.goto("/membros");
   await page.getByRole("link", { name: "Novo membro", exact: true }).click();
@@ -31,8 +31,20 @@ async function createMember(page: Page) {
   await page.getByRole("button", { name: /Etapa 4: Vínculo/ }).click();
   await page.locator("#congregation_id").selectOption({ label: "Congregação de Teste 1" });
   await page.getByRole("button", { name: /Etapa 6: Observações/ }).click();
+  let submissions = 0;
+  if (loseResponse) {
+    await page.route("**/membros/novo*", async route => {
+      const request = route.request();
+      if (!request.headers()["next-action"] || !request.postData()?.includes(name)) return route.continue();
+      submissions++;
+      const response = await route.fetch({ maxRedirects: 0 });
+      expect(response.status()).toBe(200);
+      await route.abort("failed");
+    });
+  }
   await page.getByRole("button", { name: "Salvar cadastro" }).click();
   await expect(page).toHaveURL(/\/membros$/);
+  if (loseResponse) expect(submissions).toBe(1);
   await expect(page.getByRole("status").filter({ hasText: "Membro cadastrado" })).toBeVisible();
   await expect(page.getByRole("link", { name: `Editar ${name}`, exact: true })).toBeVisible();
   return name;
@@ -90,3 +102,10 @@ for (const mobile of [false, true]) {
     }
   });
 }
+
+test("recupera a confirmação perdida após salvar sem repetir a criação", async ({ page, baseURL }) => {
+  test.skip(process.env.E2E_MEMBER_SAVE_FIXTURE !== "1" || !process.env.E2E_STORAGE_STATE ||
+    !baseURL || !["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname), "Requer uma igreja fictícia local exclusiva para gravação.");
+  const name = await createMember(page, true);
+  await expect(page.getByRole("link", { name: `Editar ${name}`, exact: true })).toHaveCount(1);
+});

@@ -1,5 +1,6 @@
 "use server";
 
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
@@ -13,6 +14,7 @@ import type { MemberFormCatalog } from "../types/member-form.types";
 export type MemberFormActionResult = {
   success: boolean;
   message: string;
+  uncertain?: boolean;
   memberId?: string;
   memberCode?: string | null;
   updatedAt?: string;
@@ -28,6 +30,8 @@ function validate(data: MemberFormData): MemberFormErrors {
 
 function errorMessage(error: { message?: string; code?: string }) {
   const value = error.message ?? "";
+  if (value.includes("MEMBER_INTENT_CHANGED")) return "O cadastro anterior foi confirmado com outros dados. Confira a lista antes de iniciar um novo cadastro.";
+  if (value.includes("MEMBER_INTENT_UNAVAILABLE")) return "Não é possível consultar o cadastro anterior neste vínculo. Confira seu acesso antes de continuar.";
   if (value.includes("MEMBER_CONFLICT")) return "Este cadastro foi alterado por outra pessoa. Atualize a página antes de salvar novamente.";
   if (value.includes("MEMBER_CPF_INVALID") || value.includes("member_sensitive_identity_cpf_valid_chk")) return "O CPF informado é inválido.";
   if (value.includes("MEMBER_WHATSAPP_INVALID")) return "Informe o WhatsApp no formato (00) 00000-0000.";
@@ -97,22 +101,42 @@ export async function checkMemberCpfAvailabilityAction(cpf: string, memberId: st
   return { success: true as const, available: (data ?? []).length === 0 };
 }
 
-export async function createMemberAction(data: MemberFormData, expectedAccessId: string): Promise<MemberFormActionResult> {
+export async function checkMemberCreationAction(expectedAccessId: string, requestId: string) {
+  const context = await requireAccessContext(PERMISSIONS.membersCreate);
+  if (context.access.id !== expectedAccessId || !z.uuid().safeParse(requestId).success) return "unknown";
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_member_creation", {
+    p_church_id: context.church.id, p_access_id: context.access.id, p_request_id: requestId,
+  });
+  if (error || !Array.isArray(data)) return "unknown";
+  return data[0]?.member_id ? "confirmed" : "missing";
+}
+
+export async function createMemberAction(
+  data: MemberFormData, expectedAccessId: string, requestId: string,
+): Promise<MemberFormActionResult> {
   const context = await requireAccessContext(PERMISSIONS.membersCreate);
   if (context.access.id !== expectedAccessId) return { success: false, message: accessChanged };
+  if (!z.uuid().safeParse(requestId).success) return { success: false, message: "Identificação do cadastro inválida." };
   const fieldErrors = validate(data);
   if (hasValidationErrors(fieldErrors)) {
     return { success: false, message: "Revise os campos destacados antes de salvar.", fieldErrors };
   }
 
   const supabase = await createClient();
-  const { data: result, error } = await supabase.rpc("create_member_atomic", {
+  const { data: result, error } = await supabase.rpc("save_member_creation", {
     p_church_id: context.church.id,
+    p_access_id: context.access.id,
+    p_request_id: requestId,
     p_payload: securePayload(data, context.permissions),
   });
-  if (error) return { success: false, message: errorMessage(error) };
-
+  if (error && (error.code || error.message?.includes("MEMBER_"))) {
+    return { success: false, message: errorMessage(error) };
+  }
   const row = Array.isArray(result) ? result[0] : result;
+  if (error || !row?.member_id) {
+    return { success: false, message: "Não foi possível confirmar a gravação. Confira a lista antes de repetir.", uncertain: true };
+  }
   // A navegação para a lista já consulta os membros e os totais atualizados.
   return {
     success: true,

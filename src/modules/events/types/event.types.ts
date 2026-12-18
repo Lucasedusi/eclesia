@@ -216,11 +216,16 @@ export type EventRoleReference = EventReference & { femaleName: string | null };
 export type EventCongregationReference = EventReference & { regionId: string | null; regionName: string | null };
 export type EventMemberReference = { id: string; fullName: string; congregationId: string; congregationName: string; regionId: string | null; regionName: string | null; phone: string | null; gender: string | null; roleId: string | null; roleName: string | null };
 
-export type EventCheckinData = {
-  event: EventReference;
+export type CheckinPage = {
+  hasMore: boolean;
   registrations: Pick<RegistrationRow,
-    "id" | "registrationNumber" | "participantName" | "participantPhone" | "congregationId" | "congregationName"
+    "id" | "registrationNumber" | "participantName" | "congregationId" | "congregationName"
   >[];
+};
+
+export type EventCheckinData = CheckinPage & {
+  event: EventReference;
+  canSearch: boolean;
   checkins: CheckinRow[];
   references: { congregations: EventReference[] };
 };

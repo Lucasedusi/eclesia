@@ -8,7 +8,7 @@ import * as S from "@/modules/organization/components/organization.styles";
 export default function EcclesiasticalStructureError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const [pending, startTransition] = useTransition();
   useEffect(() => {
-    console.error("[organization-page] Rendering failed", { message: error.message, digest: error.digest });
+    console.error("[organization-page] Rendering failed");
   }, [error]);
 
   return (

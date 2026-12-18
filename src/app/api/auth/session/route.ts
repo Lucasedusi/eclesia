@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { checkAccessVersion } from "@/modules/auth/services/access-context.service";
 import { createClient } from "@/lib/supabase/server";
 import { ACTIVITY_COOKIE, sessionWindow, signActivity } from "@/modules/auth/services/session-window";
 import { IDLE_MS, type SessionWindow } from "@/modules/auth/utils/session-time";
@@ -17,7 +18,15 @@ async function check(request: NextRequest, activity: boolean) {
 
   const session = sessionWindow(data.claims, request.cookies.get(ACTIVITY_COOKIE)?.value);
   if (!session) return reply(401);
-  if (!activity) return reply(200, session);
+  if (!activity) {
+    const version = request.headers.get("x-access-version");
+    if (version) {
+      const matches = await checkAccessVersion(supabase, version, request.headers.get("x-active-member"));
+      if (matches === null) return reply(503);
+      if (!matches) return reply(409);
+    }
+    return reply(200, session);
+  }
   if (request.headers.get("x-session-id") !== session.id) return reply(409);
 
   const now = session.serverNow;

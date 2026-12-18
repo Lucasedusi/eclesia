@@ -38,7 +38,8 @@ function finalizeResponse(
   startedAt: number,
 ) {
   const isDigitalReceipt = pathname === "/comprovante" || pathname.startsWith("/comprovante/");
-  const sensitiveLink = isDigitalReceipt || pathname.startsWith("/convite/") || pathname === "/auth/callback" || pathname.startsWith("/recuperar-senha");
+  const isVerification = pathname === "/verificar" || pathname.startsWith("/verificar/");
+  const sensitiveLink = isVerification || isDigitalReceipt || pathname.startsWith("/convite/") || pathname === "/auth/callback" || pathname.startsWith("/recuperar-senha");
   response.headers.set("X-Content-Type-Options", "nosniff");
   if (
     pathname === "/financeiro" ||
@@ -52,7 +53,7 @@ function finalizeResponse(
     response.headers.set("Cache-Control", "private, no-store, max-age=0");
     response.headers.set("Pragma", "no-cache");
   }
-  if (pathname === "/verificar/membro" || pathname.startsWith("/verificar/membro/")) {
+  if (isVerification) {
     response.headers.set("Cache-Control", "no-store");
     response.headers.set("Pragma", "no-cache");
   }
@@ -67,7 +68,8 @@ function finalizeResponse(
   const duration = performance.now() - startedAt;
   response.headers.set("Server-Timing", `proxy;dur=${duration.toFixed(1)}`);
   if (process.env.NODE_ENV === "development") {
-    console.info(`[performance] proxy ${telemetryRoute(pathname)}: ${duration.toFixed(1)}ms`);
+    const route = telemetryRoute(pathname);
+    if (route) console.info(`[performance] proxy ${route}: ${duration.toFixed(1)}ms`);
   }
   return response;
 }
@@ -75,6 +77,17 @@ function finalizeResponse(
 export async function proxy(request: NextRequest) {
   const startedAt = performance.now();
   const pathname = request.nextUrl.pathname;
+  if (pathname === "/supabase-test" && process.env.NODE_ENV !== "development") {
+    return finalizeResponse(new NextResponse(null, {
+      status: 404, headers: { "Cache-Control": "no-store" },
+    }), pathname, startedAt);
+  }
+  // The provider authenticates this exact POST by signature in the Route Handler.
+  if (pathname === "/api/payments/webhooks/mercado-pago" && request.method === "POST") {
+    const next = NextResponse.next();
+    next.headers.set("Cache-Control", "no-store");
+    return finalizeResponse(next, pathname, startedAt);
+  }
   // Bearer links have their own scoped validation and must not depend on a login session.
   if (pathname === "/comprovante" || pathname.startsWith("/comprovante/")) {
     return finalizeResponse(NextResponse.next(), pathname, startedAt);
@@ -98,7 +111,10 @@ export async function proxy(request: NextRequest) {
       loginUrl.searchParams.set("erro", "sessao-expirada");
       response.headers.set("Cache-Control", "private, no-store");
     }
-    loginUrl.searchParams.set("next", expired ? pathname : `${pathname}${request.nextUrl.search}`);
+    // A verification code must not become a login query parameter.
+    if (!pathname.startsWith("/verificar/caravana/")) {
+      loginUrl.searchParams.set("next", expired ? pathname : `${pathname}${request.nextUrl.search}`);
+    }
     return finalizeResponse(
       redirectWithSession(loginUrl, response, request.method === "POST" ? 303 : 307),
       pathname,

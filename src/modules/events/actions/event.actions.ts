@@ -20,6 +20,7 @@ import {
   deleteEventDocument,
   deleteEventExpense,
   discardPreparedEventExpenseReceipt,
+  EventServiceError,
   finalizeEventBanner,
   finalizeEventIndividualPixQr,
   finalizeEventPixQr,
@@ -48,11 +49,13 @@ import {
   saveItem,
   saveQuota,
   searchEventMembers,
+  searchCheckinRegistrations,
 } from "../services/event.service";
 import type { ActionResult, EventMemberReference } from "../types/event.types";
 import {
   cancelRegistrationSchema,
   checkinSchema,
+  checkinSearchSchema,
   eventFormSchema,
   expenseSchema,
   caravanPaymentSchema,
@@ -68,8 +71,9 @@ import {
 } from "../validations/event.schemas";
 
 function errorResult(error: unknown, fallback: string): ActionResult {
-  console.error("[events] action failed", error instanceof Error ? { name: error.name, message: error.message } : { error: String(error) });
-  return { status: "error", message: error instanceof Error && error.message ? error.message : fallback };
+  if (error instanceof EventServiceError) return { status: "error", message: error.message };
+  console.error("[events] action failed");
+  return { status: "error", message: fallback };
 }
 
 async function refresh(eventId?: string) {
@@ -223,6 +227,16 @@ export async function changePaymentStatusAction(input: unknown, eventId: string)
   if (!parsed.success) return { status: "error", message: "Ação de pagamento inválida." };
   try { await changePaymentStatus(eventId, parsed.data.paymentId, parsed.data.status, parsed.data.reason); await refresh(eventId); return { status: "success", message: "Pagamento atualizado com sucesso." }; }
   catch (error) { return errorResult(error, "Não foi possível atualizar o pagamento."); }
+}
+
+export async function searchCheckinAction(input: unknown) {
+  const parsed = checkinSearchSchema.safeParse(input);
+  if (!parsed.success) return { error: "Confira o nome, número ou telefone informado." } as const;
+  try {
+    return { data: await searchCheckinRegistrations(parsed.data) } as const;
+  } catch {
+    return { error: "Não foi possível consultar inscrições. Confira seu acesso e tente novamente." } as const;
+  }
 }
 
 export async function registerCheckinAction(input: unknown): Promise<ActionResult> {

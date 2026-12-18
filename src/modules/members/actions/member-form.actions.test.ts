@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { refresh, revalidatePath } from "next/cache";
 import { initialMemberFormData } from "../constants/member-form-options";
 import { memberEditSubmission } from "../utils/member-form-options";
-import { createMemberAction, updateMemberAction } from "./member-form.actions";
+import { checkMemberCreationAction, createMemberAction, updateMemberAction } from "./member-form.actions";
 
 const rpc = vi.hoisted(() => vi.fn());
 const permissions = ["members.create", "members.update", "members.manage_sensitive_identity", "members.edit_pastoral_notes"];
@@ -13,20 +13,21 @@ vi.mock("@/modules/auth/services/access-context.service", () => ({
   requireAccessContext: async () => ({ church: { id: "church" }, access: { id: "access" }, permissions }),
 }));
 
+const requestId = crypto.randomUUID();
 const member = { ...initialMemberFormData, full_name: "Cadastro de teste", congregation_id: "unit" };
 
 beforeEach(() => vi.clearAllMocks());
 
 it("deixa a navegação carregar a lista após salvar sem atualizar a rota do formulário", async () => {
   rpc.mockResolvedValue({ data: [{ member_id: "member" }], error: null });
-  expect(await createMemberAction(member, "access")).toMatchObject({ success: true, memberId: "member" });
+  expect(await createMemberAction(member, "access", requestId)).toMatchObject({ success: true, memberId: "member" });
   expect(refresh).not.toHaveBeenCalled();
   expect(revalidatePath).not.toHaveBeenCalled();
 });
 
 it("mantém o formulário quando a gravação falha", async () => {
   rpc.mockResolvedValue({ data: null, error: { code: "23505" } });
-  expect(await createMemberAction(member, "access")).toMatchObject({ success: false });
+  expect(await createMemberAction(member, "access", requestId)).toMatchObject({ success: false });
   expect(refresh).not.toHaveBeenCalled();
   expect(revalidatePath).not.toHaveBeenCalled();
 });
@@ -78,4 +79,31 @@ it("recusa um bloco parcial de identidade sem sobrescrever seus demais campos", 
   const data = memberEditSubmission(member, member);
   expect(await updateMemberAction("member", "version", { ...data, rg: "Novo" }, "access")).toMatchObject({ success: false });
   expect(rpc).not.toHaveBeenCalled();
+});
+
+it("reutiliza a intenção na gravação e confere o recibo sem enviar a ficha de novo", async () => {
+  rpc.mockResolvedValue({ data: [{ member_id: "member" }], error: null });
+  await createMemberAction(member, "access", requestId);
+  expect(rpc).toHaveBeenCalledWith("save_member_creation", {
+    p_church_id: "church", p_access_id: "access", p_request_id: requestId,
+    p_payload: expect.objectContaining({ full_name: member.full_name }),
+  });
+  expect(await checkMemberCreationAction("access", requestId)).toBe("confirmed");
+  expect(rpc).toHaveBeenLastCalledWith("save_member_creation", {
+    p_church_id: "church", p_access_id: "access", p_request_id: requestId,
+  });
+});
+
+it("recusa chaves inválidas e troca de vínculo antes da RPC", async () => {
+  expect((await createMemberAction(member, "access", "invalid")).success).toBe(false);
+  expect(await checkMemberCreationAction("other", requestId)).toBe("unknown");
+  expect(rpc).not.toHaveBeenCalled();
+});
+
+it("não apresenta sucesso sem recibo do banco", async () => {
+  rpc.mockResolvedValue({ data: [], error: null });
+  expect((await createMemberAction(member, "access", requestId)).success).toBe(false);
+  expect(await checkMemberCreationAction("access", requestId)).toBe("missing");
+  rpc.mockResolvedValue({ data: null, error: { message: "internal" } });
+  expect(await checkMemberCreationAction("access", requestId)).toBe("unknown");
 });

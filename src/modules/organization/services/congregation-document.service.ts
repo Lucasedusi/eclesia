@@ -2,6 +2,7 @@ import "server-only";
 
 import { Buffer } from "node:buffer";
 import { randomUUID } from "node:crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
@@ -68,16 +69,10 @@ function logServiceError(
   action: string,
   error: { code?: string; message?: string } | unknown,
 ) {
-  const detail =
-    error && typeof error === "object"
-      ? {
-          code: "code" in error ? String(error.code ?? "") : undefined,
-          message:
-            "message" in error ? String(error.message ?? "") : undefined,
-        }
-      : { message: String(error) };
-
-  console.error(`[congregation-documents] ${action} failed`, detail);
+  const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+  console.error(`[congregation-documents] ${action} failed`, {
+    code: typeof code === "string" && /^[A-Z0-9_]{1,16}$/.test(code) ? code : undefined,
+  });
 }
 
 function startsWith(buffer: Buffer, signature: number[]) {
@@ -241,31 +236,23 @@ async function discardPendingDocument(
   access: Awaited<ReturnType<typeof authorizeCongregation>>,
   document: DocumentRow,
 ) {
-  const { error: removeError } = await access.supabase.storage
-    .from(document.storage_bucket)
-    .remove([document.storage_path]);
+  const prefix = `${access.context.church.id}/${document.congregation_id}/${document.id}/`;
+  if (document.storage_bucket !== CONGREGATION_DOCUMENT_BUCKET ||
+      !document.storage_path.startsWith(prefix) || document.storage_path.includes("..")) return false;
 
-  if (removeError) {
-    logServiceError("discard pending file", removeError);
-    return false;
-  }
-
-  const { error: archiveError } = await access.supabase
-    .from("congregation_documents")
-    .update({
-      deleted_at: new Date().toISOString(),
-      deleted_by: access.context.profile.id,
-    })
+  // Win the pending-to-deleted transition before touching Storage. Activation can race cancellation.
+  const { count, error } = await access.supabase.from("congregation_documents")
+    .update({ deleted_at: new Date().toISOString(), deleted_by: access.context.profile.id }, { count: "exact" })
     .eq("id", document.id)
     .eq("church_id", access.context.church.id)
+    .eq("congregation_id", document.congregation_id)
+    .eq("storage_path", document.storage_path)
     .eq("upload_status", "PENDING")
     .is("deleted_at", null);
-
-  if (archiveError) {
-    logServiceError("discard pending metadata", archiveError);
-    return false;
-  }
-
+  if (error || count !== 1) return false;
+  // Deleted metadata is no longer available to the authenticated Storage policy.
+  const removal = await createAdminClient().storage.from(CONGREGATION_DOCUMENT_BUCKET).remove([document.storage_path]);
+  if (removal.error) logServiceError("discard pending file queued", removal.error);
   return true;
 }
 
@@ -460,9 +447,9 @@ export async function finalizeCongregationDocumentUpload(
 
   if (updateError || count !== 1) {
     logServiceError("activate uploaded document", updateError);
-    await discardPendingDocument(access, access.document);
+    // Another finalizer may already have activated this file.
     throw new CongregationDocumentServiceError(
-      "O arquivo foi enviado, mas não pôde ser confirmado.",
+      "Não foi possível confirmar o envio. Atualize a lista antes de repetir.",
     );
   }
 }

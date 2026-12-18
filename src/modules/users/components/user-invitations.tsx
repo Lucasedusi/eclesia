@@ -37,7 +37,10 @@ function ResendButton({ disabled }: { disabled: boolean }) {
 }
 
 function PendingInvitations({ invitations, canInvite }: { invitations: InvitationItem[]; canInvite: boolean }) {
-  const [state, resend, pending] = useActionState(resendInvitationAction, INITIAL_ACTION_STATE);
+  const [state, manage, pending] = useActionState(async (previous: typeof INITIAL_ACTION_STATE, form: FormData) => {
+    const action = form.get("operation") === "cancel" ? cancelInvitationAction : resendInvitationAction;
+    return action(previous, form);
+  }, INITIAL_ACTION_STATE);
   return <>
     {state.status !== "idle" && !pending &&
       <S.Alert role={state.status === "error" ? "alert" : "status"} $success={state.status === "success"}>{state.message}</S.Alert>}
@@ -46,13 +49,14 @@ function PendingInvitations({ invitations, canInvite }: { invitations: Invitatio
         <strong>{invitation.name}</strong>
         <small>{invitation.email} · {ROLE_LABELS[invitation.role]} · {invitation.targetName}</small>
         {canInvite && <div className="actions">
-          <form action={resend}>
+          <form action={manage}>
             <input type="hidden" name="invitationId" value={invitation.id}/>
             <ResendButton disabled={pending}/>
           </form>
-          <form action={cancelInvitationAction}>
+          <form action={manage}>
+            <input type="hidden" name="operation" value="cancel"/>
             <input type="hidden" name="invitationId" value={invitation.id}/>
-            <button type="submit">Cancelar</button>
+            <button type="submit" disabled={pending}>Cancelar</button>
           </form>
         </div>}
       </S.Pending>) : <S.Empty>Nenhum convite pendente.</S.Empty>}</S.PendingList>

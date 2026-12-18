@@ -7,10 +7,12 @@ import { DateField } from "@/components/form/pickers/date-field";
 import {
   type ChangeEvent,
   type FormEvent,
-  type MouseEvent as ReactMouseEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   Suspense,
   use,
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -135,6 +137,8 @@ type ContainerListState = "ACTIVE" | "ARCHIVED" | "DELETED";
 
 type DocumentActionMenu = {
   documentId: string;
+  trigger: HTMLButtonElement;
+  startAtEnd: boolean;
   left: number;
   top: number;
 };
@@ -248,6 +252,9 @@ export function DocumentManagement({ initial, initialStats }: Props) {
   const [selectedDocument, setSelectedDocument] = useState<AdministrativeDocumentItem | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewLoading, setPreviewLoading] = useState(false);
+  const previewRequest = useRef(0);
+  const menuId = useId();
+  const menuRef = useRef<HTMLDivElement>(null);
   const [editingDocument, setEditingDocument] = useState<AdministrativeDocumentItem | null>(null);
   const [replacementDocument, setReplacementDocument] = useState<AdministrativeDocumentItem | null>(null);
   const [replacementFile, setReplacementFile] = useState<globalThis.File | null>(null);
@@ -257,6 +264,7 @@ export function DocumentManagement({ initial, initialStats }: Props) {
   useEffect(() => () => {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     requestId.current += 1;
+    previewRequest.current += 1;
   }, []);
 
   useEffect(() => {
@@ -272,14 +280,26 @@ export function DocumentManagement({ initial, initialStats }: Props) {
       if (target?.closest("[data-document-action-menu]")) return;
       setDocumentActionMenu(null);
     };
-    const closeFromViewportChange = () => setDocumentActionMenu(null);
+    const { trigger } = documentActionMenu;
+    const anchor = trigger.getBoundingClientRect();
+    const closeFromViewportChange = () => {
+      if (menuRef.current?.contains(window.document.activeElement)) {
+        trigger.focus({ preventScroll: true });
+      }
+      setDocumentActionMenu(null);
+    };
+    const onScroll = () => {
+      // Focusing the trigger may queue a scroll event until after the menu opens.
+      const rect = trigger.getBoundingClientRect();
+      if (rect.top !== anchor.top || rect.left !== anchor.left) closeFromViewportChange();
+    };
     window.document.addEventListener("pointerdown", closeFromOutside);
     window.addEventListener("resize", closeFromViewportChange);
-    window.addEventListener("scroll", closeFromViewportChange, true);
+    window.addEventListener("scroll", onScroll, true);
     return () => {
       window.document.removeEventListener("pointerdown", closeFromOutside);
       window.removeEventListener("resize", closeFromViewportChange);
-      window.removeEventListener("scroll", closeFromViewportChange, true);
+      window.removeEventListener("scroll", onScroll, true);
     };
   }, [documentActionMenu]);
 
@@ -305,15 +325,22 @@ export function DocumentManagement({ initial, initialStats }: Props) {
     ? data.documents.items.find((item) => item.id === documentActionMenu.documentId) ?? null
     : null;
 
+  useLayoutEffect(() => {
+    if (!documentActionMenu) return;
+    const items = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
+    items?.[documentActionMenu.startAtEnd ? items.length - 1 : 0]?.focus({ preventScroll: true });
+  }, [documentActionMenu]);
+
   function toggleDocumentActionMenu(
-    event: ReactMouseEvent<HTMLButtonElement>,
+    trigger: HTMLButtonElement,
     document: AdministrativeDocumentItem,
+    startAtEnd = false,
   ) {
     if (documentActionMenu?.documentId === document.id) {
       setDocumentActionMenu(null);
       return;
     }
-    const rect = event.currentTarget.getBoundingClientRect();
+    const rect = trigger.getBoundingClientRect();
     const menuWidth = 216;
     const estimatedHeight = document.effectiveStatus === "ACTIVE"
       ? 258
@@ -323,13 +350,41 @@ export function DocumentManagement({ initial, initialStats }: Props) {
     const openAbove = window.innerHeight - rect.bottom < estimatedHeight + 16;
     setDocumentActionMenu({
       documentId: document.id,
+      trigger,
+      startAtEnd,
       left: Math.max(12, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12)),
       top: Math.max(12, openAbove ? rect.top - estimatedHeight - 6 : rect.bottom + 6),
     });
   }
 
-  function runDocumentMenuAction(action: () => void) {
+  function closeDocumentMenu() {
+    // Return focus before opening a modal so it can restore the same trigger.
+    documentActionMenu?.trigger.focus({ preventScroll: true });
     setDocumentActionMenu(null);
+  }
+
+  function navigateMenu(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape" || event.key === "Tab") {
+      if (event.key === "Escape") event.preventDefault();
+      closeDocumentMenu();
+      return;
+    }
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    const index = items.findIndex(item => item === event.target);
+    let next: number;
+    switch (event.key) {
+      case "Home": next = 0; break;
+      case "End": next = items.length - 1; break;
+      case "ArrowDown": next = (index + 1) % items.length; break;
+      case "ArrowUp": next = (index + items.length - 1) % items.length; break;
+      default: return;
+    }
+    event.preventDefault();
+    items[next]?.focus({ preventScroll: true });
+  }
+
+  function runDocumentMenuAction(action: () => void) {
+    closeDocumentMenu();
     action();
   }
 
@@ -576,16 +631,29 @@ export function DocumentManagement({ initial, initialStats }: Props) {
     }
   }
 
+  function closePreview() {
+    previewRequest.current += 1;
+    setSelectedDocument(null);
+    setPreviewUrl("");
+    setPreviewLoading(false);
+  }
+
   async function loadPreview(document: AdministrativeDocumentItem) {
+    const request = ++previewRequest.current;
     setSelectedDocument(document);
     setPreviewUrl("");
     if (document.effectiveStatus === "DELETED") return;
     if (!(document.mimeType === "application/pdf" || document.mimeType.startsWith("image/"))) return;
     setPreviewLoading(true);
-    const result = await createAdministrativeDocumentUrlAction({ id: document.id, download: false });
+    // A rejected network request has no action result. The dialog offers recovery.
+    const result = await createAdministrativeDocumentUrlAction({ id: document.id, download: false })
+      .catch(() => null);
+    if (request !== previewRequest.current) return;
     setPreviewLoading(false);
-    if (result.status === "success") setPreviewUrl(result.url);
-    else setNotice({ title: "Pré-visualização indisponível", description: result.message, variant: "danger" });
+    if (result?.status === "success") setPreviewUrl(result.url);
+    if (result?.status === "error") {
+      setNotice({ title: "Pré-visualização indisponível", description: result.message, variant: "danger" });
+    }
   }
 
   async function downloadDocument(document: AdministrativeDocumentItem) {
@@ -653,11 +721,11 @@ export function DocumentManagement({ initial, initialStats }: Props) {
           contentType: prepared.contentType,
         });
       if (error) {
-        await cancelDocumentReplacementAction(replacementDocument.id);
+        await cancelDocumentReplacementAction(replacementDocument.id, prepared.path);
         setNotice({ title: "Falha no envio", description: "O arquivo atual foi preservado.", variant: "danger" });
         return;
       }
-      const result = await finalizeDocumentReplacementAction(replacementDocument.id);
+      const result = await finalizeDocumentReplacementAction(replacementDocument.id, prepared.path);
       showResult(result, "Arquivo substituído");
       if (result.status === "success") {
         setReplacementDocument(null);
@@ -816,9 +884,15 @@ export function DocumentManagement({ initial, initialStats }: Props) {
                             data-document-action-menu
                             aria-label={`Abrir ações de ${document.title}`}
                             aria-haspopup="menu"
+                            aria-controls={documentActionMenu?.documentId === document.id ? menuId : undefined}
                             aria-expanded={documentActionMenu?.documentId === document.id}
                             disabled={busy}
-                            onClick={(event) => toggleDocumentActionMenu(event, document)}
+                            onClick={(event) => toggleDocumentActionMenu(event.currentTarget, document)}
+                            onKeyDown={event => {
+                              if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                              event.preventDefault();
+                              toggleDocumentActionMenu(event.currentTarget, document, event.key === "ArrowUp");
+                            }}
                           >
                             <EllipsisVertical />
                           </S.ActionMenuButton>
@@ -942,8 +1016,8 @@ export function DocumentManagement({ initial, initialStats }: Props) {
       )}
 
       {selectedDocument && (
-        <Modal title={selectedDocument.title} description={`${selectedDocument.categoryName} › ${selectedDocument.folderName}`} icon={<FileText />} size="xl" onClose={() => { if (!busy) { setSelectedDocument(null); setPreviewUrl(""); } }} busy={busy}>
-          <S.ModalContent>{selectedDocument.mimeType === "application/pdf" || selectedDocument.mimeType.startsWith("image/") ? <S.Preview>{previewLoading ? <div><Loader2 className="animate-spin" /> Preparando visualização segura...</div> : previewUrl ? selectedDocument.mimeType === "application/pdf" ? <iframe src={previewUrl} title={`Pré-visualização de ${selectedDocument.title}`} /> : <Image src={previewUrl} alt={`Pré-visualização de ${selectedDocument.title}`} width={900} height={600} unoptimized /> : <div>Pré-visualização indisponível.</div>}</S.Preview> : <S.Preview><div><File size={35} />Este formato não possui pré-visualização. Utilize o download para abrir o arquivo.</div></S.Preview>}<S.DetailGrid><div><dt>Arquivo original</dt><dd>{selectedDocument.originalFileName}</dd></div><div><dt>Formato e tamanho</dt><dd>{selectedDocument.fileExtension.toUpperCase()} · {formatBytes(selectedDocument.fileSize)}</dd></div><div><dt>Situação</dt><dd>{statusLabels[selectedDocument.effectiveStatus]}</dd></div><div><dt>Data do documento</dt><dd>{formatDate(selectedDocument.documentDate)}</dd></div><div><dt>Número / referência</dt><dd>{selectedDocument.referenceNumber || "—"}</dd></div><div><dt>Enviado por</dt><dd>{selectedDocument.uploadedByName}<br />{formatDate(selectedDocument.uploadedAt, true)}</dd></div><div><dt>Localização física</dt><dd>{selectedDocument.physicalLocation || "—"}</dd></div><div><dt>Tags</dt><dd>{selectedDocument.tags.map((tag) => tag.name).join(", ") || "—"}</dd></div><div><dt>Última alteração</dt><dd>{formatDate(selectedDocument.updatedAt, true)}</dd></div>{selectedDocument.description && <div><dt>Descrição</dt><dd>{selectedDocument.description}</dd></div>}{selectedDocument.notes && <div><dt>Observações</dt><dd>{selectedDocument.notes}</dd></div>}</S.DetailGrid><S.ModalFooter><Button variant="outline" onClick={() => setSelectedDocument(null)}>Fechar</Button>{selectedDocument.effectiveStatus !== "DELETED" && <><Button variant="outline" onClick={() => void downloadDocument(selectedDocument)} loading={busy}><Download size={15} /> Baixar</Button><Button onClick={() => { setEditingDocument(selectedDocument); setSelectedDocument(null); }}><Pencil size={15} /> Editar metadados</Button></>}</S.ModalFooter></S.ModalContent>
+        <Modal title={selectedDocument.title} description={`${selectedDocument.categoryName} › ${selectedDocument.folderName}`} icon={<FileText />} size="xl" onClose={() => { if (!busy) closePreview(); }} busy={busy}>
+          <S.ModalContent>{selectedDocument.mimeType === "application/pdf" || selectedDocument.mimeType.startsWith("image/") ? <S.Preview>{previewLoading ? <div role="status"><Loader2 className="animate-spin" /> Preparando visualização segura...</div> : previewUrl ? selectedDocument.mimeType === "application/pdf" ? <iframe src={previewUrl} title={`Pré-visualização de ${selectedDocument.title}`} /> : <Image src={previewUrl} alt={`Pré-visualização de ${selectedDocument.title}`} width={900} height={600} unoptimized /> : <div role="alert">Pré-visualização indisponível. Feche e abra os detalhes novamente.</div>}</S.Preview> : <S.Preview><div><File size={35} />Este formato não possui pré-visualização. Utilize o download para abrir o arquivo.</div></S.Preview>}<S.DetailGrid><div><dt>Arquivo original</dt><dd>{selectedDocument.originalFileName}</dd></div><div><dt>Formato e tamanho</dt><dd>{selectedDocument.fileExtension.toUpperCase()} · {formatBytes(selectedDocument.fileSize)}</dd></div><div><dt>Situação</dt><dd>{statusLabels[selectedDocument.effectiveStatus]}</dd></div><div><dt>Data do documento</dt><dd>{formatDate(selectedDocument.documentDate)}</dd></div><div><dt>Número / referência</dt><dd>{selectedDocument.referenceNumber || "—"}</dd></div><div><dt>Enviado por</dt><dd>{selectedDocument.uploadedByName}<br />{formatDate(selectedDocument.uploadedAt, true)}</dd></div><div><dt>Localização física</dt><dd>{selectedDocument.physicalLocation || "—"}</dd></div><div><dt>Tags</dt><dd>{selectedDocument.tags.map((tag) => tag.name).join(", ") || "—"}</dd></div><div><dt>Última alteração</dt><dd>{formatDate(selectedDocument.updatedAt, true)}</dd></div>{selectedDocument.description && <div><dt>Descrição</dt><dd>{selectedDocument.description}</dd></div>}{selectedDocument.notes && <div><dt>Observações</dt><dd>{selectedDocument.notes}</dd></div>}</S.DetailGrid><S.ModalFooter><Button variant="outline" onClick={closePreview}>Fechar</Button>{selectedDocument.effectiveStatus !== "DELETED" && <><Button variant="outline" onClick={() => void downloadDocument(selectedDocument)} loading={busy}><Download size={15} /> Baixar</Button><Button onClick={() => { setEditingDocument(selectedDocument); closePreview(); }}><Pencil size={15} /> Editar metadados</Button></>}</S.ModalFooter></S.ModalContent>
         </Modal>
       )}
 
@@ -967,53 +1041,56 @@ export function DocumentManagement({ initial, initialStats }: Props) {
 
       {documentActionMenu && menuDocument && createPortal(
         <S.ActionMenuPanel
+          id={menuId}
+          ref={menuRef}
+          onKeyDown={navigateMenu}
           data-document-action-menu
           role="menu"
           aria-label={`Ações de ${menuDocument.title}`}
           style={{ left: documentActionMenu.left, top: documentActionMenu.top }}
         >
-          <S.ActionMenuItem type="button" role="menuitem" onClick={() => runDocumentMenuAction(() => void loadPreview(menuDocument))}>
+          <S.ActionMenuItem type="button" role="menuitem" tabIndex={-1} onClick={() => runDocumentMenuAction(() => void loadPreview(menuDocument))}>
             <Eye /> Ver detalhes
           </S.ActionMenuItem>
           {menuDocument.effectiveStatus !== "DELETED" && (
-            <S.ActionMenuItem type="button" role="menuitem" onClick={() => runDocumentMenuAction(() => void downloadDocument(menuDocument))}>
+            <S.ActionMenuItem type="button" role="menuitem" tabIndex={-1} onClick={() => runDocumentMenuAction(() => void downloadDocument(menuDocument))}>
               <Download /> Baixar arquivo
             </S.ActionMenuItem>
           )}
           <S.ActionMenuDivider />
           {menuDocument.effectiveStatus === "ACTIVE" && (
             <>
-              <S.ActionMenuItem type="button" role="menuitem" onClick={() => runDocumentMenuAction(() => setEditingDocument(menuDocument))}>
+              <S.ActionMenuItem type="button" role="menuitem" tabIndex={-1} onClick={() => runDocumentMenuAction(() => setEditingDocument(menuDocument))}>
                 <Pencil /> Editar metadados
               </S.ActionMenuItem>
-              <S.ActionMenuItem type="button" role="menuitem" onClick={() => runDocumentMenuAction(() => { setReplacementDocument(menuDocument); setReplacementFile(null); })}>
+              <S.ActionMenuItem type="button" role="menuitem" tabIndex={-1} onClick={() => runDocumentMenuAction(() => { setReplacementDocument(menuDocument); setReplacementFile(null); })}>
                 <Replace /> Substituir arquivo
               </S.ActionMenuItem>
               <S.ActionMenuDivider />
-              <S.ActionMenuItem type="button" role="menuitem" onClick={() => runDocumentMenuAction(() => confirmDocumentAction(menuDocument, "ARCHIVE"))}>
+              <S.ActionMenuItem type="button" role="menuitem" tabIndex={-1} onClick={() => runDocumentMenuAction(() => confirmDocumentAction(menuDocument, "ARCHIVE"))}>
                 <Archive /> Arquivar
               </S.ActionMenuItem>
-              <S.ActionMenuItem type="button" role="menuitem" $danger onClick={() => runDocumentMenuAction(() => confirmDocumentAction(menuDocument, "TRASH"))}>
+              <S.ActionMenuItem type="button" role="menuitem" tabIndex={-1} $danger onClick={() => runDocumentMenuAction(() => confirmDocumentAction(menuDocument, "TRASH"))}>
                 <Trash2 /> Enviar para a lixeira
               </S.ActionMenuItem>
             </>
           )}
           {menuDocument.effectiveStatus === "ARCHIVED" && (
             <>
-              <S.ActionMenuItem type="button" role="menuitem" onClick={() => runDocumentMenuAction(() => confirmDocumentAction(menuDocument, "RESTORE"))}>
+              <S.ActionMenuItem type="button" role="menuitem" tabIndex={-1} onClick={() => runDocumentMenuAction(() => confirmDocumentAction(menuDocument, "RESTORE"))}>
                 <ArchiveRestore /> Restaurar
               </S.ActionMenuItem>
-              <S.ActionMenuItem type="button" role="menuitem" $danger onClick={() => runDocumentMenuAction(() => confirmDocumentAction(menuDocument, "TRASH"))}>
+              <S.ActionMenuItem type="button" role="menuitem" tabIndex={-1} $danger onClick={() => runDocumentMenuAction(() => confirmDocumentAction(menuDocument, "TRASH"))}>
                 <Trash2 /> Enviar para a lixeira
               </S.ActionMenuItem>
             </>
           )}
           {menuDocument.effectiveStatus === "DELETED" && (
             <>
-              <S.ActionMenuItem type="button" role="menuitem" onClick={() => runDocumentMenuAction(() => confirmDocumentAction(menuDocument, "RESTORE_TRASH"))}>
+              <S.ActionMenuItem type="button" role="menuitem" tabIndex={-1} onClick={() => runDocumentMenuAction(() => confirmDocumentAction(menuDocument, "RESTORE_TRASH"))}>
                 <RefreshCw /> Restaurar da lixeira
               </S.ActionMenuItem>
-              <S.ActionMenuItem type="button" role="menuitem" $danger onClick={() => runDocumentMenuAction(() => confirmDocumentAction(menuDocument, "DELETE_PERMANENTLY"))}>
+              <S.ActionMenuItem type="button" role="menuitem" tabIndex={-1} $danger onClick={() => runDocumentMenuAction(() => confirmDocumentAction(menuDocument, "DELETE_PERMANENTLY"))}>
                 <Trash2 /> Excluir definitivamente
               </S.ActionMenuItem>
             </>

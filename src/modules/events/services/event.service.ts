@@ -8,6 +8,7 @@ import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import type { z } from "zod";
 import type {
+  CheckinPage,
   CheckinRow,
   EventCatalogEntry,
   EventCheckinData,
@@ -26,6 +27,7 @@ import type {
   RegistrationRow,
 } from "../types/event.types";
 import type {
+  checkinSearchSchema,
   eventFormSchema,
   caravanPaymentSchema,
   eventListSchema,
@@ -46,6 +48,7 @@ import {
 } from "../utils/event-payment-settings";
 import { buildRegistrationPaymentPayload, resolveRegistrationPaymentMethod, retryPublicCaravanStorageRead } from "../utils/payment-payload";
 import { registrationsWithReceiptsUnderReview } from "../utils/registration-payment-status";
+import { completeEventRows, EventReportError } from "./event-pages";
 import { createPublicMemberAttemptHash } from "./public-member-link";
 
 type RecordValue = Record<string, unknown>;
@@ -88,6 +91,7 @@ function fail(error: { message?: string; code?: string } | null, fallback: strin
   const message = error?.message ?? "";
   const map: Record<string, string> = {
     EVENT_NOT_FOUND: "Evento não encontrado ou indisponível.",
+    EVENT_PIX_PENDING_RECONCILIATION: "Há um Pix automático pendente. Aguarde a conciliação antes de registrar outro pagamento.",
     EVENT_ACCESS_DENIED: "Você não possui acesso a este evento.",
     EVENT_REGISTRATION_CLOSED: "As inscrições deste evento estão encerradas.",
     EVENT_CAPACITY_FULL: "Não há vagas disponíveis.",
@@ -309,20 +313,6 @@ async function clientForEventOperation(
   return createClient();
 }
 
-async function loadAllEventExpenses(supabase: EventClient, churchId: string, eventId: string) {
-  const data: RecordValue[] = [];
-  const pageSize = 1000;
-  for (let from = 0; ; from += pageSize) {
-    const result = await supabase.from("event_expenses")
-      .select("id,name,expense_date,amount,receipt_file_name,receipt_mime_type,receipt_file_size,receipt_storage_path,upload_status,created_at,updated_at")
-      .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
-      .order("expense_date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(from, from + pageSize - 1);
-    if (result.error) return { data: null, error: result.error };
-    data.push(...((result.data ?? []) as RecordValue[]));
-    if ((result.data?.length ?? 0) < pageSize) return { data, error: null };
-  }
-}
-
 export async function getEvent(eventId: string) {
   const { row, supabase, context } = await getEventRow(eventId, PERMISSIONS.eventsView, detailColumns);
   const churchId = context.church.id;
@@ -351,11 +341,11 @@ export async function getEventFormOptions(eventId?: string) {
   return { regions: regions.data ?? [], congregations: congregations.data ?? [], ministries: ministries.data ?? [], items: items.data ?? [] };
 }
 
-function checkinsQuery(supabase: EventClient, churchId: string, eventId: string, includeRegistration: boolean) {
+function checkinsQuery(supabase: EventClient, churchId: string, eventId: string, includeRegistration: boolean, count?: "exact") {
   const columns = "id,event_registration_id,checkin_method,checked_in_at,status";
   const registration = "event_registrations!event_checkins_registration_tenant_fkey(registration_number,participant_name)";
   const table = supabase.from("event_checkins");
-  const rows = includeRegistration ? table.select(`${columns},${registration}`) : table.select(columns);
+  const rows = includeRegistration ? table.select(`${columns},${registration}`, { count }) : table.select(columns, { count });
   return rows.eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
     .order("checked_in_at", { ascending: false }).order("id");
 }
@@ -373,6 +363,43 @@ function toCheckin(item: RecordValue): CheckinRow {
   };
 }
 
+type CheckinSearch = z.infer<typeof checkinSearchSchema>;
+
+async function checkinPage(supabase: EventClient, churchId: string, input: CheckinSearch): Promise<CheckinPage> {
+  const size = 30;
+  const from = (input.page - 1) * size;
+  let request = supabase.from("event_registrations").select(`id,registration_number,participant_name,congregation_id,
+    congregations!event_registrations_congregation_tenant_fkey(name),
+    event_checkins!event_checkins_registration_tenant_fkey()`)
+    .eq("church_id", churchId).eq("event_id", input.eventId).is("deleted_at", null).eq("status", "CONFIRMED")
+    .eq("event_checkins.status", "CHECKED_IN").is("event_checkins.deleted_at", null).is("event_checkins", null);
+  if (input.congregationId) request = request.eq("congregation_id", input.congregationId);
+  if (input.query) {
+    // The action accepts only literal search characters. Quote phone parentheses for PostgREST.
+    const pattern = `"%${input.query}%"`;
+    request = request.or(`participant_name.ilike.${pattern},registration_number.ilike.${pattern},participant_phone.ilike.${pattern}`);
+  }
+  const { data, error } = await request.order("registered_at", { ascending: false }).order("id").range(from, from + size);
+  if (error) fail(error, "Não foi possível buscar inscrições.");
+  return {
+    hasMore: (data?.length ?? 0) > size,
+    registrations: ((data ?? []) as RecordValue[]).slice(0, size).map((item) => ({
+      id: String(item.id), registrationNumber: text(item, "registration_number"),
+      participantName: String(item.participant_name), congregationId: text(item, "congregation_id"),
+      congregationName: text(nested(item, "congregations") ?? {}, "name"),
+    })),
+  };
+}
+
+export async function searchCheckinRegistrations(input: CheckinSearch) {
+  await requireAccessContext(PERMISSIONS.eventCheckin);
+  const { context, supabase } = await getEventRow(input.eventId, PERMISSIONS.eventsView, "id");
+  if (!context.permissions.includes(PERMISSIONS.eventRegistrationsView)) {
+    throw new EventServiceError("Você não possui acesso à busca de inscrições.");
+  }
+  return checkinPage(supabase, context.church.id, input);
+}
+
 export async function getEventCheckin(eventId: string): Promise<EventCheckinData> {
   await requireAccessContext(PERMISSIONS.eventCheckin);
   const { context, supabase, row } = await getEventRow(eventId, PERMISSIONS.eventsView, "id,name");
@@ -380,27 +407,18 @@ export async function getEventCheckin(eventId: string): Promise<EventCheckinData
   const canViewRegistrations = context.permissions.includes(PERMISSIONS.eventRegistrationsView);
   const [registrations, checkins, congregations] = await Promise.all([
     canViewRegistrations
-      ? supabase.from("event_registrations").select(`id,registration_number,participant_name,participant_phone,congregation_id,
-          congregations!event_registrations_congregation_tenant_fkey(name),
-          event_checkins!event_checkins_registration_tenant_fkey()`)
-        .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null).eq("status", "CONFIRMED")
-        // Filter out active entries before pagination, including those older than the ten recent check-ins.
-        .eq("event_checkins.status", "CHECKED_IN").is("event_checkins.deleted_at", null).is("event_checkins", null)
-        .order("registered_at", { ascending: false }).order("id").limit(200)
-      : { data: [], error: null },
+      ? checkinPage(supabase, churchId, { eventId, page: 1, query: "", congregationId: "" })
+      : { registrations: [], hasMore: false },
     checkinsQuery(supabase, churchId, eventId, canViewRegistrations).eq("status", "CHECKED_IN").limit(10),
     supabase.from("congregations").select("id,name").eq("church_id", churchId)
       .eq("status", "ACTIVE").is("deleted_at", null).order("name").limit(1000),
   ]);
-  const error = registrations.error ?? checkins.error ?? congregations.error;
+  const error = checkins.error ?? congregations.error;
   if (error) fail(error, "Não foi possível carregar o check-in.");
   return {
     event: { id: String(row.id), name: String(row.name) },
-    registrations: ((registrations.data ?? []) as RecordValue[]).map((item) => ({
-      id: String(item.id), registrationNumber: text(item, "registration_number"),
-      participantName: String(item.participant_name), participantPhone: text(item, "participant_phone"),
-      congregationId: text(item, "congregation_id"), congregationName: text(nested(item, "congregations") ?? {}, "name"),
-    })),
+    canSearch: canViewRegistrations,
+    ...registrations,
     checkins: ((checkins.data ?? []) as RecordValue[]).map(toCheckin),
     references: { congregations: congregations.data ?? [] },
   };
@@ -417,7 +435,7 @@ export async function getEventWorkspace(eventId: string): Promise<EventWorkspace
   const [registrations, groups, items, goals, payments, checkins, documents, expenses, registrationFields,
     regions, congregations, roles, paymentSettings, counts] = await Promise.all([
     canViewRegistrations
-      ? supabase.from("event_registrations").select(`
+      ? completeEventRows((from, to) => supabase.from("event_registrations").select(`
           id,registration_number,member_id,participant_name,participant_gender,participant_phone,participant_email,
           participant_document,participant_birth_date,participant_city,participant_state,responsible_name,responsible_phone,
           participant_role_id:metadata->>participantRoleId,participant_role_name:metadata->>participantRoleName,
@@ -427,53 +445,57 @@ export async function getEventWorkspace(eventId: string): Promise<EventWorkspace
           event_registration_items!event_registration_items_registration_tenant_fkey(
             event_item_id,quantity,event_items!event_registration_items_item_tenant_fkey(name)
           ),
-          event_registration_field_values!event_registration_field_values_registration_tenant_fkey(field_key_snapshot,value)`)
+          event_registration_field_values!event_registration_field_values_registration_tenant_fkey(field_key_snapshot,value)`, { count: "exact" })
         .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
         .is("event_registration_items.deleted_at", null).is("event_registration_field_values.deleted_at", null)
-        .order("registered_at", { ascending: false }).order("id").limit(200)
+        .order("registered_at", { ascending: false }).order("id").range(from, to))
       : empty,
     canViewGroups
-      ? supabase.from("event_groups").select(`
+      ? completeEventRows((from, to) => supabase.from("event_groups").select(`
           id,group_number,source,responsible_name,responsible_phone,responsible_email,origin_church_name,origin_city,
           origin_state,pastor_name,pastor_phone,total_registrations,male_count,female_count,unspecified_count,
           total_amount,paid_amount,payment_status,status,notes,created_at,updated_at,
           event_registration_items!event_registration_items_group_tenant_fkey(
             id,event_item_id,item_name,quantity,unit_price,total_price
-          )`)
+          )`, { count: "exact" })
         .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
         .is("event_registration_items.deleted_at", null)
-        .order("created_at", { ascending: false }).order("id").limit(500)
+        .order("created_at", { ascending: false }).order("id").range(from, to))
       : empty,
-    supabase.from("event_items")
-      .select("id,name,description,item_type,price,is_required,is_active,allow_quantity,min_quantity,max_quantity,available_quantity")
-      .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null).order("sort_order").limit(100),
-    supabase.from("event_congregation_quotas")
-      .select("id,congregation_id,quota_total,congregations!event_congregation_quotas_target_fkey(name)")
-      .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null).limit(500),
+    completeEventRows((from, to) => supabase.from("event_items")
+      .select("id,name,description,item_type,price,is_required,is_active,allow_quantity,min_quantity,max_quantity,available_quantity", { count: "exact" })
+      .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null).order("sort_order").order("id").range(from, to)),
+    completeEventRows((from, to) => supabase.from("event_congregation_quotas")
+      .select("id,congregation_id,quota_total,congregations!event_congregation_quotas_target_fkey(name)", { count: "exact" })
+      .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null).order("id").range(from, to)),
     can(PERMISSIONS.eventPaymentsView)
-      ? supabase.from("event_payments").select(`
+      ? completeEventRows((from, to) => supabase.from("event_payments").select(`
           id,payment_number,event_registration_id,event_group_id,payment_method,payment_status,amount,paid_at,payer_name,
           receipt_file_name,receipt_mime_type,receipt_file_size,receipt_storage_path,source:metadata->>source,
-          payment_flow:metadata->>paymentFlow,notes,created_at,confirmed_by`)
+          payment_flow:metadata->>paymentFlow,notes,created_at,confirmed_by`, { count: "exact" })
         .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
-        .order("created_at", { ascending: false }).limit(300)
+        .order("created_at", { ascending: false }).order("id").range(from, to))
       : empty,
     can(PERMISSIONS.eventCheckin) || canViewRegistrations
-      ? checkinsQuery(supabase, churchId, eventId, canViewRegistrations).limit(200)
+      ? completeEventRows((from, to) => checkinsQuery(supabase, churchId, eventId, canViewRegistrations, "exact").range(from, to))
       : empty,
     can(PERMISSIONS.eventDocumentsView)
-      ? supabase.from("event_documents").select("id,event_group_id,event_payment_id,title,document_type,file_name,mime_type,file_size,uploaded_at")
+      ? completeEventRows((from, to) => supabase.from("event_documents").select("id,event_group_id,event_payment_id,title,document_type,file_name,mime_type,file_size,uploaded_at", { count: "exact" })
         .eq("church_id", churchId).eq("event_id", eventId).eq("upload_status", "ACTIVE").is("deleted_at", null)
-        .order("created_at", { ascending: false }).limit(200)
+        .order("created_at", { ascending: false }).order("id").range(from, to))
       : empty,
-    can(PERMISSIONS.eventExpensesView) ? loadAllEventExpenses(supabase, churchId, eventId) : empty,
-    supabase.from("event_registration_fields").select(fieldColumns).eq("church_id", churchId).eq("event_id", eventId)
-      .is("deleted_at", null).order("sort_order").order("id").limit(100),
-    supabase.from("regions").select("id,name").eq("church_id", churchId).eq("status", "ACTIVE").is("deleted_at", null).order("name").limit(200),
-    supabase.from("congregations").select("id,name,region_id,regions(name)").eq("church_id", churchId).eq("status", "ACTIVE").is("deleted_at", null).order("name").limit(1000),
+    can(PERMISSIONS.eventExpensesView)
+      ? completeEventRows((from, to) => supabase.from("event_expenses").select("id,name,expense_date,amount,receipt_file_name,receipt_mime_type,receipt_file_size,receipt_storage_path,upload_status,created_at,updated_at", { count: "exact" })
+        .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
+        .order("expense_date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(from, to))
+      : empty,
+    completeEventRows((from, to) => supabase.from("event_registration_fields").select(fieldColumns, { count: "exact" }).eq("church_id", churchId).eq("event_id", eventId)
+      .is("deleted_at", null).order("sort_order").order("id").range(from, to)),
+    completeEventRows((from, to) => supabase.from("regions").select("id,name", { count: "exact" }).eq("church_id", churchId).eq("status", "ACTIVE").is("deleted_at", null).order("name").order("id").range(from, to)),
+    completeEventRows((from, to) => supabase.from("congregations").select("id,name,region_id,regions(name)", { count: "exact" }).eq("church_id", churchId).eq("status", "ACTIVE").is("deleted_at", null).order("name").order("id").range(from, to)),
     needsRoles
-      ? createAdminClient().from("roles").select("id,name,female_name").eq("church_id", churchId).eq("status", "ACTIVE")
-        .is("deleted_at", null).order("display_order").order("name").limit(500)
+      ? completeEventRows((from, to) => createAdminClient().from("roles").select("id,name,female_name", { count: "exact" }).eq("church_id", churchId).eq("status", "ACTIVE")
+        .is("deleted_at", null).order("display_order").order("name").order("id").range(from, to))
       : empty,
     supabase.from("event_payment_settings").select(paymentSettingsColumns).eq("church_id", churchId).eq("event_id",eventId).is("deleted_at",null).maybeSingle(),
     loadOccupancy(supabase, churchId, canViewRegistrations || canViewGroups ? [eventId] : []),
@@ -752,10 +774,11 @@ export async function approveCaravanPayment(eventId:string,paymentId:string,stat
 }
 
 export async function approveRegistrationPayment(eventId: string, registrationId: string, paymentMethod: string) {
-  const { supabase } = await getEventRow(eventId, PERMISSIONS.eventPaymentsApprove);
+  const { supabase, context } = await getEventRow(eventId, PERMISSIONS.eventPaymentsApprove);
   const registrationResult = await supabase
     .from("event_registrations")
     .select("id,remaining_amount,status,preferred_payment_method")
+    .eq("church_id", context.church.id)
     .eq("id", registrationId)
     .eq("event_id", eventId)
     .is("deleted_at", null)
@@ -780,8 +803,8 @@ export async function approveRegistrationPayment(eventId: string, registrationId
 }
 
 export async function getPaymentReceiptUrl(eventId: string, paymentId: string) {
-  const { supabase } = await getEventRow(eventId, PERMISSIONS.eventPaymentsView);
-  const result = await supabase.from("event_payments").select("receipt_storage_path").eq("id", paymentId).eq("event_id", eventId).is("deleted_at", null).single();
+  const { supabase, context } = await getEventRow(eventId, PERMISSIONS.eventPaymentsView);
+  const result = await supabase.from("event_payments").select("receipt_storage_path").eq("church_id", context.church.id).eq("id", paymentId).eq("event_id", eventId).is("deleted_at", null).single();
   if (result.error || !result.data.receipt_storage_path) fail(result.error, "Comprovante indisponível.");
   const signed = await supabase.storage.from("event-documents").createSignedUrl(result.data.receipt_storage_path, 60);
   if (signed.error) fail(signed.error, "Não foi possível abrir o comprovante.");
@@ -801,7 +824,7 @@ export async function deletePayment(eventId: string, paymentId: string) {
   const receiptPath = typeof data === "string" ? data : "";
   if (receiptPath) {
     const removal = await createAdminClient().storage.from("event-documents").remove([receiptPath]);
-    if (removal.error) console.error("[events] orphaned payment receipt", { eventId, paymentId, message: removal.error.message });
+    if (removal.error) console.error("[events] orphaned payment receipt");
   }
 }
 export async function registerCheckin(eventId: string, registrationId: string, qrToken: string, method: string, notes: string) { await getEventRow(eventId, PERMISSIONS.eventCheckin); const supabase = await createClient(); const { error } = await supabase.rpc("register_event_checkin", { p_event_id: eventId, p_registration_id: registrationId || null, p_qr_token: qrToken || null, p_method: method, p_notes: notes || null, p_idempotency_key: randomUUID() }); if (error) fail(error, "Não foi possível realizar o check-in."); }
@@ -902,20 +925,26 @@ export async function permanentlyDeleteEvent(eventId: string) {
 
 export async function getPublicEvent(publicCode: string, slug: string) {
   const admin = createAdminClient();
-  const { data, error } = await admin.from("events").select("*").eq("public_code", publicCode).eq("slug", slug).eq("visibility", "PUBLIC").in("status", ["PUBLISHED", "IN_PROGRESS", "FINISHED"]).is("deleted_at", null).maybeSingle();
+  const { data, error } = await admin.from("events").select(`${catalogColumns},church_id,registration_mode,banner_url,description,timezone,event_scope`).eq("public_code", publicCode).eq("slug", slug).eq("visibility", "PUBLIC").in("status", ["PUBLISHED", "IN_PROGRESS", "FINISHED"]).is("deleted_at", null).maybeSingle();
   if (error || !data) return null;
   const event = toDetail(data as RecordValue);
   const [items, congregations, roles, fields, paymentSettings, caravanCounts, individualCounts] = await Promise.all([
-    admin.from("event_items").select("id,name,description,item_type,price,is_required,allow_quantity,min_quantity,max_quantity,available_quantity").eq("event_id", event.id).eq("is_active", true).is("deleted_at", null).order("sort_order"),
+    admin.from("event_items").select("id,name,description,item_type,price,is_required,allow_quantity,min_quantity,max_quantity,available_quantity").eq("church_id", event.churchId).eq("event_id", event.id).eq("is_active", true).is("deleted_at", null).order("sort_order"),
     admin.from("congregations").select("id,name,region_id,regions(name)").eq("church_id", event.churchId).eq("status", "ACTIVE").is("deleted_at", null).order("name"),
     admin.from("roles").select("id,name,female_name").eq("church_id", event.churchId).eq("status", "ACTIVE").is("deleted_at", null).order("display_order").order("name"),
-    admin.from("event_registration_fields").select("*").eq("event_id", event.id).eq("is_active", true).neq("visibility", "HIDDEN").is("deleted_at", null).order("sort_order").order("id"),
-    admin.from("event_payment_settings").select("*").eq("event_id",event.id).is("deleted_at",null).maybeSingle(),
-    admin.from("event_groups").select("total_registrations").eq("event_id",event.id).eq("status","CONFIRMED").is("deleted_at",null),
-    admin.from("event_registrations").select("id",{count:"exact",head:true}).eq("event_id",event.id).is("event_group_id",null).in("status",["PENDING","CONFIRMED","CHECKED_IN"]).is("deleted_at",null),
+    admin.from("event_registration_fields").select(fieldColumns).eq("church_id", event.churchId).eq("event_id", event.id).eq("is_active", true).neq("visibility", "HIDDEN").is("deleted_at", null).order("sort_order").order("id"),
+    admin.from("event_payment_settings").select(paymentSettingsColumns).eq("church_id", event.churchId).eq("event_id", event.id).is("deleted_at",null).maybeSingle(),
+    completeEventRows((from, to) => admin.from("event_groups").select("id,total_registrations", { count: "exact" })
+      .eq("church_id", event.churchId).eq("event_id", event.id).eq("status", "CONFIRMED").is("deleted_at", null)
+      .order("id").range(from, to)),
+    admin.from("event_registrations").select("id",{count:"exact",head:true}).eq("church_id", event.churchId).eq("event_id", event.id).is("event_group_id",null).in("status",["PENDING","CONFIRMED","CHECKED_IN"]).is("deleted_at",null),
   ]);
-  const setting=paymentSettings.data as RecordValue|null;
-  const occupied=(individualCounts.count??0)+((caravanCounts.data??[]) as RecordValue[]).reduce((sum,item)=>sum+number(item,"total_registrations"),0);
+  if (individualCounts.error || individualCounts.count === null || items.error || fields.error
+    || paymentSettings.error || congregations.error || roles.error) {
+    throw new EventServiceError("Não foi possível conferir os dados do evento. Tente novamente.");
+  }
+  const setting = paymentSettings.data as RecordValue | null;
+  const occupied = individualCounts.count + caravanCounts.data.reduce((sum, group) => sum + group.total_registrations, 0);
   return {
     event:{...event,occupied,paymentSettings:setting?toPaymentSettings(setting):event.paymentSettings},
     items: ((items.data ?? []) as RecordValue[]).sort((first, second) => Number(second.item_type === "REGISTRATION") - Number(first.item_type === "REGISTRATION")),
@@ -981,8 +1010,7 @@ export async function completePublicCaravan(publicCode:string,slug:string,input:
   const sessionHash=createHash("sha256").update(input.sessionKey).digest("hex");
   const completed=await admin.rpc("complete_event_public_caravan",{p_event_id:input.eventId,p_payload:input,p_items:input.items,p_idempotency_key:idempotencyKey,p_session_token_hash:sessionHash});
   if(completed.error){
-    const internalCode=completed.error.message.match(/EVENT_[A-Z_]+/)?.[0]??"UNMAPPED_DATABASE_ERROR";
-    console.error("[events] public caravan completion failed",{eventId:input.eventId,code:completed.error.code,internalCode,paymentMethod:input.paymentMethod,hasReceipt:Boolean(input.paymentReceiptPath),hasList:Boolean(input.listPath)});
+    console.error("[events] public caravan completion failed");
     fail(completed.error,"Não foi possível concluir a inscrição da caravana.");
   }
   return{...(completed.data as RecordValue),accessToken:input.sessionKey};
@@ -1010,7 +1038,7 @@ export async function prepareEventDocument(eventId: string, input: { title: stri
 export async function prepareCaravanParticipantList(eventId:string,groupId:string,input:{fileName:string;mimeType:string;fileSize:number}){
   const {supabase,row}=await getEventRow(eventId,PERMISSIONS.eventGroupsManage);const context=await requireAccessContext();
   if(!caravanListTypes.has(input.mimeType)||input.fileSize<=0||input.fileSize>10*1024*1024)throw new EventServiceError("Envie PDF, JPG, PNG, XLSX ou DOCX de até 10 MB.");
-  const group=await supabase.from("event_groups").select("id").eq("id",groupId).eq("event_id",eventId).eq("status","CONFIRMED").is("deleted_at",null).maybeSingle();if(group.error||!group.data)fail(group.error,"Caravana não encontrada.");
+  const group=await supabase.from("event_groups").select("id").eq("church_id",context.church.id).eq("id",groupId).eq("event_id",eventId).eq("status","CONFIRMED").is("deleted_at",null).maybeSingle();if(group.error||!group.data)fail(group.error,"Caravana não encontrada.");
   const id=randomUUID();const safeName=input.fileName.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-180);const path=`${String(row.church_id)}/events/${eventId}/caravans/${groupId}/participant-list/${id}/${safeName}`;
   const inserted=await supabase.from("event_documents").insert({id,church_id:String(row.church_id),event_id:eventId,event_group_id:groupId,document_type:"CARAVAN_PARTICIPANT_LIST",title:"Lista de participantes da caravana",file_name:safeName,storage_bucket:"event-documents",storage_path:path,pending_storage_path:path,mime_type:input.mimeType,file_size:input.fileSize,is_sensitive:true,status:"ACTIVE",upload_status:"PENDING",pending_by:context.profile.id,pending_expires_at:new Date(Date.now()+30*60_000).toISOString(),uploaded_by:context.profile.id,updated_by:context.profile.id});if(inserted.error)fail(inserted.error,"Não foi possível preparar a lista.");
   const signed=await supabase.storage.from("event-documents").createSignedUploadUrl(path);if(signed.error)fail(signed.error,"Não foi possível preparar a lista.");return{id,path,token:signed.data.token};
@@ -1037,54 +1065,119 @@ export async function finalizeEventIndividualPixQr(eventId:string,path:string,fi
 export async function removeEventIndividualPixQr(eventId:string){
   const {supabase}=await getEventRow(eventId,PERMISSIONS.eventsManage);const updated=await supabase.from("event_payment_settings").update({individual_pix_qr_storage_bucket:null,individual_pix_qr_storage_path:null,individual_pix_qr_file_name:null}).eq("event_id",eventId);if(updated.error)fail(updated.error,"Não foi possível remover o QR Code Pix individual.");
 }
+function eventFileMatches(document: { storage_bucket: string; storage_path: string }, churchId: string, eventId: string) {
+  const path = document.storage_path;
+  return document.storage_bucket === "event-documents" && path.startsWith(`${churchId}/events/${eventId}/`)
+    && !path.split("/").some(part => !part || part === "." || part === ".." || /[%\\]/.test(part));
+}
+
+function eventFilePermission(type: string, manage: boolean) {
+  if (type === "GROUP_LIST" || type === "CARAVAN_PARTICIPANT_LIST") {
+    return manage ? PERMISSIONS.eventGroupsManage : PERMISSIONS.eventGroupsView;
+  }
+  return manage ? PERMISSIONS.eventDocumentsManage : PERMISSIONS.eventDocumentsView;
+}
+
 export async function finalizeEventDocument(eventId: string, documentId: string) {
-  const { supabase } = await getEventRow(eventId);
-  const documentResult = await supabase.from("event_documents")
-    .select("storage_bucket,storage_path,mime_type,file_size,event_group_id,document_type")
-    .eq("id", documentId).eq("event_id", eventId).eq("upload_status", "PENDING").single();
-  if (documentResult.error) fail(documentResult.error, "Documento pendente não encontrado.");
-  const downloaded = await supabase.storage.from(documentResult.data.storage_bucket).download(documentResult.data.storage_path);
+  const { supabase, context } = await getEventRow(eventId);
+  const churchId = context.church.id;
+  const { data: document, error } = await supabase.from("event_documents")
+    .select("storage_bucket,storage_path,mime_type,file_size,event_group_id,document_type,created_at")
+    .eq("church_id", churchId).eq("event_id", eventId).eq("id", documentId)
+    .eq("pending_by", context.profile.id).eq("upload_status", "PENDING").is("deleted_at", null).maybeSingle();
+  if (error || !document || !eventFileMatches(document, churchId, eventId) ||
+      !context.permissions.includes(eventFilePermission(document.document_type, true))) {
+    fail(error, "Documento pendente não encontrado.");
+  }
+  const bucket = supabase.storage.from(document.storage_bucket);
+  const downloaded = await bucket.download(document.storage_path);
   if (downloaded.error || !downloaded.data) fail(downloaded.error, "Não foi possível validar o documento.");
   const buffer = Buffer.from(await downloaded.data.arrayBuffer());
-  if (buffer.length > 10 * 1024 * 1024 || buffer.length !== Number(documentResult.data.file_size) || !documentResult.data.mime_type || !validUploadContent(buffer, documentResult.data.mime_type)) {
-    await supabase.storage.from(documentResult.data.storage_bucket).remove([documentResult.data.storage_path]);
-    await supabase.from("event_documents").update({ upload_status: "FAILED" }).eq("id", documentId);
+  const valid = buffer.length <= 10 * 1024 * 1024 && buffer.length === Number(document.file_size)
+    && document.mime_type && validUploadContent(buffer, document.mime_type);
+
+  // A confirmação e a limpeza disputam a mesma transição a partir de PENDING.
+  const confirmed = await supabase.from("event_documents").update(valid ? {
+    upload_status: "ACTIVE", pending_storage_path: null, pending_by: null,
+    pending_expires_at: null, uploaded_at: new Date().toISOString(),
+  } : { upload_status: "FAILED" })
+    .eq("church_id", churchId).eq("event_id", eventId).eq("id", documentId)
+    .eq("storage_path", document.storage_path).eq("storage_bucket", document.storage_bucket)
+    .eq("pending_by", context.profile.id).eq("upload_status", "PENDING").is("deleted_at", null)
+    .select("id").maybeSingle();
+  if (confirmed.error || !confirmed.data) fail(confirmed.error, "Não foi possível confirmar o documento.");
+  if (!valid) {
+    // FAILED mantém a referência para a rotina de limpeza mesmo se o Storage falhar.
+    const removal = await bucket.remove([document.storage_path]);
+    if (removal.error) console.warn("[events] invalid document cleanup pending");
     throw new EventServiceError("O conteúdo do arquivo não corresponde ao formato informado.");
   }
-  const { error } = await supabase.from("event_documents").update({ upload_status: "ACTIVE", pending_storage_path: null, pending_by: null, pending_expires_at: null, uploaded_at: new Date().toISOString() }).eq("id", documentId).eq("event_id", eventId).eq("upload_status", "PENDING");
-  if (error) fail(error, "Não foi possível confirmar o documento.");
 
-  // A lista anterior só é arquivada depois de a substituta ter sido enviada e
-  // validada. Assim, uma falha de rede nunca deixa a caravana sem documento.
-  if (documentResult.data.document_type === "CARAVAN_PARTICIPANT_LIST" && documentResult.data.event_group_id) {
-    const previous = await supabase.from("event_documents").select("id,storage_bucket,storage_path")
-      .eq("event_id", eventId).eq("event_group_id", documentResult.data.event_group_id)
+  if (document.document_type === "CARAVAN_PARTICIPANT_LIST" && document.event_group_id) {
+    // An older upload may finish last. The newest active list wins, even on timestamp ties.
+    const lists = await supabase.from("event_documents").select("id,storage_bucket,storage_path")
+      .eq("church_id", churchId).eq("event_id", eventId).eq("event_group_id", document.event_group_id)
       .eq("document_type", "CARAVAN_PARTICIPANT_LIST").eq("upload_status", "ACTIVE")
-      .neq("id", documentId).is("deleted_at", null);
-    if (previous.error) fail(previous.error, "A nova lista foi salva, mas não foi possível localizar a anterior.");
-    for (const prior of previous.data ?? []) {
-      const archived = await supabase.from("event_documents").update({ deleted_at: new Date().toISOString() }).eq("id", prior.id).is("deleted_at", null);
-      if (archived.error) fail(archived.error, "A nova lista foi salva, mas não foi possível arquivar a anterior.");
-      await supabase.storage.from(prior.storage_bucket).remove([prior.storage_path]);
+      .is("deleted_at", null).order("created_at", { ascending: false }).order("id", { ascending: false });
+    const [latest, ...previous] = lists.data ?? [];
+    if (lists.error || !latest || !eventFileMatches(latest, churchId, eventId)) {
+      fail(lists.error, "Não foi possível conferir a lista ativa. Atualize a página.");
+    }
+    // The signed-in client has authorized this group and read these exact records.
+    // A soft-deleted row is no longer visible through the authenticated SELECT policy.
+    const admin = createAdminClient();
+    for (const prior of previous) {
+      if (!eventFileMatches(prior, churchId, eventId) || prior.storage_path === latest.storage_path) {
+        throw new EventServiceError("A nova lista foi salva, mas a anterior precisa de revisão.");
+      }
+      const archived = await admin.from("event_documents")
+        .update({ deleted_at: new Date().toISOString(), deleted_by: context.profile.id }, { count: "exact" })
+        .eq("church_id", churchId).eq("event_id", eventId).eq("event_group_id", document.event_group_id)
+        .eq("document_type", "CARAVAN_PARTICIPANT_LIST").eq("storage_bucket", prior.storage_bucket)
+        .eq("id", prior.id).eq("storage_path", prior.storage_path).eq("upload_status", "ACTIVE").is("deleted_at", null);
+      if (archived.error || archived.count === null) fail(archived.error, "A nova lista foi salva, mas não foi possível arquivar a anterior.");
+      if (archived.count !== 1) continue;
+      const removal = await bucket.remove([prior.storage_path]);
+      if (removal.error) {
+        const prefix = `${churchId}/events/${eventId}/caravans/${document.event_group_id}/participant-list/${prior.id}/`;
+        if (!prior.storage_path.startsWith(prefix)) {
+          throw new EventServiceError("A nova lista foi salva. A remoção do arquivo anterior precisa de revisão.");
+        }
+        console.warn("[events] prior participant list cleanup queued");
+      }
     }
   }
 }
-export async function getEventDocumentUrl(eventId: string, documentId: string) { const { supabase } = await getEventRow(eventId); const { data: document, error } = await supabase.from("event_documents").select("storage_bucket,storage_path").eq("id", documentId).eq("event_id", eventId).eq("upload_status", "ACTIVE").is("deleted_at", null).single(); if (error) fail(error, "Documento indisponível."); const signed = await supabase.storage.from(document.storage_bucket).createSignedUrl(document.storage_path, 60); if (signed.error) fail(signed.error, "Não foi possível abrir o documento."); return signed.data.signedUrl; }
+
+export async function getEventDocumentUrl(eventId: string, documentId: string) {
+  const { supabase, context } = await getEventRow(eventId);
+  const { data: document, error } = await supabase.from("event_documents")
+    .select("storage_bucket,storage_path,document_type").eq("church_id", context.church.id)
+    .eq("id", documentId).eq("event_id", eventId).eq("upload_status", "ACTIVE").is("deleted_at", null).single();
+  if (error || !document || !eventFileMatches(document, context.church.id, eventId) ||
+      !context.permissions.includes(eventFilePermission(document.document_type, false))) fail(error, "Documento indisponível.");
+  const signed = await supabase.storage.from(document.storage_bucket).createSignedUrl(document.storage_path, 60);
+  if (signed.error) fail(signed.error, "Não foi possível abrir o documento.");
+  return signed.data.signedUrl;
+}
+
 export async function deleteEventDocument(eventId: string, documentId: string) {
-  const { row } = await getEventRow(eventId, PERMISSIONS.eventDocumentsManage);
-  const context = await requireAccessContext();
+  const { row, context, supabase } = await getEventRow(eventId, PERMISSIONS.eventDocumentsManage);
   const admin = createAdminClient();
   const churchId = String(row.church_id);
-  const documentResult = await admin
+  const documentResult = await supabase
     .from("event_documents")
-    .select("storage_bucket,storage_path")
+    .select("storage_bucket,storage_path,document_type")
     .eq("id", documentId)
     .eq("event_id", eventId)
     .eq("church_id", churchId)
     .eq("upload_status", "ACTIVE")
     .is("deleted_at", null)
     .single();
-  if (documentResult.error) fail(documentResult.error, "Documento não encontrado ou já excluído.");
+  if (documentResult.error || !documentResult.data || !eventFileMatches(documentResult.data, churchId, eventId) ||
+      !context.permissions.includes(eventFilePermission(documentResult.data.document_type, true))) {
+    fail(documentResult.error, "Documento não encontrado ou já excluído.");
+  }
 
   const deletedAt = new Date().toISOString();
   const archiveResult = await admin
@@ -1093,6 +1186,8 @@ export async function deleteEventDocument(eventId: string, documentId: string) {
     .eq("id", documentId)
     .eq("event_id", eventId)
     .eq("church_id", churchId)
+    .eq("storage_path", documentResult.data.storage_path)
+    .eq("upload_status", "ACTIVE")
     .is("deleted_at", null)
     .select("id")
     .single();
@@ -1124,15 +1219,21 @@ export async function prepareEventExpenseReceipt(eventId: string, fileName: stri
 }
 
 export async function discardPreparedEventExpenseReceipt(eventId: string, path: string) {
-  const { supabase, row } = await getEventRow(eventId, PERMISSIONS.eventExpensesManage);
-  const expectedPrefix = `${String(row.church_id)}/events/${eventId}/expenses/`;
-  if (!path.startsWith(expectedPrefix)) return;
-  await supabase.storage.from("event-documents").remove([path]);
+  const { context } = await getEventRow(eventId, PERMISSIONS.eventExpensesManage);
+  await discardUnusedExpenseReceipt(context.church.id, eventId, path);
+}
+
+async function discardUnusedExpenseReceipt(churchId: string, eventId: string, path: string) {
+  if (!path.startsWith(`${churchId}/events/${eventId}/expenses/`) || path.includes("..")) return;
+  // An invalid retry or a lost response can refer to a file that is already in use.
+  const admin = createAdminClient();
+  const link = await admin.from("event_expenses").select("id").eq("church_id", churchId)
+    .eq("event_id", eventId).eq("receipt_storage_path", path).is("deleted_at", null).limit(1).maybeSingle();
+  if (!link.error && !link.data) await admin.storage.from("event-documents").remove([path]);
 }
 
 export async function saveEventExpense(input: ExpenseForm) {
-  const context = await requireAccessContext(PERMISSIONS.eventExpensesManage);
-  const { supabase, row } = await getEventRow(input.eventId, PERMISSIONS.eventExpensesManage);
+  const { context, supabase, row } = await getEventRow(input.eventId, PERMISSIONS.eventExpensesManage);
   const expectedPrefix = `${String(row.church_id)}/events/${input.eventId}/expenses/`;
   let previousPath: string | null = null;
   if (input.receiptPath) {
@@ -1141,7 +1242,7 @@ export async function saveEventExpense(input: ExpenseForm) {
     if (downloaded.error || !downloaded.data) fail(downloaded.error, "Não foi possível validar o comprovante.");
     const buffer = Buffer.from(await downloaded.data.arrayBuffer());
     if (buffer.length > 10 * 1024 * 1024 || buffer.length !== input.receiptFileSize || !validUploadContent(buffer, input.receiptMimeType)) {
-      await supabase.storage.from("event-documents").remove([input.receiptPath]);
+      await discardUnusedExpenseReceipt(context.church.id, input.eventId, input.receiptPath);
       throw new EventServiceError("O conteúdo do comprovante não corresponde ao arquivo informado.");
     }
   }
@@ -1151,30 +1252,38 @@ export async function saveEventExpense(input: ExpenseForm) {
     receipt_file_size: input.receiptFileSize, upload_status: "ACTIVE",
   } : {};
   if (input.id) {
-    const current = await supabase.from("event_expenses").select("receipt_storage_path,updated_at").eq("id", input.id).eq("event_id", input.eventId).is("deleted_at", null).single();
+    const current = await supabase.from("event_expenses").select("receipt_storage_path,updated_at").eq("church_id", context.church.id).eq("id", input.id).eq("event_id", input.eventId).is("deleted_at", null).single();
     if (current.error) fail(current.error, "Despesa não encontrada.");
-    if (input.expectedUpdatedAt && current.data.updated_at !== input.expectedUpdatedAt) throw new EventServiceError("Esta despesa foi alterada por outra pessoa. Recarregue a página.");
+    const conflict = async () => {
+      if (input.receiptPath) await discardUnusedExpenseReceipt(context.church.id, input.eventId, input.receiptPath);
+      throw new EventServiceError("Esta despesa foi alterada por outra pessoa. Recarregue a página.");
+    };
+    if (current.data.updated_at !== input.expectedUpdatedAt) return conflict();
     previousPath = current.data.receipt_storage_path;
-    const updated = await supabase.from("event_expenses").update({ name: input.name, expense_date: input.expenseDate, amount: input.amount, ...receiptPayload, updated_by: context.profile.id }).eq("id", input.id).eq("event_id", input.eventId).is("deleted_at", null).select("id").single();
+    const updated = await supabase.from("event_expenses").update({
+      name: input.name, expense_date: input.expenseDate, amount: input.amount, ...receiptPayload, updated_by: context.profile.id,
+    }).eq("church_id", context.church.id).eq("id", input.id).eq("event_id", input.eventId)
+      .eq("updated_at", input.expectedUpdatedAt).is("deleted_at", null).select("id").maybeSingle();
     if (updated.error) {
-      if (input.receiptPath) await supabase.storage.from("event-documents").remove([input.receiptPath]);
+      if (input.receiptPath) await discardUnusedExpenseReceipt(context.church.id, input.eventId, input.receiptPath);
       fail(updated.error, "Não foi possível atualizar a despesa.");
     }
+    if (!updated.data) return conflict();
   } else {
     const inserted = await supabase.from("event_expenses").insert({ church_id: context.church.id, event_id: input.eventId, name: input.name, expense_date: input.expenseDate, amount: input.amount, ...receiptPayload, created_by: context.profile.id, updated_by: context.profile.id }).select("id").single();
     if (inserted.error) {
-      if (input.receiptPath) await supabase.storage.from("event-documents").remove([input.receiptPath]);
+      if (input.receiptPath) await discardUnusedExpenseReceipt(context.church.id, input.eventId, input.receiptPath);
       fail(inserted.error, "Não foi possível cadastrar a despesa.");
     }
   }
   if (previousPath && input.receiptPath && previousPath !== input.receiptPath) {
-    await createAdminClient().storage.from("event-documents").remove([previousPath]);
+    await discardUnusedExpenseReceipt(context.church.id, input.eventId, previousPath);
   }
 }
 
 export async function getEventExpenseReceiptUrl(eventId: string, expenseId: string) {
-  const { supabase } = await getEventRow(eventId, PERMISSIONS.eventExpensesView);
-  const expense = await supabase.from("event_expenses").select("receipt_storage_bucket,receipt_storage_path").eq("id", expenseId).eq("event_id", eventId).eq("upload_status", "ACTIVE").is("deleted_at", null).single();
+  const { supabase, context } = await getEventRow(eventId, PERMISSIONS.eventExpensesView);
+  const expense = await supabase.from("event_expenses").select("receipt_storage_bucket,receipt_storage_path").eq("church_id", context.church.id).eq("id", expenseId).eq("event_id", eventId).eq("upload_status", "ACTIVE").is("deleted_at", null).single();
   if (expense.error || !expense.data.receipt_storage_path) fail(expense.error, "Comprovante indisponível.");
   const signed = await supabase.storage.from(expense.data.receipt_storage_bucket ?? "event-documents").createSignedUrl(expense.data.receipt_storage_path, 60);
   if (signed.error) fail(signed.error, "Não foi possível abrir o comprovante.");
@@ -1198,6 +1307,88 @@ export async function deleteEventExpense(eventId: string, expenseId: string) {
     }
   }
 }
-export async function cleanupStaleEventUploads() { const admin = createAdminClient(); const { data, error } = await admin.from("event_documents").select("id,storage_bucket,storage_path").in("upload_status", ["PENDING", "FAILED"]).or(`pending_expires_at.lt.${new Date().toISOString()},upload_status.eq.FAILED`).limit(100); if (error) fail(error, "Não foi possível localizar uploads pendentes."); let removed = 0; for (const document of data ?? []) { await admin.storage.from(document.storage_bucket).remove([document.storage_path]); const deleted = await admin.from("event_documents").delete().eq("id", document.id).in("upload_status", ["PENDING", "FAILED"]); if (!deleted.error) removed += 1; } return { examined: data?.length ?? 0, removed }; }
+export async function cleanupStaleEventUploads() {
+  const admin = createAdminClient();
+  const now = new Date().toISOString();
+  const { data, error } = await admin.from("event_documents")
+    .select("id,church_id,event_id,storage_bucket,storage_path,upload_status")
+    .in("upload_status", ["PENDING", "FAILED"]).is("deleted_at", null)
+    .or(`pending_expires_at.lt.${now},upload_status.eq.FAILED`).limit(100);
+  if (error) fail(error, "Não foi possível localizar uploads pendentes.");
+  let removed = 0;
+  for (const doc of data ?? []) {
+    if (!eventFileMatches(doc, doc.church_id, doc.event_id)) continue;
+    const prefix = `${doc.church_id}/events/${doc.event_id}/`;
+    if (!doc.storage_path.startsWith(`${prefix}documents/${doc.id}/`) &&
+        !(doc.storage_path.startsWith(prefix + "caravans/") && doc.storage_path.includes(`/participant-list/${doc.id}/`))) continue;
+    let claim = admin.from("event_documents").update({ upload_status: "FAILED" })
+      .eq("church_id", doc.church_id).eq("event_id", doc.event_id).eq("id", doc.id)
+      .eq("storage_bucket", doc.storage_bucket).eq("storage_path", doc.storage_path)
+      .eq("upload_status", doc.upload_status).is("deleted_at", null);
+    if (doc.upload_status === "PENDING") claim = claim.lt("pending_expires_at", now);
+    const claimed = await claim.select("id").maybeSingle();
+    if (claimed.error || !claimed.data) continue;
+    const removal = await admin.storage.from(doc.storage_bucket).remove([doc.storage_path]);
+    if (removal.error) continue;
+    const deleted = await admin.from("event_documents").delete()
+      .eq("id", doc.id).eq("church_id", doc.church_id).eq("event_id", doc.event_id)
+      .eq("storage_bucket", doc.storage_bucket).eq("storage_path", doc.storage_path)
+      .eq("upload_status", "FAILED").is("deleted_at", null).select("id").maybeSingle();
+    if (!deleted.error && deleted.data) removed += 1;
+  }
+  return { examined: data?.length ?? 0, removed };
+}
 
-export async function loadEventReport(eventId: string) { await requireAccessContext(PERMISSIONS.eventReportsExport); return getEventWorkspace(eventId); }
+export async function loadEventReport(eventId: string, type: "participants" | "checkins" | "financial" | "executive") {
+  await requireAccessContext(PERMISSIONS.eventReportsExport);
+  const { context, row, supabase } = await getEventRow(eventId, PERMISSIONS.eventsView, "id,name,public_code,capacity");
+  const churchId = context.church.id;
+  const executive = type === "executive";
+  const needsPayments = executive || type === "financial";
+  const needsCheckins = executive || type === "checkins";
+  const needsRegistrations = type !== "financial";
+  const can = (permission: string) => context.permissions.includes(permission);
+  if ((needsPayments && !can(PERMISSIONS.eventPaymentsView))
+    || (needsRegistrations && !can(PERMISSIONS.eventRegistrationsView))
+    || (executive && !can(PERMISSIONS.eventGroupsView))) {
+    throw new EventReportError("Seu acesso não permite conferir todos os dados deste relatório.");
+  }
+  const empty = { data: [] as RecordValue[] };
+  const [registrations, payments, entries, groups, occupancy] = await Promise.all([
+    needsRegistrations ? completeEventRows((from, to) => supabase.from("event_registrations")
+      .select(`id,registration_number,participant_name,member_id,participant_phone,status,payment_status,total_amount,paid_amount,
+        congregations!event_registrations_congregation_tenant_fkey(name,regions(name))`, { count: "exact" })
+      .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
+      .order("registered_at", { ascending: false }).order("id").range(from, to)) : empty,
+    needsPayments ? completeEventRows((from, to) => supabase.from("event_payments")
+      .select("id,payment_number,payment_method,payment_status,amount,paid_at,payer_name", { count: "exact" })
+      .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
+      .order("created_at", { ascending: false }).order("id").range(from, to)) : empty,
+    needsCheckins ? completeEventRows((from, to) => checkinsQuery(supabase, churchId, eventId, false, "exact")
+      .eq("status", "CHECKED_IN").range(from, to)) : empty,
+    executive ? completeEventRows((from, to) => supabase.from("event_groups").select("id", { count: "exact" })
+      .eq("church_id", churchId).eq("event_id", eventId).is("deleted_at", null)
+      .order("id").range(from, to)) : empty,
+    loadOccupancy(supabase, churchId, executive ? [eventId] : []),
+  ]);
+  return {
+    event: { churchId, name: String(row.name), publicCode: String(row.public_code),
+      capacity: row.capacity === null ? null : number(row, "capacity"), occupied: occupancy.get(eventId) ?? 0 },
+    registrations: (registrations.data as RecordValue[]).map((item) => {
+      const congregation = nested(item, "congregations") ?? {};
+      return {
+        id: String(item.id), registrationNumber: text(item, "registration_number"), participantName: String(item.participant_name),
+        participantType: item.member_id ? "MEMBER" : "VISITOR", participantPhone: text(item, "participant_phone"),
+        congregationName: text(congregation, "name"), regionName: text(nested(congregation, "regions") ?? {}, "name"),
+        status: String(item.status), paymentStatus: String(item.payment_status),
+        totalAmount: number(item, "total_amount"), paidAmount: number(item, "paid_amount"),
+      };
+    }),
+    payments: (payments.data as RecordValue[]).map((item) => ({
+      id: String(item.id), paymentNumber: text(item, "payment_number"), method: String(item.payment_method),
+      status: String(item.payment_status), amount: number(item, "amount"), paidAt: text(item, "paid_at"), payerName: text(item, "payer_name"),
+    })),
+    groups: groups.data,
+    checkins: (entries.data as RecordValue[]).map(toCheckin),
+  };
+}

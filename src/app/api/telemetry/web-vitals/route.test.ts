@@ -1,6 +1,26 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "./route";
 
+vi.mock("server-only", () => ({}));
+
+it("limita os campos registrados a tipos e categorias conhecidas", async () => {
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+  const send = (overrides: object) => POST(new Request("http://localhost/api/telemetry/web-vitals", {
+    method: "POST", body: JSON.stringify({
+      name: "LCP", value: 2, rating: "good", route: "/eventos/marcador/check-in?x=marcador",
+      entryKind: { extra: "marcador" }, id: "marcador", navigationType: "marcador", ...overrides,
+    }),
+  }));
+  expect((await send({})).status).toBe(204);
+  expect(info).toHaveBeenCalledWith("[web-vitals]", expect.objectContaining({ route: "/eventos/[eventId]/check-in" }));
+  expect(JSON.stringify(info.mock.calls)).not.toContain("marcador");
+  info.mockClear();
+  expect((await send({ name: ["LCP"] })).status).toBe(400);
+  expect((await send({ route: "/nao-catalogado/marcador" })).status).toBe(400);
+  expect((await send({ extra: "á".repeat(3000) })).status).toBe(413);
+  expect(info).not.toHaveBeenCalled();
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();

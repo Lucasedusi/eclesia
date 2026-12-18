@@ -415,8 +415,8 @@ export function MemberDetailsContent({
           });
         }
       }
-    } catch (error) {
-      console.error("[member-documents] browser upload failed", error);
+    } catch {
+      console.error("[member-documents] browser upload failed");
       if (prepared?.success && prepared.data) {
         await cancelMemberDocumentUploadAction({
           memberId,
@@ -569,8 +569,8 @@ export function MemberDetailsContent({
           }
         }
       }
-    } catch (error) {
-      console.error("[member-documents] browser update failed", error);
+    } catch {
+      console.error("[member-documents] browser update failed");
       if (prepared?.success && prepared.data && replacementFile) {
         await cancelMemberDocumentUploadAction({
           memberId,
@@ -681,8 +681,8 @@ export function MemberDetailsContent({
         }
         setRoleSaved(true);
       }
-    } catch (error) {
-      console.error("Erro ao atualizar Cargo do membro:", error);
+    } catch {
+      console.error("Erro ao atualizar Cargo do membro:");
       setNotice({
         title: "Falha ao atualizar Cargo",
         description: "Ocorreu um erro inesperado. Tente novamente.",
@@ -698,6 +698,7 @@ export function MemberDetailsContent({
   );
   return (
     <>
+      {!details.archived && <span hidden data-active-member={memberId} />}
       <MemberDetailSections active={tab} capabilities={capabilities} host={menuHost} onSelect={chooseTab} />
 
       {tabLoading && (mobile && (tab === "events" || tab === "history") ? (

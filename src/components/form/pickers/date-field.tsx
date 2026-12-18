@@ -21,6 +21,7 @@ export function DateField({
   id: suppliedId,
   tone = "administrative",
   "aria-invalid": invalid,
+  "aria-describedby": describedBy,
   value: controlled,
   defaultValue = "",
   onChange,
@@ -41,6 +42,7 @@ export function DateField({
   id?: string;
   tone?: "administrative" | "finance";
   "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
   value?: string;
   defaultValue?: string;
   onChange?: (iso: string) => void;
@@ -120,6 +122,7 @@ export function DateField({
           ref={field}
           id={id}
           aria-invalid={invalid || Boolean(error) || undefined}
+          aria-describedby={describedBy}
           type="text"
           inputMode="numeric"
           autoComplete="off"

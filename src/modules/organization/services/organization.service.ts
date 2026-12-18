@@ -120,7 +120,6 @@ async function loadOrganizationRows(churchId: string, churchAdmin: boolean) {
       failures.map(({ query, error }) => ({
         query,
         code: error?.code,
-        message: error?.message,
       })),
     );
     throw new Error("ORGANIZATION_DATA_LOAD_FAILED");
@@ -210,12 +209,11 @@ export async function getRegionDetails(regionId: string): Promise<RegionDetails 
   if (regionResult.error || congregationsResult.error) {
     console.error("[organization] Failed to load Regional details", {
       region: regionResult.error
-        ? { code: regionResult.error.code, message: regionResult.error.message }
+        ? { code: regionResult.error.code }
         : null,
       congregations: congregationsResult.error
         ? {
             code: congregationsResult.error.code,
-            message: congregationsResult.error.message,
           }
         : null,
     });
@@ -263,7 +261,6 @@ export async function readCongregation(
   if (error) {
     console.error("[organization] Failed to load Congregation details", {
       code: error.code,
-      message: error.message,
     });
     throw new Error("CONGREGATION_DETAILS_LOAD_FAILED");
   }

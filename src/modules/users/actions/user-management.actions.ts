@@ -255,13 +255,35 @@ export async function setPermissionOverrideAction(
   return { status: "success", message: "Permissão atualizada." };
 }
 
-export async function cancelInvitationAction(formData: FormData) {
+export async function cancelInvitationAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  const context = await requireAccessContext(PERMISSIONS.usersInvite);
   const id = z.uuid().safeParse(formData.get("invitationId"));
-  if (!id.success) return;
-  await requireAccessContext(PERMISSIONS.usersInvite);
+  if (!id.success) return { status: "error", message: "Convite inválido." };
   const supabase = await createClient();
-  await supabase.rpc("cancel_church_invitation", { p_invitation_id: id.data });
+  const readStatus = async () => {
+    const { data, error } = await supabase.from("church_invitations")
+      .select("status").eq("church_id", context.church.id).eq("id", id.data)
+      .is("deleted_at", null).maybeSingle();
+    return error ? null : data?.status;
+  };
+  const before = await readStatus().catch(() => null);
+  if (before !== "PENDING") {
+    revalidatePath("/usuarios");
+    return { status: "error", message: "Convite indisponível para cancelamento. Confira a lista atualizada." };
+  }
+  let failed = false;
+  try {
+    const { error } = await supabase.rpc("cancel_church_invitation", { p_invitation_id: id.data });
+    failed = !!error;
+  } catch {
+    failed = true;
+  }
+  const current = await readStatus().catch(() => null);
   revalidatePath("/usuarios");
+  if (current === "CANCELLED") return { status: "success", message: "Convite cancelado." };
+  if (current === "ACCEPTED") return { status: "error", message: "O convite já foi aceito. Confira o acesso na lista de usuários." };
+  if (failed && current === "PENDING") return { status: "error", message: "O cancelamento falhou. O convite continua pendente." };
+  return { status: "error", message: "Não foi possível confirmar o cancelamento. Confira a lista antes de tentar novamente." };
 }
 
 export async function resendInvitationAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
@@ -269,6 +291,6 @@ export async function resendInvitationAction(_previous: ActionState, formData: F
   const id = z.uuid().safeParse(formData.get("invitationId"));
   if (!id.success) return { status: "error", message: "Convite inválido." };
   const result = await resendInvitation(context.church, id.data, await getSiteUrl());
-  if (result.status === "success") revalidatePath("/usuarios");
+  revalidatePath("/usuarios");
   return result;
 }

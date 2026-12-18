@@ -14,6 +14,7 @@ declare
   access_id uuid := gen_random_uuid();
   batch uuid;
   duplicate_batch uuid;
+  overlapping_batch uuid;
   no_role_item uuid;
   with_role_item uuid;
   payload jsonb;
@@ -61,11 +62,20 @@ begin
 
   batch := public.prepare_member_import_official(payload, items);
   duplicate_batch := public.prepare_member_import_official(payload, items);
+  -- A different file was reviewed before the first import committed.
+  overlapping_batch := public.prepare_member_import_official(
+    payload || jsonb_build_object('file_sha256', repeat('9',64)), items);
   perform public.execute_member_import(batch);
   perform public.execute_member_import(batch);
   begin
     perform public.execute_member_import(duplicate_batch);
     raise exception 'Segundo lote do mesmo CSV aceito';
+  exception when raise_exception then
+    if sqlerrm <> 'IMPORT_DUPLICATE_CHANGED_DURING_CONFIRMATION' then raise; end if;
+  end;
+  begin
+    perform public.execute_member_import(overlapping_batch);
+    raise exception 'Identidade criada após a prévia foi aceita sem revisão';
   exception when raise_exception then
     if sqlerrm <> 'IMPORT_DUPLICATE_CHANGED_DURING_CONFIRMATION' then raise; end if;
   end;
@@ -81,6 +91,10 @@ begin
     raise exception 'Divergência na gravação do CSV';
   end if;
 
+  -- This case checks date semantics. Reusing the CSV identity would require a
+  -- separate duplicate review, which is checked above.
+  items := jsonb_set(items, '{0,full_name}', '"Pessoa do modelo"');
+  items := jsonb_set(items, '{0,normalized_name_key}', '"pessoa do modelo"');
   set local role authenticated;
   batch := public.prepare_member_import_official(
     payload || jsonb_build_object('original_filename', 'modelo.xlsx', 'file_sha256', repeat('b',64)),
@@ -137,6 +151,10 @@ begin
   end if;
 
   -- Planilha oficial. O contador passa da largura configurada dentro do mesmo lote.
+  items := jsonb_set(items, '{0,full_name}', '"Primeiro da unidade"');
+  items := jsonb_set(items, '{0,normalized_name_key}', '"primeiro da unidade"');
+  items := jsonb_set(items, '{1,full_name}', '"Segundo da unidade"');
+  items := jsonb_set(items, '{1,normalized_name_key}', '"segundo da unidade"');
   update public.app_settings set member_code_next_number=99, member_code_padding=2,
     member_code_prefix='T', enable_member_auto_code=true where church_id=church;
   items := jsonb_set(items, '{0,source_data}', '{"endereco":"Rua Teste, 42","bairro":"Centro","pais":"Portugal",
@@ -166,6 +184,10 @@ begin
   end if;
 
   -- A situação pertence ao lote inteiro e também se aplica a membros sem cargo.
+  items := jsonb_set(items, '{0,full_name}', '"Primeiro inativo"');
+  items := jsonb_set(items, '{0,normalized_name_key}', '"primeiro inativo"');
+  items := jsonb_set(items, '{1,full_name}', '"Segundo inativo"');
+  items := jsonb_set(items, '{1,normalized_name_key}', '"segundo inativo"');
   payload := jsonb_set(payload, '{settings_snapshot,member_status}', '"INACTIVE"')
     || jsonb_build_object('file_sha256', repeat('e',64));
   set local role authenticated;

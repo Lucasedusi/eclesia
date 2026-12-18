@@ -1,7 +1,7 @@
 "use client";
 
 import { DateField } from "@/components/form/pickers/date-field";
-import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Info, Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,7 +9,7 @@ import { Toast, ToastViewport } from "@/components/ui/toast";
 import { useNavigationFeedback } from "@/components/navigation/navigation-feedback";
 import { formatBrazilPhone, formatCpf, isValidCpf } from "@/utils/input-masks";
 import { memberEditSubmission } from "../../utils/member-form-options";
-import { checkMemberCpfAvailabilityAction, createMemberAction, updateMemberAction } from "../../actions/member-form.actions";
+import { checkMemberCreationAction, checkMemberCpfAvailabilityAction, createMemberAction, updateMemberAction } from "../../actions/member-form.actions";
 import {
   brazilianStateOptions,
   educationLevelOptions,
@@ -32,6 +32,7 @@ import {
   validateMemberFormStep,
 } from "../../utils/member-form-validation";
 import { formatDateOnly, formatGender, formatMaritalStatus, receivedByLabels } from "../../utils/member-formatters";
+import { finishCreation, pendingCreation, rememberCreation } from "../../utils/member-creation-intent";
 import { rememberMemberSave } from "../../utils/member-save-notice";
 import { MemberFormFooter } from "./member-form-footer";
 import { MemberFormProgress } from "./member-form-progress";
@@ -79,12 +80,58 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
   const [cpfMessage, setCpfMessage] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const errorPrefix = useId();
+  const focusRequested = useRef(false);
   useVisibleMemberField(formRef);
   const cepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cepRequest = useRef<AbortController | null>(null);
   const cpfTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cpfRequest = useRef(0);
   const currentStep = memberFormSteps[stepIndex];
+  const creation = useRef<string | null>(null);
+  const submitting = useRef(false);
+
+  function showErrors(nextErrors: MemberFormErrors) {
+    focusRequested.current = true;
+    setErrors(nextErrors);
+  }
+
+  // Focus only after an explicit attempt to advance, never while typing.
+  useLayoutEffect(() => {
+    if (!focusRequested.current) return;
+    const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (!field && !catalog && errors.congregation_id) return;
+    focusRequested.current = false;
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [catalog, errors]);
+
+  function errorId(field: keyof MemberFormData) {
+    return errors[field] ? `${errorPrefix}-${field}-error` : undefined;
+  }
+
+  function errorAttributes(field: keyof MemberFormData) {
+    return { "aria-invalid": errors[field] ? true : undefined, "aria-describedby": errorId(field) };
+  }
+
+  useEffect(() => {
+    if (mode !== "create") return;
+    const request = pendingCreation(options.accessId);
+    creation.current = request;
+    if (!request) return;
+    let active = true;
+    void checkMemberCreationAction(options.accessId, request).catch(() => "unknown").then(status => {
+      if (!active || submitting.current || creation.current !== request) return;
+      if (status === "confirmed") {
+        finishCreation(options.accessId, request);
+        creation.current = null;
+        setNotice({ title: "Cadastro anterior confirmado", description: "O membro já foi cadastrado. Confira a lista antes de preencher uma nova ficha.", variant: "success" });
+      } else {
+        setNotice({ title: "Cadastro sem confirmação", description: "Confira a lista antes de repetir o cadastro anterior.", variant: "warning" });
+      }
+    });
+    return () => { active = false; };
+  }, [mode, options.accessId]);
 
   useEffect(() => {
     function warnBeforeLeave(event: BeforeUnloadEvent) {
@@ -218,7 +265,7 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
     for (let index = 0; index < targetIndex; index += 1) {
       const stepErrors = validateMemberFormStep(memberFormSteps[index].id, data);
       if (Object.keys(stepErrors).length) {
-        setErrors(stepErrors);
+        showErrors(stepErrors);
         setStepIndex(index);
         setNotice({
           title: `Revise a etapa ${memberFormSteps[index].title}`,
@@ -226,7 +273,6 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
             "Preencha os campos obrigatórios antes de avançar para outra etapa.",
           variant: "warning",
         });
-        window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
     }
@@ -237,7 +283,7 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
   }
 
   async function next() {
-    if (saving) return;
+    if (saving || submitting.current) return;
     if (!datesAreValid()) return;
     if (currentStep.id === "personal" && cpfChecking) {
       setNotice({ title: "Aguarde a verificação", description: "A validação do CPF ainda está em andamento.", variant: "warning" });
@@ -245,7 +291,7 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
     }
     const stepErrors = validateMemberFormStep(currentStep.id, data);
     if (Object.keys(stepErrors).length) {
-      setErrors(stepErrors);
+      showErrors(stepErrors);
       setNotice({ title: "Revise esta etapa", description: "Existem campos que precisam de atenção antes de continuar.", variant: "warning" });
       return;
     }
@@ -265,7 +311,7 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
         Object.keys(validateMemberFormStep(step.id, data)).length,
       );
       const safeIndex = Math.max(0, firstInvalidIndex);
-      setErrors(validateMemberFormStep(memberFormSteps[safeIndex].id, data));
+      showErrors(validateMemberFormStep(memberFormSteps[safeIndex].id, data));
       setStepIndex(safeIndex);
       setNotice({
         title: `Revise a etapa ${memberFormSteps[safeIndex].title}`,
@@ -273,24 +319,35 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
           "O cadastro não pode ser salvo enquanto houver campos obrigatórios em branco.",
         variant: "warning",
       });
-      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
+    submitting.current = true;
     setSaving(true);
+    const requestId = mode === "create" ? creation.current ?? crypto.randomUUID() : null;
+    if (requestId) {
+      creation.current = requestId;
+      rememberCreation(options.accessId, requestId);
+    }
     const save = mode === "edit" && initialData
       ? updateMemberAction(initialData.id, initialData.updated_at, memberEditSubmission(data, initialData), options.accessId)
-      : createMemberAction(data, options.accessId);
-    const result = await save.catch(() => ({
-      success: false, message: "Não foi possível confirmar a gravação. Confira o cadastro antes de tentar novamente.",
+      : createMemberAction(data, options.accessId, requestId ?? "");
+    let result = await save.catch(() => ({
+      success: false, uncertain: true, message: "Não foi possível confirmar a gravação. Confira o cadastro antes de tentar novamente.",
       fieldErrors: undefined,
     }));
+    if (requestId && !result.success && result.uncertain) {
+      const status = await checkMemberCreationAction(options.accessId, requestId).catch(() => "unknown");
+      if (status === "confirmed") result = { success: true, message: "Cadastro confirmado." };
+    }
     if (!result.success) {
+      submitting.current = false;
       setSaving(false);
       setErrors(result.fieldErrors ?? {});
       setNotice({ title: "Não foi possível salvar", description: result.message, variant: "danger" });
       return;
     }
+    if (requestId) finishCreation(options.accessId, requestId);
     setDirty(false);
     const destination = rememberMemberSave(mode, result.message, options.accessId, initialData?.id);
     startNavigation();
@@ -301,10 +358,11 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
     <S.Field>
       <span>{label}</span>
       {type === "date" ? (
-        <DateField id={field} label={label} hideLabel value={String(data[field] ?? "")} onChange={(value) => update(field, value as never)} aria-invalid={Boolean(errors[field])} />
+        <DateField id={field} label={label} hideLabel value={String(data[field] ?? "")} onChange={(value) => update(field, value as never)} {...errorAttributes(field)} />
       ) : (
         <S.Control
           id={field}
+          {...errorAttributes(field)}
           type={type}
           value={String(data[field] ?? "")}
           placeholder={placeholder}
@@ -312,18 +370,18 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
           onChange={(event) => update(field, event.target.value as never)}
         />
       )}
-      {errors[field] && <S.FieldError>{errors[field]}</S.FieldError>}
+      {errors[field] && <S.FieldError id={errorId(field)}>{errors[field]}</S.FieldError>}
     </S.Field>
   );
 
   const select = (field: keyof MemberFormData, label: string, values: { label: string; value: string }[], placeholder?: string) => (
     <S.Field>
       <span>{label}</span>
-      <S.SelectControl id={field} value={String(data[field] ?? "")} $invalid={Boolean(errors[field])} onChange={(event) => update(field, event.target.value as never)}>
+      <S.SelectControl id={field} {...errorAttributes(field)} value={String(data[field] ?? "")} $invalid={Boolean(errors[field])} onChange={(event) => update(field, event.target.value as never)}>
         <option value="">{placeholder ?? "Selecione uma opção"}</option>
         {values.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </S.SelectControl>
-      {errors[field] && <S.FieldError>{errors[field]}</S.FieldError>}
+      {errors[field] && <S.FieldError id={errorId(field)}>{errors[field]}</S.FieldError>}
     </S.Field>
   );
 
@@ -360,11 +418,11 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
                     <S.Field>
                       <S.FieldHeader>
                         <span>CPF</span>
-                        {!cpfChecking && errors.cpf && <S.LabelStatus $tone="danger" title={errors.cpf}>{errors.cpf}</S.LabelStatus>}
+                        {!cpfChecking && errors.cpf && <S.LabelStatus id={errorId("cpf")} $tone="danger" title={errors.cpf}>{errors.cpf}</S.LabelStatus>}
                         {!cpfChecking && !errors.cpf && cpfMessage && <S.LabelStatus $tone={cpfMessage.startsWith("CPF válido") ? "success" : "danger"} title={cpfMessage}>{cpfMessage}</S.LabelStatus>}
                       </S.FieldHeader>
                       <S.ControlShell>
-                        <S.Control $withInlineStatus={cpfChecking} id="cpf" value={data.cpf} $invalid={Boolean(errors.cpf)} onChange={changeCpf} inputMode="numeric" maxLength={14} placeholder="000.000.000-00" />
+                        <S.Control $withInlineStatus={cpfChecking} id="cpf" {...errorAttributes("cpf")} value={data.cpf} $invalid={Boolean(errors.cpf)} onChange={changeCpf} inputMode="numeric" maxLength={14} placeholder="000.000.000-00" />
                         {cpfChecking && <S.InlineFieldStatus role="status"><Loader2 /> Verificando CPF...</S.InlineFieldStatus>}
                       </S.ControlShell>
                     </S.Field>
@@ -379,8 +437,8 @@ export function MemberCreateForm({ options, mode = "create", initialData }: Prop
               <S.FieldsGrid>
                 <S.Field>
                   <span>WhatsApp</span>
-                  <S.Control id="whatsapp" value={data.whatsapp} $invalid={Boolean(errors.whatsapp)} onChange={(event) => update("whatsapp", formatBrazilPhone(event.target.value))} inputMode="tel" maxLength={15} placeholder="(00) 00000-0000" />
-                  {errors.whatsapp && <S.FieldError>{errors.whatsapp}</S.FieldError>}
+                  <S.Control id="whatsapp" {...errorAttributes("whatsapp")} value={data.whatsapp} $invalid={Boolean(errors.whatsapp)} onChange={(event) => update("whatsapp", formatBrazilPhone(event.target.value))} inputMode="tel" maxLength={15} placeholder="(00) 00000-0000" />
+                  {errors.whatsapp && <S.FieldError id={errorId("whatsapp")}>{errors.whatsapp}</S.FieldError>}
                 </S.Field>
                 {input("email", "E-mail", "email")}
                 <S.FieldBlock>

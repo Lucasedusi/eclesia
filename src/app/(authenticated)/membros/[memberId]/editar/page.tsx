@@ -14,6 +14,7 @@ export default async function EditMemberPage({ params }: { params: Promise<{ mem
   if (!initialData) notFound();
   return (
     <MemberFormPage title={`Editar ${initialData.full_name}`} subtitle="A versão do cadastro será verificada ao salvar para evitar sobrescritas.">
+      <span hidden data-active-member={memberId} />
       <MemberCreateForm
         key={`${context.access.id}:${memberId}:${initialData.updated_at}`}
         options={{ ...getMemberFormDisplayOptions(context), catalog }}

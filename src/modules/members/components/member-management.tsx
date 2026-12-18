@@ -319,8 +319,8 @@ export function MemberManagement({
         setLifecycle(null);
         refresh();
       }
-    } catch (error) {
-      console.error("Erro ao movimentar membro:", error);
+    } catch {
+      console.error("Erro ao movimentar membro:");
       setNotice({
         title: "Não foi possível concluir",
         description: "Ocorreu um erro inesperado. Tente novamente.",

@@ -16,9 +16,12 @@ test("Editar cadastro abre o formulário mobile com os dados da ficha selecionad
 
   const steps = page.getByRole("list", { name: "Etapas do formulário de membros" });
   await expect(steps.getByRole("button")).toHaveCount(6);
-  const first = await steps.getByRole("button").first().boundingBox();
-  const last = await steps.getByRole("button").last().boundingBox();
-  expect(last!.y).toBeCloseTo(first!.y, 0);
+  // During navigation the whole row can move between separate boundingBox calls.
+  const positions = await steps.getByRole("button").evaluateAll(buttons =>
+    buttons.map(button => button.getBoundingClientRect().y),
+  );
+  expect(positions).toHaveLength(6);
+  expect(Math.max(...positions)).toBeCloseTo(Math.min(...positions), 0);
   await expect(page.getByRole("heading", { name: `Editar ${name}` })).toBeHidden();
   await expect(page.getByRole("textbox", { name: "Nome completo *" })).toHaveValue(name);
   await page.getByRole("button", { name: "Próximo", exact: true }).tap();
