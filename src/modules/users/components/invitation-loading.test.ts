@@ -13,6 +13,7 @@ it("mostra o estado de validação e a estrutura do formulário antes de carrega
   const html = renderToStaticMarkup(createElement(ThemeProvider, { theme }, page.props.fallback));
   expect(html).toContain('role="status"');
   expect(html).toContain("Validando convite");
+  expect(html).toContain('src="/identidade/v1-1/marca/eklesias-b3-azul.svg"');
   expect(html).toContain("Eklesias - Gestão de Igrejas");
   expect(html).toContain("app-skeleton-block");
   expect(html).not.toContain("<input");

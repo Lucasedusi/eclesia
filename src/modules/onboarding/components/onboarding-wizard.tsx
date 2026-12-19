@@ -2,8 +2,10 @@
 
 import { startTransition, useActionState, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Church, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { useNavigationFeedback } from "@/components/navigation/navigation-feedback";
+import { EklesiasSymbol } from "@/components/ui/eklesias-symbol";
+import { APP_CONFIG } from "@/constants/app";
 import { INITIAL_ACTION_STATE } from "@/modules/auth/types/auth.types";
 import { formatBrazilPhone, formatCnpj } from "@/utils/input-masks";
 import { completeOnboardingAction } from "../actions/onboarding.actions";
@@ -116,7 +118,12 @@ export function OnboardingWizard({ administratorName }: { administratorName: str
     <S.Page>
       <S.Shell>
         <S.Aside>
-          <S.Brand><S.BrandMark><Church size={23} /></S.BrandMark><strong>Eclesias</strong></S.Brand>
+          <S.Brand>
+            <S.BrandMark>
+              <EklesiasSymbol $tone="white" $size={23} />
+            </S.BrandMark>
+            <strong>{APP_CONFIG.name}</strong>
+          </S.Brand>
           <S.AsideTitle>Vamos preparar o ambiente da sua igreja.</S.AsideTitle>
           <S.AsideText>São apenas cinco etapas. Ao concluir, você será o primeiro Administrador e poderá convidar a equipe da secretaria.</S.AsideText>
           <S.Steps>

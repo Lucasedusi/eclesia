@@ -12,6 +12,7 @@ export const sampleDigitalReceipt: DigitalReceipt = {
 };
 it("renders a full receipt with every item, a PDF link and neutral social metadata", () => {
   const html = renderFinanceDigitalReceipt(sampleDigitalReceipt, `/comprovante/${"a".repeat(43)}/pdf`);
+  expect(html).toContain('<span class="wordmark">EKLESIAS</span>');
   expect(html).toContain("Maria Aparecida dos Santos");
   expect(html).toContain("Oferta de missões");
   expect(html).toContain("250,00");

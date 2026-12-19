@@ -1,12 +1,16 @@
+import { EklesiasSymbol } from "@/components/ui/eklesias-symbol";
 import { APP_CONFIG } from "@/constants/app";
 import type { ReactNode } from "react";
-import { Church, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import * as S from "./invitation-accept.styles";
 
 export function InvitationHeader({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <S.Header>
-      <S.Brand><Church size={20} aria-hidden="true" /><strong>{APP_CONFIG.fullName}</strong></S.Brand>
+      <S.Brand>
+        <EklesiasSymbol $tone="blue" $size={20} />
+        <strong>{APP_CONFIG.fullName}</strong>
+      </S.Brand>
       <S.Icon><ShieldCheck size={30} aria-hidden="true" /></S.Icon>
       <S.Eyebrow>Convite de acesso</S.Eyebrow>
       <S.Title>{title}</S.Title>

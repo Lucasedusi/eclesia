@@ -31,6 +31,22 @@ function sidebar(props: Partial<Parameters<typeof AppSidebar>[0]> = {}) {
   ));
 }
 
+it.each([
+  ["Igreja do Centro", "church-logos/centro.png"],
+  ["Igreja da Comunidade do Jardim das Oliveiras", "church-logos/oliveiras.png"],
+  ["Igreja sem logotipo", null],
+])("mantém a marca do Eklesias separada da instituição %s", (name, logoUrl) => {
+  const church = { ...context.church, name, logoUrl };
+  const html = sidebar({ authContext: { ...context, church } });
+  const header = html.slice(0, html.indexOf("<nav"));
+  expect(header).toContain('src="/identidade/v1-1/marca/eklesias-b3-branco.svg"');
+  expect(header).toContain('alt=""');
+  expect(header).toMatch(/<h1[^>]*>Eklesias<\/h1>/);
+  expect(header).not.toContain(name);
+  expect(html.slice(html.indexOf("<footer"))).toContain(name);
+  if (logoUrl) expect(html).not.toContain(logoUrl);
+});
+
 it("exibe a igreja e os atalhos disponíveis na sidebar", () => {
   const html = sidebar();
   const footer = html.slice(html.indexOf("<footer"), html.indexOf("</footer>"));

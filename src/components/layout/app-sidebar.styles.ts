@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import styled from "styled-components";
+import { EklesiasSymbol } from "@/components/ui/eklesias-symbol";
 
 export const SidebarRoot = styled.aside`
   width: var(--admin-sidebar-width);
@@ -16,6 +17,7 @@ export const SidebarRoot = styled.aside`
 `;
 
 export const SidebarHeader = styled.div`
+  --sidebar-toggle-size: 36px;
   position: relative;
   min-height: 104px;
   display: flex;
@@ -25,7 +27,7 @@ export const SidebarHeader = styled.div`
 
   [data-admin-sidebar-collapsed] & {
     justify-content: center;
-    padding: 0;
+    padding: 0 var(--sidebar-toggle-size) 0 0;
   }
 `;
 
@@ -47,24 +49,16 @@ export const BrandName = styled.h1`
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
-  [data-admin-sidebar-collapsed] & { display: none; }
+  [data-admin-sidebar-collapsed] & {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
 `;
 
-export const LogoWrapper = styled.div`
-  width: 40px;
-  height: 40px;
+export const BrandSymbol = styled(EklesiasSymbol)`
   [data-admin-sidebar-collapsed] & { width: 44px; height: 44px; }
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: ${({ theme }) => theme.radius.full};
-
-  svg {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
 `;
 
 export const CollapseButton = styled.button`
@@ -72,8 +66,8 @@ export const CollapseButton = styled.button`
   top: 34px;
   right: 0;
   z-index: 20;
-  width: 36px;
-  height: 36px;
+  width: var(--sidebar-toggle-size);
+  height: var(--sidebar-toggle-size);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -1,5 +1,5 @@
 export const APP_CONFIG = {
-  name: "EKLESIAS",
+  name: "Eklesias",
   fullName: "Eklesias - Gestão de Igrejas",
   description: "Plataforma de gestão administrativa, financeira e ministerial.",
   version: "0.1.0",
