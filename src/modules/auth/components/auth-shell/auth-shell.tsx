@@ -1,28 +1,38 @@
-import { Building2, CheckCircle2, Church, Users, Wallet } from "lucide-react";
+import { CheckCircle2, Church, Users, Wallet } from "lucide-react";
 import "@fontsource/poppins/latin-400.css";
 import "@fontsource/poppins/latin-600.css";
 import "@fontsource/poppins/latin-700.css";
-import { APP_CONFIG } from "@/constants/app";
 import * as S from "./auth-shell.styles";
 
 export function AuthShell({ children, registration = false, entry = false }: { children: React.ReactNode; registration?: boolean; entry?: boolean }) {
   return (
     <S.Page data-auth-entry={entry || undefined}>
+      {/* As curvas e a marca são visíveis na primeira pintura. O navegador seleciona a variante pela largura. */}
+      {["superior", "inferior"].map(position => (
+        <link key={position} rel="preload" as="image" fetchPriority="high" media="(max-width: 640px)"
+          href={`/identidade/v1-1/login/celular-${position}.svg`} />
+      ))}
+      {!registration && (
+        <link rel="preload" as="image" fetchPriority="high" media="(max-width: 640px)"
+          href="/identidade/v1-1/login/compacta.svg" />
+      )}
+      <link rel="preload" as="image" fetchPriority="high"
+        media={registration ? "(min-width: 641px) and (max-width: 1040px)" : "(min-width: 641px)"}
+        href="/identidade/v1-1/marca/eklesias-horizontal-colorida.svg" />
+      {["login/painel-superior", "login/painel-inferior", "marca/eklesias-b3-branco"].map(asset => (
+        <link key={asset} rel="preload" as="image" fetchPriority="high" media="(min-width: 1041px)"
+          href={`/identidade/v1-1/${asset}.svg`} />
+      ))}
+
       {registration ? (
         <S.RegistrationPanel>
           <S.FormContent>{children}</S.FormContent>
         </S.RegistrationPanel>
       ) : children}
 
-      <S.VisualPanel aria-label={`Sobre o ${APP_CONFIG.name}`}>
+      <S.VisualPanel aria-label="Sobre o Eklesias">
         <S.VisualFrame>
-          <S.VisualBrand>
-            <S.VisualBrandMark><Building2 /></S.VisualBrandMark>
-            <S.VisualBrandText>
-              <strong>{APP_CONFIG.name}</strong>
-              <span>Gestão de Igrejas</span>
-            </S.VisualBrandText>
-          </S.VisualBrand>
+          <S.VisualBrand aria-hidden="true" />
 
           <S.VisualContent>
             <S.VisualBadge>
@@ -46,17 +56,17 @@ export function AuthShell({ children, registration = false, entry = false }: { c
 export function AuthBrand({ alwaysVisible = false }: { alwaysVisible?: boolean }) {
   return (
     <S.Brand $alwaysVisible={alwaysVisible}>
-      <S.BrandMark><Building2 /></S.BrandMark>
-      <S.BrandText><strong>{APP_CONFIG.name}</strong><span>Gestão de Igrejas</span></S.BrandText>
+      <span role="img" aria-label="Eklesias" />
     </S.Brand>
   );
 }
 
 export function AuthSignature() {
-  return <S.MobileSignature>
-    <Church aria-hidden="true" size={22} strokeWidth={1.65} />
-    <span>{APP_CONFIG.name}</span>
-  </S.MobileSignature>;
+  return (
+    <S.MobileSignature>
+      <span role="img" aria-label="Eklesias" />
+    </S.MobileSignature>
+  );
 }
 
 export function RegistrationHeader() {

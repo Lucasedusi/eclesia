@@ -16,12 +16,27 @@ for (const width of [1440, 390]) {
       const shell = page.getByRole("main").filter({ has: page.locator("form") });
       const title = shell.getByRole("heading", { name: heading, exact: true });
       await expect(title).toBeVisible();
+      const logo = shell.getByRole("img", { name: "Eklesias", exact: true });
+      await expect(logo).toBeVisible();
+      await expect(logo).toHaveCSS("width", width === 1440 ? "216px" : "138px");
+      const artwork = width === 1440 ? "eklesias-horizontal-colorida.svg" : "compacta.svg";
+      expect(await logo.evaluate(el => getComputedStyle(el).backgroundImage)).toContain(artwork);
+      const activePreloads = await page.locator('link[rel="preload"][as="image"][href^="/identidade/"]').evaluateAll(
+        links => links.filter(link => matchMedia(link.getAttribute("media") ?? "").matches)
+          .map(link => link.getAttribute("href")!.split("/").pop()).sort(),
+      );
+      expect(activePreloads).toEqual(width === 1440
+        ? ["eklesias-b3-branco.svg", artwork, "painel-inferior.svg", "painel-superior.svg"]
+        : ["celular-inferior.svg", "celular-superior.svg", artwork]);
+      const mark = (await logo.boundingBox())!;
+      expect(mark.y + mark.height).toBeLessThan((await title.boundingBox())!.y);
       const card = shell.locator("form").locator("..");
       const cardBounds = (await card.boundingBox())!;
       const panel = shell.locator("aside");
       if (width === 1440) {
         await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
         expect(cardBounds.width).toBe(480);
+        await expect(panel).toHaveCSS("background-color", "rgb(65, 91, 165)");
         expect((await panel.boundingBox())?.width).toBe(width / 2);
         await expect(panel.getByRole("listitem")).toHaveText(["Membros", "Congregações", "Financeiro"]);
       } else {
@@ -30,13 +45,7 @@ for (const width of [1440, 390]) {
         if (path.startsWith("/login")) {
           await expect(title).toHaveCSS("font-family", /Poppins/);
           await expect(title).toHaveCSS("font-size", "30px");
-          const logo = shell.getByText("EKLESIAS", { exact: true }).filter({ visible: true });
-          await expect(logo).toHaveCSS("color", "rgb(133, 149, 191)");
-          const mark = (await logo.boundingBox())!;
-          expect(mark.y + mark.height).toBeLessThan((await title.boundingBox())!.y);
           await expect(shell.getByText("Que bom ter você de volta!")).toBeVisible();
-        } else {
-          await expect(shell.getByText("EKLESIAS", { exact: true }).filter({ visible: true })).toBeVisible();
         }
         expect(cardBounds.x).toBeGreaterThan(0);
         expect(cardBounds.width).toBeLessThan(width);
@@ -50,14 +59,55 @@ for (const width of [1440, 390]) {
   });
 }
 
-test("primeira visita no celular apresenta as boas-vindas e o retorno abre o formulário", async ({ page }) => {
+test("a marca acompanha os limites do login sem cobrir o título", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/login?erro=sessao-expirada");
+  const logo = page.getByRole("img", { name: "Eklesias", exact: true });
+  const title = page.getByRole("heading", { name: "Acesse sua conta" });
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("sessão expirou");
+  for (const [width, height, logoWidth] of [
+    [320, 568, 113], [640, 700, 113], [640, 701, 138],
+    [641, 844, 216], [1040, 844, 216], [1041, 844, 216],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(logo).toHaveCSS("width", logoWidth + "px");
+    await expect(logo).toBeInViewport({ ratio: 1 });
+    const mark = (await logo.boundingBox())!;
+    expect(mark.y + mark.height).toBeLessThan((await title.boundingBox())!.y);
+    await expect(page.locator("aside")).toBeVisible({ visible: width > 1040 });
+  }
+});
+
+test("o foco e a visibilidade da senha funcionam no login compacto", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/login?etapa=entrar");
+  const password = page.getByLabel("Senha", { exact: true });
+  await page.getByRole("textbox", { name: "E-mail" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(password).toBeFocused();
+  await expect(password).toHaveCSS("outline-width", "3px");
+  // O WebKit no macOS usa Option + Tab para incluir botões e links.
+  await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
+  const toggle = page.getByRole("button", { name: "Mostrar senha" });
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveCSS("outline-width", "2px");
+  await page.keyboard.press("Enter");
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Ocultar senha" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+});
+
+test("primeira visita no celular apresenta as boas-vindas e o retorno abre o formulário", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Bem-vindo ao Eklesias" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "E-mail" })).toHaveCount(0);
   const enter = page.getByRole("link", { name: "Entrar", exact: true });
   await expect(enter).toBeInViewport();
-  await enter.click();
+  await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
+  await expect(enter).toBeFocused();
+  await expect(enter).toHaveCSS("outline-color", "rgb(53, 75, 142)");
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("textbox", { name: "E-mail" })).toBeVisible();
@@ -80,7 +130,11 @@ test("link expirado permite solicitar outro e corrigir o e-mail em uma tela baix
   await expect(email).toHaveAttribute("aria-invalid", "true");
   await email.fill("pessoa@example.org");
   await expect(email).toBeInViewport();
-  expect(await page.locator("body").evaluate(el => el.scrollWidth)).toBe(320);
+  const viewport = await page.evaluate(() => ({
+    available: document.documentElement.clientWidth,
+    content: document.body.scrollWidth,
+  }));
+  expect(viewport.content).toBe(viewport.available);
 });
 
 test("voltar da recuperação mantém o rótulo associado ao e-mail do formulário ativo", async ({ page }) => {
