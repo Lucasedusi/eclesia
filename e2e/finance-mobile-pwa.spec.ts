@@ -1,13 +1,29 @@
 import { expect, test } from "@playwright/test";
 
+const assets = "/identidade/v1-1/financeiro";
+const faviconSizes = [16, 24, 32, 48];
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
 test("public finance PWA assets are installable and do not reveal data", async ({ request }) => {
-  const manifestResponse = await request.get("/financeiro.webmanifest");
+  const manifestResponse = await request.get("/financeiro.webmanifest", { maxRedirects: 0 });
   expect(manifestResponse.status()).toBe(200);
   const manifest = await manifestResponse.json();
   expect(manifest.start_url).toBe("/financeiro");
   expect(manifest.display).toBe("standalone");
-  for (const path of ["/financeiro-icon-192.png", "/financeiro-icon-512.png", "/financeiro-apple-icon.png", "/financeiro-sw.js", "/financeiro-offline.html"]) {
-    expect((await request.get(path)).status()).toBe(200);
+  expect(manifest.id).toBe("/financeiro");
+  expect(manifest.scope).toBe("/");
+  expect(manifest.icons).toHaveLength(4);
+  for (const path of [
+    "/financeiro-icon.svg", "/financeiro-icon-192.png", "/financeiro-icon-512.png",
+    "/financeiro-apple-icon.png", "/financeiro-apple-icon.png?v=1.1",
+    "/financeiro-sw.js", "/financeiro-offline.html",
+    ...manifest.icons.map((icon: { src: string }) => icon.src),
+    ...faviconSizes.map(size => `${assets}/favicon/financeiro-${size}.png`),
+  ]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    if (path.includes(".png")) expect(response.headers()["content-type"]).toContain("image/png");
   }
   const worker = await request.get("/financeiro-sw.js");
   expect(worker.headers()["cache-control"]).toContain("no-cache");
@@ -18,8 +34,55 @@ test("public finance PWA assets are installable and do not reveal data", async (
 });
 
 test.describe("authenticated finance PWA", () => {
+  test.use({ storageState: process.env.E2E_STORAGE_STATE });
+
   test.beforeEach(() => {
     test.skip(!process.env.E2E_STORAGE_STATE || !process.env.E2E_FINANCE_FIXTURE, "Requires authenticated local financial fixture");
+  });
+
+  test("isola a identidade de instalação e os favicons do Financeiro", async ({ page }) => {
+    await page.goto("/financeiro");
+    await expect(page).toHaveTitle("Financeiro | Eklesias");
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/financeiro.webmanifest");
+    for (const name of ["application-name", "apple-mobile-web-app-title"]) {
+      await expect(page.locator(`meta[name="${name}"]`)).toHaveAttribute("content", "Financeiro");
+    }
+    const apple = page.locator('link[rel="apple-touch-icon"]');
+    await expect(apple).toHaveAttribute("href", "/financeiro-apple-icon.png?v=1.1");
+    await expect(apple).toHaveAttribute("sizes", "180x180");
+    await expect(page.locator('link[rel="icon"]')).toHaveCount(faviconSizes.length);
+    for (const size of faviconSizes) {
+      const icon = page.locator(`link[rel="icon"][sizes="${size}x${size}"]`);
+      await expect(icon).toHaveAttribute("href", `${assets}/favicon/financeiro-${size}.png`);
+      await expect(icon).toHaveAttribute("type", "image/png");
+    }
+  });
+
+  test("preserva o espaço da marca na barra aberta e recolhida", async ({ page }) => {
+    await page.goto("/financeiro");
+    const logo = page.getByRole("img", { name: "Eklesias Financeiro" });
+    await expect(logo.locator("b")).toHaveText("Eklesias");
+    await expect(logo.locator("small")).toHaveText("FIN");
+    const symbol = logo.locator("span");
+    const notice = page.locator(".finance-bottom .notice");
+    await expect(notice).toContainText("Servir com transparência.");
+    const giro = /financeiro-branco\.svg/;
+    const decoration = notice.locator("span");
+    await expect(decoration).toHaveCSS("background-image", giro);
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 960 });
+      await expect(decoration).toHaveCSS("width", "20px");
+      await expect(decoration).toHaveCSS("height", "20px");
+      await expect(symbol).toBeVisible();
+      await expect(symbol).toHaveCSS("background-image", giro);
+      await expect(symbol).toHaveCSS("width", "35px");
+      await expect(symbol).toHaveCSS("height", "38px");
+    }
+    await page.getByRole("button", { name: "Recolher menu" }).click();
+    await expect(logo.locator("b")).toBeHidden();
+    await expect(symbol).toBeVisible();
+    await expect(symbol).toHaveCSS("width", "35px");
+    await expect(symbol).toHaveCSS("height", "38px");
   });
 
   test("starts in finance, keeps private responses out of HTTP cache, and falls back offline", async ({ page }) => {

@@ -584,14 +584,17 @@ export const Workspace = styled.div`
   .finance-logo b {
     font-weight: 600;
   }
-  .finance-logo span {
+  .finance-symbol {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    background: url("/identidade/v1-1/financeiro/simbolo/financeiro-branco.svg") center / contain no-repeat;
+  }
+  .finance-logo .finance-symbol {
     width: 35px;
     height: 38px;
     border-radius: 11px;
-    background: #0b3d32;
-    color: #b6e875;
-    display: grid;
-    place-items: center;
+    background-color: #0b3d32;
   }
   .finance-sidebar nav {
     display: grid;
@@ -630,6 +633,8 @@ export const Workspace = styled.div`
     padding: 20px 14px 0;
   }
   .finance-bottom .notice {
+    padding-left: 12px;
+    gap: 9px;
     background: #07382e70;
     color: #f0faf4;
   }
@@ -711,6 +716,13 @@ export const Workspace = styled.div`
     .finance-sidebar {
       width: 200px;
       padding: 24px 12px;
+    }
+    .finance-logo {
+      padding-right: 4px;
+    }
+    .finance-bottom .notice {
+      padding-left: 10px;
+      gap: 6px;
     }
     .finance-topbar,
     .finance-main {

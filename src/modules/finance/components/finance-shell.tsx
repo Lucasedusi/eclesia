@@ -27,7 +27,6 @@ import {
   SlidersHorizontal,
   Landmark,
   BookOpenCheck,
-  Leaf,
   Files,
   Pencil,
   Trash2,
@@ -274,14 +273,10 @@ export function FinanceShell({
           data-collapsed={collapsed}
         >
           <aside className="finance-sidebar" id="finance-sidebar">
-            <div className="finance-logo">
-              <span>
-                <Leaf size={21} />
-              </span>
-              <b className="finance-nav-label">eclesias</b>{" "}
-              <small className="finance-nav-label">
-                FIN
-              </small>
+            <div className="finance-logo" role="img" aria-label="Eklesias Financeiro">
+              <span className="finance-symbol" aria-hidden="true" />
+              <b className="finance-nav-label">Eklesias</b>
+              <small className="finance-nav-label">FIN</small>
             </div>
             <p
               className="eyebrow"
@@ -311,7 +306,7 @@ export function FinanceShell({
             </nav>
             <div className="finance-bottom">
               <div className="notice" style={{ marginBottom: 24 }}>
-                <Leaf size={20} />
+                <span className="finance-symbol" aria-hidden="true" />
                 <p>
                   Cuidar dos recursos.
                   <br />

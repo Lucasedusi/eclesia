@@ -21,10 +21,15 @@ export const viewport: Viewport = { themeColor: [] };
 
 export const metadata: Metadata = {
   title: "Financeiro",
+  applicationName: "Financeiro",
   manifest: "/financeiro.webmanifest",
   icons: {
-    icon: "/financeiro-icon-192.png",
-    apple: "/financeiro-apple-icon.png",
+    icon: [16, 24, 32, 48].map(size => ({
+      url: `/identidade/v1-1/financeiro/favicon/financeiro-${size}.png`,
+      sizes: `${size}x${size}`,
+      type: "image/png",
+    })),
+    apple: { url: "/financeiro-apple-icon.png?v=1.1", sizes: "180x180", type: "image/png" },
   },
   appleWebApp: {
     capable: true,
