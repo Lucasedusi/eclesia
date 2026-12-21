@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
-import type { MemberReportDocument } from "../types/member-report.types";
-import { memberReportSchema } from "../validations/member-report.schemas";
+import type { MemberReportDocument, MemberRoleReportDocument } from "../types/member-report.types";
+import { memberReportRequestSchema, memberReportSchema } from "../validations/member-report.schemas";
 import { birthdayReportSchema } from "../validations/member-birthdays";
 import { loadMemberReportDocument, generateMemberReportDownload } from "./member-report.service";
 
@@ -89,6 +89,80 @@ beforeEach(() => {
 });
 
 describe("member report data", () => {
+  it("summarizes the current titles by congregation ID, counting each person once and auditing only totals", async () => {
+    const ordinary = { ...role, id: "ordinary", name: "Membro", female_name: null };
+    const db = database([
+      member,
+      { ...member, id: "male", active_roles: [{ ...link, title_variant: "DEFAULT" }] },
+      { ...member, id: "ordinary", active_roles: [{ ...link, role_id: ordinary.id }] },
+      { ...member, id: "no-role", active_roles: [] },
+      { ...member, id: "same-name", congregation_id: "second", gender: "MALE",
+        congregations: { ...member.congregations as Row, id: "second" }, active_roles: [{ ...link, title_variant: "FEMALE" }] },
+      { ...member, id: "inactive", member_status: "INACTIVE" },
+      { ...member, id: "archived", deleted_at: "2026-01-01" },
+      { ...member, id: "deleted-unit", congregations: { ...member.congregations as Row, deleted_at: "2026-01-01" } },
+      { ...member, id: "foreign", church_id: "other" },
+    ], "normal", [role, ordinary]);
+    const result = await generateMemberReportDownload(context, memberReportRequestSchema.parse({ kind: "roles", format: "xlsx" }));
+    expect(result.fileName).toBe("cargos-por-congregacao.xlsx");
+    const [doc] = mocks.workbook.mock.calls[0] as [MemberRoleReportDocument];
+    expect(doc.memberCount).toBe(5);
+    expect(doc.sections.map(section => section.title)).toEqual(["Central", "Central", "Consolidado geral"]);
+    expect(doc.sections[0].rows.map(row => [row.role, row.quantity, row.percentage])).toEqual([
+      ["Diaconisa", 1, .25], ["Diácono", 1, .25], ["Membro", 1, .25], ["Sem cargo", 1, .25], ["Total", 4, 1],
+    ]);
+    expect(doc.sections[2].rows).toContainEqual({ order: 1, role: "Diaconisa", quantity: 2, percentage: .4 });
+    expect(doc.sections[2].rows.at(-1)).toMatchObject({ role: "Total", quantity: 5, percentage: 1 });
+    expect(db.calls[0].select).not.toMatch(/full_name|member_code|identity|cpf|whatsapp|notes/);
+    expect(JSON.stringify(doc)).not.toMatch(/Ana de Teste|member-1|11999998888/);
+    expect(db.rpc).toHaveBeenCalledWith("log_audit", expect.objectContaining({
+      p_metadata: expect.objectContaining({ count: 5, kind: "roles", archived: false }),
+    }));
+    expect(JSON.stringify(db.rpc.mock.calls)).not.toMatch(/Central|Diaconisa|member-1/);
+  });
+
+  it("applies all four role filters and the active access before counting, without disclosing unavailable titles", async () => {
+    const db = database([member, { ...member, id: "without", active_roles: [] },
+      { ...member, id: "inactive", member_status: "INACTIVE" },
+      { ...member, id: "other", congregation_id: "other", member_status: "INACTIVE" }]);
+    const local = { ...context, access: { ...context.access, scope: "CONGREGATION" as const, congregationId: congregation } };
+    const options = memberReportRequestSchema.parse({ kind: "roles", format: "pdf", filters: {
+      status: "INACTIVE", regionId: region, roleId: role.id, congregationId: congregation,
+    } });
+    await generateMemberReportDownload(local, options);
+    const [doc] = mocks.pdf.mock.calls[0] as [MemberRoleReportDocument];
+    expect(doc.memberCount).toBe(1);
+    expect(doc.sections).toHaveLength(1);
+    expect(doc.sections[0].rows[0]).toMatchObject({ role: "Diaconisa", quantity: 1 });
+    expect(db.calls[0].filters).toEqual(expect.arrayContaining([
+      ["congregations.region_id", "eq", region], ["congregation_id", "eq", congregation],
+      ["member_status", "eq", "INACTIVE"], ["active_roles.role_id", "eq", role.id],
+    ]));
+    database([member], "normal", [{ ...role, deleted_at: "2026-01-01" }]);
+    await generateMemberReportDownload(context, memberReportRequestSchema.parse({ kind: "roles", format: "pdf", filters: { roleId: role.id } }));
+    expect(mocks.pdf.mock.calls[1][0]).toMatchObject({ memberCount: 0, sections: [] });
+  });
+
+  it("keeps totals across batch boundaries and counts only active visible links", async () => {
+    const db = database([...Array.from({ length: 1000 }, (_, i) => ({ ...member, id: String(i) })),
+      { ...member, id: "last", active_roles: [{ ...link, status: "INACTIVE" }] },
+    ]);
+    await generateMemberReportDownload(context, memberReportRequestSchema.parse({ kind: "roles", format: "pdf" }));
+    const [doc] = mocks.pdf.mock.calls[0] as [MemberRoleReportDocument];
+    expect(doc.sections[0].rows.map(row => row.quantity)).toEqual([1000, 1, 1001]);
+    expect(db.calls.filter(call => call.table === "members")).toHaveLength(2);
+  });
+
+  it.each(["", region])("denies a role summary without access before reading any rows (regional %s)", async (regionId) => {
+    database();
+    const options = memberReportRequestSchema.parse({ kind: "roles", format: "pdf", filters: { regionId } });
+    for (const denied of [PERMISSIONS.memberRolesView, PERMISSIONS.organizationView]) {
+      await expect(generateMemberReportDownload({ ...context, permissions: context.permissions.filter(p => p !== denied) }, options))
+        .rejects.toThrow("MEMBER_REPORT_PERMISSION_DENIED");
+    }
+    expect(mocks.client).not.toHaveBeenCalled();
+  });
+
   it("starts the header before the second batch and reuses the authorized PNG", async () => {
     const db = database(Array.from({ length: 1001 }, (_, i) => ({ ...member, id: String(i) })));
     const pdfLogoPng = new Uint8Array([1, 2]);

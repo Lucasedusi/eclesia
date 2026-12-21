@@ -7,8 +7,17 @@ Na versão para computador, abra **Membros** e use o botão **Relatório**, ao l
 | Simplificada | PDF e Excel (.xlsx) | Matrícula, nome do membro, congregação, WhatsApp e cargo atual |
 | Completa | Excel (.xlsx) | Campos cadastrais disponíveis para o acesso, uma linha por membro |
 | Personalizada | PDF e Excel (.xlsx) | Matrícula e nome fixos; de zero a quatro campos adicionais distintos |
+| Cargos por congregação | PDF e Excel (.xlsx) | Nº, cargo, quantidade e percentual, com total por tabela |
 
 Na personalizada, a ordem de seleção define a ordem das colunas. Congregação e WhatsApp começam selecionados. Ao atingir quatro opções, é necessário desmarcar uma para escolher outra. Naturalidade / UF e endereço completo são opções compostas; as partes também podem ser selecionadas individualmente.
+
+## Cargos por congregação
+
+Em **Membros → Relatório**, escolha **Cargos por congregação**. Além das permissões de exportação, esse modelo exige `member_roles.view` e `organization.view`. Os filtros de regional, congregação, situação e cargo são independentes dos filtros da lista. A seleção inicial inclui todos os cadastros ativos e não arquivados que o acesso permite consultar.
+
+Cada pessoa entra uma vez na tabela da sua congregação, pelo cargo atual. O relatório separa títulos como **Diácono** e **Diaconisa** conforme a preferência do vínculo e o cadastro do cargo. O filtro pelo cargo inclui os dois títulos. **Sem cargo** indica ausência de cargo atual e fica separado do cargo **Membro**, independentemente do tipo de cadastro.
+
+Cada percentual usa o total de pessoas da tabela depois de aplicar os filtros. Quando há resultados em mais de uma congregação, o **Consolidado geral** reúne as contagens e recalcula os percentuais sobre o total de pessoas selecionadas. O Excel mantém as quantidades e os percentuais como números. O PDF repete a identificação da congregação em cada continuação de tabela.
 
 ## Como conferir os totais
 
@@ -103,7 +112,7 @@ node scripts/member-reports-local.mjs cleanup
 
 O roteiro usa a porta 3222, aceita somente Supabase local e desativa credenciais de e-mail/pagamento. Cria duas igrejas fictícias, 32 membros não arquivados na igreja principal, um arquivado, um membro de outra igreja e sessões com diferentes papéis e escopos conforme as opções do roteiro. Identificadores e sessões ficam em `tmp/member-reports`, ignorado pelo Git. `cleanup` remove apenas esses registros. Interrompa o servidor ao terminar.
 
-Os testes de navegador verificam os três modelos, todas as páginas, filtros, dados de outra igreja, arquivados, acesso por igreja e congregação, identidade restrita, clique duplicado, recuperação de erro e tela estreita. Os testes unitários cobrem validação, projeção, paginação, erros, auditoria, planilhas reais e PDFs com texto longo e marca d'água.
+Os testes de navegador verificam os quatro modelos, todas as páginas, filtros, dados de outra igreja, arquivados, acesso por igreja e congregação, identidade restrita, clique duplicado, recuperação de erro e tela estreita. Os testes unitários cobrem validação, projeção, paginação, erros, auditoria, planilhas reais e PDFs com texto longo e marca d'água.
 
 A opção `--cpf-search` inclui a busca com mais de 100 correspondências fictícias. O comando conjunto também valida a ficha individual do cadastro local `00001`, os limites de acesso por igreja e congregação, o bloqueio de arquivados e o conteúdo de PDFs com permissões restritas ou seções vazias. Para executar somente as listagens, use `node scripts/member-reports-local.mjs e2e`.
 

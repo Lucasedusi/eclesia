@@ -31,6 +31,14 @@ const baseContext = {
 } satisfies AuthContext;
 
 describe("getMemberCapabilities", () => {
+  it("só oferece cargos por congregação com as duas permissões de consulta e a exportação", () => {
+    const permissions = [PERMISSIONS.membersExport, PERMISSIONS.membersViewBasic, PERMISSIONS.membersViewFull,
+      PERMISSIONS.organizationView, PERMISSIONS.memberRolesView];
+    expect(getMemberCapabilities({ ...baseContext, permissions }).exportRoleSummary).toBe(true);
+    for (const denied of permissions) {
+      expect(getMemberCapabilities({ ...baseContext, permissions: permissions.filter(p => p !== denied) }).exportRoleSummary).toBe(false);
+    }
+  });
   it("permite PDF apenas com cadastro completo e exportação", () => {
     expect(getMemberCapabilities({ ...baseContext, permissions: [PERMISSIONS.membersExport] }).exportSheet).toBe(false);
     expect(getMemberCapabilities({ ...baseContext, permissions: [PERMISSIONS.membersViewBasic, PERMISSIONS.membersViewFull, PERMISSIONS.membersExport] }).exportSheet).toBe(true);

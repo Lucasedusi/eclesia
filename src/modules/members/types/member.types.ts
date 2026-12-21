@@ -85,6 +85,7 @@ export type MemberCapabilities = {
   import: boolean;
   issueCredential: boolean;
   exportSheet: boolean;
+  exportRoleSummary: boolean;
 };
 
 export type MemberCoreDetails = {

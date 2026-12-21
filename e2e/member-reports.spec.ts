@@ -32,6 +32,51 @@ test.describe("listagens de membros", () => {
     await page.screenshot({ path: info.outputPath("modal-simplificada.png") });
     await page.keyboard.press("Escape"); await page.screenshot({ path: info.outputPath("botoes-desktop.png") });
   });
+  test("cargos por congregação exporta o consolidado e permite filtrar a tabela em ambos os formatos", async ({ page }, info) => {
+    await page.goto("/membros");
+    await page.getByRole("button", { name: "Relatório", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Listagem de membros", exact: true });
+    await dialog.getByLabel("Modelo", { exact: true }).selectOption({ label: "Cargos por congregação" });
+    const status = dialog.getByLabel("Situação", { exact: true });
+    await expect(status).toHaveValue("ACTIVE");
+    await status.selectOption("");
+    await dialog.getByLabel("Formato", { exact: true }).selectOption("xlsx");
+    const excel = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Baixar Excel" }).click();
+    const download = await excel;
+    expect(download.suggestedFilename()).toBe("cargos-por-congregacao.xlsx");
+    const sheet = await workbook(await readFileAsync(await download.path()));
+    expect(sheet.getRow(6).values).toEqual([undefined, "Nº", "Cargo", "Qtd", "Percentual"]);
+    expect(sheet.getCell("A7").value).toBe("Congregação de Teste 1");
+    expect(sheet.getCell("B8").value).toBe("Diaconisa");
+    expect(sheet.getCell("C8").value).toBe(1);
+    expect(sheet.getCell("D8").value).toBeCloseTo(1 / 26);
+    expect(sheet.getCell("B9").value).toBe("Sem cargo");
+    expect(sheet.getCell("C9").value).toBe(25);
+    expect(sheet.getColumn(1).values).toContain("Consolidado geral");
+    expect(sheet.getCell(sheet.rowCount, 3).value).toBe(fixture!.total);
+    expect(sheet.getCell(sheet.rowCount, 4).value).toBe(1);
+    // A pastora do cabeçalho e uma das pessoas da listagem têm o mesmo nome na fixture.
+    expect(JSON.stringify(sheet.getSheetValues().slice(7))).not.toMatch(/Ana de Teste|OUTRA_IGREJA|ARQUIVADO|SEGREDO_PASTORAL/);
+    await download.saveAs(info.outputPath("cargos.xlsx"));
+    await dialog.getByLabel("Regional", { exact: true }).selectOption(fixture!.regions[0]);
+    await dialog.getByLabel("Congregação", { exact: true }).selectOption(fixture!.congregations[0]);
+    await dialog.getByLabel("Cargo", { exact: true }).selectOption(fixture!.role);
+    await dialog.getByLabel("Formato", { exact: true }).selectOption("pdf");
+    await page.screenshot({ path: info.outputPath("modal-cargos.png") });
+    const pdfFile = page.waitForEvent("download");
+    const requested = page.waitForRequest(r => r.url().endsWith("/api/members/reports"));
+    await dialog.getByRole("button", { name: "Baixar PDF" }).click();
+    expect((await requested).postDataJSON().filters).toEqual({
+      regionId: fixture!.regions[0], congregationId: fixture!.congregations[0], roleId: fixture!.role, status: "",
+    });
+    const pdfDownload = await pdfFile;
+    const pdf = await PDFDocument.load(await readFileAsync(await pdfDownload.path()));
+    expect(pdf.getTitle()).toBe("Cargos por congregação");
+    expect(pdf.getPageCount()).toBe(1);
+    await pdfDownload.saveAs(info.outputPath("cargos.pdf"));
+  });
+
   test("completa permite somente Excel e inclui cadastro sem notas pastorais", async ({ page }, info) => {
     await page.goto("/membros"); await page.getByRole("button", { name: "Relatório", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Listagem de membros", exact: true });
@@ -77,7 +122,15 @@ test.describe("listagens de membros", () => {
   test("aplica escopo, igreja, arquivo e filtros no servidor", async ({ playwright, request }) => {
     for (const [name, count] of [["congregation",26]] as const) {
       const api = await playwright.request.newContext({ baseURL: process.env.E2E_BASE_URL, storageState: fixture!.sessions[name] });
-      try { const sheet = await exportSheet(api, { kind: "simplified", format: "xlsx" }); expect(sheet.rowCount - 6, name).toBe(count); } finally { await api.dispose(); }
+      try {
+        const sheet = await exportSheet(api, { kind: "simplified", format: "xlsx" });
+        expect(sheet.rowCount - 6, name).toBe(count);
+        const roles = await exportSheet(api, { kind: "roles", format: "xlsx", filters: { status: "" } });
+        expect(roles.getCell(roles.rowCount, 3).value).toBe(count);
+        expect(roles.getColumn(1).values).not.toContain("Consolidado geral");
+        const outside = await exportSheet(api, { kind: "roles", format: "xlsx", filters: { congregationId: fixture!.congregations[1] } });
+        expect(outside.getCell("A7").value).toContain("Nenhuma pessoa encontrada");
+      } finally { await api.dispose(); }
     }
     expect((await exportSheet(request, { kind: "simplified", format: "xlsx", filters: { regionId: fixture!.regions[1] } })).rowCount - 6).toBe(3);
     const byRole = await exportSheet(request, { kind: "simplified", format: "xlsx", filters: { roleId: fixture!.role } });
@@ -102,6 +155,7 @@ test.describe("listagens de membros", () => {
       for (const field of ["CPF", "RG", "Cargo", "Início no cargo"]) expect(headers).not.toContain(field);
       expect(JSON.stringify(full.getSheetValues())).not.toMatch(/000\.000\.001-91|RG-TESTE|SEGREDO_PASTORAL/);
       expect((await exportSheet(limited, { kind: "simplified", format: "xlsx" })).getCell("E7").value).toBe("Informação restrita");
+      expect((await limited.post("/api/members/reports", { data: { kind: "roles", format: "xlsx" } })).status()).toBe(403);
       for (const fields of [["cpf"],["role"]]) expect((await limited.post("/api/members/reports", { data: { kind: "custom", format: "xlsx", fields } })).status()).toBe(403);
       expect((await limited.post("/api/members/reports", { data: { kind: "simplified", format: "xlsx", filters: { archived: true } } })).status()).toBe(403);
     } finally { await limited.dispose(); }

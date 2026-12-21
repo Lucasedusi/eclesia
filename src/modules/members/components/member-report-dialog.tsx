@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Footer } from "@/components/ui/modal.styles";
 import { useMemberReport } from "../hooks/use-member-report";
-import type { MemberCapabilities, MemberListParams } from "../types/member.types";
+import type { MemberCapabilities, MemberFilters, MemberListParams } from "../types/member.types";
 import styles from "./member-report-dialog.module.css";
 
 const ReportOptions = dynamic(() => import("./member-report-modal").then(module => module.MemberReportOptions), {
@@ -21,12 +21,12 @@ const ReportOptions = dynamic(() => import("./member-report-modal").then(module 
   </>,
 });
 
-export function MemberReportDialog({ params, capabilities, onClose }: {
-  params: MemberListParams; capabilities: MemberCapabilities; onClose: () => void;
+export function MemberReportDialog({ params, filters, capabilities, onClose }: {
+  params: MemberListParams; filters: Promise<MemberFilters | null>; capabilities: MemberCapabilities; onClose: () => void;
 }) {
   const report = useMemberReport();
   return <Modal className={styles.list} title="Listagem de membros" description="Escolha o modelo, os filtros e o formato."
     icon={<FileText />} onClose={onClose} busy={report.busy}>
-    <ReportOptions params={params} capabilities={capabilities} report={report} />
+    <ReportOptions params={params} filters={filters} capabilities={capabilities} report={report} />
   </Modal>;
 }

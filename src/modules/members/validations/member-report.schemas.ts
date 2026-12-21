@@ -4,9 +4,10 @@ import { MEMBER_REPORT_OPTIONAL_FIELDS, type MemberReportOptionalKey } from "../
 import { birthdayReportSchema } from "./member-birthdays";
 
 const optionalId = z.union([z.literal(""), z.uuid()]).default("");
+const status = z.enum(["", "ACTIVE", "INACTIVE", "TRANSFERRED", "DISCIPLINED", "DECEASED"]);
 export const memberReportFiltersSchema = z.object({
   search: z.string().trim().max(80).default(""), congregationId: optionalId, regionId: optionalId, roleId: optionalId, importBatchId: optionalId,
-  status: z.enum(["", "ACTIVE", "INACTIVE", "TRANSFERRED", "DISCIPLINED", "DECEASED"]).default(""),
+  status: status.default(""),
   memberType: z.enum(["", "MEMBER", "CONGREGATED", "VISITOR", "CHILD"]).default(""), archived: z.boolean().default(false),
   sort: z.enum(["name_asc", "name_desc", "recent", "oldest", "code"]).default("name_asc"),
 }).strict();
@@ -21,5 +22,12 @@ export const memberReportSchema = z.discriminatedUnion("kind", [
 export type MemberReportOptions = z.infer<typeof memberReportSchema>;
 export type MemberReportFilters = z.infer<typeof memberReportFiltersSchema>;
 
-export const memberReportRequestSchema = z.union([memberReportSchema, birthdayReportSchema]);
+const roleFilters = z.object({
+  regionId: optionalId, congregationId: optionalId, roleId: optionalId, status: status.default("ACTIVE"),
+}).strict();
+const roleReportSchema = z.object({
+  kind: z.literal("roles"), format, filters: roleFilters.default(() => roleFilters.parse({})),
+}).strict();
+export type MemberRoleReportOptions = z.infer<typeof roleReportSchema>;
+export const memberReportRequestSchema = z.union([memberReportSchema, roleReportSchema, birthdayReportSchema]);
 export type MemberReportRequest = z.infer<typeof memberReportRequestSchema>;

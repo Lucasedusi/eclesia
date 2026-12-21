@@ -4,8 +4,8 @@ import ExcelJS from "exceljs";
 import sharp from "sharp";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { getMemberReportColumns } from "../constants/member-report-fields";
-import type { MemberReportDocument } from "../types/member-report.types";
+import { getMemberReportColumns, MEMBER_ROLE_REPORT_COLUMNS } from "../constants/member-report-fields";
+import type { MemberReportDocument, MemberRoleReportDocument } from "../types/member-report.types";
 import { createMemberReportPdf } from "./member-report-pdf.service";
 import { createMemberSheetPdf } from "./member-sheet-pdf.service";
 import { memberSheetFixture } from "./member-sheet.fixtures";
@@ -26,6 +26,55 @@ async function saveQa(name: string, bytes: Uint8Array) {
   if (directory) { await mkdir(directory, { recursive: true }); await writeFile(path.join(directory, name), bytes); }
 }
 describe("member report files", () => {
+  it("writes numeric role tables in Excel and repeats the congregation on continued PDF pages", async () => {
+    const { church, issuedAt } = fixture();
+    const data: MemberRoleReportDocument = {
+      kind: "roles", columns: MEMBER_ROLE_REPORT_COLUMNS, church, issuedAt, memberCount: 40,
+      filters: ["Situação: Ativo"], scopeLabel: "",
+      sections: [{ title: "Congregação Central", rows: [
+        ...Array.from({ length: 40 }, (_, i) => ({
+          order: i + 1, role: i === 0 ? "=1+1" : `Cargo ${i + 1}`, quantity: 1, percentage: .025,
+        })),
+        { order: null, role: "Total", quantity: 40, percentage: 1 },
+      ] }],
+    };
+    const draw = vi.spyOn(PDFPage.prototype, "drawText");
+    const bytes = await createMemberReportPdf(data);
+    const pages = (await PDFDocument.load(bytes)).getPageCount();
+    expect(pages).toBeGreaterThan(1);
+    const text = draw.mock.calls.map(([line]) => line);
+    for (const title of ["Congregação Central", "PERCENTUAL"]) {
+      expect(text.filter(line => line === title)).toHaveLength(pages);
+    }
+    expect(text).toEqual(expect.arrayContaining(["CARGOS POR CONGREGAÇÃO", "40 pessoas", "2,50%", "Total", "100,00%"]));
+    await saveQa("cargos-por-congregacao.pdf", bytes);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await createMemberReportWorkbook(data) as unknown as ExcelJS.Buffer);
+    const sheet = book.worksheets[0];
+    expect(sheet.getRow(6).values).toEqual([undefined, "Nº", "Cargo", "Qtd", "Percentual"]);
+    expect(sheet.getCell("A7").value).toBe("Congregação Central");
+    expect(sheet.getRow(8).values).toEqual([undefined, 1, "=1+1", 1, .025]);
+    expect(sheet.getCell("B8").type).toBe(ExcelJS.ValueType.String);
+    expect(sheet.getCell("D8").numFmt).toBe("0.00%");
+    expect(sheet.getCell("B48").value).toBe("Total");
+    expect(sheet.getCell("C48").value).toBe(40);
+    expect(sheet.getCell("D48").value).toBe(1);
+    expect(sheet.pageSetup.printArea).toBe("A1:D48");
+  });
+
+  it("shows the empty state for a role filter without matches", async () => {
+    const { church, issuedAt } = fixture();
+    const data: MemberRoleReportDocument = {
+      kind: "roles", columns: MEMBER_ROLE_REPORT_COLUMNS, church, issuedAt,
+      scopeLabel: "", filters: [], sections: [], memberCount: 0,
+    };
+    const draw = vi.spyOn(PDFPage.prototype, "drawText");
+    await createMemberReportPdf(data);
+    expect(draw.mock.calls.some(([text]) => text.includes("Nenhuma pessoa encontrada"))).toBe(true);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await createMemberReportWorkbook(data) as unknown as ExcelJS.Buffer);
+    expect(book.worksheets[0].getCell("A7").value).toContain("Nenhuma pessoa encontrada");
+  });
   it("reuses short text widths per document, font and size while preserving long words and line breaks", () => {
     const measure = vi.fn((text: string, size: number) => text.length * size);
     const font = { getCharacterSet: () => Array.from({ length: 256 }, (_, i) => i), widthOfTextAtSize: measure } as unknown as PDFFont;

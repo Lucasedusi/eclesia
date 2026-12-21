@@ -598,7 +598,7 @@ export function MemberManagement({
       </Link>}
       {filterSheetOpen && <MemberFilterSheet params={params} filters={filters} onClose={() => setFilterSheetOpen(false)}
         onApply={changes => load({ ...params, ...changes, page: 1 })} />}
-      {reportOpen && <MemberReportDialog params={params} capabilities={capabilities} onClose={() => setReportOpen(false)} />}
+      {reportOpen && <MemberReportDialog params={params} filters={filters} capabilities={capabilities} onClose={() => setReportOpen(false)} />}
 
       {selection && (
         <MemberDetailsModal

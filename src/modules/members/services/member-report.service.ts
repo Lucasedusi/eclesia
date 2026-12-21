@@ -1,5 +1,6 @@
 import "server-only";
 import { canViewBirthdays } from "../utils/birthday-access";
+import { canExportMembers, canExportRoleSummary } from "../utils/member-report-access";
 import { normalizeMemberSearch } from "../utils/member-list-search";
 
 import { measureServerOperation } from "@/lib/performance/server-performance";
@@ -11,9 +12,10 @@ import { loadMemberExportChurch, REPORT_ROUTE } from "./member-export-church.ser
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { formatBrazilPhone, formatBrazilZipCode, formatCpf } from "@/utils/input-masks";
 import { birthdayCalendar, type BirthdayReportOptions } from "../validations/member-birthdays";
+import { memberReportFiltersSchema, type MemberReportRequest, type MemberRoleReportOptions } from "../validations/member-report.schemas";
 import { birthdayMember, birthdayQuery, crossesNewYear } from "./member-birthdays.service";
-import { MEMBER_REPORT_FIELDS, canUseMemberReportField, getMemberReportColumns, type MemberReportFieldKey } from "../constants/member-report-fields";
-import { MemberReportError, type MemberReportDocument, type MemberReportOptions } from "../types/member-report.types";
+import { MEMBER_REPORT_FIELDS, MEMBER_ROLE_REPORT_COLUMNS, canUseMemberReportField, getMemberReportColumns, type MemberReportFieldKey } from "../constants/member-report-fields";
+import { MemberReportError, type MemberReportDocument, type MemberReportOptions, type MemberRoleReportDocument, type PrintableMemberReport } from "../types/member-report.types";
 import { formatDateOnly, formatGender, formatMaritalStatus, memberStatusLabels, memberTypeLabels, receivedByLabels } from "../utils/member-formatters";
 import { createMemberReportPdf } from "./member-report-pdf.service";
 
@@ -31,6 +33,48 @@ const computed = new Set(["congregation", "region", "role", "role_start_date", "
 function activeRoleLink(row: Row, churchId: string) {
   const link = first(row.active_roles);
   return link.church_id === churchId && link.status === "ACTIVE" && link.deleted_at === null ? link : {};
+}
+
+function roleTitle(row: Row, link: Row, role: ReportRole | undefined) {
+  const female = link.title_variant === "FEMALE" || (link.title_variant === "AUTO" && row.gender === "FEMALE");
+  return (female && role?.female_name?.trim()) || role?.name?.trim() || "";
+}
+
+function summarizeRoles(rows: Row[], roles: Map<string, ReportRole> | null, churchId: string, roleId: string) {
+  type Counts = Map<string, number>;
+  type Section = MemberRoleReportDocument["sections"][number];
+  const groups = new Map<string, { title: string; counts: Counts }>();
+  const overall: Counts = new Map();
+  let memberCount = 0;
+  for (const row of rows) {
+    const congregation = first(row.congregations);
+    const id = value(congregation, "id");
+    if (!id || congregation.church_id !== churchId || congregation.deleted_at !== null) continue;
+    const link = activeRoleLink(row, churchId);
+    const role = roles?.get(value(link, "role_id"));
+    if (roleId && role?.id !== roleId) continue;
+    const title = roleTitle(row, link, role);
+    const group = groups.get(id) ?? { title: value(congregation, "name"), counts: new Map<string, number>() };
+    groups.set(id, group);
+    group.counts.set(title, (group.counts.get(title) ?? 0) + 1);
+    overall.set(title, (overall.get(title) ?? 0) + 1);
+    memberCount++;
+  }
+
+  const collator = new Intl.Collator("pt-BR", { numeric: true });
+  function section(title: string, counts: Counts): Section {
+    const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
+    const entries = [...counts].sort(([a], [b]) => Number(!a) - Number(!b) || collator.compare(a, b));
+    const rows: Section["rows"] = entries.map(([role, quantity], index) => ({
+      order: index + 1, role: role || "Sem cargo", quantity, percentage: quantity / total,
+    }));
+    rows.push({ order: null, role: "Total", quantity: total, percentage: 1 });
+    return { title, rows };
+  }
+  const sections = [...groups.values()].sort((a, b) => collator.compare(a.title, b.title))
+    .map(group => section(group.title, group.counts));
+  if (sections.length > 1) sections.push(section("Consolidado geral", overall));
+  return { sections, memberCount };
 }
 
 async function readReportBatches<T>(
@@ -132,19 +176,23 @@ async function allRows<T extends Row>(
   return rows;
 }
 
-export async function loadMemberReportDocument(context: AuthContext, options: MemberReportOptions): Promise<MemberReportDocument> {
+type ListingOptions = MemberReportOptions | MemberRoleReportOptions;
+export function loadMemberReportDocument(context: AuthContext, options: MemberReportOptions): Promise<MemberReportDocument>;
+export function loadMemberReportDocument(context: AuthContext, options: ListingOptions): Promise<PrintableMemberReport>;
+export async function loadMemberReportDocument(context: AuthContext, options: ListingOptions): Promise<PrintableMemberReport> {
   const permitted = (p: string) => hasPermission(context.permissions, p);
   const deny = () => { throw new MemberReportError("MEMBER_REPORT_PERMISSION_DENIED"); };
-  if (![PERMISSIONS.membersExport, PERMISSIONS.membersViewBasic, PERMISSIONS.membersViewFull].every(permitted)) deny();
+  const summary = options.kind === "roles";
+  if (!(summary ? canExportRoleSummary(context) : canExportMembers(context))) deny();
   const { scope, regionId, congregationId, ministryId } = context.access;
   const access = { viewRoles: permitted(PERMISSIONS.memberRolesView), viewSensitiveIdentity: permitted(PERMISSIONS.membersViewSensitiveIdentity) };
-  const filters = options.filters;
+  const filters = summary ? memberReportFiltersSchema.parse(options.filters) : options.filters;
   if (filters.archived && !permitted(PERMISSIONS.membersRestore)) deny();
   if (filters.roleId && !access.viewRoles) deny();
   if (scope !== "CHURCH" && !(scope === "REGION" && regionId) && !(scope === "CONGREGATION" && congregationId) && !(scope === "MINISTRY" && ministryId && permitted(PERMISSIONS.ministriesView))) deny();
-  const columns = getMemberReportColumns(options, access);
+  const columns = summary ? [] : getMemberReportColumns(options, access);
   if (options.kind === "custom" && columns.some((field) => !canUseMemberReportField(field, access))) deny();
-  const keys = new Set<MemberReportFieldKey>(columns.map((f) => f.key));
+  const keys = new Set<MemberReportFieldKey>(summary ? ["congregation", "role"] : columns.map((f) => f.key));
   const search = normalizeMemberSearch(filters.search);
   const identityKeys = ["cpf", "rg", "issuing_agency"].filter((key) => keys.has(key as MemberReportFieldKey));
   const withTitles = access.viewRoles && keys.has("role");
@@ -154,20 +202,20 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
   const roleFields = withRoles ? ["role_id", "church_id", "status", "deleted_at"] : ["role_id"];
   if (withTitles) roleFields.push("title_variant");
   if (withRoleDates) roleFields.push("start_date");
-  const fields = new Set(["id", "member_code", "full_name"]);
+  const fields = new Set(summary ? ["id"] : ["id", "member_code", "full_name"]);
   for (const key of keys) if (!computed.has(key)) fields.add(key);
   if (keys.has("full_address")) addressKeys.forEach((key) => fields.add(key));
   if (keys.has("natural_origin")) { fields.add("natural_city"); fields.add("natural_state"); }
   if (withTitles || keys.has("marital_status")) fields.add("gender");
   // A ministry member may be readable while their congregation is hidden by RLS.
-  // Only regional constraints require the congregation to filter the parent row.
+  // Regional constraints and summaries require a visible, active congregation.
   const constrainRegion = scope === "REGION" || Boolean(filters.regionId);
   const withCongregation = constrainRegion || keys.has("congregation") || keys.has("region");
   if (constrainRegion && !permitted(PERMISSIONS.organizationView)) deny();
   // A role filter must use the same link for selection, counting and display.
   const parallelDetails = options.kind === "complete" && access.viewSensitiveIdentity && access.viewRoles && !filters.roleId;
   const baseProjection = [...fields,
-    ...(withCongregation ? [`congregations${constrainRegion ? "!inner" : ""}(church_id,name,deleted_at${keys.has("region") ? ",regions(name,church_id,deleted_at)" : ""})`] : []),
+    ...(withCongregation ? [`congregations${constrainRegion || summary ? "!inner" : ""}(${summary ? "id," : ""}church_id,name,deleted_at${keys.has("region") ? ",regions(name,church_id,deleted_at)" : ""})`] : []),
     ...(scope === "MINISTRY" ? ["ministry_scope:member_ministries!member_ministries_member_id_fkey!inner(member_id)"] : []),
   ];
   try {
@@ -199,7 +247,7 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
       }
       if (embedIdentity) query = query.eq("identity.church_id", churchId).is("identity.deleted_at", null);
       const sort = filters.sort;
-      query = sort === "recent" || sort === "oldest" ? query.order("created_at", { ascending: sort === "oldest" }) : sort === "code" ? query.order("member_code") : query.order("full_name", { ascending: sort !== "name_desc" });
+      if (!summary) query = sort === "recent" || sort === "oldest" ? query.order("created_at", { ascending: sort === "oldest" }) : sort === "code" ? query.order("member_code") : query.order("full_name", { ascending: sort !== "name_desc" });
       return measureServerOperation("members.report.read-batch", async () => {
         const batch = await query.order("id").range(start, end).returns<Row[]>();
         if (batch.error) throw new MemberReportError("MEMBER_REPORT_LOAD_FAILED");
@@ -213,6 +261,16 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
       loadMemberExportChurch(client, context, options.format),
       withRoles ? readRows.then((rows) => loadReportRoles(client, churchId, rows, withTitles)) : null,
     ]);
+    const scopeLabel = scope === "CHURCH" ? "" : "Visão restrita: somente membros autorizados para o seu acesso.";
+    if (summary) {
+      const labels = [filters.status ? `Situação: ${memberStatusLabels[filters.status]}` : "Todas as situações"];
+      if (filters.regionId) labels.push("Regional selecionada");
+      if (filters.roleId) labels.push("Cargo selecionado");
+      return {
+        kind: "roles", issuedAt: new Date().toISOString(), church, scopeLabel, filters: labels,
+        columns: MEMBER_ROLE_REPORT_COLUMNS, ...summarizeRoles(rows, roles, churchId, filters.roleId),
+      };
+    }
     function identityOf(row: Row) {
       const identity = first(row.identity);
       return identity.church_id === churchId && identity.member_id === row.id && identity.deleted_at === null ? identity : {};
@@ -221,13 +279,12 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
       const congregation = first(row.congregations), region = first(congregation.regions), identity = identityOf(row);
       const link = activeRoleLink(row, churchId);
       const role = roles?.get(value(link, "role_id"));
-      const female = link.title_variant === "FEMALE" || (link.title_variant === "AUTO" && row.gender === "FEMALE");
       function format(key: MemberReportFieldKey) {
         if (key === "congregation") return congregation.church_id === churchId && congregation.deleted_at === null ? value(congregation, "name") : "Informação indisponível";
         if (key === "region") return region.church_id === churchId && region.deleted_at === null ? value(region, "name") : "";
         if (key === "role") {
           if (!access.viewRoles) return "Informação restrita";
-          return (female && role?.female_name?.trim()) || role?.name?.trim() || "";
+          return roleTitle(row, link, role);
         }
         if (key === "role_start_date") return role ? formatDateOnly(value(link, "start_date")) : "";
         if (key === "cpf") return formatCpf(value(identity, key));
@@ -260,7 +317,7 @@ export async function loadMemberReportDocument(context: AuthContext, options: Me
     if (filters.memberType) labels.push(`Tipo: ${memberTypeLabels[filters.memberType]}`);
     if (filters.importBatchId) labels.push("Lote de importação selecionado");
     return { kind: options.kind, issuedAt: new Date().toISOString(), rows: reportRows, columns, filters: labels,
-      scopeLabel: scope === "CHURCH" ? "" : "Visão restrita: somente membros autorizados para o seu acesso.",
+      scopeLabel,
       church,
     };
   } catch (error) {
@@ -310,18 +367,19 @@ async function birthdayDocument(context: AuthContext, options: BirthdayReportOpt
   };
 }
 
-export async function generateMemberReportDownload(context: AuthContext, options: MemberReportOptions | BirthdayReportOptions) {
+export async function generateMemberReportDownload(context: AuthContext, options: MemberReportRequest) {
   const document = options.kind === "birthdays" ? await birthdayDocument(context, options) : await loadMemberReportDocument(context, options);
+  const count = document.kind === "roles" ? document.memberCount : document.rows.length;
   const renderOperation = options.kind === "birthdays" ? "members.birthdays.report.render.pdf" : `members.report.render.${options.format}`;
   const body = await measureServerOperation(renderOperation, async () => {
     if (options.format === "pdf") return createMemberReportPdf(document, context.church.id);
     const { createMemberReportWorkbook } = await import("./member-report-workbook.service");
     return createMemberReportWorkbook(document);
-  }, { route: REPORT_ROUTE, rows: document.rows.length });
+  }, { route: REPORT_ROUTE, rows: count });
   async function audit() {
     const client = await createClient();
     const { error } = await client.rpc("log_audit", { p_church_id: context.church.id, p_module: "members", p_action: "EXPORT_MEMBER_REPORT", p_entity_type: "member", p_description: "Emissão de listagem de membros.",
-      p_metadata: { kind: options.kind, format: options.format, count: document.rows.length, scope: context.access.scope, fields: document.columns.map((c) => c.key), archived: options.kind !== "birthdays" && options.filters.archived,
+      p_metadata: { kind: options.kind, format: options.format, count, scope: context.access.scope, fields: document.columns.map((c) => c.key), archived: "archived" in options.filters && options.filters.archived,
         filtered: Object.entries(options.filters).some(([key, val]) => key !== "sort" && Boolean(val)) }, p_severity: "INFO" });
     if (error) throw error;
   }
@@ -330,5 +388,7 @@ export async function generateMemberReportDownload(context: AuthContext, options
     else await measureServerOperation("members.report.audit", audit, { route: REPORT_ROUTE, supabaseCalls: 1 });
   } catch { throw new MemberReportError("MEMBER_REPORT_AUDIT_FAILED"); }
   const names = { simplified: "simplificada", complete: "completa", custom: "personalizada" };
-  return { body, contentType: options.format === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName: options.kind === "birthdays" ? "aniversariantes.pdf" : `lista-membros-${names[options.kind]}.${options.format}` };
+  const fileName = options.kind === "roles" ? `cargos-por-congregacao.${options.format}`
+    : options.kind === "birthdays" ? "aniversariantes.pdf" : `lista-membros-${names[options.kind]}.${options.format}`;
+  return { body, contentType: options.format === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName };
 }

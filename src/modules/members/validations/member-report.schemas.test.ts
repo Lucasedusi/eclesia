@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { memberReportSchema } from "./member-report.schemas";
+import { memberReportRequestSchema, memberReportSchema } from "./member-report.schemas";
 import { getMemberReportColumns } from "../constants/member-report-fields";
 
 describe("member report options", () => {
+  it.each(["pdf", "xlsx"])("restricts role summaries to their four filters in %s", format => {
+    const input = { kind: "roles", format };
+    expect(memberReportRequestSchema.parse(input).filters).toEqual({ regionId: "", congregationId: "", roleId: "", status: "ACTIVE" });
+    expect(memberReportRequestSchema.parse({ ...input, filters: { status: "" } }).filters).toMatchObject({ status: "" });
+    for (const filters of [{ roleId: "bad" }, { archived: true }, { status: "INVALID" }, { search: "nome" }, { churchId: "other" }]) {
+      expect(memberReportRequestSchema.safeParse({ ...input, filters }).success).toBe(false);
+    }
+    expect(memberReportRequestSchema.safeParse({ ...input, fields: ["cpf"] }).success).toBe(false);
+  });
   it("accepts both simplified formats and defaults to all unarchived members", () => {
     for (const format of ["pdf", "xlsx"]) {
       const result = memberReportSchema.parse({ kind: "simplified", format });

@@ -10,6 +10,7 @@ import { loadMemberFinancePage } from "./member-financial-data.service";
 import type { MemberFinancialPage } from "../types/member-finance.types";
 import { measureServerOperation } from "@/lib/performance/server-performance";
 import { normalizeMemberSearch } from "../utils/member-list-search";
+import { canExportMembers, canExportRoleSummary } from "../utils/member-report-access";
 import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { formatBrazilPhone, formatCpf } from "@/utils/input-masks";
@@ -91,7 +92,8 @@ export function getMemberCapabilities(context: AuthContext): MemberCapabilities 
     manageRoles: can(PERMISSIONS.memberRolesManage),
     import: can(PERMISSIONS.membersImport),
     issueCredential: can(PERMISSIONS.membersCredentialIssue),
-    exportSheet: can(PERMISSIONS.membersExport) && can(PERMISSIONS.membersViewBasic) && can(PERMISSIONS.membersViewFull),
+    exportSheet: canExportMembers(context),
+    exportRoleSummary: canExportRoleSummary(context),
   };
 }
 

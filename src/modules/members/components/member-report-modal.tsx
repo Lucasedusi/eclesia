@@ -1,18 +1,56 @@
 "use client";
-import { useState } from "react";
+import { Suspense, use, useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Footer } from "@/components/ui/modal.styles";
-import { canUseMemberReportField, MEMBER_REPORT_OPTIONAL_FIELDS, type MemberReportOptionalKey } from "../constants/member-report-fields";
+import { memberStatusOptions } from "../constants/member-form-options";
+import { canUseMemberReportField, MEMBER_REPORT_OPTIONAL_FIELDS, MEMBER_REPORT_TITLES, type MemberReportOptionalKey } from "../constants/member-report-fields";
 import type { useMemberReport } from "../hooks/use-member-report";
-import type { MemberCapabilities, MemberListParams } from "../types/member.types";
-import { memberReportSchema } from "../validations/member-report.schemas";
+import type { MemberCapabilities, MemberFilters, MemberListParams } from "../types/member.types";
+import { memberReportRequestSchema } from "../validations/member-report.schemas";
 import * as S from "./member-report.styles";
 import styles from "./member-report-dialog.module.css";
 
-type Props = { params: MemberListParams; capabilities: MemberCapabilities; report: ReturnType<typeof useMemberReport> };
-export function MemberReportOptions({ params, capabilities, report }: Props) {
-  const [kind, setKind] = useState<"simplified" | "complete" | "custom">("simplified");
+type Props = { params: MemberListParams; filters: Promise<MemberFilters | null>; capabilities: MemberCapabilities; report: ReturnType<typeof useMemberReport> };
+const hints = {
+  simplified: "Matrícula, nome do membro, congregação, WhatsApp e cargo.",
+  complete: "Todos os campos do cadastro disponíveis para o seu acesso, em uma planilha. Não inclui observações pastorais restritas.",
+  custom: "Matrícula e nome são fixos. Escolha até quatro campos adicionais, na ordem em que devem aparecer.",
+  roles: "Veja a quantidade e o percentual de pessoas por cargo em cada congregação. Quando houver mais de uma, o relatório inclui o consolidado geral.",
+};
+
+type RoleFilters = Pick<MemberListParams, "status" | "congregationId" | "regionId" | "roleId">;
+function RoleReportFilters({ filters, values, change }: {
+  filters: Props["filters"]; values: RoleFilters; change: (next: RoleFilters) => void;
+}) {
+  const catalog = use(filters);
+  const fields = [
+    { key: "regionId", label: "Regional", all: "Todas as regionais", options: catalog?.regions },
+    { key: "congregationId", label: "Congregação", all: "Todas as congregações", options: catalog?.congregations },
+    { key: "status", label: "Situação", all: "Todas as situações", options: memberStatusOptions },
+    { key: "roleId", label: "Cargo", all: "Todos os cargos", options: catalog?.roles },
+  ] as const;
+  return <>
+    <S.Choices>
+      {fields.map(({ key, label, all, options }) => (
+        <S.Field key={key}>{label}
+          <S.SelectBox>
+            <S.SelectControl aria-label={label} value={values[key]} disabled={!options?.length}
+              onChange={event => change({ ...values, [key]: event.target.value })}>
+              <option value="">{all}</option>
+              {options?.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}
+            </S.SelectControl>
+          </S.SelectBox>
+        </S.Field>
+      ))}
+    </S.Choices>
+    <S.Hint>Os filtros acima valem só para este relatório. Cada pessoa conta uma vez, pelo cargo atual. Cadastros arquivados ficam de fora.</S.Hint>
+  </>;
+}
+
+export function MemberReportOptions({ params, filters, capabilities, report }: Props) {
+  const [kind, setKind] = useState<keyof typeof hints>("simplified");
+  const [roleFilters, setRoleFilters] = useState<RoleFilters>({ status: "ACTIVE", congregationId: "", regionId: "", roleId: "" });
   const [useFilters, setUseFilters] = useState(false);
   const [format, setFormat] = useState<"pdf" | "xlsx">("pdf");
   const [fields, setFields] = useState<MemberReportOptionalKey[]>(["congregation", "whatsapp"]);
@@ -21,9 +59,11 @@ export function MemberReportOptions({ params, capabilities, report }: Props) {
   const groups = [...new Set(available.map((field) => field.group))];
   function generate() {
     const { search, congregationId, regionId, roleId, status, memberType, importBatchId, archived, sort } = params;
-    const input = memberReportSchema.safeParse({ kind, format: kind === "complete" ? "xlsx" : format, ...(kind === "custom" ? { fields } : {}),
-      ...(useFilters ? { filters: { search, congregationId, regionId, roleId, status, memberType, importBatchId, archived, sort } } : {}) });
-    if (!input.success) { setFeedback({ error: true, message: "Revise os filtros da tela e escolha até quatro campos adicionais." }); return; }
+    const input = memberReportRequestSchema.safeParse(kind === "roles" ? { kind, format, filters: roleFilters } : {
+      kind, format: kind === "complete" ? "xlsx" : format, ...(kind === "custom" ? { fields } : {}),
+      ...(useFilters ? { filters: { search, congregationId, regionId, roleId, status, memberType, importBatchId, archived, sort } } : {}),
+    });
+    if (!input.success) { setFeedback({ error: true, message: kind === "roles" ? "Revise os filtros do relatório." : "Revise os filtros da tela e escolha até quatro campos adicionais." }); return; }
     void download(input.data);
   }
   return <><div className={styles.options}>
@@ -31,15 +71,20 @@ export function MemberReportOptions({ params, capabilities, report }: Props) {
       <S.Options disabled={busy}>
         <S.Field>Modelo<S.SelectBox><S.SelectControl aria-label="Modelo" value={kind} onChange={(e) => { const next = e.target.value as typeof kind; setKind(next); if (next === "complete") setFormat("xlsx"); setFeedback(null); }}>
           <option value="simplified">Listagem simplificada</option><option value="complete">Listagem completa</option><option value="custom">Listagem personalizada</option>
+          {capabilities.exportRoleSummary && <option value="roles">{MEMBER_REPORT_TITLES.roles}</option>}
         </S.SelectControl></S.SelectBox></S.Field>
-        <S.Hint>{kind === "simplified" ? "Matrícula, nome do membro, congregação, WhatsApp e cargo." : kind === "complete" ? "Todos os campos do cadastro disponíveis para o seu acesso, em uma planilha. Não inclui observações pastorais restritas." : "Matrícula e nome são fixos. Escolha até quatro campos adicionais, na ordem em que devem aparecer."}</S.Hint>
+        <S.Hint>{hints[kind]}</S.Hint>
       </S.Options>
-      <S.Options disabled={busy}>
+      {kind === "roles" ? <S.Options disabled={busy}>
+        <Suspense fallback={<S.Hint role="status">Carregando filtros…</S.Hint>}>
+          <RoleReportFilters filters={filters} values={roleFilters} change={next => { setRoleFilters(next); setFeedback(null); }} />
+        </Suspense>
+      </S.Options> : <S.Options disabled={busy}>
         <S.Field>Filtros<S.SelectBox><S.SelectControl aria-label="Filtros" value={useFilters ? "FILTERED" : "ALL"} onChange={(e) => { setUseFilters(e.target.value === "FILTERED"); setFeedback(null); }}>
           <option value="ALL">Todos os membros não arquivados</option><option value="FILTERED">Resultados filtrados na tela</option>
         </S.SelectControl></S.SelectBox></S.Field>
         <S.Hint>{useFilters ? `Inclui todas as páginas e mantém a ordenação da tela.${params.archived ? " Somente membros arquivados." : ""}` : "Inclui todos os membros permitidos pelo seu acesso, em ordem alfabética."}</S.Hint>
-      </S.Options>
+      </S.Options>}
       <S.Options disabled={busy}>
         <S.Field>Formato<S.SelectBox><S.SelectControl aria-label="Formato" value={kind === "complete" ? "xlsx" : format} disabled={kind === "complete"} onChange={(e) => { setFormat(e.target.value === "xlsx" ? "xlsx" : "pdf"); setFeedback(null); }}>
           {kind !== "complete" && <option value="pdf">PDF · pronto para impressão</option>}<option value="xlsx">Excel · planilha .xlsx</option>

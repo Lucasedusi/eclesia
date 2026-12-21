@@ -4,9 +4,9 @@ import { PDFDocument, type PDFPage } from "pdf-lib";
 import { createPdfTextWrapper, drawChurchHeader, drawChurchWatermark, finishChurchPdf, PAGE_HEIGHT, PAGE_MARGIN, PAGE_WIDTH, PDF_COLORS, wrapPdfText } from "@/lib/pdf/church-document";
 import { createMemberPdfAssets } from "./member-pdf-assets";
 import { MEMBER_REPORT_TITLES } from "../constants/member-report-fields";
-import type { MemberReportDocument } from "../types/member-report.types";
+import type { MemberReportDocument, PrintableMemberReport } from "../types/member-report.types";
 
-export async function createMemberReportPdf(data: MemberReportDocument, churchId?: string): Promise<Uint8Array> {
+export async function createMemberReportPdf(data: PrintableMemberReport, churchId?: string): Promise<Uint8Array> {
   const document = await PDFDocument.create();
   const assets = await createMemberPdfAssets(document, data.church, churchId);
   const wrap = createPdfTextWrapper();
@@ -48,45 +48,69 @@ export async function createMemberReportPdf(data: MemberReportDocument, churchId
   }
   const headerLines = data.columns.map((c, i) => wrapPdfText(c.label.toLocaleUpperCase("pt-BR"), bold, 8, widths[i] - 14));
   const headerHeight = Math.max(...headerLines.map((lines) => lines.length)) * 11 + 16;
-  function header(firstRowSpace = 38) {
+  function cellX(line: string, x: number, index: number, font: typeof regular, size: number) {
+    return data.kind === "roles" && index >= 2
+      ? x + widths[index] - 7 - font.widthOfTextAtSize(line, size)
+      : x + 7;
+  }
+  function header(firstRowSpace = 38, section?: string) {
     // Keep the heading with at least the first row (or the empty-state message).
-    if (cursor + headerHeight + firstRowSpace > bottom) newPage();
+    const lines = section ? wrap(section, bold, 11, contentWidth) : [];
+    const titleHeight = lines.length ? lines.length * 16 + 7 : 0;
+    if (cursor + titleHeight + headerHeight + firstRowSpace > bottom) newPage();
+    lines.forEach((line, index) => draw(line, PAGE_MARGIN, cursor + index * 16, 11, bold));
+    cursor += titleHeight;
     page.drawRectangle({ x: PAGE_MARGIN, y: height - cursor - headerHeight, width: contentWidth, height: headerHeight, color: PDF_COLORS.navy });
     let x = PAGE_MARGIN;
-    headerLines.forEach((lines, i) => { lines.forEach((line, n) => draw(line, x + 7, cursor + 8 + n * 11, 8, bold, PDF_COLORS.white)); x += widths[i]; });
+    headerLines.forEach((lines, i) => { lines.forEach((line, n) => draw(line, cellX(line, x, i, bold, 8), cursor + 8 + n * 11, 8, bold, PDF_COLORS.white)); x += widths[i]; });
     cursor += headerHeight;
   }
   newPage();
   paragraph(title.toLocaleUpperCase("pt-BR"), 17, bold, PDF_COLORS.navy);
-  const noun = data.kind === "birthdays" ? "aniversariante" : "membro";
-  paragraph(`${data.rows.length} ${noun}${data.rows.length === 1 ? "" : "s"}`);
+  const noun = data.kind === "roles" ? "pessoa" : data.kind === "birthdays" ? "aniversariante" : "membro";
+  const count = data.kind === "roles" ? data.memberCount : data.rows.length;
+  paragraph(`${count} ${noun}${count === 1 ? "" : "s"}`);
   paragraph(data.scopeLabel); paragraph(data.filters.filter((filter) => filter !== "Membros não arquivados").join(" · "));
   const value = (row: MemberReportDocument["rows"][number], key: MemberReportDocument["columns"][number]["key"]) => {
     const text = row.values[key] || "Não informado";
     return ["full_name", "father_name", "mother_name", "spouse_name"].includes(key) ? formatPersonName(text) : text;
   };
-  if (!data.rows.length) {
+  if (!count) {
     header();
     cursor += 14;
-    paragraph(`Nenhum ${noun} encontrado para este relatório.`, 10);
+    paragraph(data.kind === "roles" ? "Nenhuma pessoa encontrada para estes filtros." : `Nenhum ${noun} encontrado para este relatório.`, 10);
   }
-  data.rows.forEach((row, index) => {
-    const cells = data.columns.map((c, i) => wrap(value(row, c.key), regular, 9, widths[i] - 14));
+  function tableRow(values: string[], index: number, section?: string, total = false, keepTotal = false) {
+    const font = total ? bold : regular;
+    const cells = values.map((text, i) => wrap(text, font, 9, widths[i] - 14));
     const fullHeight = Math.max(34, Math.max(...cells.map((lines) => lines.length)) * 12 + 18);
-    if (index === 0) header(Math.min(fullHeight, 160));
-    if (cursor + Math.min(fullHeight, 160) > bottom) { newPage(); header(); }
+    const space = Math.min(fullHeight, 160) + (keepTotal ? 34 : 0);
+    if (index === 0) header(space, section);
+    if (cursor + space > bottom) { newPage(); header(space, section); }
     while (cells.some((lines) => lines.length)) {
-      if (cursor + 34 > bottom) { newPage(); header(); }
+      if (cursor + 34 > bottom) { newPage(); header(34, section); }
       const capacity = Math.max(1, Math.floor((bottom - cursor - 18) / 12));
       const portions = cells.map((lines) => lines.splice(0, capacity));
       const h = Math.max(34, Math.max(...portions.map((lines) => lines.length)) * 12 + 18);
       page.drawRectangle({ x: PAGE_MARGIN, y: height - cursor - h, width: contentWidth, height: h, color: index % 2 === 0 ? PDF_COLORS.paper : PDF_COLORS.white, opacity: assets.logo ? .3 : 1 });
       let x = PAGE_MARGIN;
-      portions.forEach((lines, i) => { lines.forEach((line, n) => draw(line, x + 7, cursor + 9 + n * 12)); x += widths[i]; });
+      portions.forEach((lines, i) => { lines.forEach((line, n) => draw(line, cellX(line, x, i, font, 9), cursor + 9 + n * 12, 9, font)); x += widths[i]; });
       cursor += h;
       page.drawLine({ start: { x: PAGE_MARGIN, y: height - cursor }, end: { x: width - PAGE_MARGIN, y: height - cursor }, thickness: .5, color: PDF_COLORS.border });
-      if (cells.some((lines) => lines.length)) { newPage(); header(); }
+      if (cells.some((lines) => lines.length)) { newPage(); header(34, section); }
     }
-  });
+  }
+  if (data.kind === "roles") {
+    const percent = new Intl.NumberFormat("pt-BR", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    for (const section of data.sections) {
+      section.rows.forEach((row, index) => tableRow(
+        [String(row.order ?? ""), row.role, String(row.quantity), percent.format(row.percentage)],
+        index, section.title, row.order === null, index === section.rows.length - 2,
+      ));
+      cursor += 20;
+    }
+  } else {
+    data.rows.forEach((row, index) => tableRow(data.columns.map(column => value(row, column.key)), index));
+  }
   return finishChurchPdf(document, regular, data.issuedAt, title);
 }
