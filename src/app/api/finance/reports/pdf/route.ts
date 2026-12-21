@@ -1,5 +1,5 @@
 import { documentStream } from "@/lib/document-stream";
-import { MAX_DAILY_BODY, reportBodyLimit } from "@/modules/finance/utils/finance-report-transport";
+import { MAX_DAILY_BODY, reportBodyLimit, statementReportFilename } from "@/modules/finance/utils/finance-report-transport";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { resolveAccessContext } from "@/modules/auth/services/access-context.service";
@@ -32,8 +32,11 @@ import {
   dailyReportFilename,
 } from "@/modules/finance/validations/finance-daily-report.schemas";
 import { getDailyCashFlowReport } from "@/modules/finance/services/finance-daily-report.service";
+import { getFinanceStatementReport } from "@/modules/finance/services/finance-statement.service";
+import { statementReportOptions } from "@/modules/finance/validations/finance-statement.schemas";
 const schema = z.union([
   dailyReportOptions,
+  statementReportOptions,
   categoryReportOptionsSchema.safeExtend({ congregationId: z.uuid() }),
   rankingOptionsSchema.safeExtend({ congregationId: z.uuid().optional() }),
   deliveryOptionsSchema.extend({ congregationId: z.uuid().optional() }),
@@ -115,25 +118,30 @@ export async function POST(request: Request) {
               ? await getFinanceDeliveryReport(context, options)
               : options.type === "INFORMATIVE"
                 ? await getFinanceInformativeReport(context, options)
-                : await getFinanceReport(context, options);
+                : options.type === "STATEMENT"
+                  ? await getFinanceStatementReport(context, options.versionId)
+                  : await getFinanceReport(context, options);
     request.signal.throwIfAborted();
     const bytes = await measureServerOperation(
       "finance.report.render.pdf",
       () => createFinanceReportPdf(report),
       { route: "/api/finance/reports/pdf", observeRuntime: true, supabaseCalls: 0 },
     );
+    const file = options.type === "STATEMENT" ? report : options;
     const name =
-      options.type === "DAILY"
-        ? dailyReportFilename(options.date, options.presentation)
-        : options.type === "CATEGORY"
-          ? `relatorio-categorias-${options.dateFrom}-a-${options.dateTo}.pdf`
-          : options.type === "RANKING"
-            ? `ranking-congregacoes-${options.startMonth}-a-${options.endMonth}.pdf`
-            : options.type === "DELIVERIES"
-              ? `entrega-relatorios-${options.month}-${options.filter.toLowerCase()}.pdf`
-              : options.type === "INFORMATIVE"
-                ? `relatorio-informativo-${options.startMonth}-a-${options.endMonth}.pdf`
-                : `relatorio-${options.type === "ANALYTIC" ? "analitico" : "sintetico"}-${options.month}.pdf`;
+      file.type === "DAILY"
+        ? dailyReportFilename(file.date, file.presentation)
+        : file.type === "CATEGORY"
+          ? `relatorio-categorias-${file.dateFrom}-a-${file.dateTo}.pdf`
+          : file.type === "RANKING"
+            ? `ranking-congregacoes-${file.startMonth}-a-${file.endMonth}.pdf`
+            : file.type === "DELIVERIES"
+              ? `entrega-relatorios-${file.month}-${file.filter.toLowerCase()}.pdf`
+              : file.type === "INFORMATIVE"
+                ? `relatorio-informativo-${file.startMonth}-a-${file.endMonth}.pdf`
+                : file.type === "STATEMENT"
+                  ? statementReportFilename(file.month, file.revision)
+                  : `relatorio-${file.type === "ANALYTIC" ? "analitico" : "sintetico"}-${file.month}.pdf`;
     return new NextResponse(documentStream(bytes, request.signal), {
       headers: {
         ...headers,

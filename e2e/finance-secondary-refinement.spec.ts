@@ -109,9 +109,22 @@ for (const width of [320, 390, 1440]) {
     const historyDialog = page.getByRole("dialog", { name: "Histórico de demonstrativos" });
     await expect(historyDialog.locator("[data-label='Versão']").first()).toBeVisible();
     await historyDialog.getByRole("button", { name: "Fechar modal" }).click();
-    await page.evaluate(() => { window.print = () => { document.documentElement.dataset.printRequested = "true"; }; });
+    await page.evaluate(() => { window.open = () => null; });
+    const response = page.waitForResponse("**/api/finance/reports/pdf");
     await print.click();
-    await expect(page.locator("html")).toHaveAttribute("data-print-requested", "true");
+    const pdf = await response;
+    expect(pdf.status()).toBe(200);
+    expect(pdf.headers()["content-type"]).toBe("application/pdf");
+    await expect(page.getByRole("link", { name: "Abrir PDF" })).toBeVisible();
+    const save = page.getByRole("link", { name: "Baixar PDF" });
+    await expect(save).toHaveAttribute(
+      "download", /^demonstrativo-2026-10-v\d+\.pdf$/,
+    );
+    const file = page.waitForEvent("download");
+    await save.click();
+    const bytes = readFileSync(await (await file).path());
+    expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.emulateMedia({ media: "print" });
     for (const action of actions) await expect(action).toBeHidden();
     await expect(page.locator(".finance-statement-meta")).toBeVisible();

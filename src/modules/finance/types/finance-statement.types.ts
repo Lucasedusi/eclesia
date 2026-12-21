@@ -1,3 +1,13 @@
+import type { z } from "zod";
+import type { statementReportProjection } from "../validations/finance-statement.schemas";
+import type { FinanceReportDocument } from "./finance-report.types";
+
+export type StatementReportDocument = z.infer<typeof statementReportProjection> &
+  Pick<FinanceReportDocument, "church" | "congregationAddress" | "emissionId" | "generatedAt"> & {
+    type: "STATEMENT";
+    superseded: boolean;
+  };
+
 export type StatementRuleInput = {
   name: string;
   destination: "CATHEDRAL" | "LOCAL_PASTOR";

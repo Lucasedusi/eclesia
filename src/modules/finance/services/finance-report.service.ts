@@ -112,7 +112,10 @@ export async function getFinanceReport(
   };
 }
 
-export async function loadFinanceReportIdentity(context: FinanceContext) {
+export async function loadFinanceReportIdentity(
+  context: FinanceContext,
+  snapshot?: { congregationName: string },
+) {
   if (!context.capabilities.view) throw new FinanceReportError("FORBIDDEN");
   const client = await createClient();
   const [church, settings, unit] = await Promise.all([
@@ -136,13 +139,9 @@ export async function loadFinanceReportIdentity(context: FinanceContext) {
       .is("deleted_at", null)
       .maybeSingle(),
   ]);
-  if (
-    church.error ||
-    settings.error ||
-    unit.error ||
-    !church.data ||
-    !unit.data
-  )
+  // An authorized statement includes its own unit name even when RLS hides the address.
+  const congregationName = snapshot?.congregationName ?? unit.data?.name;
+  if (church.error || settings.error || unit.error || !church.data || !congregationName)
     throw new FinanceReportError("UNAVAILABLE");
   const logoDataUri = await loadChurchLogoDataUri(
     settings.data?.logo_url ||
@@ -152,17 +151,16 @@ export async function loadFinanceReportIdentity(context: FinanceContext) {
     client,
   );
   return {
-    congregationName: unit.data.name,
-    congregationAddress:
-      [
-        [unit.data.address, unit.data.number].filter(Boolean).join(", "),
-        unit.data.complement,
-        unit.data.district,
-        [unit.data.city, unit.data.state].filter(Boolean).join(" / "),
-        unit.data.zip_code ? `CEP ${unit.data.zip_code}` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ") || null,
+    congregationName,
+    congregationAddress: unit.data
+      ? [
+          [unit.data.address, unit.data.number].filter(Boolean).join(", "),
+          unit.data.complement,
+          unit.data.district,
+          [unit.data.city, unit.data.state].filter(Boolean).join(" / "),
+          unit.data.zip_code ? `CEP ${unit.data.zip_code}` : null,
+        ].filter(Boolean).join(" · ") || null
+      : null,
     church: {
       name: settings.data?.display_church_name?.trim() || church.data.name,
       document: church.data.document,

@@ -12,15 +12,14 @@ import { categoryReportOptionsSchema } from "../validations/finance-category-rep
 import {
   ChartNoAxesCombined,
   ListOrdered,
-  FileDown,
   FileText,
-  ExternalLink,
   CalendarRange,
   ClipboardCheck,
   ArrowUpRight,
 } from "lucide-react";
 import Link from "next/link";
 import { useFinanceReportPdf } from "../hooks/use-finance-report-pdf";
+import { FinanceReportPdfStatus } from "./finance-report-pdf-status";
 import { financeLocation } from "../utils/finance-navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -348,55 +347,8 @@ function FinanceReportsContent({
           </div>
         )}
       </section>
-      {error && (
-        <div role="alert" className="notice finance-report-error">
-          {error}
-        </div>
-      )}
-      {busy ? (
-        <section
-          className="notice"
-          aria-label="Gerando relatório"
-          aria-busy="true"
-        >
-          <p role="status">Preparando o PDF…</p>
-        </section>
-      ) : visiblePdf ? (
-        <section
-          className="card stack finance-report-ready"
-          aria-label="Relatório gerado"
-        >
-          <div className="row spread">
-            <div role="status">
-              <h2>Seu relatório está pronto</h2>
-              <p className="muted">
-                {visiblePdf.opened
-                  ? "O PDF foi aberto em uma nova aba. Use o visualizador para imprimir ou salvar."
-                  : "Use Abrir PDF para visualizar o relatório em uma nova aba."}
-              </p>
-            </div>
-            <div className="row finance-report-ready-actions">
-              <a
-                className="finance-report-link"
-                href={visiblePdf.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ExternalLink size={17} aria-hidden="true" />
-                Abrir PDF
-              </a>
-              <a
-                className="finance-report-link"
-                href={visiblePdf.url}
-                download={visiblePdf.name}
-              >
-                <FileDown size={17} aria-hidden="true" />
-                Baixar PDF
-              </a>
-            </div>
-          </div>
-        </section>
-      ) : desktop ? (
+      <FinanceReportPdfStatus busy={busy} error={error} pdf={visiblePdf} />
+      {!busy && !visiblePdf && desktop ? (
         <section className="card finance-report-empty finance-desktop-only">
           <FileText size={34} aria-hidden="true" />
           <h2>Uma visão clara das finanças</h2>

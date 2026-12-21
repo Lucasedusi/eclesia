@@ -1,5 +1,8 @@
 "use client";
 import { announceFinanceChange } from "../hooks/use-finance-resume";
+import { useFinanceReportPdf } from "../hooks/use-finance-report-pdf";
+import { statementReportFilename } from "../utils/finance-report-transport";
+import { FinanceReportPdfStatus } from "./finance-report-pdf-status";
 import { useFinanceNavigation } from "./finance-shell";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -14,6 +17,15 @@ import type {
 import { generateStatementAction } from "../actions/finance-statement.actions";
 import { financeLocation } from "../utils/finance-navigation";
 import { FinanceStatementDetail } from "./finance-statement-detail";
+
+type StatementSelection = Pick<StatementVersionDTO, "id" | "month" | "revision">;
+function useStatementPdf(unit: string, version: StatementSelection | null) {
+  return useFinanceReportPdf(
+    { type: "STATEMENT", congregationId: unit, versionId: version?.id },
+    version ? statementReportFilename(version.month, version.revision) : "",
+  );
+}
+
 export function FinanceStatements({
   unit,
   month,
@@ -41,6 +53,7 @@ export function FinanceStatements({
       generated && (!current || generated.revision > current.revision)
         ? generated
         : current;
+  const report = useStatementPdf(unit, statement);
   return (
     <div className="stack">
       <div className="row spread no-print finance-secondary-heading">
@@ -59,7 +72,14 @@ export function FinanceStatements({
             </Button>
           )}
           {statement && (
-            <Button aria-label="Imprimir demonstrativo" variant="outline" onClick={() => window.print()}>
+            <Button
+              aria-label="Imprimir demonstrativo"
+              variant="outline"
+              aria-busy={report.busy}
+              loading={report.busy}
+              disabled={busy || report.isPending}
+              onClick={() => void report.generate()}
+            >
               <Printer size={16} aria-hidden="true" />
               <span className="finance-desktop-only">Imprimir demonstrativo</span>
               <span className="finance-mobile-only" aria-hidden="true">Imprimir</span>
@@ -71,7 +91,7 @@ export function FinanceStatements({
               aria-label={versions.length ? "Gerar nova versão" : "Gerar demonstrativo"}
               aria-busy={busy}
               loading={busy}
-              disabled={!configured}
+              disabled={!configured || report.busy}
               onClick={async () => {
                 key.current ??= crypto.randomUUID();
                 setBusy(true);
@@ -107,6 +127,7 @@ export function FinanceStatements({
         </div>
       </div>
       {error && <div role="alert">{error}</div>}
+      <FinanceReportPdfStatus {...report} />
       {!configured && (
         <div className="notice">
           As regras de distribuição ainda não foram configuradas para este mês.
@@ -187,15 +208,33 @@ export function FinanceStatements({
     </div>
   );
 }
-export function FinanceStatementPrint() {
+export function FinanceStatementVersionHeading({
+  unit,
+  version,
+}: {
+  unit: string;
+  version: StatementSelection;
+}) {
+  const report = useStatementPdf(unit, version);
   return (
-    <Button
-      variant="outline"
-      className="no-print"
-      onClick={() => window.print()}
-    >
-      <Printer size={16} />
-      Imprimir esta versão
-    </Button>
+    <>
+      <div className="row spread no-print finance-secondary-heading">
+        <div>
+          <h1>Demonstrativo</h1>
+          <p className="muted">Consulta da versão preservada.</p>
+        </div>
+        <Button
+          variant="outline"
+          aria-busy={report.busy}
+          loading={report.busy}
+          disabled={report.isPending}
+          onClick={() => void report.generate()}
+        >
+          <Printer size={16} aria-hidden="true" />
+          Imprimir esta versão
+        </Button>
+      </div>
+      <FinanceReportPdfStatus {...report} />
+    </>
   );
 }

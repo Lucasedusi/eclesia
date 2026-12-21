@@ -1,4 +1,6 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
+import { loadFinanceReportIdentity } from "./finance-report.service";
 import { readFinanceRows } from "./finance-rows";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
@@ -7,12 +9,14 @@ import type {
   StatementRuleSet,
   StatementVersionDTO,
   StatementListItem,
+  StatementReportDocument,
 } from "../types/finance-statement.types";
 import {
   storedStatementRuleSchema,
   statementRulesSchema,
   copyStatementRulesSchema,
   generateStatementSchema,
+  statementReportProjection,
 } from "../validations/finance-statement.schemas";
 import { throwFinanceDatabaseError } from "../utils/finance-errors";
 export async function saveStatementRules(
@@ -77,8 +81,9 @@ export async function getStatementVersion(
   context: FinanceContext,
   versionId: string,
 ): Promise<StatementVersionDTO> {
-  const c = await createClient();
+  if (!context.capabilities.view) throw new Error("FORBIDDEN");
   const id = z.uuid().parse(versionId);
+  const c = await createClient();
   const existing = await c
     .from("report_delivery_versions")
     .select("id")
@@ -96,6 +101,41 @@ export async function getStatementVersion(
   if (error) throwFinanceDatabaseError(error);
   return data as StatementVersionDTO;
 }
+
+export async function getFinanceStatementReport(
+  context: FinanceContext,
+  versionId: string,
+): Promise<StatementReportDocument> {
+  const result = statementReportProjection.safeParse(
+    await getStatementVersion(context, versionId),
+  );
+  if (!result.success || result.data.id !== versionId) throw new Error("UNAVAILABLE");
+  const statement = result.data;
+  // Check for a newer version without rebuilding the full history for the month.
+  const client = await createClient();
+  const [identity, newer] = await Promise.all([
+    loadFinanceReportIdentity(context, { congregationName: statement.congregationName }),
+    client.from("report_delivery_versions")
+      .select("id")
+      .eq("church_id", context.churchId)
+      .eq("congregation_id", context.congregationId)
+      .eq("month", `${statement.month}-01`)
+      .gt("revision", statement.revision)
+      .is("deleted_at", null)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (newer.error) throwFinanceDatabaseError(newer.error);
+  return {
+    ...identity,
+    ...statement,
+    type: "STATEMENT",
+    superseded: Boolean(newer.data),
+    emissionId: randomUUID(),
+    generatedAt: new Date().toISOString(),
+  };
+}
+
 export async function listStatementRules(
   context: FinanceContext,
 ): Promise<StatementRuleSet[]> {

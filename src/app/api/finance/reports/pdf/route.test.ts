@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   deliveries: vi.fn(),
   category: vi.fn(),
   daily: vi.fn(),
+  statement: vi.fn(),
 }));
 vi.mock("@/modules/auth/services/access-context.service", () => ({
   resolveAccessContext: m.access,
@@ -37,6 +38,9 @@ vi.mock("@/modules/finance/services/finance-category-report.service", () => ({
 }));
 vi.mock("@/modules/finance/services/finance-daily-report.service", () => ({
   getDailyCashFlowReport: m.daily,
+}));
+vi.mock("@/modules/finance/services/finance-statement.service", () => ({
+  getFinanceStatementReport: m.statement,
 }));
 import { POST } from "./route";
 const unit = "30000000-0000-4000-8000-000000000001";
@@ -120,6 +124,41 @@ it("returns private PDF after checking congregation scope", async () => {
     congregationId: unit,
     permission: "finance.view",
   });
+});
+const statement = {
+  type: "STATEMENT",
+  congregationId: unit,
+  versionId: "30000000-0000-4000-8000-000000000002",
+};
+it("prints an authorized saved version using its own month and revision", async () => {
+  const saved = { type: "STATEMENT", month: "2026-09", revision: 3 };
+  m.statement.mockResolvedValue(saved);
+  const response = await request(statement);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Content-Type")).toBe("application/pdf");
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(response.headers.get("Content-Disposition")).toContain(
+    "demonstrativo-2026-09-v3.pdf",
+  );
+  expect(m.context).toHaveBeenCalledWith({ permissions: ["finance.view"] }, {
+    congregationId: unit,
+    permission: "finance.view",
+  });
+  expect(m.statement).toHaveBeenCalledWith({ congregationId: unit }, statement.versionId);
+  expect(m.pdf).toHaveBeenCalledWith(saved);
+  expect(m.report).not.toHaveBeenCalled();
+});
+it("rejects invalid version selectors, forged statement data and inaccessible versions", async () => {
+  for (const change of [
+    { versionId: "invalid" }, { congregationId: undefined }, { churchId: unit },
+    { month: "2026-10" }, { revision: 5 }, { cathedralTotalCents: 10 },
+  ]) {
+    expect((await request({ ...statement, ...change })).status).toBe(400);
+  }
+  expect(m.statement).not.toHaveBeenCalled();
+  m.statement.mockRejectedValueOnce(new Error("FORBIDDEN"));
+  expect((await request(statement)).status).toBe(403);
+  expect(m.pdf).not.toHaveBeenCalled();
 });
 it("refuses unauthenticated and forbidden direct requests", async () => {
   m.access.mockResolvedValue({ status: "anonymous" });

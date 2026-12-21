@@ -72,6 +72,41 @@ export const generateStatementSchema = z
     operationKey: z.uuid(),
   })
   .strict();
+export const statementReportOptions = z.strictObject({
+  type: z.literal("STATEMENT"),
+  congregationId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+const cents = z.int().nonnegative();
+export const statementReportProjection = z.object({
+  id: z.uuid(),
+  month: monthSchema,
+  revision: z.int().positive(),
+  createdAt: z.iso.datetime({ offset: true }),
+  createdByName: z.string().nullish(),
+  congregationName: z.string(),
+  stale: z.boolean(),
+  totalIncomeCents: cents,
+  eligibleIncomeCents: cents,
+  excludedIncomeCents: cents,
+  grossPrebendCents: cents,
+  prebendDeductionCents: cents,
+  netPastorCents: cents,
+  cathedralTotalCents: cents,
+  departments: z.array(z.object({
+    name: z.string(),
+    participatesInBase: z.boolean(),
+    incomeCents: cents,
+  })),
+  items: z.array(storedStatementRuleSchema.safeExtend({
+    baseCents: cents,
+    calculatedCents: cents,
+    uncappedCents: cents.optional(),
+    capApplied: z.boolean().optional(),
+  })),
+});
+
 export const copyStatementRulesSchema = z
   .object({
     fromCongregationId: z.uuid(),

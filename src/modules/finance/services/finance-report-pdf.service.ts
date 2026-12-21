@@ -18,6 +18,7 @@ import sharp from "sharp";
 import type { FinanceInformativeReportDocument } from "../types/finance-informative-report.types";
 import { formatFinanceMonth } from "../utils/finance-period";
 import type { FinanceReportDocument } from "../types/finance-report.types";
+import type { StatementReportDocument } from "../types/finance-statement.types";
 import { wrapReportText } from "../utils/finance-report-layout";
 import { formatMoney } from "../utils/finance-money";
 import { groupReportClassifications } from "../utils/finance-report-groups";
@@ -44,6 +45,7 @@ export async function createFinanceReportPdf(
     | RankingDocument
     | DeliveryDocument
     | CategoryReportDocument
+    | StatementReportDocument
     | DailyReportDocument
     | CashBalanceReportDocument,
 ): Promise<Uint8Array> {
@@ -74,9 +76,11 @@ export async function createFinanceReportPdf(
             ? "Entrega de relatórios"
             : data.type === "INFORMATIVE"
               ? "Comparativo individual por congregação"
-              : data.type === "ANALYTIC"
-                ? "Analítico"
-                : "Sintético";
+              : data.type === "STATEMENT"
+                ? `Demonstrativo financeiro · Versão ${data.revision}`
+                : data.type === "ANALYTIC"
+                  ? "Analítico"
+                  : "Sintético";
   const analytic = data.type === "ANALYTIC";
   const month = daily
     ? data.date.split("-").reverse().join("/")
@@ -89,7 +93,8 @@ export async function createFinanceReportPdf(
             year: "numeric",
             timeZone: "UTC",
           });
-  doc.setTitle(`Relatório ${kind} · ${data.congregationName} · ${month}`);
+  const reportTitle = data.type === "STATEMENT" ? kind : `Relatório ${kind}`;
+  doc.setTitle(`${reportTitle} · ${data.congregationName} · ${month}`);
   doc.setAuthor(data.church.name);
   doc.setCreator("Eklesias");
   let activeCashboxName = "";
@@ -662,8 +667,11 @@ export async function createFinanceReportPdf(
         ? kind.toLocaleUpperCase("pt-BR")
         : data.type === "DELIVERIES"
           ? "ENTREGA DE RELATÓRIOS"
-          : `RELATÓRIO FINANCEIRO ${kind.toLocaleUpperCase("pt-BR")}`,
+          : data.type === "STATEMENT"
+            ? "DEMONSTRATIVO FINANCEIRO"
+            : `RELATÓRIO FINANCEIRO ${kind.toLocaleUpperCase("pt-BR")}`,
       daily ||
+        data.type === "STATEMENT" ||
         data.type === "INFORMATIVE" ||
         data.type === "CATEGORY" ||
         globalReport
@@ -677,9 +685,10 @@ export async function createFinanceReportPdf(
     unitLines.forEach((l, i) =>
       draw(l, W - M - bold.widthOfTextAtSize(l, 9), y + i * 12, 9, bold),
     );
+    const period = data.type === "STATEMENT" ? `Competência de ${month}` : month;
     draw(
-      month,
-      W - M - regular.widthOfTextAtSize(month, 8),
+      period,
+      W - M - regular.widthOfTextAtSize(period, 8),
       y + unitLines.length * 12,
       8,
       regular,
@@ -704,6 +713,86 @@ export async function createFinanceReportPdf(
       titleLines.length * 13 + 10,
       unitLines.length * 12 + 23 + scopeLines.length * 11,
     );
+  }
+  if (data.type === "STATEMENT") {
+    const status = data.superseded ? "Substituída" : data.stale ? "Desatualizada" : "Atual";
+    const created = new Date(data.createdAt).toLocaleString("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+    });
+    paragraph(
+      `Versão ${data.revision} · ${status} · Gerada em ${created}${data.createdByName ? ` por ${data.createdByName}` : ""}`,
+      9,
+      ink,
+      12,
+    );
+    if (data.stale)
+      paragraph("Há lançamentos ou configurações posteriores a esta versão. Os valores originais foram preservados.", 8.5, red);
+    indicators([
+      ["Entradas totais", data.totalIncomeCents, green],
+      ["Base de cálculo", data.eligibleIncomeCents, ink],
+      ["Entradas fora da base", data.excludedIncomeCents, ink],
+    ]);
+    band("Entradas por departamento", green);
+    if (data.departments.length) {
+      table(
+        {
+          title: "Entradas por departamento",
+          headers: ["Departamento", "Participação", "Entradas"],
+          widths: [CW - 240, 130, 110],
+          right: [2],
+          bodySize: 8.5,
+          lineHeight: 12,
+          verticalPadding: 8,
+        },
+        data.departments.map((department) => [
+          department.name,
+          department.participatesInBase ? "Incluído na base" : "Fora da base",
+          [{ text: formatMoney(department.incomeCents), bold: true, fitWidth: true }],
+        ]),
+      );
+    } else paragraph("Nenhum departamento registrado nesta versão.");
+
+    const totalsHeight = 150;
+    band("Como os valores foram calculados", green, {
+      followingHeight: 110 + (data.items.length === 1 ? totalsHeight : 0),
+    });
+    table(
+      {
+        title: "Como os valores foram calculados",
+        headers: ["Item", "Base utilizada", "Cálculo", "Destino", "Valor"],
+        widths: [CW - 392, 85, 132, 90, 85],
+        right: [1, 4],
+        keepAfter: totalsHeight + 8,
+        bodySize: 8.5,
+        lineHeight: 12,
+        verticalPadding: 8,
+      },
+      data.items.map((item) => {
+        const fixed = item.calculation === "FIXED";
+        const calculation = [fixed ? "Valor fixo" : `${item.percentage?.replace(".", ",")}%`];
+        if (item.capCents !== undefined)
+          calculation.push(`${item.capApplied ? "Teto aplicado" : "Teto"} de ${formatMoney(item.capCents)}`);
+        if (item.capApplied && item.uncappedCents !== undefined)
+          calculation.push(`${formatMoney(item.uncappedCents)} antes do teto`);
+        return [
+          item.role === "PREBEND_DEDUCTION"
+            ? [{ text: item.name }, { text: "Desconto da prebenda bruta", color: muted }]
+            : item.name,
+          fixed ? "—" : [{ text: formatMoney(item.baseCents), fitWidth: true }],
+          calculation.map((text, index) => ({ text, color: index ? muted : ink, fitWidth: true })),
+          item.destination === "LOCAL_PASTOR" ? "Pastor · valor bruto" : "Catedral",
+          [{ text: formatMoney(item.calculatedCents), bold: true, fitWidth: true }],
+        ];
+      }),
+    );
+    ensure(totalsHeight);
+    subtotal("Prebenda bruta", data.grossPrebendCents, ink);
+    subtotal("Descontos da prebenda", data.prebendDeductionCents, red);
+    y += 6;
+    band("Prebenda líquida do pastor", green, { amount: data.netPastorCents });
+    band("Total a entregar à Catedral", green, { amount: data.cathedralTotalCents });
+    paragraph("Este demonstrativo apresenta os valores da distribuição e não comprova pagamento ou entrega.", 8);
+    return finish();
   }
   if (data.type === "DAILY" && data.presentation === "BALANCES") {
     const height = 64;
@@ -1222,16 +1311,17 @@ export async function createFinanceReportPdf(
     [
       data.type === "INFORMATIVE" ? "Saldo inicial" : "Saldo anterior",
       s.openingCents,
+      ink,
     ],
-    ["Entradas", s.incomeCents],
-    ["Saídas", s.expenseCents],
-    ["Saldo final", s.closingCents],
+    ["Entradas", s.incomeCents, green],
+    ["Saídas", s.expenseCents, red],
+    ["Saldo final", s.closingCents, ink],
   ] as const;
-  function indicators() {
+  function indicators(values: readonly (readonly [string, number, ReturnType<typeof rgb>])[]) {
     const white = rgb(1, 1, 1);
     ensure(62);
-    metrics.forEach(([label, value], i) => {
-      const width = CW / 4,
+    values.forEach(([label, value, color], i) => {
+      const width = CW / values.length,
         x = M + i * width;
       const closing = data.type !== "INFORMATIVE" && label === "Saldo final";
       roundedSurface(
@@ -1250,7 +1340,7 @@ export async function createFinanceReportPdf(
         y + 27,
         size,
         bold,
-        closing ? white : i === 2 ? red : i === 1 ? green : ink,
+        closing ? white : color,
       );
     });
     y += 63;
@@ -1315,7 +1405,7 @@ export async function createFinanceReportPdf(
     }
     return finish();
   }
-  indicators();
+  indicators(metrics);
   y += 20;
   const directions = ["INCOME", "EXPENSE"] as const;
   const sectionKey = (row: { cashboxId: string; direction: string }) =>
@@ -1656,7 +1746,7 @@ export async function createFinanceReportPdf(
   }
   y += analytic ? 16 : 8;
   heading("Resumo final do período", ink, 106);
-  indicators();
+  indicators(metrics);
   paragraph(
     `${s.count} lançamento(s). Valores registrados até a emissão. Nova emissão pode refletir correções posteriores.`,
     8,

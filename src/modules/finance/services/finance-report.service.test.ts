@@ -6,7 +6,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => m }));
 vi.mock("@/modules/auth/services/church-logo.service", () => ({
   loadChurchLogoDataUri: m.logo,
 }));
-import { getFinanceReport } from "./finance-report.service";
+import { getFinanceReport, loadFinanceReportIdentity } from "./finance-report.service";
 const ctx = {
   churchId: "20000000-0000-4000-8000-000000000001",
   congregationId: "30000000-0000-4000-8000-000000000001",
@@ -101,6 +101,18 @@ beforeEach(() => {
     return q;
   });
 });
+it("uses only the authorized snapshot name if the unit address is hidden", async () => {
+  const visible = m.from.getMockImplementation()!;
+  m.from.mockImplementation(table => {
+    const query = visible(table);
+    if (table === "congregations") query.maybeSingle = async () => ({ data: null, error: null });
+    return query;
+  });
+  await expect(loadFinanceReportIdentity(ctx)).rejects.toThrow("UNAVAILABLE");
+  await expect(loadFinanceReportIdentity(ctx, { congregationName: "Sede preservada" }))
+    .resolves.toMatchObject({ congregationName: "Sede preservada", congregationAddress: null });
+});
+
 it("loads a scoped synthetic without personal rows and tolerates absent logo", async () => {
   const doc = await getFinanceReport(ctx, {
     type: "SYNTHETIC",
