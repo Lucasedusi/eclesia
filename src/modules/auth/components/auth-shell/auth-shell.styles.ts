@@ -453,12 +453,16 @@ export const SwitchText = styled.p`
   font-size: calc(13px + var(--eclesia-font-size-adjustment, 0px));
   font-weight: 500;
 
+  ${LoginSkeletonLine} { margin-inline: auto; }
+
   @media (max-width: 640px) {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: center;
     column-gap: 4px;
+
+    ${LoginSkeletonLine} { margin-block: 6px; }
   }
 
   a {
@@ -495,7 +499,6 @@ export const EntryPanel = styled(FormPanel)`
     }
 
     ${Title} {
-      margin: 0;
       font-size: calc(30px + var(--eclesia-font-size-adjustment, 0px));
       letter-spacing: normal;
       line-height: 1.5;
@@ -564,28 +567,22 @@ export const EntryPanel = styled(FormPanel)`
 
 export const LoginPanel = styled(EntryPanel)`
   @media (max-width: 640px) {
-    ${FormContent} { padding-top: max(clamp(36px, 10.5svh, 97px), calc(env(safe-area-inset-top) + 36px)); }
-    ${LoginCard} { position: relative; }
+    ${FormContent} { padding-top: max(clamp(36px, 6.5svh, 64px), calc(env(safe-area-inset-top) + 10px)); }
     @media (max-height: 700px) {
-      ${FormContent} { padding-top: max(44px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+      ${FormContent} { padding-top: max(16px, calc(env(safe-area-inset-top) + 2px)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
       ${Description} { margin-block: 8px 20px; }
       ${Form}, ${LoginSkeletonForm} { gap: 16px; }
       ${Input}, ${Submit} { min-height: 50px; }
       ${LoginSkeletonForm} ${InputWrap} > span,
       ${LoginSkeletonForm} > ${LoginSkeletonLine} { height: 50px; }
     }
-    ${MobileSignature} {
-      position: absolute;
-      inset-inline: 0;
-      bottom: calc(100% + 10px);
-    }
   }
 `;
 
 export const RegistrationPanel = styled(EntryPanel)`
-  ${SwitchText} ${LoginSkeletonLine} { margin-inline: auto; }
-
   @media (max-width: 640px) {
+    ${Title} { margin: 0; }
+
     ${Description} {
       max-width: 32ch;
       margin: 6px auto clamp(22px, 5.2svh, 48px);

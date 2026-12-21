@@ -59,6 +59,24 @@ for (const width of [1440, 390]) {
   });
 }
 
+test("o login móvel separa a marca do título como na recuperação de senha", async ({ page }) => {
+  for (const [width, height] of [[320, 568], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    const gap = async () => {
+      const logo = (await page.getByRole("img", { name: "Eklesias", exact: true }).boundingBox())!;
+      const title = (await page.locator("h1:visible").boundingBox())!;
+      return title.y - logo.y - logo.height;
+    };
+    await page.goto("/login?etapa=entrar");
+    await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeInViewport({ ratio: 1 });
+    const loginGap = await gap();
+    await page.getByRole("link", { name: "Esqueci minha senha" }).click();
+    await expect(page.getByRole("button", { name: "Enviar instruções" })).toBeVisible();
+    expect(loginGap).toBeGreaterThanOrEqual(32);
+    expect(loginGap).toBeCloseTo(await gap(), 0);
+  }
+});
+
 test("a marca acompanha os limites do login sem cobrir o título", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/login?erro=sessao-expirada");
@@ -300,6 +318,10 @@ test("a primeira conta configura a igreja e sai do assistente ao retornar", asyn
 
 test("a prévia de carregamento reserva o espaço dos campos e do botão de acesso", async ({ browser, page, baseURL }) => {
   await checkFormGeometry(browser, page, new URL("/login?etapa=entrar", baseURL), "Preparando formulário de acesso", 3);
+});
+
+test("a recuperação reserva o espaço do e-mail e do botão durante o carregamento", async ({ browser, page, baseURL }) => {
+  await checkFormGeometry(browser, page, new URL("/recuperar-senha", baseURL), "Carregando formulário de recuperação", 2);
 });
 
 async function checkFormGeometry(browser: Browser, page: Page, url: URL, loadingLabel: string, count: number) {

@@ -1,4 +1,4 @@
-import { AuthFormCard, loginHeading, RegistrationHeader } from "./auth-shell/auth-shell";
+import { AuthFormCard, loginHeading, recoveryHeading, RegistrationHeader } from "./auth-shell/auth-shell";
 import * as S from "./auth-shell/auth-shell.styles";
 
 function FieldSkeleton({ recoveryLink = false }: { recoveryLink?: boolean }) {
@@ -17,12 +17,26 @@ function FieldSkeleton({ recoveryLink = false }: { recoveryLink?: boolean }) {
 
 export function LoginFormSkeleton() {
   return (
-    <AuthFormCard login {...loginHeading} loading>
+    <AuthFormCard login {...loginHeading} loadingLabel="Preparando formulário de acesso">
       <S.LoginSkeletonForm aria-hidden="true">
         <FieldSkeleton />
         <FieldSkeleton recoveryLink />
         <S.LoginSkeletonLine $width="100%" $height="54px" $marginTop="4px" />
       </S.LoginSkeletonForm>
+    </AuthFormCard>
+  );
+}
+
+export function RecoveryFormSkeleton() {
+  return (
+    <AuthFormCard {...recoveryHeading} loadingLabel="Carregando formulário de recuperação">
+      <S.LoginSkeletonForm aria-hidden="true">
+        <FieldSkeleton />
+        <S.LoginSkeletonLine $width="100%" $height="54px" $marginTop="4px" />
+      </S.LoginSkeletonForm>
+      <S.SwitchText aria-hidden="true">
+        <S.LoginSkeletonLine $width="144px" $height="1lh" />
+      </S.SwitchText>
     </AuthFormCard>
   );
 }

@@ -5,7 +5,7 @@ import { LOGIN_FORM_URL } from "../constants/auth-entry";
 import { useActionState } from "react";
 import { forgotPasswordAction, updatePasswordAction } from "../actions/auth.actions";
 import { INITIAL_ACTION_STATE } from "../types/auth.types";
-import { AuthFormCard } from "./auth-shell/auth-shell";
+import { AuthFormCard, recoveryHeading } from "./auth-shell/auth-shell";
 import { PasswordField } from "./password-field";
 import * as S from "./auth-shell/auth-shell.styles";
 
@@ -20,7 +20,7 @@ export function ForgotPasswordForm({ notice }: { notice?: string }) {
     );
   }
   return (
-    <AuthFormCard title="Esqueceu a senha?" description="Informe seu e-mail para solicitar um link de recuperação.">
+    <AuthFormCard {...recoveryHeading}>
       <S.Form action={action} noValidate>
         {notice && <S.Alert role="status">{notice}</S.Alert>}
         {state.status === "error" && <S.Alert role="alert">{state.message}</S.Alert>}
@@ -39,7 +39,7 @@ export function ForgotPasswordForm({ notice }: { notice?: string }) {
           />
           {state.fieldErrors?.email?.[0] && <S.FieldError id="recovery-email-error">{state.fieldErrors.email[0]}</S.FieldError>}
         </S.Field>
-        <S.Submit disabled={pending}>
+        <S.Submit type="submit" disabled={pending}>
           {pending && <S.Spinner />}{pending ? "Enviando..." : "Enviar instruções"}
         </S.Submit>
       </S.Form>

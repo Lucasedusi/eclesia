@@ -83,19 +83,27 @@ export function RegistrationHeader() {
 }
 
 export const loginHeading = { title: "Acesse sua conta", description: "Entre com seu e-mail e senha." };
+export const recoveryHeading = {
+  title: "Esqueceu a senha?",
+  description: "Informe seu e-mail para solicitar um link de recuperação.",
+};
 
-export function AuthFormCard({ title, description, children, loading = false, login = false }: {
+export function AuthFormCard({ title, description, children, loadingLabel, login = false }: {
   title: string;
   description?: string;
   children: React.ReactNode;
-  loading?: boolean;
+  loadingLabel?: string;
   login?: boolean;
 }) {
   const Panel = login ? S.LoginPanel : S.FormPanel;
   return (
     <Panel>
       <S.FormContent>
-        <S.LoginStack aria-busy={loading || undefined} aria-label={loading ? "Preparando formulário de acesso" : undefined}>
+        <S.LoginStack
+          role={loadingLabel ? "status" : undefined}
+          aria-busy={loadingLabel ? true : undefined}
+          aria-label={loadingLabel}
+        >
           <S.LoginBrandSlot><AuthBrand alwaysVisible /></S.LoginBrandSlot>
           <S.LoginCard>
             <AuthSignature />

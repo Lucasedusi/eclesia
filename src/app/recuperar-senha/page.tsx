@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { RecoveryFormSkeleton } from "@/modules/auth/components/auth-form-skeleton";
 import { AuthShell } from "@/modules/auth/components/auth-shell/auth-shell";
 import { ForgotPasswordForm } from "@/modules/auth/components/password-recovery-forms";
 
@@ -15,7 +16,7 @@ async function RecoveryContent({ searchParams }: Props) {
 export default function ForgotPasswordPage(props: Props) {
   return (
     <AuthShell>
-      <Suspense fallback={<p role="status">Preparando recuperação de senha…</p>}>
+      <Suspense fallback={<RecoveryFormSkeleton />}>
         <RecoveryContent {...props} />
       </Suspense>
     </AuthShell>
