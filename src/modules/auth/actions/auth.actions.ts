@@ -298,10 +298,10 @@ async function selectChurch(churchId: string) {
 const profileSchema = z.object({
   fullName: z.string().trim().min(3, "Informe seu nome completo."),
   displayName: z.string().trim().min(2, "Informe como deseja ser chamado."),
-  phone: z.string().trim().max(24).optional().default(""),
+  phone: z.string().trim().max(24).optional(),
   whatsapp: z.string().trim().max(24).optional().default(""),
-  locale: z.enum(["pt-BR"]),
-  timezone: z.string().trim().min(3),
+  locale: z.enum(["pt-BR"]).optional(),
+  timezone: z.string().trim().min(3).optional(),
 });
 
 export async function updateProfileAction(
@@ -311,10 +311,10 @@ export async function updateProfileAction(
   const parsed = profileSchema.safeParse({
     fullName: formData.get("fullName"),
     displayName: formData.get("displayName"),
-    phone: formData.get("phone") || "",
+    phone: formData.get("phone") ?? undefined,
     whatsapp: formData.get("whatsapp") || "",
-    locale: formData.get("locale") || "pt-BR",
-    timezone: formData.get("timezone") || "America/Sao_Paulo",
+    locale: formData.get("locale") ?? undefined,
+    timezone: formData.get("timezone") ?? undefined,
   });
   if (!parsed.success) return validationFailure(parsed.error);
 
@@ -329,10 +329,10 @@ export async function updateProfileAction(
     .update({
       full_name: parsed.data.fullName,
       display_name: parsed.data.displayName,
-      phone: parsed.data.phone || null,
+      ...(parsed.data.phone !== undefined && { phone: parsed.data.phone || null }),
       whatsapp: parsed.data.whatsapp || null,
-      locale: parsed.data.locale,
-      timezone: parsed.data.timezone,
+      ...(parsed.data.locale !== undefined && { locale: parsed.data.locale }),
+      ...(parsed.data.timezone !== undefined && { timezone: parsed.data.timezone }),
     })
     .eq("id", context.profile.id)
     .is("deleted_at", null)
