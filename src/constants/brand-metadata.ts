@@ -36,22 +36,29 @@ const portraitScreens = [
   [440, 956, 3],
 ] as const;
 
-export const eklesiasInstallation: Metadata = {
-  manifest: "/eklesias.webmanifest",
-  icons: {
-    ...eklesiasIcons,
-    apple: { url: `${assets}/iphone/apple-touch-icon.png`, sizes: "180x180", type: "image/png" },
-  },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: APP_CONFIG.name,
-    startupImage: portraitScreens.map(([width, height, scale]) => ({
-      url: `/identidade/v1-1/abertura/abertura-${width * scale}x${height * scale}.png`,
-      media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${scale}) and (orientation: portrait)`,
-    })),
-  },
-};
+const panelAppleWebApp = {
+  capable: true,
+  statusBarStyle: "black-translucent",
+  title: APP_CONFIG.name,
+} as const;
+
+// A suspensão da instalação preserva os favicons herdados e a barra do painel.
+export const eklesiasInstallation: Metadata = process.env.EKLESIAS_PWA_ENABLED === "false"
+  ? { appleWebApp: panelAppleWebApp }
+  : {
+    manifest: "/eklesias.webmanifest",
+    icons: {
+      ...eklesiasIcons,
+      apple: { url: `${assets}/iphone/apple-touch-icon.png`, sizes: "180x180", type: "image/png" },
+    },
+    appleWebApp: {
+      ...panelAppleWebApp,
+      startupImage: portraitScreens.map(([width, height, scale]) => ({
+        url: `/identidade/v1-1/abertura/abertura-${width * scale}x${height * scale}.png`,
+        media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${scale}) and (orientation: portrait)`,
+      })),
+    },
+  };
 
 function publicSiteOrigin() {
   const site = URL.parse(process.env.NEXT_PUBLIC_SITE_URL ?? "");

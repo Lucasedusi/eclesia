@@ -4,7 +4,9 @@ import * as S from "./auth-shell/auth-shell.styles";
 function FieldSkeleton({ recoveryLink = false }: { recoveryLink?: boolean }) {
   return (
     <S.PasswordGroup>
-      <S.LoginSkeletonLine $width="72px" $height="16px" />
+      <S.Label as="span">
+        <S.LoginSkeletonLine $width="72px" $height="1lh" />
+      </S.Label>
       <S.InputWrap><S.LoginSkeletonLine $width="100%" $height="54px" /></S.InputWrap>
       {recoveryLink && (
         <S.FieldLink as="span"><S.LoginSkeletonLine $width="100px" $height="13px" /></S.FieldLink>
@@ -34,9 +36,14 @@ export function RegistrationFormSkeleton() {
         <FieldSkeleton />
         <FieldSkeleton />
         <FieldSkeleton />
-        <S.LoginSkeletonLine $width="85%" $height="20px" />
+        <S.CheckRow as="div">
+          <S.LoginSkeletonLine $width="85%" $height="1lh" />
+        </S.CheckRow>
         <S.LoginSkeletonLine $width="100%" $height="54px" $marginTop="4px" />
       </S.LoginSkeletonForm>
+      <S.SwitchText aria-hidden="true">
+        <S.LoginSkeletonLine $width="144px" $height="1lh" />
+      </S.SwitchText>
     </div>
   );
 }

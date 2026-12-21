@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 const manifest = 'link[rel="manifest"]';
 const appleIcon = 'link[rel="apple-touch-icon"]';
 const startup = 'link[rel="apple-touch-startup-image"]';
+const installationDisabled = process.env.EKLESIAS_PWA_ENABLED === "false";
 const iphone = "/identidade/v1-1/eklesias/iphone/apple-touch-icon.png";
 
 test.describe("acesso sem sessão", () => {
@@ -35,6 +36,12 @@ test.describe("acesso sem sessão", () => {
 
 async function expectInstallation(page: Page, area: "Eklesias" | "Financeiro") {
   const finance = area === "Financeiro";
+  if (!finance && installationDisabled) {
+    await expect(page.locator([manifest, appleIcon, startup].join(","))).toHaveCount(0);
+    await expect(page.locator('link[rel="icon"]')).toHaveCount(3);
+    await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "Eklesias");
+    return;
+  }
   await expect(page.locator(manifest)).toHaveCount(1);
   await expect(page.locator(manifest)).toHaveAttribute("href", `/${area.toLowerCase()}.webmanifest`);
   await expect(page.locator(appleIcon)).toHaveAttribute("href", finance ? "/financeiro-apple-icon.png?v=1.1" : iphone);
@@ -56,6 +63,10 @@ test.describe("painel e Financeiro na mesma origem", () => {
     await page.goto("/");
     await expectInstallation(page, "Eklesias");
     await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /viewport-fit=cover/);
+    if (installationDisabled) {
+      expect(downloads).toEqual([]);
+      return;
+    }
     const images = await page.locator(startup).evaluateAll(links =>
       links.map(link => ({ href: link.getAttribute("href"), media: link.getAttribute("media") })));
     for (const [width, height, scale] of [

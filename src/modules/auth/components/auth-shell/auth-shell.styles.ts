@@ -557,7 +557,6 @@ export const EntryPanel = styled(FormPanel)`
       font-weight: 400;
     }
 
-    ${LoginSkeletonForm} ${PasswordGroup} > ${LoginSkeletonLine} { display: none; }
     ${LoginSkeletonForm} ${InputWrap} > span { height: 62px; }
     ${LoginSkeletonForm} > ${LoginSkeletonLine} { height: 60px; margin: 0; }
   }
@@ -572,6 +571,8 @@ export const LoginPanel = styled(EntryPanel)`
       ${Description} { margin-block: 8px 20px; }
       ${Form}, ${LoginSkeletonForm} { gap: 16px; }
       ${Input}, ${Submit} { min-height: 50px; }
+      ${LoginSkeletonForm} ${InputWrap} > span,
+      ${LoginSkeletonForm} > ${LoginSkeletonLine} { height: 50px; }
     }
     ${MobileSignature} {
       position: absolute;
@@ -582,6 +583,8 @@ export const LoginPanel = styled(EntryPanel)`
 `;
 
 export const RegistrationPanel = styled(EntryPanel)`
+  ${SwitchText} ${LoginSkeletonLine} { margin-inline: auto; }
+
   @media (max-width: 640px) {
     ${Description} {
       max-width: 32ch;
@@ -598,7 +601,7 @@ export const RegistrationPanel = styled(EntryPanel)`
       input { flex-shrink: 0; margin: 0; }
     }
 
-    ${LoginSkeletonForm} > ${LoginSkeletonLine}:not(:last-child) { height: 44px; }
+    ${SwitchText}[aria-hidden] { min-height: 44px; align-items: center; }
   }
 `;
 

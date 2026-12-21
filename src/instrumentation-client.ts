@@ -17,7 +17,8 @@ function watchInitialMetadata() {
   const head = document.head;
   const marker = 'meta[name="application-name"]';
   const initial = head.querySelector(marker);
-  if (!initial || !head.querySelector('link[rel="manifest"]')) return;
+  // A proteção também vale no painel com a instalação suspensa.
+  if (!initial) return;
 
   const original = head.querySelectorAll(
     'title,meta[name="application-name"],meta[name="description"],meta[name^="apple-mobile-web-app-"],' +

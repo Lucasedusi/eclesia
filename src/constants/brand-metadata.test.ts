@@ -30,3 +30,12 @@ it.each([undefined, "", "sem-origem", "ftp://example.org", "http://example.org",
 ])("omite o cartão com origem ausente ou imprópria para publicação (%s)", async (site) => {
   expect(await loginCard(site, "production")).toBeUndefined();
 });
+
+it("permite suspender os vínculos de instalação sem mudar a barra ou o nome do painel", async () => {
+  vi.stubEnv("EKLESIAS_PWA_ENABLED", "false");
+  vi.resetModules();
+  const { eklesiasInstallation } = await import("./brand-metadata");
+  expect(eklesiasInstallation).toEqual({
+    appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Eklesias" },
+  });
+});

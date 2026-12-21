@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -21,11 +21,11 @@ for (const width of [1440, 390]) {
       await expect(logo).toHaveCSS("width", width === 1440 ? "216px" : "138px");
       const artwork = width === 1440 ? "eklesias-horizontal-colorida.svg" : "compacta.svg";
       expect(await logo.evaluate(el => getComputedStyle(el).backgroundImage)).toContain(artwork);
-      const activePreloads = await page.locator('link[rel="preload"][as="image"][href^="/identidade/"]').evaluateAll(
+      const activePreloads = () => page.locator('link[rel="preload"][as="image"][href^="/identidade/"]').evaluateAll(
         links => links.filter(link => matchMedia(link.getAttribute("media") ?? "").matches)
           .map(link => link.getAttribute("href")!.split("/").pop()).sort(),
       );
-      expect(activePreloads).toEqual(width === 1440
+      await expect.poll(activePreloads).toEqual(width === 1440
         ? ["eklesias-b3-branco.svg", artwork, "painel-inferior.svg", "painel-superior.svg"]
         : ["celular-inferior.svg", "celular-superior.svg", artwork]);
       const mark = (await logo.boundingBox())!;
@@ -265,6 +265,11 @@ test("redefinição sem sessão permite recuperar o acesso antes de digitar a no
   await expect(page.getByRole("button", { name: "Enviar instruções" })).toBeVisible();
 });
 
+test("o cadastro reserva a altura do formulário durante a consulta de disponibilidade", async ({ browser, page, baseURL }) => {
+  test.skip(process.env.E2E_FIRST_CHURCH !== "1", "Requer uma instância local vazia.");
+  await checkFormGeometry(browser, page, new URL("/cadastro", baseURL), "Verificando disponibilidade do cadastro", 5);
+});
+
 test("a primeira conta configura a igreja e sai do assistente ao retornar", async ({ page, baseURL }) => {
   test.skip(process.env.E2E_FIRST_CHURCH !== "1", "Requer uma instância local vazia.");
   expect(new URL(baseURL!).hostname).toBe("127.0.0.1");
@@ -292,3 +297,38 @@ test("a primeira conta configura a igreja e sai do assistente ao retornar", asyn
   await page.goto("/onboarding");
   await expect(page).toHaveURL(new URL("/", baseURL).href);
 });
+
+test("a prévia de carregamento reserva o espaço dos campos e do botão de acesso", async ({ browser, page, baseURL }) => {
+  await checkFormGeometry(browser, page, new URL("/login?etapa=entrar", baseURL), "Preparando formulário de acesso", 3);
+});
+
+async function checkFormGeometry(browser: Browser, page: Page, url: URL, loadingLabel: string, count: number) {
+  const loading = await browser.newPage({
+    javaScriptEnabled: false, reducedMotion: "reduce", storageState: { cookies: [], origins: [] },
+  });
+  try {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
+      await Promise.all([loading, page].map(async tab => {
+        await tab.setViewportSize({ width, height });
+        await tab.goto(url.href);
+        await tab.evaluate(() => document.fonts.ready);
+      }));
+      const skeleton = loading.getByLabel(loadingLabel);
+      await expect(skeleton).toBeVisible();
+      const placeholders = skeleton.locator('div[aria-hidden="true"] > div > div > span, div[aria-hidden="true"] > span:last-child');
+      const controls = page.locator('form input:not([type="checkbox"]):visible, form button[type="submit"]:visible');
+      await expect(placeholders).toHaveCount(count);
+      await expect(controls).toHaveCount(count);
+      for (let i = 0; i < count; i++) {
+        const slot = (await placeholders.nth(i).boundingBox())!;
+        const control = (await controls.nth(i).boundingBox())!;
+        for (const key of ["x", "y", "width", "height"] as const) {
+          expect.soft(Math.abs(slot[key] - control[key]), `${width}px, controle ${i}, ${key}`).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  } finally {
+    await loading.close();
+  }
+}

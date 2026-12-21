@@ -36,12 +36,18 @@ test.describe("acesso público", () => {
     });
     await page.goto("/login?next=%2Fmembros%3Fbusca%3Dexemplo");
     await expect(page).toHaveTitle(title);
-    const site = process.env.NEXT_PUBLIC_SITE_URL;
-    if (!site) {
+    const site = URL.parse(process.env.NEXT_PUBLIC_SITE_URL ?? "");
+    const deployment = process.env.VERCEL_TARGET_ENV ?? process.env.VERCEL_ENV;
+    const local = site && ["127.0.0.1", "localhost", "[::1]"].includes(site.hostname);
+    const allowed = local
+      ? (!deployment || deployment === "development") && ["http:", "https:"].includes(site.protocol)
+      : site?.protocol === "https:";
+    if (!site || site.username || site.password || !allowed) {
       await expect(page.locator(card)).toHaveCount(0);
+      expect(downloads).toEqual([]);
       return;
     }
-    const origin = new URL(site).origin;
+    const { origin } = site;
     const fields = {
       title, description, locale: "pt_BR", site_name: "Eklesias", type: "website",
       url: origin + "/login", image: origin + assets + "/eklesias-compartilhamento.png",
