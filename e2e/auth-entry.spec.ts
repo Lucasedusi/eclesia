@@ -241,6 +241,21 @@ test("a entrada mobile ocupa a área visível sem rolagem vazia", async ({ page 
   await expect(page.locator('head meta[name="theme-color"]')).toHaveAttribute("content", "#ffffff");
 });
 
+test("o login móvel abre o painel no topo mesmo depois de carregar os aniversariantes", async ({ page }) => {
+  const email = process.env.E2E_AUTH_EMAIL;
+  const password = process.env.E2E_AUTH_PASSWORD;
+  test.skip(!email || !password, "Requer uma conta administrativa com indicadores e aniversariantes.");
+  await page.setViewportSize({ width: 375, height: 790 });
+  await page.goto("/login?etapa=entrar");
+  await page.getByRole("textbox", { name: "E-mail" }).fill(email!);
+  await page.getByLabel("Senha", { exact: true }).filter({ visible: true }).fill(password!);
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Período dos aniversariantes" })).toBeVisible();
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(page.getByRole("article", { name: "Total de membros" })).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test("mede o formulário visível e uma única chegada ao painel após o login", async ({ page }) => {
   const email = process.env.E2E_AUTH_EMAIL;
   const password = process.env.E2E_AUTH_PASSWORD;

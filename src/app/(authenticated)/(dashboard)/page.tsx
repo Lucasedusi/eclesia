@@ -15,7 +15,11 @@ async function BirthdayContent({ searchParams }: { searchParams: DashboardParams
 }
 
 export default function DashboardPage({ searchParams }: { searchParams: DashboardParams }) {
-  return <Suspense fallback={<DashboardBirthdaysSkeleton />}>
-    <BirthdayContent searchParams={searchParams} />
-  </Suspense>;
+  return <>
+    {/* The indicators live in the layout. Give the router a scroll target above the birthday panel. */}
+    <span className="church-dashboard-start" aria-hidden="true" />
+    <Suspense fallback={<DashboardBirthdaysSkeleton />}>
+      <BirthdayContent searchParams={searchParams} />
+    </Suspense>
+  </>;
 }

@@ -1,3 +1,4 @@
+.church-dashboard-start { display: none; }
 .church-dashboard {
   --dashboard-column-min: 40px;
   --dashboard-plot-height: 172px;
@@ -266,6 +267,7 @@
 }
 
 @media (max-width: 1023px) {
+  .church-dashboard-start { display: block; position: absolute; top: 0; left: 0; pointer-events: none; }
   .church-dashboard .church-dashboard-heading, .church-dashboard-birthdays .church-dashboard-table { display: none; }
   .church-dashboard-birthdays .church-dashboard-section-header {
     display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px;
