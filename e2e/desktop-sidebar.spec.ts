@@ -14,6 +14,12 @@ for (const collapsed of [true, false]) {
     const sidebar = page.locator("[data-admin-shell] aside:visible");
     const main = page.locator("[data-admin-shell] main:visible").first();
     const memberLink = sidebar.getByRole("link", { name: "Membros", exact: true });
+    const symbol = sidebar.locator('img[src$="/eklesias-b3-branco.svg"]');
+    const checkAlignment = async () => {
+      const logo = (await symbol.boundingBox())!;
+      const icon = (await memberLink.locator("svg").first().boundingBox())!;
+      expect(logo.x + logo.width / 2).toBeCloseTo(icon.x + icon.width / 2, 0);
+    };
     const gate = Promise.withResolvers<void>();
     await page.route("**/_next/static/**/*.js*", async route => {
       await gate.promise;
@@ -24,6 +30,7 @@ for (const collapsed of [true, false]) {
       await expect(memberLink).toBeVisible();
       expect((await sidebar.boundingBox())?.width).toBe(width);
       expect((await main.boundingBox())?.x).toBe(width);
+      if (collapsed) await checkAlignment();
     } finally {
       gate.resolve();
     }
@@ -33,6 +40,12 @@ for (const collapsed of [true, false]) {
     await toggle.click();
     const nextWidth = collapsed ? 310 : 96;
     await expect(sidebar).toHaveCSS("width", `${nextWidth}px`);
+    if (!collapsed) {
+      await checkAlignment();
+      const logo = (await symbol.boundingBox())!;
+      const expand = (await sidebar.getByRole("button", { name: "Expandir sidebar" }).boundingBox())!;
+      expect(expand.x).toBeGreaterThanOrEqual(logo.x + logo.width);
+    }
     await page.reload();
     await expect(sidebar).toHaveCSS("width", `${nextWidth}px`);
     expect((await main.boundingBox())?.x).toBe(nextWidth);

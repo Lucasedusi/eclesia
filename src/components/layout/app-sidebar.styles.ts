@@ -27,7 +27,7 @@ export const SidebarHeader = styled.div`
 
   [data-admin-sidebar-collapsed] & {
     justify-content: center;
-    padding: 0 var(--sidebar-toggle-size) 0 0;
+    padding: 0;
   }
 `;
 
@@ -63,7 +63,6 @@ export const BrandSymbol = styled(EklesiasSymbol)`
 
 export const CollapseButton = styled.button`
   position: absolute;
-  top: 34px;
   right: 0;
   z-index: 20;
   width: var(--sidebar-toggle-size);
@@ -93,6 +92,15 @@ export const CollapseButton = styled.button`
   &:focus-visible {
     outline: 2px solid rgba(142, 160, 242, 0.8);
     outline-offset: 2px;
+  }
+
+  [data-admin-sidebar-collapsed] & {
+    width: 24px;
+    height: 52px;
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
   }
 `;
 
