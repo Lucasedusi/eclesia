@@ -63,3 +63,25 @@ it("mantém a telemetria pública sem buscar nem renovar sessões", async () => 
   expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
   expect(session).not.toHaveBeenCalled();
 });
+
+it("libera somente o caminho exato do manifesto do Eklesias", async () => {
+  session.mockResolvedValue({ response: NextResponse.next(), authenticated: false, expired: false });
+  const url = "https://example.test/eklesias.webmanifest";
+  expect((await proxy(new NextRequest(url))).status).toBe(200);
+  expect(session).not.toHaveBeenCalled();
+  for (const suffix of ["/outra", ".bak"]) {
+    expect((await proxy(new NextRequest(url + suffix))).status).toBe(307);
+  }
+});
+
+it.each(["/", "/financeiro"])("mantém o destino de abertura %s após login", async (path) => {
+  for (const expired of [false, true]) {
+    session.mockResolvedValue({ response: NextResponse.next(), authenticated: false, expired });
+    const response = await proxy(new NextRequest("https://example.test" + path));
+    expect(response.status).toBe(307);
+    const login = new URL(response.headers.get("location")!);
+    expect(login.pathname).toBe("/login");
+    expect(login.searchParams.get("next")).toBe(path);
+    expect(login.searchParams.get("erro")).toBe(expired ? "sessao-expirada" : null);
+  }
+});

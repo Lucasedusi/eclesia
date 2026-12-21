@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { APP_CONFIG } from "@/constants/app";
+import { eklesiasInstallation } from "@/constants/brand-metadata";
 import { Suspense } from "react";
 import { AdministrativeEntryFallback } from "@/components/navigation/mobile-transition";
 import { AppShell } from "@/components/layout/app-shell";
@@ -8,9 +8,7 @@ import RouteLoading from "./loading";
 import { accessVersion, requireAccessContext } from "@/modules/auth/services/access-context.service";
 
 export const viewport: Viewport = { viewportFit: "cover", themeColor: [] };
-export const metadata: Metadata = {
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: APP_CONFIG.name },
-};
+export const metadata: Metadata = eklesiasInstallation;
 
 async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   const context = await requireAccessContext();

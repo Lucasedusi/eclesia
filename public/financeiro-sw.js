@@ -22,12 +22,25 @@ self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
 
+function isFinancePath(pathname) {
+  return pathname === "/financeiro" || pathname.startsWith("/financeiro/");
+}
+
+// O login é compartilhado. Só exiba a contingência para retornos ao Financeiro.
+function isFinanceLogin(url) {
+  if (url.pathname !== "/login") return false;
+  const next = url.searchParams.get("next");
+  if (!next?.startsWith("/") || next.startsWith("//") || next.includes("\\")) return false;
+  if (Array.from(next).some(char => char.charCodeAt(0) < 32)) return false;
+  return isFinancePath(new URL(next, url.origin).pathname);
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.mode !== "navigate" || request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (!(url.pathname === "/login" || url.pathname === "/financeiro" || url.pathname.startsWith("/financeiro/"))) return;
+  if (!isFinancePath(url.pathname) && !isFinanceLogin(url)) return;
 
   event.respondWith(
     fetch(request, { cache: "no-store" }).catch(async () => {

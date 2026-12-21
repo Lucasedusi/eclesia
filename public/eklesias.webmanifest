@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "name": "Eklesias - Gestão de Igrejas",
+  "short_name": "Eklesias",
+  "description": "Gerencie membros, congregações, eventos, documentos e finanças da sua igreja em um só lugar.",
+  "lang": "pt-BR",
+  "display": "standalone",
+  "theme_color": "#415BA5",
+  "background_color": "#415BA5",
+  "icons": [
+    {
+      "src": "/identidade/v1-1/eklesias/android/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/identidade/v1-1/eklesias/android/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/identidade/v1-1/eklesias/android/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/identidade/v1-1/eklesias/android/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

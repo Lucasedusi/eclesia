@@ -5,6 +5,7 @@ import { getSafeRedirect } from "@/modules/auth/utils/safe-redirect";
 import { isPublicPath } from "@/modules/auth/utils/public-path";
 
 const PWA_PUBLIC_ASSETS = new Set([
+  "/eklesias.webmanifest",
   "/financeiro.webmanifest",
   "/financeiro-sw.js",
   "/financeiro-offline.html",

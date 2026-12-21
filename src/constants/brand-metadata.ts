@@ -8,7 +8,7 @@ const assets = "/identidade/v1-1/eklesias";
 export const eklesiasDescription =
   "Gerencie membros, congregações, eventos, documentos e finanças da sua igreja em um só lugar.";
 
-export const eklesiasIcons: NonNullable<Metadata["icons"]> = {
+export const eklesiasIcons = {
   icon: [
     { url: "/favicon.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48" },
     {
@@ -24,6 +24,33 @@ export const eklesiasIcons: NonNullable<Metadata["icons"]> = {
       media: "(prefers-color-scheme: dark)",
     },
   ],
+} satisfies NonNullable<Metadata["icons"]>;
+
+// Largura e altura em pontos, seguidas da escala do arquivo de abertura.
+const portraitScreens = [
+  [375, 667, 2],
+  [390, 844, 3],
+  [393, 852, 3],
+  [402, 874, 3],
+  [430, 932, 3],
+  [440, 956, 3],
+] as const;
+
+export const eklesiasInstallation: Metadata = {
+  manifest: "/eklesias.webmanifest",
+  icons: {
+    ...eklesiasIcons,
+    apple: { url: `${assets}/iphone/apple-touch-icon.png`, sizes: "180x180", type: "image/png" },
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: APP_CONFIG.name,
+    startupImage: portraitScreens.map(([width, height, scale]) => ({
+      url: `/identidade/v1-1/abertura/abertura-${width * scale}x${height * scale}.png`,
+      media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${scale}) and (orientation: portrait)`,
+    })),
+  },
 };
 
 function publicSiteOrigin() {

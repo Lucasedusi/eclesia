@@ -54,6 +54,30 @@ describe("finance service worker cache", () => {
     expect(state.cached).toEqual([]);
   });
 
+  it.each([
+    ["/", false],
+    ["/login", false],
+    ["/login?next=%2F", false],
+    ["/login?next=%2Fmembros", false],
+    ["/login?next=%2Ffinanceiro-extra", false],
+    ["/login?next=%2Ffinan%09ceiro", false],
+    ["/login?next=%2F%09%2F%5B", false],
+    ["/login?next=%2Ffinanceiro%2F..%2Fmembros", false],
+    ["/login?next=%2F%2Foutro.test%2Ffinanceiro", false],
+    ["/login?next=%2Ffinanceiro", true],
+    ["/login?next=%2Ffinanceiro%3Fmes%3D2026-11", true],
+    ["/login?erro=sessao-expirada&next=%2Ffinanceiro%2Flancamentos", true],
+  ] as const)("limits the offline page to finance returns at %s", async (path, finance) => {
+    const state = worker(false);
+    let result: Promise<Response> | undefined;
+    state.listeners.get("fetch")?.({
+      request: { url: "https://example.test" + path, mode: "navigate", method: "GET" },
+      respondWith: (promise) => { result = promise; },
+    });
+    if (finance) expect(await (await result)!.text()).toBe("Sem conexão");
+    else expect(result).toBeUndefined();
+  });
+
   it("never writes a successful private finance response to Cache Storage", async () => {
     const state = worker(true);
     let result: Promise<Response> | undefined;
