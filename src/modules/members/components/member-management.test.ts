@@ -26,6 +26,9 @@ it("renderiza a busca, a situação e os filtros avançados com linhas, opções
   expect(html).toContain('aria-label="Situação dos membros"');
   expect(html).toContain("Filtros avançados");
   expect(html).toContain('aria-label="Carregando membros"');
+  expect(html).toContain("data-member-results");
+  expect(html.match(/<div[^>]*class="[^"]*memberRow[^"]*" aria-hidden="true"/g)).toHaveLength(5);
+  expect(html.match(/<div[^>]*class="[^"]*memberIdentity[^"]*"/g)).toHaveLength(5);
   expect(html).not.toContain("Nenhum membro encontrado");
 });
 

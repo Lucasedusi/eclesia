@@ -333,6 +333,10 @@ export const FormFooter = styled.footer`
     justify-content: space-between;
     padding: 22px 32px;
   }
+
+  @media (min-width: 851px) {
+    flex-wrap: wrap;
+  }
 `;
 
 export const JumpToFooter = styled.button`
@@ -357,13 +361,22 @@ export const FooterHint = styled.p`
   font-size: calc(13px + var(--eclesia-font-size-adjustment, 0px));
   font-weight: 400;
   line-height: 21px;
+
+  @media (min-width: 851px) {
+    flex: 1 1 190px;
+  }
 `;
 
 export const FooterActions = styled.div`
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 12px;
+
+  @media (min-width: 851px) {
+    flex: none;
+    margin-inline-start: auto;
+    white-space: nowrap;
+  }
 `;
 
 export const ReviewGrid = styled.div`

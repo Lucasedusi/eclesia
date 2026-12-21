@@ -59,10 +59,43 @@ function Rows({ columns, rows = 5, header = true }: { columns: number; rows?: nu
   </div>;
 }
 
-function OrganizationOrMembers({ screen }: { screen: "members" | "organization" }) {
-  const members = screen === "members";
-  return <><Tabs count={members ? 2 : 3} /><AdministrativeStatsSkeleton screen={screen} />
-    <div className={styles.panel}><Heading actions={2} /><Filters count={members ? 4 : 3} /><Rows columns={members ? 6 : 5} /></div>
+function Organization() {
+  return <><Tabs count={3} /><AdministrativeStatsSkeleton screen="organization" />
+    <div className={styles.panel}><Heading actions={2} /><Filters count={3} /><Rows columns={5} /></div>
+  </>;
+}
+
+export function MemberResultsSkeleton({ rows = 5, canEdit = true }: { rows?: number; canEdit?: boolean }) {
+  return <div className={styles.memberResults} data-member-results role="status" aria-label="Carregando membros" aria-busy="true">
+    <header className={styles.memberColumns} aria-hidden="true">
+      {Array.from({ length: 6 }, (_, i) => <Mark shape="short" key={i} />)}
+    </header>
+    {Array.from({ length: rows }, (_, i) => <div className={styles.memberRow} key={i} aria-hidden="true">
+      <div className={styles.memberIdentity}><Mark shape="icon" /><div><Mark /><Mark shape="short" /></div></div>
+      <div className={styles.memberCongregation}><Mark /><Mark shape="short" /></div>
+      <Mark shape="short" />
+      <Mark />
+      <span className={`app-skeleton-block ${styles.memberStatus}`} />
+      <div className={styles.memberRowActions}><Mark shape="icon" />{canEdit && <Mark shape="icon" />}<Mark shape="icon" /></div>
+    </div>)}
+    <footer className={styles.memberPagination} aria-hidden="true">
+      <Mark /><div><Mark shape="control" /><Mark shape="control" /><Mark shape="control" /></div>
+    </footer>
+  </div>;
+}
+
+function Members() {
+  return <>
+    <div className={styles.memberHeading}>
+      <div><Mark shape="title" /><Mark shape="short" /></div><Mark />
+    </div>
+    <Tabs count={2} />
+    <AdministrativeStatsSkeleton screen="members" />
+    <div className={`${styles.panel} ${styles.memberPanel}`}>
+      <Heading actions={3} />
+      <Filters count={6} />
+      <MemberResultsSkeleton />
+    </div>
   </>;
 }
 
@@ -157,9 +190,10 @@ export function DashboardIndicatorsSkeleton() {
 
 export function AdministrativeSkeleton({ screen }: { screen: AdministrativeScreen }) {
   return <section className={styles.page} data-screen={screen} aria-busy="true" aria-label={labels[screen]}>
-    {screen !== "dashboard" && <Heading actions={screen === "documents" ? 3 : screen === "events" || screen === "newMember" ? 1 : 0} />}
+    {screen !== "dashboard" && screen !== "members" && <Heading actions={screen === "documents" ? 3 : screen === "events" || screen === "newMember" ? 1 : 0} />}
     {screen === "dashboard" && <><DashboardIndicatorsSkeleton /><DashboardBirthdaysSkeleton /></>}
-    {(screen === "organization" || screen === "members") && <OrganizationOrMembers screen={screen} />}
+    {screen === "organization" && <Organization />}
+    {screen === "members" && <Members />}
     {screen === "newMember" && <NewMemberFormSkeleton />}
     {screen === "memberBirthdays" && <><Tabs count={2} /><MemberBirthdayPanelSkeleton /></>}
     {screen === "events" && <><AdministrativeStatsSkeleton screen={screen} /><div className={styles.panel}><Filters count={4} /></div><Tabs count={6} /><div className={styles.panel}><Rows columns={6} /></div></>}

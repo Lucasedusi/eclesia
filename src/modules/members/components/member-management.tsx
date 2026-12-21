@@ -4,7 +4,7 @@ import { AdministrativeReady } from "@/components/navigation/administrative-read
 
 import { useMobileTransition } from "@/components/navigation/mobile-transition";
 import { openRowDetails } from "@/components/ui/open-row-details";
-import { ResultsSkeleton } from "@/components/ui/results-skeleton";
+import { MemberResultsSkeleton } from "@/components/ui/administrative-skeleton";
 
 import { DateField } from "@/components/form/pickers/date-field";
 import {
@@ -220,7 +220,7 @@ export function MemberManagement({
 
   function rememberResultsHeight() {
     const results = resultsRef.current;
-    if (!results || results.querySelector(".app-results-skeleton")) return;
+    if (!results || results.querySelector("[data-member-results]")) return;
     setSkeletonRows(Math.max(1, results.querySelectorAll("tbody tr").length));
     results.style.setProperty("--members-results-height", `${results.offsetHeight}px`);
   }
@@ -541,7 +541,7 @@ export function MemberManagement({
           <h2 className="sr-only">Lista de membros</h2>
 
           <div ref={resultsRef} className={styles.results} role="region" aria-label="Lista de membros" tabIndex={-1}>
-            <Suspense fallback={<ResultsSkeleton label="Carregando membros" columns={6} rows={skeletonRows} />}>
+            <Suspense fallback={<MemberResultsSkeleton rows={skeletonRows} canEdit={capabilities.update && !params.archived} />}>
               <MemberRows rows={list.rows} capabilities={capabilities}
                 onDetails={setSelection} onMenu={setMenuMember} onEdit={rememberReturn} />
             </Suspense>

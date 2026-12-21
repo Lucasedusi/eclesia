@@ -119,8 +119,8 @@ test.describe("ajustes de membros", () => {
     await submit.click();
     await expect(page).toHaveURL(/search=An(?:&|$)/);
     await expect(page.locator("tbody tr")).toContainText("Ana de Teste");
-    await search.fill("");
     await page.getByRole("button", { name: "Limpar pesquisa" }).click();
+    await expect(search).toHaveValue("");
     await expect(page.getByText("Página 1 de 2 · 31 registro(s)")).toBeVisible();
     expect(requests).toEqual(["An", ""]);
     await page.getByRole("button", { name: "Próxima", exact: true }).click();
@@ -185,6 +185,15 @@ test.describe("ajustes de membros", () => {
         await next.click();
         const skeleton = list.getByRole("status", { name: "Carregando membros" });
         await expect(skeleton.locator(":scope > div")).toHaveCount(20);
+        const columns = skeleton.locator("header > span:visible");
+        const firstRow = skeleton.locator(":scope > div").first();
+        await expect(columns).toHaveCount(width === 390 ? 0 : 6);
+        await expect(firstRow.locator(":scope > :visible")).toHaveCount(width === 390 ? 2 : 6);
+        if (width === 1280) {
+          await expect(firstRow.locator(":scope > div:last-child > span")).toHaveCount(3);
+          await expect(firstRow.locator(":scope > div:first-child > span")).toHaveCSS("width", "36px");
+          await expect(skeleton.locator("footer > div > span:visible")).toHaveCount(3);
+        }
         const geometry = await skeleton.evaluate(el => {
           const bounds = el.parentElement!.getBoundingClientRect();
           return { height: bounds.height, gapBelow: bounds.bottom - el.lastElementChild!.getBoundingClientRect().bottom };
@@ -534,6 +543,28 @@ test.describe("ajustes de membros", () => {
       await viewer.dispose();
     }
   });
+  for (const mode of ["no cadastro", "na edição"]) {
+    test(`Voltar e Próximo ficam lado a lado ${mode} com a sidebar aberta`, async ({ page }) => {
+      await page.setViewportSize({ width: 1180, height: 780 });
+      await page.addInitScript(() => localStorage.setItem("eclesias-sidebar-collapsed", "false"));
+      await page.goto(mode === "no cadastro" ? "/membros/novo" : `/membros/${fixture.members[30]}/editar`);
+      await expect(page.getByRole("button", { name: "Recolher sidebar" })).toBeVisible();
+      if (mode === "no cadastro") await page.locator("#full_name:visible").fill("Pessoa de Teste");
+      await page.getByRole("button", { name: "Próximo", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Voltar", exact: true })).toBeVisible();
+      for (const width of [1180, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 780 });
+        const bounds = await page.locator("form footer:visible").evaluate(footer => {
+          const back = footer.querySelector('[aria-label="Voltar"]')!.getBoundingClientRect();
+          const next = footer.querySelector("[data-step-action]")!.getBoundingClientRect();
+          return { offset: next.top - back.top, gap: next.left - back.right, overflow: footer.scrollWidth - footer.clientWidth };
+        });
+        expect(bounds.offset).toBe(0);
+        expect(bounds.gap).toBeGreaterThan(0);
+        expect(bounds.overflow).toBe(0);
+      }
+    });
+  }
   test("formulário tem dois tipos e revisão completa com controles padronizados", async ({
     page,
   }, info) => {
