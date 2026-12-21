@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { EventCheckin } from "@/modules/events/components/event-checkin";
 import { getEventCheckin } from "@/modules/events/services/event.service";
 import LoadingEvent from "../loading";
+
+export const metadata: Metadata = { title: "Eventos" };
 
 type CheckinParams = Promise<{ eventId: string }>;
 

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Rubik } from "next/font/google";
 import { APP_CONFIG } from "@/constants/app";
+import { eklesiasDescription, eklesiasIcons } from "@/constants/brand-metadata";
 import { SessionGuard } from "@/modules/auth/components/session-guard";
 import { AppProviders } from "@/providers/app-providers";
 import { WebVitals } from "@/components/observability/web-vitals";
@@ -19,10 +20,11 @@ const appFont = Rubik({
 export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export const metadata: Metadata = {
-  title: { default: APP_CONFIG.fullName, template: `${APP_CONFIG.fullName} | %s` },
-  applicationName: APP_CONFIG.fullName,
+  title: { default: APP_CONFIG.fullName, template: `%s | ${APP_CONFIG.name}` },
+  applicationName: APP_CONFIG.name,
+  icons: eklesiasIcons,
   appleWebApp: { capable: true, statusBarStyle: "default", title: APP_CONFIG.name },
-  description: APP_CONFIG.description,
+  description: eklesiasDescription,
 };
 
 export default function RootLayout({

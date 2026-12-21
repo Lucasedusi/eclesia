@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AdministrativeStatsSkeleton } from "@/components/ui/administrative-skeleton";
 import { Suspense } from "react";
 import styles from "@/modules/members/components/member-mobile.module.css";
@@ -14,6 +15,8 @@ import {
   getMemberListData,
   normalizeMemberListParams,
 } from "@/modules/members/services/member.service";
+
+export const metadata: Metadata = { title: "Membros" };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 function value(input: string | string[] | undefined) { return Array.isArray(input) ? input[0] ?? "" : input ?? ""; }

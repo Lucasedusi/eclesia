@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import styles from "@/modules/auth/components/profile/profile.module.css";
 import { PageHeader } from "@/components/ui/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { ProfileForm } from "@/modules/auth/components/profile/profile-form";
+
+export const metadata: Metadata = { title: "Perfil" };
 
 export default async function ProfilePage() {
   const context = await requireAccessContext();

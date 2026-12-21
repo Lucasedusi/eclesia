@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import Link from "next/link";
 import { Activity, AlertTriangle, ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
@@ -5,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { AUDIT_PAGE_SIZE, getAuditLogs, type AuditItem, type AuditSearchParams } from "@/modules/audit/services/audit.service";
 import { Empty, MobileCard, MobileList, MobileMeta, Pagination, Panel, Table, TableWrap } from "@/modules/members/components/members.styles";
+
+export const metadata: Metadata = { title: "Auditoria" };
 
 const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo",

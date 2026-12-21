@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -14,6 +15,8 @@ import { getMemberCapabilities } from "@/modules/members/services/member.service
 import { birthdayHref } from "@/modules/members/utils/birthday-filters";
 import { birthdayCalendar, birthdayPageSchema } from "@/modules/members/validations/member-birthdays";
 import { MemberBirthdayPanelSkeleton } from "@/components/ui/administrative-skeleton";
+
+export const metadata: Metadata = { title: "Membros" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 

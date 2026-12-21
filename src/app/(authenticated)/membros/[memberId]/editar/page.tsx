@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { MemberFormPage } from "@/modules/members/components/member-create-form/member-form-page";
 import { notFound } from "next/navigation";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
@@ -6,6 +7,8 @@ import { MemberCreateForm } from "@/modules/members/components/member-create-for
 import { getMemberFormCatalog } from "@/modules/members/services/member-form-options.service";
 import { getMemberFormDisplayOptions } from "@/modules/members/utils/member-form-options";
 import { getMemberEditData } from "@/modules/members/services/member.service";
+
+export const metadata: Metadata = { title: "Membros" };
 
 export default async function EditMemberPage({ params }: { params: Promise<{ memberId: string }> }) {
   const { memberId } = await params;

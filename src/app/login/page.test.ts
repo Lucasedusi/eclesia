@@ -6,6 +6,7 @@ import { theme } from "@/styles/theme";
 import { getCachedInitialRegistrationAvailability } from "@/modules/auth/services/initial-registration.service";
 import LoginPage from "./page";
 
+vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ cookies: async () => ({ has: () => true }) }));
 vi.mock("@/modules/auth/actions/auth.actions", () => ({ loginAction: vi.fn() }));
 vi.mock("@/modules/auth/services/initial-registration.service", () => ({

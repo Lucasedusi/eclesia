@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import { Suspense } from "react";
 import { Clock3 } from "lucide-react";
@@ -12,6 +13,8 @@ import { InvitationForm, InvitationList } from "@/modules/users/components/user-
 import * as S from "@/modules/users/components/user-management.styles";
 import { getAccessTotals, getInitialAccessPage } from "@/modules/users/services/user-directory.service";
 import { getPendingInvitations, getUserCongregations } from "@/modules/users/services/user-management.service";
+
+export const metadata: Metadata = { title: "Usuários" };
 
 async function Directory({ context }: { context: AuthContext }) {
   const initial = await getInitialAccessPage(context.church.id).catch(() => null);

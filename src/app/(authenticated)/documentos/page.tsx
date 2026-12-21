@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -11,6 +12,8 @@ import {
 } from "@/modules/documents/types/document.types";
 import { documentListParamsSchema } from "@/modules/documents/validations/document.schemas";
 import LoadingDocuments from "./loading";
+
+export const metadata: Metadata = { title: "Documentos" };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 

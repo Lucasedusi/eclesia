@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { LinkPendingIndicator } from "@/components/navigation/navigation-feedback";
@@ -6,6 +7,8 @@ import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { MemberImportWorkspace } from "@/modules/members/import/components/member-import-workspace";
 import { getMemberImportWorkspace } from "@/modules/members/import/services/member-import.service";
+
+export const metadata: Metadata = { title: "Membros" };
 
 type Props = {
   searchParams: Promise<{ batch?: string }>;

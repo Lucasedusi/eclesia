@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
+import { publicLoginCard } from "@/constants/brand-metadata";
 import { AuthShell } from "@/modules/auth/components/auth-shell/auth-shell";
 import { LoginForm } from "@/modules/auth/components/login-form";
 import { LoginFormSkeleton } from "@/modules/auth/components/auth-form-skeleton";
@@ -7,6 +9,8 @@ import { MobileWelcome } from "@/modules/auth/components/mobile-welcome";
 import styles from "@/modules/auth/components/mobile-welcome.module.css";
 import { WELCOME_COOKIE } from "@/modules/auth/constants/auth-entry";
 import { getCachedInitialRegistrationAvailability } from "@/modules/auth/services/initial-registration.service";
+
+export const metadata: Metadata = { openGraph: publicLoginCard };
 
 type LoginParams = { next?: string; erro?: string; cadastro?: string; etapa?: string };
 type LoginPageProps = { searchParams: Promise<LoginParams> };

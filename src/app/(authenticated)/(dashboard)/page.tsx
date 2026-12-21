@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import { DashboardBirthdaysSkeleton } from "@/components/ui/administrative-skeleton";
 import { Suspense } from "react";
 import { getDashboardAccess } from "@/modules/dashboard/services/dashboard-access.service";
 import { DashboardBirthdays, type DashboardParams } from "@/modules/dashboard/components/dashboard-birthdays";
 import { dashboardAudience } from "@/modules/dashboard/dashboard";
+
+export const metadata: Metadata = { title: "Painel" };
 
 async function BirthdayContent({ searchParams }: { searchParams: DashboardParams }) {
   const context = await getDashboardAccess();

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import { Suspense } from "react";
 import Image from "next/image";
@@ -9,6 +10,8 @@ import { PERMISSIONS, hasPermission } from "@/modules/auth/constants/permissions
 import { requireAccessContext } from "@/modules/auth/services/access-context.service";
 import { ChurchSettingsForm } from "@/modules/auth/components/church-settings/church-settings-form";
 import { loadChurchLogoPreview } from "@/modules/auth/services/church-logo-preview.service";
+
+export const metadata: Metadata = { title: "Configurações" };
 
 async function LogoPreview({ value, churchId, client }: { value: string; churchId: string; client: SupabaseClient<Database> }) {
   const src = await loadChurchLogoPreview(value, churchId, client);

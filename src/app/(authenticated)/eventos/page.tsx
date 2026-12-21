@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import { Suspense } from "react";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
@@ -6,6 +7,8 @@ import { EventCatalog } from "@/modules/events/components/event-catalog";
 import { listEvents } from "@/modules/events/services/event.service";
 import { eventListSchema } from "@/modules/events/validations/event.schemas";
 import LoadingEvents from "./loading";
+
+export const metadata: Metadata = { title: "Eventos" };
 
 async function Content({ query }: { query: Record<string,string|string[]|undefined> }) {
   const context = await requireAccessContext(PERMISSIONS.eventsView);

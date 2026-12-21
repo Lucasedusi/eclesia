@@ -45,6 +45,14 @@ const assets: Asset[] = [
 ];
 
 describe("Identidade visual do Eklesias e do Financeiro 1.1", () => {
+  it("serve o ICO aprovado sem outra versão automática do Next", () => {
+    expect(existsSync("src/app/favicon.ico")).toBe(false);
+    const ico = readFileSync("public/favicon.ico");
+    expect(createHash("sha256").update(ico).digest("hex")).toBe(
+      "0edbca059a9b1c7d795659d3d31f178aa80d254a619d90da35cabdd23fa1416b",
+    );
+  });
+
   it("publica somente a seleção da etapa 01", () => {
     const files = existsSync(root)
       ? readdirSync(root, { recursive: true, encoding: "utf8" })
