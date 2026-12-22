@@ -5,6 +5,7 @@ create function pg_temp.review_issue(code text, severity text)
 returns jsonb language sql immutable as $$
   select jsonb_build_object('code', code, 'severity', severity, 'resolved', false)
 $$;
+grant execute on function pg_temp.review_issue(text,text) to authenticated;
 
 do $test$
 declare

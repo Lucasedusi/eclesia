@@ -20,6 +20,7 @@ create function pg_temp.ficha(member_number int) returns jsonb language sql as $
     ('60000000-0000-4000-8000-' || lpad(member_number::text,12,'0'))::uuid,
     '20000000-0000-4000-8000-000000000001') -> 'member';
 $$;
+grant execute on function pg_temp.ficha(integer) to authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 set local role authenticated;
 do $$

@@ -26,6 +26,7 @@ returns jsonb language sql as $$
     ('40000000-0000-4000-8000-00000000000'||who)::uuid,
     ('20000000-0000-4000-8000-00000000000'||church)::uuid, days, page);
 $$;
+grant execute on function pg_temp.birthdays(integer,integer[],integer,integer) to authenticated;
 
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 set local role authenticated;

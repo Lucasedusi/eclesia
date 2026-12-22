@@ -19,6 +19,7 @@ insert into public.congregations(id,church_id,region_id,name,deleted_at) values
 
 create function pg_temp.assert_true(ok boolean, label text) returns void
 language plpgsql as $$ begin if ok is distinct from true then raise exception '%', label; end if; end $$;
+grant execute on function pg_temp.assert_true(boolean,text) to authenticated;
 
 insert into public.financial_categories(id,church_id,name,category_type) values
  ('60000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Scope fixture','INCOME'),

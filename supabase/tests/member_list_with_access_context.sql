@@ -16,6 +16,7 @@ create function pg_temp.list(p jsonb, count_only boolean default false, access_n
       ('40000000-0000-4000-8000-' || lpad(access_number::text,12,'0'))::uuid,
       '{"sort":"name_asc","status":"ACTIVE"}'::jsonb || p, count_only) result) q;
 $$;
+grant execute on function pg_temp.list(jsonb,boolean,integer) to authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 set local role authenticated;
 do $$ begin

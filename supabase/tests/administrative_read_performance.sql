@@ -41,6 +41,7 @@ returns jsonb language sql as $$
   select public.get_member_list_with_access_context('20000000-0000-4000-8000-000000000001',
     ('40000000-0000-4000-8000-'||lpad(caller::text,12,'0'))::uuid, filters, count_only);
 $$;
+grant execute on function pg_temp.page(jsonb,boolean,integer) to authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 set local role authenticated;
 do $$

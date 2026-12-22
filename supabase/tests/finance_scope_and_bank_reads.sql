@@ -45,6 +45,7 @@ begin
     end if;
   end loop;
 end $$;
+grant execute on function pg_temp.check_units() to authenticated;
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 set local role authenticated;

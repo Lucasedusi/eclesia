@@ -20,6 +20,7 @@ begin
   if actual is distinct from expected then raise exception 'Conflitos por CPF divergentes'; end if;
 end;
 $$;
+grant execute on function pg_temp.check_lookup(uuid,uuid[],uuid[]) to authenticated;
 
 do $test$
 declare

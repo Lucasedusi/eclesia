@@ -3,6 +3,7 @@ begin;
 \ir finance_fixture.sql
 create function pg_temp.assert_true(value boolean, message text) returns void language plpgsql as $$
 begin if value is distinct from true then raise exception '%', message; end if; end; $$;
+grant execute on function pg_temp.assert_true(boolean,text) to authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 do $$
 declare

@@ -1,5 +1,6 @@
 begin;
 create function pg_temp.assert_true(value boolean,message text) returns void language plpgsql as $$ begin if value is distinct from true then raise exception '%',message;end if;end;$$;
+grant execute on function pg_temp.assert_true(boolean,text) to authenticated;
 -- Local-only fictional data, intended to run inside the caller's transaction.
 -- All IDs are reserved for this suite and nothing is committed.
 insert into auth.users(id,email) values
