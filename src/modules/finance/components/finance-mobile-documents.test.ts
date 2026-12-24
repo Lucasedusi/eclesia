@@ -25,7 +25,7 @@ describe("mobile finance documents", () => {
     expect(html).toContain("Gerar relatório");
   });
 
-  it("keeps receipt content and both thermal widths under one mobile control group", () => {
+  it("shows the receipt without offering a width before platform detection", () => {
     const html = renderToStaticMarkup(createElement(ThemeProvider, { theme }, createElement(FinanceReceipt, {
       canPrint: true,
       unit: "unit-1",
@@ -42,7 +42,8 @@ describe("mobile finance documents", () => {
       },
     })));
     expect(html).toContain("finance-mobile-receipt-controls");
-    expect(html).toContain('<option value="58" selected="">58 mm</option><option value="80">80 mm</option>');
+    expect(html).not.toContain("Largura do papel");
+    expect(html).not.toContain("80 mm");
     expect(html).toContain("Imprimir comprovante");
     expect(html).toMatch(/@media print\s*\{[^<]*?\.financial-receipt\s*\{[^}]*font-family:\s*Helvetica,/);
     expect(html).toContain("Missões");

@@ -232,6 +232,7 @@ export const entryStepStyles = css`
       margin-top: 4px;
     }
     .entry-receipt-actions > :is(a,button) {
+      width: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -247,6 +248,11 @@ export const entryStepStyles = css`
       text-decoration: none;
     }
     .entry-receipt-actions > :is(a,button):active { background: #EAF4EE; }
+    .entry-receipt-actions .thermal-print-status {
+      justify-content: center;
+      text-align: center;
+    }
+    .entry-receipt-actions .thermal-print-status button { width: 100%; font-weight: 500; }
     .entry-receipt-actions > :is(div,small) { grid-column: 1 / -1; min-height: 0; }
     .entry-heading h3 {
       margin: 0;

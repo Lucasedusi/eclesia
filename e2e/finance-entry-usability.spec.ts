@@ -1,3 +1,4 @@
+import { printRoute, watchPrint } from "./finance-print-device";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -51,7 +52,8 @@ test("search by keyboard requires a deliberate choice, restores focus and keeps 
 
 for (const width of [320, 393, 430, 1440]) {
   test(`confirmed receipt is reusable at ${width}px`, async ({ page }) => {
-    await page.addInitScript(() => { window.open = () => null; });
+    await watchPrint(page);
+    await page.route("**" + printRoute, route => route.fulfill({ status: 503 }), { times: 1 });
     const { dialog, f, trigger } = await openEntry(page, width, true);
     const box = dialog.getByLabel("Caixa ou conta", { exact: true });
     if (width > 760) await expect(box).toBeFocused();
@@ -62,22 +64,22 @@ for (const width of [320, 393, 430, 1440]) {
     await dialog.getByLabel("Categoria", { exact: true }).selectOption(f.expenseId);
     await dialog.getByLabel("Valor (R$)").fill("456");
     const print = dialog.getByRole("button", { name: "Salvar e imprimir" });
+    if (width <= 760) {
+      await expect(print).toHaveCount(0);
+      await dialog.getByRole("button", { name: "Conferir", exact: true }).click();
+    }
+    await print.click();
+    await expect(dialog.getByText(/O lançamento continua confirmado/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Tentar novamente" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-prints", "1");
     if (width > 760) {
-      await print.click();
-      await expect(dialog.getByText(/A janela de impressão não abriu/)).toBeVisible();
-      const receipt = dialog.getByRole("link", { name: "Abrir comprovante" });
-      await expect(receipt).toBeVisible();
-      expect((await dialog.getByRole("link", { name: "Imprimir novamente" }).getAttribute("href"))).toBe(
-        (await receipt.getAttribute("href")) + "&imprimir=1");
+      await expect(dialog.getByRole("link", { name: "Ver comprovante" })).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Imprimir novamente" })).toBeEnabled();
       await expect(dialog.getByLabel("Valor (R$)")).toHaveValue("");
       await dialog.getByRole("button", { name: "Fechar modal" }).click();
     } else {
-      await expect(print).toHaveCount(0);
-      await dialog.getByRole("button", { name: "Conferir", exact: true }).click();
-      await print.click();
-      await expect(dialog.getByText(/A janela de impressão não abriu/)).toBeVisible();
       await expect(dialog.getByRole("link", { name: "Ver comprovante" })).toHaveCount(0);
-      const reprint = dialog.getByRole("link", { name: "Imprimir", exact: true });
+      const reprint = dialog.getByRole("button", { name: "Imprimir", exact: true });
       const share = dialog.getByRole("button", { name: "Compartilhar", exact: true });
       await expect(reprint.locator("svg")).toBeVisible();
       await expect(share.locator("svg")).toBeVisible();
@@ -140,11 +142,11 @@ test("at 320px the first search result clears the fixed action bar", async ({ pa
   }).toBe(true);
 });
 
-test("automatic print and reprint use the confirmed receipt and the local paper preference", async ({ page, context }) => {
-  await context.addInitScript(() => {
-    window.print = () => {
-      document.documentElement.dataset.printCalls = String(Number(document.documentElement.dataset.printCalls ?? 0) + 1);
-    };
+test("automatic print and reprint use the same confirmed receipt, ignoring paper preference", async ({ page, context }) => {
+  await watchPrint(page);
+  const ids: string[] = [];
+  page.on("request", request => {
+    if (request.url().endsWith(printRoute)) ids.push(request.postDataJSON().receiptId);
   });
   const { dialog, f } = await openEntry(page, 1440, true);
   await dialog.getByLabel("Caixa ou conta", { exact: true }).selectOption(f.boxes[f.unitId].cash);
@@ -155,19 +157,15 @@ test("automatic print and reprint use the confirmed receipt and the local paper 
   page.on("request", request => {
     if (request.method() === "POST" && request.headers()["next-action"]) writes++;
   });
-  const first = context.waitForEvent("page");
+  const origin = page.url();
   await dialog.getByRole("button", { name: "Salvar e imprimir" }).click();
-  const preview = await first;
-  await expect(preview.locator("html")).toHaveAttribute("data-print-calls", "1");
-  const url = preview.url();
-  await preview.getByRole("combobox", { name: "Largura do papel" }).selectOption("80");
-  await preview.close();
-  const next = context.waitForEvent("page");
-  await dialog.getByRole("link", { name: "Imprimir novamente" }).click();
-  const copy = await next;
-  await expect(copy.locator("html")).toHaveAttribute("data-print-calls", "1");
-  await expect(copy.getByRole("combobox", { name: "Largura do papel" })).toHaveValue("80");
-  expect(copy.url()).toBe(url);
+  await expect(page.locator("html")).toHaveAttribute("data-prints", "1");
+  const receipt = await dialog.getByRole("link", { name: "Ver comprovante" }).getAttribute("href");
+  expect(receipt).toContain("/comprovantes/" + ids[0]);
+  await dialog.getByRole("button", { name: "Imprimir novamente" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-prints", "2");
+  expect(ids).toEqual([ids[0], ids[0]]);
+  expect(page.url()).toBe(origin);
+  expect(context.pages()).toHaveLength(1);
   expect(writes).toBe(1);
-  await copy.close();
 });

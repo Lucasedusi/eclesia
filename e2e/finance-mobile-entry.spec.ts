@@ -142,7 +142,7 @@ test("manual steps stay local, Back preserves data and review edits return direc
   await expect(button("Manter e informar valor")).toBeHidden();
   await dialog.getByRole("combobox", { name: /Identificação/ }).selectOption("COLLECTIVE");
   await expect(dialog.getByText("Lançamento confirmado.")).toBeHidden();
-  await expect(dialog.getByRole("link", { name: "Imprimir", exact: true })).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "Imprimir", exact: true })).toBeHidden();
   await expect(button("Compartilhar")).toBeHidden();
   await expect(dialog.getByText("Recebimento anterior")).toHaveCount(0);
   await expect(button("Manter e informar valor")).toHaveCount(0);

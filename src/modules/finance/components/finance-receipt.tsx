@@ -1,4 +1,6 @@
 "use client";
+import { FinanceReceiptPrintControls } from "./finance-receipt-print-controls";
+import { useFinanceReceiptPrint } from "../hooks/use-finance-receipt-print";
 import { FinanceSelect } from "./finance-select";
 import { useSyncExternalStore, useEffect, useRef, useState, useCallback } from "react";
 import Image from "next/image";
@@ -24,9 +26,11 @@ export function FinanceReceipt({
   autoPrint?: boolean;
   canPrint: boolean;
 }) {
-  const preferredWidth = useSyncExternalStore(subscribe, readPaper, () => null);
+  const printer = useFinanceReceiptPrint(unit, canPrint ? receipt.id + receipt.status : "disabled");
+  const legacy = printer.platform === "ios";
+  const preferredWidth = useSyncExternalStore(subscribe, legacy ? readPaper : () => null, () => null);
   const [selectedWidth, setWidth] = useState<number | null>(null);
-  const width = selectedWidth ?? preferredWidth ?? 58;
+  const width = legacy ? selectedWidth ?? preferredWidth ?? 58 : 58;
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     started = useRef(false);
@@ -108,25 +112,27 @@ export function FinanceReceipt({
         }
       `}</style>
       {canPrint && <div className="no-print row finance-receipt-controls finance-mobile-receipt-controls">
-        <FinanceSelect label="Largura do papel"
-          value={width}
-          onChange={(e) => {
-            const next = e.target.value === "80" ? 80 : 58;
-            setWidth(next);
-            try { localStorage.setItem(paperKey, String(next)); } catch { /* Device preference is optional. */ }
-          }}
-        >
-          <option value={58}>58 mm</option>
-          <option value={80}>80 mm</option>
-        </FinanceSelect>
-        <Button loading={busy} onClick={() => void requestPrint()}>
-          <Printer size={16} />
-          Imprimir comprovante
-        </Button>
-        <span className="muted">
-          O navegador abrirá a escolha da impressora.
-          {` Selecione papel de ${width} mm e escala de 100% no diálogo de impressão.`}
-        </span>
+        {!legacy ? <FinanceReceiptPrintControls printer={printer} receiptId={receipt.id} /> : <>
+          <FinanceSelect label="Largura do papel"
+            value={width}
+            onChange={(e) => {
+              const next = e.target.value === "80" ? 80 : 58;
+              setWidth(next);
+              try { localStorage.setItem(paperKey, String(next)); } catch { /* Device preference is optional. */ }
+            }}
+          >
+            <option value={58}>58 mm</option>
+            <option value={80}>80 mm</option>
+          </FinanceSelect>
+          <Button loading={busy} onClick={() => void requestPrint()}>
+            <Printer size={16} />
+            Imprimir comprovante
+          </Button>
+          <span className="muted">
+            O navegador abrirá a escolha da impressora.
+            {` Selecione papel de ${width} mm e escala de 100% no diálogo de impressão.`}
+          </span>
+        </>}
       </div>}
       {error && (
         <div role="alert" className="no-print">

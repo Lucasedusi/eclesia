@@ -1,3 +1,4 @@
+import { printRoute, watchPrint } from "./finance-print-device";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -306,6 +307,8 @@ test("a receipt link is explicit and cannot follow the next transaction", async 
 
 test("shortcut saves once and a new draft dismisses the previous receipt", async ({ page }) => {
   const { panel, amount } = await fill(page);
+  let prints = 0;
+  page.on("request", r => { if (r.url().endsWith(printRoute)) prints++; });
   await amount.press("Control+Enter");
   await expect(panel.getByText("Lançamento confirmado.")).toBeVisible();
   await expect(button(panel,"Compartilhar")).toBeVisible();
@@ -313,8 +316,18 @@ test("shortcut saves once and a new draft dismisses the previous receipt", async
   await expect(panel.getByLabel("Nome para busca",{exact:true})).toBeFocused();
   await panel.getByLabel("Nome para busca",{exact:true}).fill("x");
   await expect(panel.getByText("Lançamento confirmado.")).toHaveCount(0);
-  await expect(panel.getByRole("link",{name:"Imprimir"})).toHaveCount(0);
+  await expect(panel.getByRole("button",{name:"Imprimir",exact:true})).toHaveCount(0);
   await expect(amount).toHaveValue("");
+  expect(prints).toBe(0);
+});
+
+test("desktop income prints once and retains focus for the next person", async ({ page, context }) => {
+  await watchPrint(page);
+  const { panel } = await fill(page);
+  await button(panel, "Salvar e imprimir").click();
+  await expect(page.locator("html")).toHaveAttribute("data-prints", "1");
+  await expect(panel.getByLabel("Nome para busca", { exact: true })).toBeFocused();
+  expect(context.pages()).toHaveLength(1);
 });
 
 test("desktop requires deliberate confirmation, highlights a correction and validates its reason", async ({ page }) => {
@@ -348,7 +361,7 @@ test("desktop requires deliberate confirmation, highlights a correction and vali
 });
 
 test("invalid entry points to its missing field and a printing shortcut respects the receipt", async ({ page }) => {
-  await page.addInitScript(() => { window.open = () => null; });
+  await watchPrint(page);
   const { panel, amount } = await fill(page,true);
   await amount.fill("");
   await button(panel,"Salvar e continuar").click();
@@ -356,7 +369,7 @@ test("invalid entry points to its missing field and a printing shortcut respects
   await expect(panel.getByRole("alert")).toContainText("valor");
   await amount.fill("1234");
   await amount.press("Control+Shift+Enter");
-  await expect(panel.getByText(/A janela de impressão não abriu/)).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-prints","1");
   await button(panel,"Fechar confirmação").click();
   await expect(panel.getByText("Lançamento confirmado.")).toHaveCount(0);
   await expect(panel.getByLabel("Nome da pessoa")).toBeFocused();
@@ -375,4 +388,28 @@ test("keyboard cannot submit on accidental Enter or while choosing a method", as
   await expect(panel).toBeVisible();
   await expect(amount).toHaveValue("12,34");
   expect(posts).toBe(0);
+});
+
+test("new entry discards a delayed Android delivery on a wide screen", async ({ page }) => {
+  await watchPrint(page, "android");
+  const { panel } = await fill(page);
+  const intercepted = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const done = Promise.withResolvers<void>();
+  await page.route("**" + printRoute, async route => {
+    const response = await route.fetch();
+    intercepted.resolve();
+    await release.promise;
+    try { await route.fulfill({ response }); } finally { done.resolve(); }
+  });
+  await button(panel, "Salvar e imprimir").click();
+  await intercepted.promise;
+  try {
+    await expect(panel.getByText("Lançamento confirmado.")).toBeVisible();
+    await panel.getByLabel("Nome para busca", { exact: true }).fill("Próxima pessoa");
+    await expect(panel.getByText("Lançamento confirmado.")).toHaveCount(0);
+  } finally { release.resolve(); }
+  await done.promise;
+  await expect(panel.getByLabel("Nome para busca", { exact: true })).toHaveValue("Próxima pessoa");
+  await expect(page.locator("html")).not.toHaveAttribute("data-shares", "1");
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { FinanceReceiptPrintControls } from "./finance-receipt-print-controls";
+import type { FinanceReceiptPrinter } from "../hooks/use-finance-receipt-print";
 import { useRef, useState } from "react";
 import { FileText, Printer, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -77,7 +79,8 @@ function ShareReceipt({ unit, receiptId }: { unit: string; receiptId: string }) 
   </>;
 }
 
-export function FinanceEntryConfirmation({ saved, unit, month, canIssue, onDismiss, mobile = true }: {
+export function FinanceEntryConfirmation({ printer, saved, unit, month, canIssue, onDismiss, mobile = true }: {
+  printer: FinanceReceiptPrinter;
   saved: ConfirmedEntry;
   unit: string;
   month: string;
@@ -88,6 +91,14 @@ export function FinanceEntryConfirmation({ saved, unit, month, canIssue, onDismi
   const receipt = saved.receiptId
     ? financeLocation(`/financeiro/comprovantes/${saved.receiptId}`, unit, month)
     : null;
+  const label = mobile || saved.printing === "none" ? "Imprimir" : "Imprimir novamente";
+  const printAction = canIssue && receipt && saved.receiptId && (
+    printer.platform === "ios" ? (
+      <a className={mobile ? undefined : "finance-secondary-link"} href={receipt + "&imprimir=1"} target="_blank" rel="noopener noreferrer">
+        <Printer size={16} aria-hidden="true" /> {label}
+      </a>
+    ) : <FinanceReceiptPrintControls printer={printer} receiptId={saved.receiptId} label={label} confirmation />
+  );
   if (mobile) {
     return (
       <div className="notice finance-entry-saved entry-saved-mobile" role="status" tabIndex={-1}>
@@ -103,9 +114,7 @@ export function FinanceEntryConfirmation({ saved, unit, month, canIssue, onDismi
         {!receipt && <span>Comprovante indisponível. Consulte os detalhes do lançamento.</span>}
         {canIssue && receipt && saved.receiptId && (
           <div className="finance-saved-actions entry-receipt-actions">
-            <a href={receipt + "&imprimir=1"} target="_blank" rel="noopener noreferrer">
-              <Printer size={16} aria-hidden="true" /> Imprimir
-            </a>
+            {printAction}
             <ShareReceipt unit={unit} receiptId={saved.receiptId} />
           </div>
         )}
@@ -125,10 +134,7 @@ export function FinanceEntryConfirmation({ saved, unit, month, canIssue, onDismi
           <a className="finance-secondary-link" href={receipt} target="_blank" rel="noopener noreferrer">
             <FileText size={16} aria-hidden="true" /> {saved.printing === "blocked" ? "Abrir comprovante" : "Ver comprovante"}
           </a>
-          {canIssue && <a className="finance-secondary-link" href={receipt + "&imprimir=1"} target="_blank" rel="noopener noreferrer">
-            <Printer size={16} aria-hidden="true" />
-            {saved.printing === "none" ? "Imprimir" : "Imprimir novamente"}
-          </a>}
+          {printAction}
           {canIssue && <ShareReceipt unit={unit} receiptId={saved.receiptId} />}
         </div>
       )}

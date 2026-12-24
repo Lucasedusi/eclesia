@@ -1,3 +1,4 @@
+import { createReceiptPrinter } from "../utils/finance-thermal-print";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -143,13 +144,15 @@ describe("guided mobile entry", () => {
   function confirmation(canIssue: boolean, receiptId: string | null) {
     return renderToStaticMarkup(createElement(ThemeProvider, { theme }, createElement(FinanceEntryConfirmation, {
       unit: "unit", month: "2026-12", saved: { receiptId, printing: "none" },
+      printer: { ...createReceiptPrinter("unit"), state: { phase: "idle" }, platform: "android" },
       canIssue, onDismiss: () => {},
     })));
   }
 
   it("offers only print and share for an authorized confirmed receipt", () => {
     const html = confirmation(true, "receipt");
-    expect(html).toContain("Imprimir");
+    expect(html).toContain("Imprimir pelo navegador");
+    expect(html).toContain("Escolha o RawBT para imprimir");
     expect(html).toContain("Compartilhar");
     expect(html).toContain("Fechar confirmação");
     expect(html).not.toContain("Ver comprovante");

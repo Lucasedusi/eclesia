@@ -1,3 +1,4 @@
+import { watchPrint } from "./finance-print-device";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -6,9 +7,10 @@ test.beforeEach(() => {
     "Requires authenticated local financial fixture");
 });
 
-test("thermal receipt preserves registration time and fits both paper widths", async ({ page }) => {
+test("iOS thermal receipt preserves registration time and fits both paper widths", async ({ page }) => {
   const f = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
   await page.setViewportSize({ width: 390, height: 844 });
+  await watchPrint(page, "ios");
   await page.goto(`/financeiro/lancamentos?novo=entrada&unidade=${f.unitId}&mes=2026-10`);
   await page.getByRole("combobox", { name: "Identificação" }).selectOption("UNREGISTERED");
   await page.getByRole("textbox", { name: "Nome da pessoa" }).fill("Maria Aparecida dos Santos Oliveira — pessoa fictícia");

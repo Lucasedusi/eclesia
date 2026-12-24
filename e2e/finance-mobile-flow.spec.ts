@@ -1,3 +1,4 @@
+import { printRoute, watchPrint } from "./finance-print-device";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -178,9 +179,9 @@ for (const expense of [false, true]) {
   });
 
   test(`mobile ${expense ? "expense" : "income"} prints only after confirmation and reuses the receipt`, async ({ page, context }) => {
-    await context.addInitScript(() => {
-      window.print = () => { document.documentElement.dataset.printed = "yes"; };
-    });
+    await watchPrint(page, "android");
+    const ids: string[] = [];
+    page.on("request", r => { if (r.url().endsWith(printRoute)) ids.push(r.postDataJSON().receiptId); });
     const { dialog, button, f } = await open(page, expense);
     if (!expense) await dialog.getByRole("combobox", { name: /Identificação/ }).selectOption("COLLECTIVE");
     await button("Continuar").tap();
@@ -200,27 +201,26 @@ for (const expense of [false, true]) {
       }
       await route.continue();
     });
-    const printing = context.waitForEvent("page");
     try {
       await button("Salvar e imprimir").tap();
-      const tab = await printing;
       await expect.poll(() => writes).toBe(1);
-      expect(tab.url()).toBe("about:blank");
+      expect(ids).toEqual([]);
+      expect(context.pages()).toHaveLength(1);
       await expect(dialog.getByText("Lançamento confirmado.")).toHaveCount(0);
     } finally { release.resolve(); }
-    const preview = await printing;
-    await expect(preview.locator("html")).toHaveAttribute("data-printed", "yes");
-    const url = preview.url();
-    await preview.close();
+    const html = page.locator("html");
+    await expect(html).toHaveAttribute("data-shared", "files|1|comprovante.pdf|application/pdf|%PDF-");
     await expect(dialog.getByText("Etapa 1 de 4")).toBeVisible();
-    const print = dialog.getByRole("link", { name: "Imprimir", exact: true });
-    expect(new URL((await print.getAttribute("href"))!, page.url()).href).toBe(url);
-    const another = context.waitForEvent("page");
-    await print.tap();
-    const copy = await another;
-    await expect(copy.locator("html")).toHaveAttribute("data-printed", "yes");
-    expect(copy.url()).toBe(url);
-    await copy.close();
+    await expect(dialog.getByRole("button", { name: "Imprimir pelo navegador" })).toBeVisible();
+    const primary = await button("Imprimir").boundingBox();
+    const share = await button("Compartilhar").boundingBox();
+    expect(primary!.width).toBeCloseTo(share!.width, 0);
+    expect(primary!.height).toBeGreaterThanOrEqual(44);
+    await button("Imprimir").tap();
+    await expect(html).toHaveAttribute("data-shares", "2");
+    await expect(html).not.toHaveAttribute("data-prints", "1");
+    expect(ids).toEqual([ids[0], ids[0]]);
+    expect(context.pages()).toHaveLength(1);
     expect(writes).toBe(1);
     await button("Fechar confirmação").tap();
     await expect(dialog.getByText("Lançamento confirmado.")).toHaveCount(0);

@@ -1,4 +1,6 @@
 "use client";
+import { FinanceReceiptPrintControls } from "./finance-receipt-print-controls";
+import { useFinanceReceiptPrint } from "../hooks/use-finance-receipt-print";
 import Link from "next/link";
 import { useState } from "react";
 import { FileDown, FileText, Pencil, Printer } from "lucide-react";
@@ -53,6 +55,8 @@ export function FinanceTransactionDetails({
   const [openingDocument, setOpeningDocument] = useState<string | null>(null);
   const [preparingReceipt, setPreparingReceipt] = useState<string | null>(null);
   const [digital, setDigital] = useState<{ link: DigitalReceiptLink; number: string } | null>(null);
+  const versions = t?.receipts.map(r => r.id + r.status).join();
+  const printer = useFinanceReceiptPrint(unit, canIssueReceipts && !digital ? month + versions : "disabled");
   function runAction(action?: () => void) {
     if (action) {
       onClose();
@@ -97,36 +101,40 @@ export function FinanceTransactionDetails({
             ) : (
               t.receipts.map((r) => (
                 <ReceiptActions key={r.id}>
-                <Link
-                  className="finance-secondary-link"
-                  target="_blank"
-                  rel="noopener"
-                  href={financeLocation(
-                    `/financeiro/comprovantes/${r.id}`,
-                    unit,
-                    month,
-                  )}
-                >
-                  <Printer size={17} />
-                  {canIssueReceipts ? "Imprimir comprovante" : "Consultar comprovante"}
-                  {(r.status === "SUPERSEDED" || r.status === "CANCELLED") && (
-                    <span className="muted">
-                      {" "}
-                      · {r.status === "SUPERSEDED" ? "Substituído" : "Cancelado"}
-                    </span>
-                  )}
-                </Link>
-                {canIssueReceipts && t.status === "CONFIRMED" && SHAREABLE_RECEIPT_STATUSES.includes(r.status) && <Button className="finance-secondary-link" variant="outline" size="sm" loading={preparingReceipt === r.id} disabled={preparingReceipt !== null} onClick={async () => {
-                  setPreparingReceipt(r.id);
-                  setError("");
-                  try {
-                    const result = await createFinanceDigitalReceiptLinkAction(unit, r.id);
-                    if (result.ok) setDigital({ link: result.data, number: r.number });
-                    else setError(result.message);
-                  } catch {
-                    setError("Não foi possível preparar o comprovante digital. Tente novamente.");
-                  } finally { setPreparingReceipt(null); }
-                }}><FileText size={16} aria-hidden="true" />Comprovante digital</Button>}
+                  {canIssueReceipts && printer.platform !== "ios" ? (
+                    <FinanceReceiptPrintControls printer={printer} receiptId={r.id}
+                      status={r.status === "SUPERSEDED" ? "Substituído" : r.status === "CANCELLED" ? "Cancelado" : undefined} />
+                  ) : <Link
+                    className="finance-secondary-link"
+                    target="_blank"
+                    rel="noopener"
+                    href={financeLocation(
+                      `/financeiro/comprovantes/${r.id}`,
+                      unit,
+                      month,
+                    )}
+                  >
+                    <Printer size={17} />
+                    {canIssueReceipts ? "Imprimir comprovante" : "Consultar comprovante"}
+                    {(r.status === "SUPERSEDED" || r.status === "CANCELLED") && (
+                      <span className="muted">
+                        {" "}
+                        · {r.status === "SUPERSEDED" ? "Substituído" : "Cancelado"}
+                      </span>
+                    )}
+                  </Link>}
+                  {canIssueReceipts && t.status === "CONFIRMED" && SHAREABLE_RECEIPT_STATUSES.includes(r.status) && <Button className="finance-secondary-link" variant="outline" size="sm" loading={preparingReceipt === r.id} disabled={preparingReceipt !== null} onClick={async () => {
+                    printer.reset();
+                    setPreparingReceipt(r.id);
+                    setError("");
+                    try {
+                      const result = await createFinanceDigitalReceiptLinkAction(unit, r.id);
+                      if (result.ok) setDigital({ link: result.data, number: r.number });
+                      else setError(result.message);
+                    } catch {
+                      setError("Não foi possível preparar o comprovante digital. Tente novamente.");
+                    } finally { setPreparingReceipt(null); }
+                  }}><FileText size={16} aria-hidden="true" />Comprovante digital</Button>}
                 </ReceiptActions>
               ))
             )}

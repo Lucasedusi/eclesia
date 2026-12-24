@@ -360,6 +360,14 @@ export const FinanceStyles = createGlobalStyle`
 
  .finance .finance-search-input .finance-clear-search{background:transparent;color:#6D7F76}
  .finance .finance-search-input .finance-clear-search:hover{background:#F0F4F2}
+ :is(.finance,#finance-modal-root) .thermal-print, :is(.finance,#finance-modal-root) .thermal-print-status button {
+    min-height: 44px; height: auto; white-space: normal; max-width: 100%; overflow-wrap: anywhere;
+ }
+ :is(.finance,#finance-modal-root) .thermal-print-status {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; flex-basis: 100%;
+    grid-column: 1 / -1; min-height: 0; order: 1;
+ }
+ :is(.finance,#finance-modal-root) .thermal-print-status small { line-height: 1.4; }
  .finance .finance-receipt-controls{align-items:end}
  .finance .finance-receipt-controls button{height:42px;min-height:42px;padding:8px 18px}
  .finance .finance-receipt-controls>.muted{align-self:center}

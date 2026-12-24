@@ -1,3 +1,4 @@
+import { watchPrint } from "./finance-print-device";
 import { seedLegacyGroup } from "./finance-legacy-group";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -41,8 +42,8 @@ for (const mobile of [false, true]) {
     const name = await createEntry(page);
     if (mobile) await page.setViewportSize({ width: 390, height: 844 });
     await details(page, name, mobile);
-    await expect(page.getByRole("link", { name: "Imprimir comprovante", exact: true })).toBeVisible();
-    const print = page.getByRole("link", { name: "Imprimir comprovante", exact: true });
+    await expect(page.getByRole("button", { name: "Imprimir comprovante", exact: true })).toBeVisible();
+    const print = page.getByRole("button", { name: "Imprimir comprovante", exact: true });
     const digital = page.getByRole("button", { name: "Comprovante digital", exact: true });
     for (const property of ["height", "padding", "border", "border-radius", "color", "background-color", "gap", "font-size", "font-weight", "line-height", "letter-spacing"]) {
       await expect(digital).toHaveCSS(property, await print.evaluate((el, key) => getComputedStyle(el).getPropertyValue(key), property));
@@ -96,6 +97,7 @@ for (const mobile of [false, true]) {
 }
 
 test("correction and cancellation invalidate previously shared links", async ({ page, playwright }) => {
+  await watchPrint(page);
   const name = await createEntry(page);
   await details(page, name);
   await page.getByRole("button", { name: "Comprovante digital", exact: true }).click();
@@ -111,6 +113,8 @@ test("correction and cancellation invalidate previously shared links", async ({ 
   expect((await anon.get(oldUrl)).status()).toBe(404);
   expect((await anon.get(`${oldUrl}/pdf`)).status()).toBe(404);
   await details(page, name);
+  await page.getByRole("button", { name: /Imprimir comprovante.*Substituído/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-historical", "SUBSTITUÍDO");
   await expect(page.getByRole("button", { name: "Comprovante digital", exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Comprovante digital", exact: true }).click();
   const newUrl = (await page.getByRole("link", { name: "Visualizar comprovante" }).getAttribute("href"))!;
@@ -126,6 +130,8 @@ test("correction and cancellation invalidate previously shared links", async ({ 
   expect(await unavailable.text()).not.toContain(name);
   await details(page, name);
   await expect(page.getByRole("button", { name: "Comprovante digital", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /Imprimir comprovante.*Cancelado/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-historical", "CANCELADO");
   await anon.dispose();
 });
 

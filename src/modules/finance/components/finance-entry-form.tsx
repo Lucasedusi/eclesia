@@ -10,6 +10,8 @@ import {
   EntryField, EntryHeading, EntryProgress, EntryReview, EntryStepActions,
 } from "./finance-entry-steps";
 import { desktopChanges, DesktopEntryActions, DesktopEntryReview } from "./finance-desktop-entry";
+import { useFinanceReceiptPrint } from "../hooks/use-finance-receipt-print";
+import { receiptPlatform } from "../utils/finance-thermal-print";
 import { closePrintWindow, reservePrintWindow, showPrintWindow } from "../utils/finance-print-window";
 import { FinanceEntryConfirmation, type ConfirmedEntry } from "./finance-entry-confirmation";
 import {
@@ -127,6 +129,7 @@ export function FinanceEntryForm({
   guided?: boolean;
   bankImport?: BankImportEntry;
 }) {
+  const printer = useFinanceReceiptPrint(unit, canIssueReceipts ? month : "disabled");
   const desktopEntry = !guided && !bankImport;
   const submitTracked = useTrackedFinanceAction(submitFinanceCommand);
   const { active, busy, begin, finish } = useFinanceSubmission<SaveAction | "DRAFT">();
@@ -201,7 +204,12 @@ export function FinanceEntryForm({
   }, 0);
   const changes = desktopChanges(desktopEntry ? initialTransaction : undefined, state, total,
     Boolean(initialTransaction && categories.find(category => category.id === state.categoryId)?.isTithe));
+  function clearConfirmation() {
+    printer.reset();
+    setConfirmation(null);
+  }
   function change(patch: Partial<EntryFormState>) {
+    if (confirmation) clearConfirmation();
     if (!bankImport) {
       if (steps.issue && steps.issue.field in patch) steps.clearIssue();
       setError("");
@@ -250,7 +258,10 @@ export function FinanceEntryForm({
     }
     if ((bankImport && !ambiguous && !form.current?.reportValidity()) || !begin(action)) return false;
     let popup: Window | null = null;
-    setConfirmation(null);
+    const submittedForm = form.current;
+    const legacyPrint = action === "PRINT" && receiptPlatform(navigator) === "ios";
+    let receiptToPrint: string | null = null;
+    clearConfirmation();
     setError("");
     try {
       if (!pending.current) {
@@ -324,7 +335,7 @@ export function FinanceEntryForm({
         retryAction.current = action;
         pending.current = parsed.data;
       }
-      if (action === "PRINT") popup = reservePrintWindow();
+      if (legacyPrint) popup = reservePrintWindow();
       const result = bankImport
         ? await bankImport.submit(pending.current)
         : await submitTracked(pending.current);
@@ -345,7 +356,7 @@ export function FinanceEntryForm({
       setDirty(false);
       if (bankImport) return true;
       const saved: ConfirmedEntry = { receiptId: result.data.receiptId, printing: "none" };
-      if (action === "PRINT" && result.data.receiptId) {
+      if (legacyPrint && result.data.receiptId) {
         const url =
           financeLocation(
             `/financeiro/comprovantes/${result.data.receiptId}`,
@@ -353,6 +364,9 @@ export function FinanceEntryForm({
             month,
           ) + "&imprimir=1";
         saved.printing = showPrintWindow(popup, url) ? "requested" : "blocked";
+      } else if (action === "PRINT" && saved.receiptId) {
+        saved.printing = "requested";
+        receiptToPrint = saved.receiptId;
       } else closePrintWindow(popup);
       if (initialTransaction || (!guided && action === "SAVE")) {
         if (newManualEntry) onConfirmed?.(saved);
@@ -367,7 +381,6 @@ export function FinanceEntryForm({
         setSavedDocumentIds([]);
         setIdentityVersion((v) => v + 1);
       }
-      return true;
     } catch {
       closePrintWindow(popup);
       if (pending.current) setAmbiguous(true);
@@ -380,6 +393,11 @@ export function FinanceEntryForm({
     } finally {
       finish();
     }
+    // Printing is independent of the completed financial operation.
+    if (receiptToPrint && submittedForm?.isConnected && !document.hidden) {
+      void printer.request(receiptToPrint);
+    }
+    return true;
   }
   async function saveDraft() {
     if (!bankImport || busy || uploading || ambiguous) return false;
@@ -511,7 +529,7 @@ export function FinanceEntryForm({
         void save(event.shiftKey ? "PRINT" : "CONTINUE");
       } : undefined}
       onChangeCapture={confirmation ? event => {
-        if (!(event.target as HTMLElement).closest("[data-entry-options]")) setConfirmation(null);
+        if (!(event.target as HTMLElement).closest("[data-entry-options]")) clearConfirmation();
       } : undefined}
       className={guided ? (correcting ? "entry-steps entry-correction" : "entry-steps") :
         bankImport
@@ -527,9 +545,9 @@ export function FinanceEntryForm({
       <div data-entry-scroll={!bankImport || undefined}
         className={guided ? "entry-scroll stack" : desktopEntry ? "desk-scroll stack" : "entry-contents"}>
       {confirmation && (!guided || (steps.step === 1 && !dirty)) && (
-        <FinanceEntryConfirmation saved={confirmation} unit={unit} month={month} canIssue={canIssueReceipts}
+        <FinanceEntryConfirmation printer={printer} saved={confirmation} unit={unit} month={month} canIssue={canIssueReceipts}
           onDismiss={() => {
-            setConfirmation(null);
+            clearConfirmation();
             if (guided) form.current?.querySelector<HTMLElement>("[data-entry-heading]")?.focus({ preventScroll: true });
             else focusNextField();
           }} mobile={guided}

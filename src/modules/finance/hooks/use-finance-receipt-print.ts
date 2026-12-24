@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { createReceiptPrinter, receiptPlatform } from "../utils/finance-thermal-print";
 
 const subscribePlatform = () => () => {};
@@ -9,12 +9,12 @@ export function useReceiptPlatform() {
   return useSyncExternalStore(subscribePlatform, readPlatform, () => null);
 }
 
-export function useFinanceReceiptPrint(unit: string) {
+export function useFinanceReceiptPrint(unit: string, scope: string) {
   const controller = useMemo(() => createReceiptPrinter(unit), [unit]);
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const platform = useReceiptPlatform();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     function onVisibility() {
       const { phase } = controller.snapshot();
       if (document.hidden && (phase === "ready" || phase === "preparing")) controller.reset();
@@ -26,7 +26,7 @@ export function useFinanceReceiptPrint(unit: string) {
       window.removeEventListener("pagehide", controller.reset);
       controller.reset();
     };
-  }, [controller]);
+  }, [controller, scope]);
   return { ...controller, state, platform };
 }
 export type FinanceReceiptPrinter = ReturnType<typeof useFinanceReceiptPrint>;

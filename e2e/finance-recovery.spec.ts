@@ -1,3 +1,4 @@
+import { printRoute, watchPrint } from "./finance-print-device";
 import { test, expect, type Page } from "@playwright/test";
 import { createServerClient } from "@supabase/ssr";
 import { readFileSync } from "node:fs";
@@ -40,7 +41,7 @@ async function marker(page: Page) {
   return page.evaluate(() => Object.keys(localStorage).find(k => k.startsWith("finance:pending:")) ?? "");
 }
 
-async function effects(key: string) {
+async function effects(key: string, printCount = 0, expectedReceipt?: string) {
   const f = fixture();
   const state = JSON.parse(readFileSync("tmp/finance-admin-session.json", "utf8"));
   const client = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
@@ -53,17 +54,18 @@ async function effects(key: string) {
   if (!data?.length) return [];
   expect(data.length).toBe(1);
   const { operationId, transactionIds, receiptId } = data[0].result;
+  if (expectedReceipt) expect(receiptId).toBe(expectedReceipt);
   const [ledger, revisions, receipts] = await Promise.all([
     client.from("financial_ledger_entries").select("amount,reverses_entry_id")
       .eq("church_id", f.churchId).eq("congregation_id", f.unitId).eq("operation_id", operationId).is("deleted_at", null),
     client.from("financial_transaction_revisions").select("revision")
       .eq("church_id", f.churchId).eq("congregation_id", f.unitId).in("transaction_id", transactionIds).is("deleted_at", null),
-    client.from("financial_receipts").select("receipt_status")
+    client.from("financial_receipts").select("receipt_status,print_count")
       .eq("church_id", f.churchId).eq("congregation_id", f.unitId).eq("id", receiptId).is("deleted_at", null),
   ]);
   expect(ledger.data).toEqual([{ amount: 150, reverses_entry_id: null }]);
   expect(revisions.data).toEqual([{ revision: 1 }]);
-  expect(receipts.data).toEqual([{ receipt_status: "ISSUED" }]);
+  expect(receipts.data).toEqual([{ receipt_status: "ISSUED", print_count: printCount }]);
   return [{ records: transactionIds.length, receipt: Boolean(receiptId) }];
 }
 
@@ -194,17 +196,18 @@ test("adjustment transport failure keeps the delta for retry", async ({ page }) 
 test("printer failure after confirmation is retryable and cannot post the entry again", async ({ page }) => {
   const f = fixture();
   const receipt = await seedLegacyGroup("Impressora fictícia", "2026-10-20");
-  await page.addInitScript(() => {
-    window.print = () => { throw new Error("printer offline"); };
-  });
+  await watchPrint(page, "desktop", "failPrint");
   await page.goto(`/financeiro/comprovantes/${receipt}?unidade=${f.unitId}&mes=2026-10`);
   const button = page.getByRole("button", { name: "Imprimir comprovante" });
   let prints = 0;
-  page.on("request", request => { if (request.headers()["next-action"]) prints++; });
+  page.on("request", request => { if (request.url().endsWith(printRoute)) prints++; });
   await button.evaluate((element: HTMLButtonElement) => { element.click(); element.click(); });
-  await expect(page.getByRole("alert").filter({ hasText: "lançamento continua confirmado" })).toBeVisible();
-  await expect(button).toBeEnabled();
+  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível abrir a impressão" })).toBeVisible();
   expect(prints).toBe(1);
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-prints", "2");
+  await expect(button).toBeEnabled();
+  expect(prints).toBe(2);
   await page.reload();
   await expect(button).toBeVisible();
 });
@@ -212,9 +215,9 @@ test("printer failure after confirmation is retryable and cannot post the entry 
 test("mobile print after response loss reuses the original confirmed entry", async ({ page, context }) => {
   const f = fixture();
   await page.setViewportSize({ width: 390, height: 844 });
-  await context.addInitScript(() => {
-    window.print = () => { document.documentElement.dataset.printed = "yes"; };
-  });
+  await watchPrint(page, "android", "expired");
+  const printIds: string[] = [];
+  page.on("request", r => { if (r.url().endsWith(printRoute)) printIds.push(r.postDataJSON().receiptId); });
   await page.goto(`/financeiro/lancamentos?unidade=${f.unitId}&mes=2026-10`);
   await page.getByRole("button", { name: "Entrada", exact: true }).tap();
   const dialog = page.getByRole("dialog");
@@ -234,21 +237,24 @@ test("mobile print after response loss reuses the original confirmed entry", asy
     await route.fetch();
     await route.abort("connectionfailed");
   });
-  const first = context.waitForEvent("page");
   await button("Salvar e imprimir").tap();
-  const reserved = await first;
   await expect(button("Verificar lançamento")).toBeVisible();
-  await expect.poll(() => reserved.isClosed()).toBe(true);
+  expect(context.pages()).toHaveLength(1);
+  expect(printIds).toEqual([]);
   await expect(dialog.getByText("Lançamento confirmado.")).toHaveCount(0);
   const key = await marker(page);
   expect(await effects(key)).toEqual([{ records: 1, receipt: true }]);
-  const second = context.waitForEvent("page");
   await button("Verificar lançamento").tap();
-  const preview = await second;
-  await expect(preview.locator("html")).toHaveAttribute("data-printed", "yes");
-  await preview.close();
+  await button("Escolher aplicativo").tap();
+  await expect(page.locator("html")).toHaveAttribute("data-shares", "1");
   await expect(dialog.getByText("Lançamento confirmado.")).toBeVisible();
   expect(attempts.length === 2 && attempts.every(value => value === key)).toBe(true);
-  expect(await effects(key)).toEqual([{ records: 1, receipt: true }]);
+  expect(printIds).toHaveLength(1);
+  expect(await effects(key, 1, printIds[0])).toEqual([{ records: 1, receipt: true }]);
+  await button("Imprimir").tap();
+  await button("Escolher aplicativo").tap();
+  await expect(page.locator("html")).toHaveAttribute("data-shares", "2");
+  expect(printIds).toEqual([printIds[0], printIds[0]]);
+  expect(await effects(key, 2, printIds[0])).toEqual([{ records: 1, receipt: true }]);
   expect(await marker(page)).toBe("");
 });
