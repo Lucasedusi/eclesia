@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createServerClient } from "@supabase/ssr";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { printRoute, watchPrint } from "./finance-print-device";
 
 test.use({ serviceWorkers: "block" });
 test.beforeEach(() => {
@@ -197,6 +198,163 @@ test("resume after a different user's entry and retroactive edit refreshes the d
   await expect(row).toHaveCount(0);
   await page.goBack();
   await expect(row).toContainText("2,22");
+});
+
+for (const direct of [false, true]) {
+  test(`resuming a ${direct ? "linked" : "selected"} detail keeps content, scroll and focus`, async ({ page }) => {
+    const name = "Detalhe " + randomUUID();
+    const id = await writeAs("treasurer", name);
+    await page.clock.install();
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto(list(fixture().unitId, name) + (direct ? "&detalhe=" + id : ""));
+    if (!direct) await page.getByRole("button", { name: /^Detalhes / }).click();
+    const dialog = page.getByRole("dialog", { name: "Detalhes do lançamento" });
+    const history = dialog.locator("details.finance-transaction-history");
+    await history.locator("summary").click();
+    const print = button(page, "Imprimir comprovante");
+    await print.focus();
+    const before = await print.evaluate(el => {
+      el.setAttribute("data-original", "yes");
+      const body = el.closest("[data-modal-body]")!;
+      body.scrollTop = 65;
+      return body.scrollTop;
+    });
+    expect(before).toBeGreaterThan(0);
+    const reads = watchReads(page);
+    await focus(page);
+    await page.clock.fastForward(500);
+    expect(reads).toEqual({ lists: 0, actions: 0 });
+    const release = Promise.withResolvers<void>();
+    await page.route("**/financeiro/lancamentos?**", async route => {
+      const headers = route.request().headers();
+      if (direct ? headers.rsc : headers["next-action"]) await release.promise;
+      await route.continue();
+    });
+    await page.clock.fastForward(30001);
+    try {
+      await focus(page);
+      await expect.poll(() => direct ? reads.lists : reads.actions).toBe(1);
+      await expect(dialog.getByRole("status", { name: "Carregando detalhes" })).toHaveCount(0);
+      await expect(print).toHaveAttribute("data-original", "yes");
+    } finally { release.resolve(); }
+    await expect(page.locator("main.finance-main:visible")).toHaveAttribute("aria-busy", "false");
+    await page.waitForTimeout(350);
+    expect(reads).toEqual({ lists: 1, actions: direct ? 0 : 1 });
+    await expect(history).toHaveAttribute("open", "");
+    await expect(print).toBeFocused();
+    expect(await dialog.locator("[data-modal-body]").evaluate(el => el.scrollTop)).toBe(before);
+    await dialog.getByLabel("Fechar modal").click();
+    await invalidate(page);
+    await expect.poll(() => reads.lists).toBe(2);
+    await expect(page.locator("main.finance-main:visible")).toHaveAttribute("aria-busy", "false");
+    await expect(dialog).toHaveCount(0);
+  });
+}
+
+test("closing while a detail check is pending discards late results", async ({ page }) => {
+  const name = "Resposta tardia " + randomUUID();
+  await writeAs("treasurer", name);
+  await page.goto(list(fixture().unitId, name));
+  await page.getByRole("button", { name: /^Detalhes / }).click();
+  await expect(button(page, "Imprimir comprovante")).toBeVisible();
+  const release = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  await page.route("**/financeiro/lancamentos?**", async route => {
+    if (route.request().headers()["next-action"]) {
+      started.resolve();
+      await release.promise;
+    }
+    await route.continue();
+  });
+  await invalidate(page);
+  await started.promise;
+  await page.getByLabel("Fechar modal").click();
+  const finished = page.waitForResponse(r => !!r.request().headers()["next-action"]);
+  release.resolve();
+  await finished;
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a failed review keeps the open detail and allows immediate retry", async ({ page }) => {
+  const name = "Falha " + randomUUID();
+  await writeAs("treasurer", name);
+  await page.goto(list(fixture().unitId, name));
+  await page.getByRole("button", { name: /^Detalhes / }).click();
+  const print = button(page, "Imprimir comprovante");
+  await expect(print).toBeVisible();
+  let fail = true;
+  await page.route("**/financeiro/lancamentos?**", route => {
+    if (fail && route.request().headers()["next-action"]) {
+      fail = false;
+      return route.abort();
+    }
+    return route.continue();
+  });
+  await invalidate(page);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText("Não foi possível atualizar");
+  await expect(dialog).toContainText(name);
+  await expect(print).toBeDisabled();
+  await button(page, "Tentar novamente").click();
+  await expect(print).toBeEnabled();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+});
+
+test("returning from Android sharing does not dispatch a new print or reset the detail", async ({ page }) => {
+  await watchPrint(page, "android", "cancel");
+  const name = "Volta do aplicativo " + randomUUID();
+  await writeAs("treasurer", name);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(list(fixture().unitId, name));
+  await page.getByRole("list", { name: "Lançamentos em cartões" }).getByRole("button").filter({ hasText: name }).click();
+  const print = button(page, "Imprimir comprovante");
+  let prints = 0;
+  page.on("request", req => { if (req.url().endsWith(printRoute)) prints++; });
+  await print.click();
+  await expect(page.locator("html")).toHaveAttribute("data-shares", "1");
+  const reads = watchReads(page);
+  await focus(page);
+  await page.waitForTimeout(300);
+  await expect(print).toBeEnabled();
+  expect(reads).toEqual({ lists: 0, actions: 0 });
+  expect(prints).toBe(1);
+  await expect(page.locator("html")).toHaveAttribute("data-shares", "1");
+});
+
+test("a cancellation in another session invalidates an Android file waiting for a tap", async ({ page }) => {
+  await watchPrint(page, "android", "expired");
+  const name = "Cancelamento " + randomUUID();
+  const id = await writeAs("treasurer", name);
+  const f = fixture();
+  await page.goto(list(f.unitId, name));
+  await page.getByRole("button", { name: /^Detalhes / }).click();
+  await button(page, "Imprimir comprovante").click();
+  await expect(button(page, "Escolher aplicativo")).toBeVisible();
+  const { error } = await authenticated("admin").rpc("execute_finance_command", {
+    p_church_id: f.churchId, p_payload: {
+      kind: "CANCEL_TRANSACTION", operationKey: randomUUID(), congregationId: f.unitId,
+      id, expectedRevision: 1, reason: "Cancelamento fictício",
+    },
+  });
+  expect(Boolean(error)).toBe(false);
+  await invalidate(page);
+  await expect(page.getByRole("button", { name: /Imprimir comprovante.*Cancelado/ })).toBeVisible();
+  await expect(button(page, "Escolher aplicativo")).toHaveCount(0);
+  await expect(button(page, "Comprovante digital")).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-shares", "1");
+});
+
+test("losing the session takes the open receipt out of the document", async ({ page, context }) => {
+  const name = "Sessão " + randomUUID();
+  await writeAs("treasurer", name);
+  await page.goto(list(fixture().unitId, name));
+  await page.getByRole("button", { name: /^Detalhes / }).click();
+  await expect(button(page, "Imprimir comprovante")).toBeVisible();
+  await context.clearCookies();
+  await invalidate(page);
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole("dialog", { name: "Detalhes do lançamento" })).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(name);
 });
 
 test("offline, reconnect and clustered resume events perform a single navigation read", async ({ page, context }) => {

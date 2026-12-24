@@ -107,6 +107,7 @@ export function FinanceTransactionsWorkspace({
     <div className="stack" ref={workspace}>
       {saved && !entry && <div className="desk-saved-toast" role="status">Lançamento confirmado.</div>}
       <FinanceTransactionsTable
+        listRead={listRead}
         canIssueReceipts={canIssueReceipts}
         initialDetail={initialDetail}
         unit={unit}

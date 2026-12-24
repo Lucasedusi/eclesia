@@ -2,7 +2,7 @@
 import { FinanceReceiptPrintControls } from "./finance-receipt-print-controls";
 import { useFinanceReceiptPrint } from "../hooks/use-finance-receipt-print";
 import Link from "next/link";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { FileDown, FileText, Pencil, Printer } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ export function FinanceTransactionDetails({
   canIssueReceipts,
   summary,
   loadError,
+  blocked = false,
   onRetry,
   catalogs,
   unit,
@@ -43,6 +44,7 @@ export function FinanceTransactionDetails({
   canIssueReceipts: boolean;
   summary: FinanceTransactionRow;
   loadError?: string;
+  blocked?: boolean;
   onRetry?: () => void;
   catalogs: FinanceEntryCatalogs;
   unit: string;
@@ -55,8 +57,32 @@ export function FinanceTransactionDetails({
   const [openingDocument, setOpeningDocument] = useState<string | null>(null);
   const [preparingReceipt, setPreparingReceipt] = useState<string | null>(null);
   const [digital, setDigital] = useState<{ link: DigitalReceiptLink; number: string } | null>(null);
-  const versions = t?.receipts.map(r => r.id + r.status).join();
-  const printer = useFinanceReceiptPrint(unit, canIssueReceipts && !digital ? month + versions : "disabled");
+  const receiptScope = JSON.stringify([
+    unit, month, canIssueReceipts, blocked, t?.id, t?.status, t?.revision, t?.attendanceRevision,
+    t?.receipts.map(r => [r.id, r.revision, r.status]),
+  ]);
+  const printer = useFinanceReceiptPrint(unit, canIssueReceipts && !digital ? receiptScope : "disabled");
+  const artifactScope = JSON.stringify([receiptScope, t?.documents.map(d => d.id)]);
+  const [previousScope, setPreviousScope] = useState(artifactScope);
+  const operations = useRef<{ active: boolean; popup: Window | null } | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+  if (previousScope !== artifactScope) {
+    setPreviousScope(artifactScope);
+    setError("");
+    setDigital(null);
+    setPreparingReceipt(null);
+    setOpeningDocument(null);
+  }
+  useLayoutEffect(() => {
+    const scope: { active: boolean; popup: Window | null } = { active: true, popup: null };
+    operations.current = scope;
+    if (document.activeElement === document.body)
+      body.current?.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+    return () => {
+      scope.active = false;
+      scope.popup?.close();
+    };
+  }, [artifactScope]);
   const printing = printer.state.phase === "preparing" || printer.state.phase === "dispatching";
   function runAction(action?: () => void) {
     if (action) {
@@ -85,9 +111,13 @@ export function FinanceTransactionDetails({
         </div>
       )}
     >
-      <div className="stack">
+      <div className="stack" ref={body}>
         {error && <div role="alert">{error}</div>}
-        <TransactionDetailBody summary={summary} transaction={t} catalogs={catalogs} error={loadError} onRetry={onRetry} />
+        {t && loadError && <div className="row spread">
+          <span role="alert">{loadError}</span>
+          <Button size="sm" variant="outline" onClick={onRetry}>Tentar novamente</Button>
+        </div>}
+        <TransactionDetailBody summary={summary} transaction={t} catalogs={catalogs} error={t ? undefined : loadError} onRetry={onRetry} />
         {t && <>
           {t.attendanceId && (
             <p className="notice">
@@ -103,10 +133,12 @@ export function FinanceTransactionDetails({
               t.receipts.map((r) => (
                 <ReceiptActions key={r.id}>
                   {canIssueReceipts && printer.platform !== "ios" ? (
-                    <FinanceReceiptPrintControls printer={printer} receiptId={r.id} disabled={preparingReceipt !== null}
+                    <FinanceReceiptPrintControls printer={printer} receiptId={r.id} disabled={blocked || preparingReceipt !== null}
                       status={r.status === "SUPERSEDED" ? "Substituído" : r.status === "CANCELLED" ? "Cancelado" : undefined} />
                   ) : <Link
                     className="finance-secondary-link"
+                    aria-disabled={blocked}
+                    onClick={event => { if (blocked) event.preventDefault(); }}
                     target="_blank"
                     rel="noopener"
                     href={financeLocation(
@@ -124,17 +156,20 @@ export function FinanceTransactionDetails({
                       </span>
                     )}
                   </Link>}
-                  {canIssueReceipts && t.status === "CONFIRMED" && SHAREABLE_RECEIPT_STATUSES.includes(r.status) && <Button className="finance-secondary-link" variant="outline" size="sm" aria-busy={preparingReceipt === r.id} loading={preparingReceipt === r.id} disabled={printing || preparingReceipt !== null} onClick={async () => {
+                  {canIssueReceipts && t.status === "CONFIRMED" && SHAREABLE_RECEIPT_STATUSES.includes(r.status) && <Button className="finance-secondary-link" variant="outline" size="sm" aria-busy={preparingReceipt === r.id} loading={preparingReceipt === r.id} disabled={blocked || printing || preparingReceipt !== null} onClick={async () => {
+                    const request = operations.current;
+                    if (!request?.active) return;
                     printer.reset();
                     setPreparingReceipt(r.id);
                     setError("");
                     try {
                       const result = await createFinanceDigitalReceiptLinkAction(unit, r.id);
+                      if (!request.active) return;
                       if (result.ok) setDigital({ link: result.data, number: r.number });
                       else setError(result.message);
                     } catch {
-                      setError("Não foi possível preparar o comprovante digital. Tente novamente.");
-                    } finally { setPreparingReceipt(null); }
+                      if (request.active) setError("Não foi possível preparar o comprovante digital. Tente novamente.");
+                    } finally { if (request.active) setPreparingReceipt(null); }
                   }}>{preparingReceipt !== r.id && <FileText size={16} aria-hidden="true" />}Comprovante digital</Button>}
                 </ReceiptActions>
               ))
@@ -148,16 +183,20 @@ export function FinanceTransactionDetails({
                   key={d.id}
                   variant="outline"
                   loading={openingDocument === d.id}
-                  disabled={openingDocument !== null}
+                  disabled={blocked || openingDocument !== null}
                   onClick={async () => {
+                    const request = operations.current;
+                    if (!request?.active) return;
                     setOpeningDocument(d.id);
                     const popup = window.open("about:blank", "_blank");
+                    request.popup = popup;
                     if (popup) popup.opener = null;
                     try {
                       const result = await getFinanceDocumentUrlAction(
                         unit,
                         d.id,
                       );
+                      if (!request.active) return;
                       if (!result.ok) {
                         popup?.close();
                         setError(result.message);
@@ -172,9 +211,12 @@ export function FinanceTransactionDetails({
                       }
                     } catch {
                       popup?.close();
-                      setError("Não foi possível abrir o anexo.");
+                      if (request.active) setError("Não foi possível abrir o anexo.");
                     } finally {
-                      setOpeningDocument(null);
+                      if (request.active) {
+                        request.popup = null;
+                        setOpeningDocument(null);
+                      }
                     }
                   }}
                 >

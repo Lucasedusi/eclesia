@@ -108,6 +108,16 @@ for (const mobile of [false, true]) {
     expect(new URL(popup.url()).searchParams.get("text")).toContain(url);
     await popup.close();
     await expect(dialog).toBeVisible();
+    // Returning from WhatsApp must preserve the editor even if another tab
+    // announces a write before the operator closes it.
+    await page.evaluate(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "eclesia:finance:invalidate", newValue: "refresh" }));
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForTimeout(300);
+    await expect(phone).toHaveValue("(62) 99999-1234");
+    await expect(dialog.getByRole("link", { name: "Visualizar comprovante" })).toHaveAttribute("href", url);
     const anon = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 } });
     const recipient = await anon.newPage();
     const response = await recipient.goto(url);

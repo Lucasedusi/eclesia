@@ -1,5 +1,6 @@
 "use client";
-import { useFinanceReview } from "../hooks/use-finance-resume";
+import { useFinanceTransactionDetail } from "../hooks/use-finance-transaction-detail";
+import type { FinanceListRead } from "../utils/finance-resume-policy";
 import { useFinanceDesktop } from "../hooks/use-finance-desktop";
 import { FinanceSelect } from "./finance-select";
 import { MobileTransactionFilters, TransactionFilterFields } from "./finance-transaction-filters";
@@ -21,12 +22,10 @@ import { Button } from "@/components/ui/button";
 import type { FinanceEntryCatalogs } from "../types/finance-catalog.types";
 import type {
   FinanceTransactionPage,
-  FinanceTransactionRow,
   FinanceTransactionDetail,
 } from "../types/finance-query.types";
 import type { FinanceFilters } from "../validations/finance-query.schemas";
 import { formatMoney } from "../utils/finance-money";
-import { getFinanceTransactionAction } from "../actions/finance-query.actions";
 import { FinanceTransactionDetails, type DetailActions } from "./finance-transaction-details";
 import { FinanceSkeletonRows } from "./finance-skeleton";
 import { FinanceMobileTransactionCards } from "./finance-mobile-transaction-cards";
@@ -34,6 +33,7 @@ import { FinanceTransactionAmount, FinanceTransactionPayment } from "./finance-t
 
 export function FinanceTransactionsTable({
   result,
+  listRead,
   initialDetail,
   canIssueReceipts,
   catalogs,
@@ -44,6 +44,7 @@ export function FinanceTransactionsTable({
   detailActions,
 }: {
   result: FinanceTransactionPage;
+  listRead: FinanceListRead;
   canIssueReceipts: boolean;
   initialDetail?: FinanceTransactionDetail | null;
   catalogs: FinanceEntryCatalogs;
@@ -55,13 +56,11 @@ export function FinanceTransactionsTable({
     t: FinanceTransactionDetail,
   ) => DetailActions;
 }) {
-  const { navigate, isPending, filtering } = useFinanceNavigation(),
-    path = usePathname(),
-    sequence = useRef(0),
-    [detail, setDetail] = useState<FinanceTransactionDetail | null>(initialDetail ?? null),
-    [preview, setPreview] = useState<FinanceTransactionRow | null>(null),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState<string | null>(null);
+  const { navigate, isPending, filtering, invalidateListRead } = useFinanceNavigation();
+  const path = usePathname();
+  const { panel, denied, openDetail, closeDetail, retry, blocked } = useFinanceTransactionDetail(
+    unit, listRead, result.items, initialDetail ?? null, invalidateListRead,
+  );
   const [advanced, setAdvanced] = useState(false);
   const [mobileFilters, setMobileFilters] = useState(false);
   const desktop = useFinanceDesktop();
@@ -104,36 +103,6 @@ export function FinanceTransactionsTable({
     data.set("page", String(page));
     filter(data, page);
   }
-  function closeDetail() {
-    sequence.current++;
-    setDetail(null);
-    setPreview(null);
-    setError("");
-    setLoading(null);
-  }
-  async function openDetail(summary: FinanceTransactionRow) {
-    const { id } = summary;
-    if (loading === id) return;
-    const request = ++sequence.current;
-    setDetail(null);
-    setPreview(summary);
-    setLoading(id);
-    setError("");
-    try {
-      const response = await getFinanceTransactionAction(unit, id);
-      if (request !== sequence.current) return;
-      if (response.ok) setDetail(response.data);
-      else setError(response.message);
-    } catch {
-      if (request === sequence.current) setError("Não foi possível abrir o lançamento. Toque novamente para tentar.");
-    } finally {
-      if (request === sequence.current) setLoading(null);
-    }
-  }
-  const selectedTransaction = detail ?? preview;
-  useFinanceReview(() => {
-    if (selectedTransaction && !loading) void openDetail(selectedTransaction);
-  });
   const resetButtons = <>
     <Button className="finance-desktop-only finance-filter-reset" variant="ghost" size="sm" onClick={() => filter(new FormData())}>
       <X size={14} />Limpar filtros
@@ -273,7 +242,7 @@ export function FinanceTransactionsTable({
             <strong>{formatMoney(result.filteredExpenseCents)}</strong>
           </span>
         </div>
-        {error && !preview && <div role="alert">{error}</div>}
+        {denied && <div role="alert">{denied}</div>}
         <div className="finance-list-results finance-transaction-results" aria-busy={filtering}>
           {filtering && (
             <div className="finance-pagination-skeleton" role="status" aria-label={paginating ? `Carregando página ${request.page}` : "Buscando lançamentos"}>
@@ -399,18 +368,19 @@ export function FinanceTransactionsTable({
           }}
         />
       )}
-      {selectedTransaction && (
+      {panel && (
         <FinanceTransactionDetails
           canIssueReceipts={canIssueReceipts}
-          summary={selectedTransaction}
-          transaction={detail}
-          loadError={error}
-          onRetry={preview ? () => openDetail(preview) : undefined}
+          summary={panel.summary}
+          transaction={panel.detail}
+          loadError={panel.error}
+          blocked={blocked}
+          onRetry={retry}
           catalogs={catalogs}
           unit={unit}
           month={month}
           onClose={closeDetail}
-          actions={detail ? detailActions?.(detail) : undefined}
+          actions={panel.detail && !blocked ? detailActions?.(panel.detail) : undefined}
         />
       )}
     </div>
