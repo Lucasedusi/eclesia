@@ -11,12 +11,13 @@ const labels = {
   memberBirthdays: "Carregando aniversariantes",
   events: "Carregando eventos",
   documents: "Carregando documentos administrativos",
+  assets: "Carregando patrimônio",
   users: "Carregando usuários",
   audit: "Carregando auditoria",
   settings: "Carregando configurações",
 };
 export type AdministrativeScreen = keyof typeof labels;
-const statCounts = { members: 4, documents: 5, organization: 3, users: 3, events: 4 };
+const statCounts = { members: 4, documents: 5, organization: 3, assets: 3, users: 3, events: 4 };
 
 function Mark({ shape = "line" }: { shape?: "title" | "line" | "short" | "icon" | "control" | "number" }) {
   return <span className={`app-skeleton-block ${styles[shape]}`} aria-hidden="true" />;
@@ -198,6 +199,9 @@ export function AdministrativeSkeleton({ screen }: { screen: AdministrativeScree
     {screen === "memberBirthdays" && <><Tabs count={2} /><MemberBirthdayPanelSkeleton /></>}
     {screen === "events" && <><AdministrativeStatsSkeleton screen={screen} /><div className={styles.panel}><Filters count={4} /></div><Tabs count={6} /><div className={styles.panel}><Rows columns={6} /></div></>}
     {screen === "documents" && <Documents />}
+    {screen === "assets" && <><AdministrativeStatsSkeleton screen={screen} />
+      <div className={styles.panel}><Heading actions={1} /><Filters count={3} /><Rows columns={6} /></div>
+    </>}
     {screen === "users" && <Users />}
     {screen === "audit" && <div className={styles.panel}><Rows columns={5} rows={9} /></div>}
     {screen === "settings" && <Settings />}

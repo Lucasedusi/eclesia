@@ -19,10 +19,10 @@ export function useReportDownload<Input extends { format: keyof typeof contentTy
   successMessage,
 }: DownloadOptions) {
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ error: boolean; message: string; status?: number } | null>(null);
   const downloading = useRef(false);
 
-  async function download(input: Input) {
+  async function download(input: Input, request?: { headers: Record<string, string>; body: unknown }) {
     if (downloading.current) return;
     downloading.current = true;
     setBusy(true);
@@ -32,15 +32,20 @@ export function useReportDownload<Input extends { format: keyof typeof contentTy
         method: "POST",
         credentials: "same-origin",
         cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
+        headers: { "Content-Type": "application/json", ...request?.headers },
+        body: JSON.stringify(request?.body ?? input),
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(typeof payload?.message === "string" ? payload.message : "Não foi possível baixar o relatório. Tente novamente.");
+        setFeedback({
+          error: true, status: response.status,
+          message: typeof payload?.message === "string" ? payload.message : "Não foi possível baixar o relatório. Tente novamente.",
+        });
+        return;
       }
       if (!response.headers.get("Content-Type")?.includes(contentTypes[input.format])) {
-        throw new Error("Entre novamente e tente gerar o relatório.");
+        setFeedback({ error: true, message: "Entre novamente e tente gerar o relatório." });
+        return;
       }
 
       const url = URL.createObjectURL(await response.blob());
@@ -56,8 +61,8 @@ export function useReportDownload<Input extends { format: keyof typeof contentTy
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
       setFeedback({ error: false, message: successMessage });
-    } catch (error) {
-      setFeedback({ error: true, message: error instanceof Error ? error.message : "Não foi possível gerar o relatório agora. Tente novamente." });
+    } catch {
+      setFeedback({ error: true, message: "Não foi possível baixar o relatório. Tente novamente." });
     } finally {
       downloading.current = false;
       setBusy(false);

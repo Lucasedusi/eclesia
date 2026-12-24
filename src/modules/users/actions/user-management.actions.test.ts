@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { cancelInvitationAction } from "./user-management.actions";
+import { cancelInvitationAction, setPermissionOverrideAction } from "./user-management.actions";
 import { PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { INITIAL_ACTION_STATE } from "@/modules/auth/types/auth.types";
 
@@ -21,6 +21,21 @@ function row(status: string | null) {
 beforeEach(() => {
   vi.resetAllMocks();
   mock.access.mockResolvedValue({ church: { id: "active" } });
+});
+
+it.each(["SECRETARY", "ADMIN"])("confere o papel de destino na permissão patrimonial de %s", async role => {
+  mock.access.mockResolvedValue({ church: { id: "active" }, profile: { id: "manager" } });
+  const lookup = row(null);
+  lookup.maybeSingle.mockResolvedValue({ data: { role, access_scope: "CHURCH", profile_id: "target" } });
+  mock.rpc.mockResolvedValue({ error: null });
+  const data = new FormData();
+  data.set("accessId", id);
+  data.set("permission", "assets.view");
+  data.set("effect", "ALLOW");
+  const result = await setPermissionOverrideAction(INITIAL_ACTION_STATE, data);
+  expect(lookup.eq).toHaveBeenCalledWith("church_id", "active");
+  expect(result.status).toBe(role === "ADMIN" ? "success" : "error");
+  expect(mock.rpc).toHaveBeenCalledTimes(role === "ADMIN" ? 1 : 0);
 });
 
 it("confere a igreja e não cancela convite alheio", async () => {

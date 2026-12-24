@@ -1,5 +1,18 @@
 import { expect, it } from "vitest";
-import { ACCESS_ROLES, ACCESS_SCOPES, scopesForRole, canCustomizePermission } from "./auth.types";
+import { PERMISSIONS } from "../constants/permissions";
+import { ACCESS_ROLES, ACCESS_SCOPES, scopesForRole, canCustomizePermission, scopeAllowsPermission } from "./auth.types";
+
+it("reserva todas as permissões de Patrimônio ao administrador com escopo de igreja", () => {
+  const keys = [PERMISSIONS.assetsView, PERMISSIONS.assetsManage, PERMISSIONS.assetsReportsExport];
+  expect(keys).toEqual(["assets.view", "assets.manage", "assets.reports.export"]);
+  for (const key of keys) {
+    expect(scopeAllowsPermission("CONGREGATION", key)).toBe(false);
+    for (const role of ACCESS_ROLES) {
+      expect(canCustomizePermission(role, key, "CONGREGATION")).toBe(false);
+      expect(canCustomizePermission(role, key, "CHURCH")).toBe(role === "ADMIN");
+    }
+  }
+});
 
 it("oferece apenas papéis e escopos vigentes", () => {
   expect(ACCESS_ROLES).toEqual(["ADMIN", "SECRETARY", "TREASURER", "VIEWER", "ACCOUNTANT"]);

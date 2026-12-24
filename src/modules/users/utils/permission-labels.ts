@@ -1,6 +1,7 @@
 import type { PermissionOption } from "@/modules/users/types/user-management.types";
 
 const moduleLabels = new Map([
+  ["assets", "Patrimônio"],
   ["audit", "Auditoria"],
   ["church", "Igreja"],
   ["congregations", "Congregações"],

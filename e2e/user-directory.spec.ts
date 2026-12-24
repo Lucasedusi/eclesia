@@ -6,12 +6,13 @@ import { createClient } from "@supabase/supabase-js";
 test("exibe e pesquisa permissões em português sem alterar o valor selecionado", async ({ page }) => {
   test.skip(!process.env.E2E_STORAGE_STATE || !process.env.E2E_FINANCE_FIXTURE, "Requer a sessão e o tesoureiro do ambiente local.");
   await page.goto("/usuarios");
-  const treasurer = page.getByRole("article").filter({ hasText: "Tesoureiro" }).first();
+  const treasurer = page.getByRole("article").filter({ hasText: "Tesoureiro" }).filter({ hasText: "Unit A" });
   await treasurer.getByRole("button", { name: "Editar acesso" }).click();
   await expect(treasurer.getByText("Permitido: Financeiro · Registrar lançamentos", { exact: true })).toBeVisible();
   const field = treasurer.locator('select[name="permission"]');
   await expect(field.locator('option[value="church.view"]')).toHaveText("Igreja · Visualizar igreja");
   await expect(field.locator('option[value^="events."]')).toHaveCount(0);
+  await expect(field.locator('option[value^="assets."]')).toHaveCount(0);
   await field.click();
   const options = page.getByRole("listbox", { name: "Permissão" });
   await page.getByPlaceholder("Buscar opção").fill("transferencias");
@@ -19,6 +20,25 @@ test("exibe e pesquisa permissões em português sem alterar o valor selecionado
   await options.getByRole("option", { name: label, exact: true }).click();
   await expect(field).toHaveValue("finance.transfers.manage");
   await expect(field.locator("option:checked")).toHaveText(label);
+});
+
+test("reserva as três permissões de Patrimônio ao administrador mesmo no escopo de igreja", async ({ page }) => {
+  test.skip(!process.env.E2E_STORAGE_STATE || !process.env.E2E_FINANCE_FIXTURE, "Requer a sessão administrativa local.");
+  await page.goto("/usuarios");
+  const admin = page.getByRole("article").filter({ hasText: "Administrador da Igreja" }).first();
+  await admin.getByRole("button", { name: "Editar acesso" }).click();
+  const field = admin.locator('select[name="permission"]');
+  await expect(field.locator('option[value^="assets."]')).toHaveCount(3);
+  await expect(field.locator('option[value="assets.view"]')).toHaveText("Patrimônio · Consultar bens");
+  await expect(field.locator('option[value="assets.manage"]')).toHaveText("Patrimônio · Cadastrar e editar bens");
+  await expect(field.locator('option[value="assets.reports.export"]')).toHaveText("Patrimônio · Emitir ficha em PDF");
+  const treasurer = page.getByRole("article")
+    .filter({ has: page.locator("strong", { hasText: /^Tesoureiro$/ }) })
+    .filter({ has: page.locator("strong", { hasText: /^Toda a igreja$/ }) });
+  await treasurer.getByRole("button", { name: "Editar acesso" }).click();
+  const treasuryField = treasurer.locator('select[name="permission"]');
+  await expect(treasuryField.locator('option[value="finance.view"]')).toHaveCount(1);
+  await expect(treasuryField.locator('option[value^="assets."]')).toHaveCount(0);
 });
 
 test("indica a busca e o carregamento do editor até a resposta chegar", async ({ page }) => {

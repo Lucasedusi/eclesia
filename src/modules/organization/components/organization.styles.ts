@@ -168,7 +168,7 @@ export const PanelHeader = styled.header`
   }
 `;
 
-export const Toolbar = styled.div<{ $filterCount: 2 | 4; $memberOrder: boolean }>`
+export const Toolbar = styled.div<{ $filterCount: 1 | 2 | 4; $memberOrder: boolean }>`
   display: grid;
   grid-template-columns: ${({ $filterCount }) =>
     organizationToolbarColumns($filterCount)};
@@ -183,15 +183,22 @@ export const Toolbar = styled.div<{ $filterCount: 2 | 4; $memberOrder: boolean }
     ? "grid-template-columns: minmax(164px, 1fr) minmax(154px, 175px) minmax(168px, 175px) minmax(145px, 175px) 218px 44px;"
     : "grid-template-columns: minmax(230px, 1fr) minmax(135px, 175px) 218px 44px;")}
 
-  @container (max-width: ${({ $filterCount }) => $filterCount === 4 ? "989px" : "700px"}) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  @media (max-width: 960px) {
-    grid-template-columns: 1fr 1fr;
-  }
-  @media (max-width: 560px) {
-    grid-template-columns: 1fr;
-  }
+  ${({ $filterCount }) => $filterCount === 1 ? `
+    @container (max-width: 555px) {
+      grid-template-columns: minmax(0, 1fr) 44px;
+      > :first-child { grid-column: 1 / -1; }
+    }
+  ` : `
+    @container (max-width: ${$filterCount === 4 ? "989px" : "700px"}) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    @media (max-width: 960px) {
+      grid-template-columns: 1fr 1fr;
+    }
+    @media (max-width: 560px) {
+      grid-template-columns: 1fr;
+    }
+  `}
 `;
 
 export const Search = styled.label`

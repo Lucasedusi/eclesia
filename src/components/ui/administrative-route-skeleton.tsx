@@ -16,6 +16,7 @@ const routes = new Map<string, AdministrativeScreen>([
   ["/membros/aniversariantes", "memberBirthdays"],
   ["/eventos", "events"],
   ["/documentos", "documents"],
+  ["/patrimonio", "assets"],
   ["/usuarios", "users"],
   ["/auditoria", "audit"],
   ["/configuracoes", "settings"],

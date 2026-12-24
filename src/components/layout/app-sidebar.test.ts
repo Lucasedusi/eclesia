@@ -85,6 +85,22 @@ it("exibe apenas a navegação autorizada quando o menu do sistema fica vazio", 
   expect(html).not.toContain('aria-label="Menu do sistema"');
 });
 
+it.each([
+  ["ADMIN", "CHURCH", true, true],
+  ["ADMIN", "CHURCH", false, false],
+  ["ADMIN", "CONGREGATION", true, false],
+  ["SECRETARY", "CHURCH", true, false],
+] as const)("protege Patrimônio nos menus (%s, %s, permissão = %s)", (role, scope, granted, visible) => {
+  const authContext = {
+    ...context, access: { ...context.access, role, scope },
+    permissions: granted ? [PERMISSIONS.assetsView] : [],
+  };
+  const menu = renderToStaticMarkup(createElement(ThemeProvider, { theme }, createElement(AppHeader, { authContext })));
+  for (const html of [sidebar({ authContext }), menu]) {
+    expect(html.includes('href="/patrimonio"')).toBe(visible);
+  }
+});
+
 it("oferece apenas os destinos móveis permitidos", () => {
   const authContext = { ...context, permissions: [PERMISSIONS.membersViewBasic, PERMISSIONS.documentsView] };
   const bar = renderToStaticMarkup(createElement(MobileNavigation, { hrefs: mobileNavigation.filter(item => canAccessNavigationItem(authContext, item)).map(item => item.href), pathname: "/", navigate: vi.fn() }));

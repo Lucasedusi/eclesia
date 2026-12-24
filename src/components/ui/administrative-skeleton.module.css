@@ -136,12 +136,18 @@
   .filters { display: grid; grid-template-columns: 1fr 1fr; }
   .panel { padding: 14px; }
   .page:not([data-screen="events"], [data-screen="dashboard"], [data-screen="members"]) :global(.app-results-skeleton) > div { grid-template-columns: 1fr 1fr; }
-  .page:is([data-screen="organization"], [data-screen="members"], [data-screen="audit"], [data-screen="documents"]) .tableHeading { display: none; }
+  .page:is([data-screen="organization"], [data-screen="assets"], [data-screen="members"], [data-screen="audit"], [data-screen="documents"]) .tableHeading { display: none; }
 }
-@media (max-width: 700px) { .stats[data-stats="organization"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 701px) {
+  .stats[data-stats="assets"] { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(310px, 1fr); }
+}
+@media (max-width: 700px) {
+  .stats:is([data-stats="organization"], [data-stats="assets"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats[data-stats="assets"] > :last-child { grid-column: 1 / -1; }
+}
 @media (max-width: 620px) { .stats[data-stats="documents"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .stats[data-stats="events"] { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 430px) { .stats[data-stats="organization"] { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 430px) { .stats:is([data-stats="organization"], [data-stats="assets"]) { grid-template-columns: minmax(0, 1fr); } }
 
 .memberForm { display: grid; align-items: start; gap: 20px; }
 .steps { padding: 26px; gap: 10px; }

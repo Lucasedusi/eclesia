@@ -25,11 +25,15 @@ const churchOnlyPermissions = new Set([
 ]);
 
 export function scopeAllowsPermission(scope: string, key: string) {
-  return scope === "CHURCH" || !(key.startsWith("events.") || key.startsWith("users.") || churchOnlyPermissions.has(key));
+  return scope === "CHURCH" || !(key.startsWith("assets.") || key.startsWith("events.") || key.startsWith("users.") || churchOnlyPermissions.has(key));
+}
+
+export function allowsAssetPermission(role: string, key: string) {
+  return !key.startsWith("assets.") || role === "ADMIN";
 }
 
 export function canCustomizePermission(role: AccessRole, key: string, scope: AccessScope = "CHURCH") {
-  if (!scopeAllowsPermission(scope, key)) return false;
+  if (!scopeAllowsPermission(scope, key) || !allowsAssetPermission(role, key)) return false;
   if (role === "ACCOUNTANT") return false;
   if (role === "VIEWER") return /\.view(?:_|$)/.test(key);
   return role !== "TREASURER" || !key.startsWith("events.");

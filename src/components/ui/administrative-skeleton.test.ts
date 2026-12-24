@@ -6,7 +6,7 @@ import { memberFormSteps } from "@/modules/members/constants/member-form-options
 
 const screens: [AdministrativeScreen, number, number][] = [
   ["dashboard", 0, 1], ["organization", 3, 1], ["events", 4, 1],
-  ["documents", 5, 1], ["users", 3, 2], ["audit", 0, 1], ["settings", 0, 0],
+  ["documents", 5, 1], ["assets", 3, 1], ["users", 3, 2], ["audit", 0, 1], ["settings", 0, 0],
 ];
 
 describe("skeletons administrativos", () => {

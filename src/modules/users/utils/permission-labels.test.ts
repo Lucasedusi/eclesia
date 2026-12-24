@@ -3,6 +3,7 @@ import { permissionLabels } from "./permission-labels";
 
 it("associa cada chave à área e à ação em português, inclusive nos módulos legados", () => {
   const labels = permissionLabels([
+    { key: "assets.view", module: "assets", name: "Consultar bens" },
     { key: "church.view", module: "church", name: "Visualizar igreja" },
     { key: "congregations.create", module: "congregations", name: "Cadastrar congregações" },
     { key: "finance.transfers.manage", module: "finance", name: "Gerenciar transferências" },
@@ -11,6 +12,7 @@ it("associa cada chave à área e à ação em português, inclusive nos módulo
   ]);
 
   expect(labels.get("church.view")).toBe("Igreja · Visualizar igreja");
+  expect(labels.get("assets.view")).toBe("Patrimônio · Consultar bens");
   expect(labels.get("congregations.create")).toBe("Congregações · Cadastrar congregações");
   expect(labels.get("finance.transfers.manage")).toBe("Financeiro · Gerenciar transferências");
   expect(labels.get("member_history.view")).toBe("Histórico de membros · Visualizar histórico de membros");

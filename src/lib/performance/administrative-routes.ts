@@ -7,6 +7,7 @@ export const administrativeRoutes = {
   "/usuarios": "users",
   "/eventos": "events",
   "/documentos": "documents",
+  "/patrimonio": "assets",
   "/auditoria": "audit",
   "/configuracoes": "settings",
 } as const;

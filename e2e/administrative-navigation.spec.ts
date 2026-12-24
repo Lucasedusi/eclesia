@@ -66,7 +66,7 @@ test("mede a entrada e cada destino administrativo depois do conteúdo principal
   await expect.poll(() => samples.map(s => s.screen)).toEqual(["dashboard"]);
   const screens = [
     ["Membros","members"], ["Organização","regions"], ["Congregações","congregations"], ["Cargos","positions"],
-    ["Usuários","users"], ["Eventos","events"], ["Documentos","documents"], ["Auditoria","audit"],
+    ["Usuários","users"], ["Eventos","events"], ["Documentos","documents"], ["Patrimônio","assets"], ["Auditoria","audit"],
     ["Configurações","settings"], ["Dashboard","dashboard"],
   ];
   for (const [label,screen] of screens) {

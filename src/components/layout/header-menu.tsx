@@ -9,6 +9,9 @@ import {
   UserRound,
 } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
+import { assetsNavigation } from "@/constants/navigation";
+import { startAdministrativeVisit } from "@/lib/performance/administrative-navigation";
 import { useEffect, useRef } from "react";
 import { BirthdayNotification } from "./birthday-notification";
 import { useFormStatus } from "react-dom";
@@ -27,6 +30,7 @@ type HeaderMenuProps = {
   churches: { id: string; name: string }[];
   birthdayScopeKey?: string;
   showSettings: boolean;
+  showAssets: boolean;
 };
 
 function ChurchSwitchButton({ name, active }: { name: string; active: boolean }) {
@@ -62,7 +66,7 @@ function LogoutButton() {
   );
 }
 
-export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOptions, churches, birthdayScopeKey, showSettings }: HeaderMenuProps) {
+export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOptions, churches, birthdayScopeKey, showSettings, showAssets }: HeaderMenuProps) {
   const initials = getInitials(profile.fullName);
 
   const firstName = formatPersonName((profile.fullName.trim() || profile.displayName).split(/\s+/)[0]);
@@ -129,6 +133,15 @@ export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOpt
                 <div><strong>{profile.fullName}</strong><span>{profile.email}</span></div>
               </S.DropdownIdentity>
               {role !== "ACCOUNTANT" && <S.DropdownItem href="/perfil"><UserRound size={16} /> Meu perfil <LinkPendingIndicator /></S.DropdownItem>}
+              {showAssets && (
+                <S.DropdownItem as={Link} data-mobile-only href={assetsNavigation.href}
+                  onNavigate={() => {
+                    actions.current?.querySelector("details[open]")?.removeAttribute("open");
+                    startAdministrativeVisit(assetsNavigation.href);
+                  }}>
+                  <assetsNavigation.icon size={16} aria-hidden /> {assetsNavigation.label} <LinkPendingIndicator />
+                </S.DropdownItem>
+              )}
               {showSettings && (
                 <S.DropdownItem data-desktop-only href="/configuracoes">
                   <Settings size={16} aria-hidden="true" /> Configurações <LinkPendingIndicator />

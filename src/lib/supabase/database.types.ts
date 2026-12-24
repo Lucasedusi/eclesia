@@ -651,6 +651,150 @@ export type Database = {
           },
         ]
       }
+      church_assets: {
+        Row: {
+          acquired_on: string | null
+          asset_number: number
+          block_number: string | null
+          brand: string | null
+          built_area_m2: number | null
+          category: string
+          church_id: string
+          congregation_id: string
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          deleted_by: string | null
+          dimensions: string | null
+          energy_unit: string | null
+          id: string
+          is_estimated: boolean
+          land_area_m2: number | null
+          license_plate: string | null
+          location: string | null
+          lot_number: string | null
+          model: string | null
+          name: string
+          notes: string | null
+          quantity: number
+          registry_number: string | null
+          renavam: string | null
+          revision: number
+          serial_number: string | null
+          unit_value: number
+          updated_at: string
+          updated_by: string
+          vehicle_year: number | null
+          water_account: string | null
+        }
+        Insert: {
+          acquired_on?: string | null
+          asset_number?: number
+          block_number?: string | null
+          brand?: string | null
+          built_area_m2?: number | null
+          category: string
+          church_id: string
+          congregation_id: string
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          dimensions?: string | null
+          energy_unit?: string | null
+          id?: string
+          is_estimated?: boolean
+          land_area_m2?: number | null
+          license_plate?: string | null
+          location?: string | null
+          lot_number?: string | null
+          model?: string | null
+          name: string
+          notes?: string | null
+          quantity?: number
+          registry_number?: string | null
+          renavam?: string | null
+          revision?: number
+          serial_number?: string | null
+          unit_value: number
+          updated_at?: string
+          updated_by?: string
+          vehicle_year?: number | null
+          water_account?: string | null
+        }
+        Update: {
+          acquired_on?: string | null
+          asset_number?: number
+          block_number?: string | null
+          brand?: string | null
+          built_area_m2?: number | null
+          category?: string
+          church_id?: string
+          congregation_id?: string
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          dimensions?: string | null
+          energy_unit?: string | null
+          id?: string
+          is_estimated?: boolean
+          land_area_m2?: number | null
+          license_plate?: string | null
+          location?: string | null
+          lot_number?: string | null
+          model?: string | null
+          name?: string
+          notes?: string | null
+          quantity?: number
+          registry_number?: string | null
+          renavam?: string | null
+          revision?: number
+          serial_number?: string | null
+          unit_value?: number
+          updated_at?: string
+          updated_by?: string
+          vehicle_year?: number | null
+          water_account?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "church_assets_church_id_congregation_id_fkey"
+            columns: ["church_id", "congregation_id"]
+            isOneToOne: false
+            referencedRelation: "congregations"
+            referencedColumns: ["church_id", "id"]
+          },
+          {
+            foreignKeyName: "church_assets_church_id_fkey"
+            columns: ["church_id"]
+            isOneToOne: false
+            referencedRelation: "churches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_assets_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_assets_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_assets_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       church_invitations: {
         Row: {
           accepted_at: string | null
@@ -9296,6 +9440,15 @@ export type Database = {
           deleted_count: number
         }[]
       }
+      get_church_asset_page: {
+        Args: {
+          p_category?: string
+          p_church_id: string
+          p_page?: number
+          p_search?: string
+        }
+        Returns: Json
+      }
       get_dashboard_birthday_page: {
         Args: {
           p_access_id: string
@@ -9725,6 +9878,10 @@ export type Database = {
           p_succeeded: boolean
         }
         Returns: undefined
+      }
+      record_church_asset_export: {
+        Args: { p_church_id: string; p_id: string; p_revision: number }
+        Returns: boolean
       }
       record_event_caravan_payment: {
         Args: {

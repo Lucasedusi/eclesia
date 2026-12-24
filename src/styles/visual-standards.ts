@@ -18,6 +18,7 @@ export const TABLE_HEADER_STYLE = {
   letterSpacing: "0.04em",
 } as const;
 
-export function organizationToolbarColumns(filterCount: 2 | 4) {
+export function organizationToolbarColumns(filterCount: 1 | 2 | 4) {
+  if (filterCount === 1) return "minmax(0, 1fr) minmax(175px, 225px) 44px";
   return `minmax(230px, 1fr) repeat(${filterCount}, minmax(135px, 175px)) 44px`;
 }

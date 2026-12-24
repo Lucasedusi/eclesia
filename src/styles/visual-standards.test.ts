@@ -50,6 +50,9 @@ describe("visual standards", () => {
   });
 
   it("places the organization reset button immediately after the visible filters", () => {
+    expect(organizationToolbarColumns(1)).toBe(
+      "minmax(0, 1fr) minmax(175px, 225px) 44px",
+    );
     expect(organizationToolbarColumns(2)).toBe(
       "minmax(230px, 1fr) repeat(2, minmax(135px, 175px)) 44px",
     );
