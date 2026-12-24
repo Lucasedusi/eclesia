@@ -360,7 +360,7 @@ export const FinanceStyles = createGlobalStyle`
 
  .finance .finance-search-input .finance-clear-search{background:transparent;color:#6D7F76}
  .finance .finance-search-input .finance-clear-search:hover{background:#F0F4F2}
- :is(.finance,#finance-modal-root) .thermal-print, :is(.finance,#finance-modal-root) .thermal-print-status button {
+ :is(.finance,#finance-modal-root) .thermal-print {
     min-height: 44px; height: auto; white-space: normal; max-width: 100%; overflow-wrap: anywhere;
  }
  :is(.finance,#finance-modal-root) .thermal-print-status {
@@ -369,7 +369,7 @@ export const FinanceStyles = createGlobalStyle`
  }
  :is(.finance,#finance-modal-root) .thermal-print-status small { line-height: 1.4; }
  .finance .finance-receipt-controls{align-items:end}
- .finance .finance-receipt-controls button{height:42px;min-height:42px;padding:8px 18px}
+ .finance .finance-receipt-controls button{min-height:44px;padding:8px 18px}
  .finance .finance-receipt-controls>.muted{align-self:center}
  :is(.finance,#finance-modal-root) .finance-entry-review{gap:12px}
  #finance-modal-root .finance-entry-drawer .finance-entry-review{background:#F4F8F5;border:1px solid #E0EAE3;border-radius:14px;padding:16px}

@@ -108,11 +108,12 @@ it.each([["AbortError", "idle"], ["NotAllowedError", "ready"], ["DataError", "fa
   expect(print).not.toHaveBeenCalled();
 });
 
-it("requires explicit fallback without file sharing or unsupported PDF", async () => {
+it("does not switch to HTML when sharing is unavailable", async () => {
   const control = printer();
   canShare.mockReturnValue(false);
   await control.request("A");
-  expect(control.snapshot().phase).toBe("failed");
+  expect(control.snapshot()).toMatchObject({phase: "failed", failure: "unsupported"});
+  expect(JSON.parse(post.mock.calls[0][1].body).format).toBe("pdf");
   vi.stubGlobal("isSecureContext", false);
   await control.request("B");
   expect(post).toHaveBeenCalledTimes(1);

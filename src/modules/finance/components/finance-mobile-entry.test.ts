@@ -151,8 +151,9 @@ describe("guided mobile entry", () => {
 
   it("offers only print and share for an authorized confirmed receipt", () => {
     const html = confirmation(true, "receipt");
-    expect(html).toContain("Imprimir pelo navegador");
-    expect(html).toContain("Escolha o RawBT para imprimir");
+    expect(html).toContain("Imprimir");
+    expect(html).not.toContain("Imprimir pelo navegador");
+    expect(html).not.toContain("RawBT");
     expect(html).toContain("Compartilhar");
     expect(html).toContain("Fechar confirmação");
     expect(html).not.toContain("Ver comprovante");

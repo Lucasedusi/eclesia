@@ -159,14 +159,14 @@ export function createReceiptPrinter(unit: string) {
     discard();
     await send(receiptId, file, active.signal);
   }
-  async function request(receiptId: string, channel?: "browser") {
+  async function request(receiptId: string) {
     if (state.phase === "preparing" || state.phase === "dispatching") return;
     reset();
     active = new AbortController();
     const { signal } = active;
     update({ phase: "preparing", receiptId });
     try {
-      const android = !channel && receiptPlatform(navigator) === "android";
+      const android = receiptPlatform(navigator) === "android";
       if (android && (!globalThis.isSecureContext || !navigator.share || !navigator.canShare))
         throw new PrintFailure("unsupported");
       const result = await requestThermalPrint(unit, receiptId, android ? "pdf" : "html", signal);

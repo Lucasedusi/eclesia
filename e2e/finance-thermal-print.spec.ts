@@ -43,8 +43,32 @@ for (const width of [320, 1366]) {
   });
 }
 
-for (const mode of ["expired", "cancel", "unavailable"] as const) {
-  test(`Android ${mode} only uses browser printing on demand`, async ({ page, context }) => {
+test("desktop keeps one busy control during a slow print and restores focus", async ({ page }) => {
+  await watchPrint(page);
+  const { action, attempts, html } = await openReceipt(page);
+  const release = Promise.withResolvers<void>();
+  await page.route("**" + printRoute, async route => {
+    await release.promise;
+    await route.continue();
+  });
+  const before = await action.boundingBox();
+  try {
+    await action.click();
+    await action.press("Enter");
+    await expect(action).toHaveAttribute("aria-busy", "true");
+    await expect(action.locator("svg")).toHaveCount(1);
+    await expect(action.locator(".lucide-loader-circle")).toBeVisible();
+    await expect(page.getByText(/Preparando comprovante|Abrindo impressão/)).toHaveCount(0);
+    expect((await action.boundingBox())?.width).toBe(before?.width);
+    expect(attempts).toHaveLength(1);
+  } finally { release.resolve(); }
+  await expect(html).toHaveAttribute("data-prints", "1");
+  await expect(action).toHaveAttribute("aria-busy", "false");
+  await expect(action).toBeFocused();
+});
+
+for (const mode of ["expired", "cancel", "unavailable", "active"] as const) {
+  test(`Android ${mode} stays on the PDF channel`, async ({ page, context }) => {
     await watchPrint(page, "android", mode);
     await page.setViewportSize({ width: mode === "expired" ? 1366 : 320, height: 800 });
     const { action, id, attempts, html } = await openReceipt(page);
@@ -52,22 +76,32 @@ for (const mode of ["expired", "cancel", "unavailable"] as const) {
     if (mode === "expired") {
       const choose = page.getByRole("button", { name: "Escolher aplicativo" });
       await expect(choose).toBeVisible();
+      await expect(page.getByText(/RawBT/)).toHaveCount(0);
       await expect(html).not.toHaveAttribute("data-shares", "1");
       await choose.click();
     }
-    if (mode === "unavailable") await expect(page.getByText(/não aceita|indisponível|não suporta|não permite|não foi possível/i).first()).toBeVisible();
+    if (mode === "unavailable") await expect(page.locator(".thermal-print-status").getByRole("alert")).toContainText("outro dispositivo");
     else {
       await expect(html).toHaveAttribute("data-shared", "files|1|comprovante.pdf|application/pdf|%PDF-");
       await expect(html).toHaveAttribute("data-shares", "1");
     }
     expect(attempts).toEqual([expect.objectContaining({ receiptId: id, format: "pdf" })]);
     await expect(html).not.toHaveAttribute("data-prints", "1");
-    await page.getByRole("button", { name: "Imprimir pelo navegador" }).click();
-    await expect(html).toHaveAttribute("data-prints", "1");
-    expect(attempts.map(a => a.format)).toEqual(["pdf", "html"]);
+    await expect(page.getByRole("button", { name: "Imprimir pelo navegador" })).toHaveCount(0);
+    await expect(page.getByText(/RawBT/)).toHaveCount(0);
     expect(context.pages()).toHaveLength(1);
   });
 }
+
+test("a long Android PDF has an actionable error with no alternate print", async ({ page }) => {
+  await watchPrint(page, "android");
+  const { action, attempts } = await openReceipt(page);
+  await page.route("**" + printRoute, route => route.fulfill({ status: 422, json: { code: "THERMAL_PDF_TOO_LONG" } }));
+  await action.click();
+  await expect(page.locator(".thermal-print-status").getByRole("alert")).toContainText("desktop");
+  await expect(page.getByText(/RawBT|Imprimir pelo navegador/)).toHaveCount(0);
+  expect(attempts.map(a => a.format)).toEqual(["pdf"]);
+});
 
 test("leaving the page or losing access discards the pending Android file", async ({ page }) => {
   await watchPrint(page, "android", "expired");
@@ -85,11 +119,12 @@ test("leaving the page or losing access discards the pending Android file", asyn
   await action.click();
   await expect(choose).toBeVisible();
   await page.route("**" + printRoute, route => route.fulfill({ status: 403 }));
-  await page.getByRole("button", { name: "Imprimir pelo navegador" }).click();
+  await page.clock.fastForward(30_001);
+  await action.click();
   await expect(page.getByText(/verificar seu acesso/)).toBeVisible();
   await expect(choose).toHaveCount(0);
   await expect(action).toBeDisabled();
-  expect(attempts.map(a => a.format)).toEqual(["pdf", "pdf", "pdf", "html"]);
+  expect(attempts.map(a => a.format)).toEqual(["pdf", "pdf", "pdf", "pdf"]);
   await expect(html).not.toHaveAttribute("data-shares", "1");
 });
 

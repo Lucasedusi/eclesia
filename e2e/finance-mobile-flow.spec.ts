@@ -211,7 +211,8 @@ for (const expense of [false, true]) {
     const html = page.locator("html");
     await expect(html).toHaveAttribute("data-shared", "files|1|comprovante.pdf|application/pdf|%PDF-");
     await expect(dialog.getByText("Etapa 1 de 4")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Imprimir pelo navegador" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Imprimir pelo navegador" })).toHaveCount(0);
+    await expect(dialog.getByText(/RawBT/)).toHaveCount(0);
     const primary = await button("Imprimir").boundingBox();
     const share = await button("Compartilhar").boundingBox();
     expect(primary!.width).toBeCloseTo(share!.width, 0);
