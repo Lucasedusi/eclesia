@@ -6,7 +6,7 @@ export function receiptPlatform(nav: Navigator): ReceiptPlatform {
   return hints?.platform === "Android" || /Android/i.test(nav.userAgent) ? "android" : "desktop";
 }
 
-type Failure = "access" | "review" | "long" | "unsupported" | "retry";
+type Failure = "changed" | "access" | "review" | "long" | "unsupported" | "retry";
 class PrintFailure extends Error {
   constructor(readonly reason: Failure) { super(reason); }
 }
@@ -24,6 +24,7 @@ export async function requestThermalPrint(
     body: JSON.stringify({ congregationId: unit, receiptId, format }),
   });
   if (response.status === 401 || response.status === 403 || response.redirected) throw new PrintFailure("access");
+  if (response.status === 409) throw new PrintFailure("changed");
   if (response.status === 422) {
     const data = await response.json();
     throw new PrintFailure(data?.code === "THERMAL_PDF_TOO_LONG" ? "long" : "review");
@@ -42,7 +43,7 @@ export async function requestThermalPrint(
   throw new PrintFailure("retry");
 }
 
-export function printReceiptFrame(html: string, signal: AbortSignal): Promise<void> {
+function printReceiptFrame(html: string, signal: AbortSignal, onPrint: () => void): Promise<void> {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const original = document.activeElement;
@@ -83,6 +84,7 @@ export function printReceiptFrame(html: string, signal: AbortSignal): Promise<vo
         clearTimeout(timer);
         target.onafterprint = () => finish();
         started = true;
+        onPrint();
         target.focus();
         target.print();
         // Some drivers omit afterprint. Keep the frame alive during an open dialog.
@@ -170,8 +172,7 @@ export function createReceiptPrinter(unit: string) {
       const result = await requestThermalPrint(unit, receiptId, android ? "pdf" : "html", signal);
       if (signal.aborted) return;
       if (typeof result === "string") {
-        update({ phase: "dispatching", receiptId });
-        await printReceiptFrame(result, signal);
+        await printReceiptFrame(result, signal, () => update({ phase: "dispatching", receiptId }));
         if (!signal.aborted) update({ phase: "idle", receiptId });
         return;
       }

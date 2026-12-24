@@ -63,6 +63,8 @@ export async function POST(request: Request) {
     if (error instanceof PublicRequestBodyError) return failure(error.status, "INVALID_INPUT", error.message);
     if (error instanceof Error) {
       if (error.message === "FORBIDDEN") return denied();
+      if (error.message === "RECEIPT_STATUS_CHANGED")
+        return failure(409, error.message, "A situação do comprovante mudou. Atualize a página antes de imprimir.");
       if (error.message === "LEGACY_DATA_REQUIRES_REVIEW")
         return failure(422, error.message, "Este comprovante precisa de conferência pelo administrador.");
       if (error.message === "THERMAL_PDF_TOO_LONG")

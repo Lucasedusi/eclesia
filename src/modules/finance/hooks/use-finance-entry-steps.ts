@@ -21,6 +21,7 @@ export function useFinanceEntrySteps({
   locked,
   dirty,
   onClose,
+  onStartEntry,
   clearError,
 }: {
   enabled: boolean;
@@ -33,6 +34,7 @@ export function useFinanceEntrySteps({
   locked: boolean;
   dirty: boolean;
   onClose?: () => void;
+  onStartEntry?: () => void;
   clearError: () => void;
 }) {
   const [step, setStep] = useState<EntryStep>(correction ? 4 : 1);
@@ -63,6 +65,7 @@ export function useFinanceEntrySteps({
   }
   function advance() {
     if (locked || step === 4 || !validate(step)) return;
+    if (step === 1) onStartEntry?.();
     if (editing || step === 3) {
       if (validate()) show(4);
     } else show(step === 1 ? 2 : 3);

@@ -1,4 +1,5 @@
 import "server-only";
+import { formatCnpj } from "@/utils/input-masks";
 import type { ReceiptDTO } from "../types/finance-command.types";
 import { formatMoney } from "../utils/finance-money";
 import { receiptSnapshotSchema } from "../validations/finance-digital-receipt.schemas";
@@ -14,6 +15,10 @@ export function toThermalReceipt(receipt: ReceiptDTO) {
     throw new Error("LEGACY_DATA_REQUIRES_REVIEW");
   const data = parsed.data;
   const income = receipt.direction === "INCOME";
+  // The settings field also accepts personal documents and free text.
+  const document = receipt.churchDocument?.trim() ?? "";
+  const cnpj = /^(?:\d{14}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})$/.test(document)
+    ? formatCnpj(document) : null;
   return {
     church: receipt.churchName,
     unit: data.congregationName,
@@ -34,7 +39,7 @@ export function toThermalReceipt(receipt: ReceiptDTO) {
     footer: [
       ...(income ? ["Obrigado por sua contribuição.", "Deus ama quem dá com alegria"] : ["Registro de saída de recursos."]),
       receipt.congregationAddress,
-      receipt.churchDocument && `CNPJ: ${receipt.churchDocument}`,
+      cnpj && `CNPJ: ${cnpj}`,
       "Eclesias",
     ].filter((line): line is string => Boolean(line)),
   };

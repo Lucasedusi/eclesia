@@ -85,3 +85,12 @@ it.each(["/", "/financeiro"])("mantém o destino de abertura %s após login", as
     expect(login.searchParams.get("erro")).toBe(expired ? "sessao-expirada" : null);
   }
 });
+
+it("devolve 401 sem redirecionar um POST de impressão sem cookies de sessão", async () => {
+  session.mockResolvedValue({ response: NextResponse.next(), authenticated: false, expired: false });
+  const request = new NextRequest("https://example.test/api/finance/receipts/print", { method: "POST" });
+  const result = await proxy(request);
+  expect(result.status).toBe(401);
+  expect(result.headers.get("location")).toBeNull();
+  expect(result.headers.get("cache-control")).toContain("no-store");
+});

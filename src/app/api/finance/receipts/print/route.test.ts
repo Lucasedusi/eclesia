@@ -62,7 +62,7 @@ it("does not prepare for expired sessions, viewers or inaccessible units", async
   expect((await send()).status).toBe(403);
   expect(m.prepare).not.toHaveBeenCalled();
 });
-it.each([["FORBIDDEN", 403], ["LEGACY_DATA_REQUIRES_REVIEW", 422], ["THERMAL_PDF_TOO_LONG", 422], ["private provider response", 500]])("maps %s safely", async (message, status) => {
+it.each([["RECEIPT_STATUS_CHANGED", 409], ["FORBIDDEN", 403], ["LEGACY_DATA_REQUIRES_REVIEW", 422], ["THERMAL_PDF_TOO_LONG", 422], ["private provider response", 500]])("maps %s safely", async (message, status) => {
   m.prepare.mockRejectedValue(new Error(message));
   const result = await send();
   expect(result.status).toBe(status);

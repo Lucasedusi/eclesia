@@ -18,13 +18,14 @@ export async function prepareFinanceReceiptPrint(
       !context.auth.permissions.includes(FINANCE_PERMISSIONS.view)) throw new Error("FORBIDDEN");
 
   signal.throwIfAborted();
-  const receipt = toThermalReceipt(await getFinanceReceipt(context, receiptId));
+  const snapshot = await getFinanceReceipt(context, receiptId);
+  const receipt = toThermalReceipt(snapshot);
   const document: PreparedReceipt = format === "pdf"
     ? { format, bytes: await createFinanceThermalPdf(receipt) }
     : { format, html: renderFinanceThermalHtml(receipt) };
 
   // This records a request, not a successful print at the device.
   signal.throwIfAborted();
-  await recordPrintRequest(context, receiptId);
+  await recordPrintRequest(context, receiptId, snapshot.status);
   return document;
 }

@@ -230,3 +230,22 @@ for (const expense of [false, true]) {
     await expect(page.getByText("Lançamento confirmado.")).toHaveCount(0);
   });
 }
+
+test("continuing with the default expense identity discards the last pending receipt", async ({ page }) => {
+  await watchPrint(page, "android", "expired");
+  const { dialog, button, f } = await open(page, true);
+  await button("Continuar").tap();
+  await dialog.getByLabel("Caixa ou conta", { exact: true }).selectOption(f.boxes[f.unitId].cash);
+  await button("Continuar").tap();
+  await dialog.getByLabel("Valor (R$)").fill("321");
+  await dialog.getByLabel("Categoria", { exact: true }).selectOption(f.expenseId);
+  await button("Conferir").tap();
+  await button("Salvar e imprimir").tap();
+  await expect(button("Escolher aplicativo")).toBeVisible();
+  await button("Continuar").tap();
+  await expect(dialog.getByText("Etapa 2 de 4")).toBeVisible();
+  await button("Voltar").tap();
+  await expect(dialog.getByText("Etapa 1 de 4")).toBeVisible();
+  await expect(button("Escolher aplicativo")).toHaveCount(0);
+  await expect(dialog.getByText("Lançamento confirmado.")).toHaveCount(0);
+});

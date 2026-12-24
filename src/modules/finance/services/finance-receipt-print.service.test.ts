@@ -25,7 +25,7 @@ it.each(["html", "pdf"] as const)("audits the requested %s version once before r
   const result = await prepareFinanceReceiptPrint(context, "receipt", format, signal);
   expect(result.format).toBe(format);
   expect(mock.read).toHaveBeenCalledWith(context, "receipt");
-  expect(mock.audit).toHaveBeenCalledExactlyOnceWith(context, "receipt");
+  expect(mock.audit).toHaveBeenCalledExactlyOnceWith(context, "receipt", "ISSUED");
   expect(mock.read).toHaveBeenCalledBefore(mock.audit);
   if (result.format === "html") expect(result.html).toContain("Oferta");
   else expect(new TextDecoder().decode(result.bytes.slice(0, 5))).toBe("%PDF-");

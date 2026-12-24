@@ -93,3 +93,11 @@ it("keeps print auditing independent of header image loading", async () => {
   expect(m.from).toHaveBeenCalledTimes(1);
   expect(m.logo).not.toHaveBeenCalled();
 });
+
+it.each(["CANCELLED", "SUPERSEDED"])("withholds an outdated print before counting a %s receipt", async receipt_status => {
+  rows.financial_receipts = { id: receiptId, snapshot, receipt_status };
+  await expect(recordPrintRequest(ctx, receiptId, "ISSUED")).rejects.toThrow("RECEIPT_STATUS_CHANGED");
+  expect(m.rpc).not.toHaveBeenCalled();
+  await recordPrintRequest(ctx, receiptId, receipt_status);
+  expect(m.rpc).toHaveBeenCalledOnce();
+});

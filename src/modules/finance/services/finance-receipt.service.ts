@@ -76,8 +76,11 @@ export async function getFinanceReceipt(
 export async function recordPrintRequest(
   context: FinanceContext,
   receiptId: string,
+  expectedStatus?: ReceiptDTO["status"],
 ): Promise<void> {
-  const { client } = await findFinanceReceipt(context, receiptId);
+  const { client, data } = await findFinanceReceipt(context, receiptId);
+  if (expectedStatus !== undefined && data.receipt_status !== expectedStatus)
+    throw new Error("RECEIPT_STATUS_CHANGED");
   const { error } = await client.rpc("record_finance_print_request", {
     p_church_id: context.churchId,
     p_receipt_id: receiptId,

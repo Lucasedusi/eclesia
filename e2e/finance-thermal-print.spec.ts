@@ -115,3 +115,34 @@ test("a viewer may consult a receipt but cannot prepare a print. A different uni
   }
   await view.close();
 });
+
+test("hiding the page while the frame loads cancels the print before dispatch", async ({ page }) => {
+  await watchPrint(page);
+  const { action, html } = await openReceipt(page);
+  await page.evaluate(() => {
+    document.addEventListener("load", event => {
+      if (!(event.target instanceof HTMLIFrameElement)) return;
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Reflect.deleteProperty(document, "hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+      document.documentElement.dataset.visibilityChanged = "yes";
+    }, true);
+  });
+  await action.click();
+  await expect(html).toHaveAttribute("data-visibility-changed", "yes");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await expect(html).not.toHaveAttribute("data-prints", "1");
+  await expect(action).toBeEnabled();
+});
+
+test("an anonymous POST is denied by the deployed proxy without a login redirect", async ({ playwright, baseURL }) => {
+  const client = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  try {
+    const response = await client.post(printRoute, { data: {}, headers: { Origin: baseURL! }, maxRedirects: 0 });
+    expect(response.status()).toBe(401);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+  } finally {
+    await client.dispose();
+  }
+});

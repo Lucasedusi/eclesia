@@ -170,6 +170,7 @@ export function FinanceEntryForm({
   const steps = useFinanceEntrySteps({
     correction: correcting ? (groupCorrection ? "attendance" : "single") : undefined,
     enabled: guided, desktopEntry, form, state, catalogs, direction, dirty: dirty || unconfirmedFile, onClose,
+    onStartEntry: confirmation ? clearConfirmation : undefined,
     locked: busy || uploading || ambiguous || unconfirmedFile, clearError: () => setError(""),
   });
   const person = state.personLabel.trim() || state.beneficiaryName ||

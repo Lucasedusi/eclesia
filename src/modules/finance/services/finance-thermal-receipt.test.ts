@@ -38,3 +38,15 @@ it("does not print incorrect totals or dates", () => {
   for (const patch of [{ totalCents: 24999 }, { registeredAt: "bad" }, { date: "2026-13-14" }, { items: [] }])
     expect(() => toThermalReceipt({ ...data, ...patch })).toThrow("LEGACY_DATA_REQUIRES_REVIEW");
 });
+
+it("only emits a CNPJ in the footer, never an arbitrary church document", () => {
+  for (const value of ["000.000.000-00", "00000000000", "Documento particular"]) {
+    const receipt = toThermalReceipt({ ...data, churchDocument: value });
+    expect(receipt.footer.join(" ")).not.toContain("CNPJ");
+    expect(renderFinanceThermalHtml(receipt)).not.toContain(value);
+  }
+  for (const value of ["12.345.678/0001-90", "12345678000190"]) {
+    const receipt = toThermalReceipt({ ...data, churchDocument: value });
+    expect(receipt.footer).toContain("CNPJ: 12.345.678/0001-90");
+  }
+});

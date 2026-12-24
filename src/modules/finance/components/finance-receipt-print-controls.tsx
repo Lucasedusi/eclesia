@@ -19,9 +19,10 @@ export function FinanceReceiptPrintControls({
   const busy = state.phase === "preparing" || state.phase === "dispatching";
   const ready = current && state.phase === "ready";
   const failure = current ? state.failure : undefined;
-  const denied = failure === "access" || failure === "review";
+  const denied = failure === "access" || failure === "review" || failure === "changed";
   const browserOnly = failure === "unsupported" || failure === "long";
   const messages = {
+    changed: "A situação do comprovante mudou. Atualize a página antes de imprimir.",
     access: "Atualize a página ou entre novamente para verificar seu acesso.",
     review: "Confira os dados do comprovante antes de imprimir.",
     unsupported: "O compartilhamento de arquivos está indisponível neste dispositivo.",

@@ -102,7 +102,8 @@ export async function proxy(request: NextRequest) {
   const isPreparation = matchesPrefix(pathname, PREPARATION_PATHS);
 
   if (!authenticated && !isPublic) {
-    if (expired && pathname.startsWith("/api/")) {
+    const receiptPrint = pathname === "/api/finance/receipts/print" && request.method === "POST";
+    if (receiptPrint || (expired && pathname.startsWith("/api/"))) {
       return finalizeResponse(NextResponse.json(null, {
         status: 401, headers: { "Cache-Control": "private, no-store" },
       }), pathname, startedAt);

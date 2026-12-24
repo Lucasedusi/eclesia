@@ -130,3 +130,12 @@ it("discards a pending copy when switching receipt and receiving a denial", asyn
   expect(control.snapshot().failure).toBe("access");
   expect(share).not.toHaveBeenCalled();
 });
+
+it("asks for a refresh after a concurrent change of receipt status", async () => {
+  post.mockResolvedValueOnce(new Response("{}", { status: 409 }));
+  const control = printer();
+  await control.request("A");
+  expect(control.snapshot().failure).toBe("changed");
+  expect(share).not.toHaveBeenCalled();
+  expect(print).not.toHaveBeenCalled();
+});
