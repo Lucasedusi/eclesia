@@ -1,6 +1,6 @@
 "use client";
 
-import { Package, Pencil, Plus } from "lucide-react";
+import { Download, FileText, Package, Pencil, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ResultsSkeleton } from "@/components/ui/results-skeleton";
@@ -42,6 +42,23 @@ const { Dialog: AssetForm, preload: prepareForm } = loadOrganizationDialog<Asset
 );
 
 export { prepareDetails, prepareForm };
+
+export type AssetReportProps = {
+  scope: AssetScope;
+  initialCategory: AssetFilters["category"];
+  onClose: () => void;
+};
+
+export const { Dialog: AssetReportDialog, preload: prepareReport } = loadOrganizationDialog<AssetReportProps>(
+  "Relatório de bens", () => import("./asset-report-modal").then(module => module.AssetReportModal),
+  ({ onClose }, content, retry) => <OrganizationDialogShell
+    title="Relatório de bens" description="Escolha a categoria e o formato do arquivo."
+    icon={<FileText size={22} />} size="md" className={styles.dialog} onClose={onClose} retry={retry}
+    pendingFooter={<Button disabled><Download size={16} />Baixar PDF</Button>}
+    renderSkeleton={() => <ResultsSkeleton label="Carregando opções do relatório" columns={2} rows={1} />}>
+    {content}
+  </OrganizationDialogShell>,
+);
 
 function ExistingAsset(props: AssetDialogProps & { target: Exclude<AssetTarget, { mode: "create" }> }) {
   const result = useOrganizationResult(props.target.response);

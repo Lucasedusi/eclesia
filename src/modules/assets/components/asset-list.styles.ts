@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "styled-components";
-import { MobileMeta, PrimaryCell, Stats, Table } from "@/modules/organization/components/organization.styles";
+import { HeaderActions as PanelActions, MobileMeta, PrimaryCell, Search, Stats, Table } from "@/modules/organization/components/organization.styles";
 
 export const Summary = styled(Stats)`
   article > div { min-width: 0; overflow-wrap: anywhere; }
@@ -13,14 +13,31 @@ export const Summary = styled(Stats)`
   }
 `;
 
-export const SearchButton = styled.button`
+export const HeaderActions = styled(PanelActions)`
+  flex: none;
+  @container (max-width: 750px) {
+    button { padding-inline: 12px; }
+  }
+  @media (max-width: 620px) {
+    width: 100%;
+    button { flex: 1 1 auto; font-size: calc(13px + var(--eclesia-font-size-adjustment, 0px)); }
+  }
+`;
+
+export const SearchField = styled(Search)`
+  input { padding-right: 40px; }
+  input::-webkit-search-cancel-button { display: none; }
+`;
+
+export const SearchButton = styled.button<{ $clear?: boolean }>`
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: ${({ $clear }) => $clear ? "0 0 0 auto" : "0 auto 0 0"};
   width: 39px;
   border-radius: 6px;
   cursor: pointer;
   &:focus-visible { outline: 2px solid ${({ theme }) => theme.colors.brand.primary}; }
-  && svg { color: ${({ theme }) => theme.colors.brand.primary}; }
+  &:disabled { opacity: 0.55; cursor: default; }
+  && svg { color: ${({ $clear, theme }) => $clear ? theme.colors.text.muted : theme.colors.brand.primary}; }
 `;
 
 export const Identity = styled(PrimaryCell)`

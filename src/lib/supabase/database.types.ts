@@ -9440,6 +9440,14 @@ export type Database = {
           deleted_count: number
         }[]
       }
+      get_church_asset_category_report: {
+        Args: {
+          p_category: string
+          p_church_id: string
+          p_headquarters_id: string
+        }
+        Returns: Json
+      }
       get_church_asset_page: {
         Args: {
           p_category?: string
@@ -9878,6 +9886,16 @@ export type Database = {
           p_succeeded: boolean
         }
         Returns: undefined
+      }
+      record_church_asset_category_export: {
+        Args: {
+          p_category: string
+          p_church_id: string
+          p_format: string
+          p_headquarters_id: string
+          p_version: string
+        }
+        Returns: boolean
       }
       record_church_asset_export: {
         Args: { p_church_id: string; p_id: string; p_revision: number }

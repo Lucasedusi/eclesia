@@ -1,4 +1,5 @@
 import "server-only";
+import { assetScopeSchema } from "@/modules/assets/validations/asset.schemas";
 import { PublicRequestBodyError, readBoundedBody } from "@/lib/request-body";
 
 export const privateHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
@@ -22,4 +23,11 @@ export async function readAssetRequest(request: Request, maxBytes: number) {
   } catch (error) {
     return failure("Solicitação inválida.", error instanceof PublicRequestBodyError ? error.status : 400);
   }
+}
+
+export function readAssetScope(request: Request) {
+  return assetScopeSchema.safeParse({
+    accessId: request.headers.get("X-Asset-Access"),
+    headquartersId: request.headers.get("X-Asset-Headquarters"),
+  });
 }
