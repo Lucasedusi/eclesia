@@ -32,16 +32,32 @@ beforeEach(() => {
   } });
 });
 
-it("cria na igreja ativa, limpa campos específicos e recarrega apenas os filtros solicitados", async () => {
+it("cria na igreja ativa, retorna a lista filtrada e atualiza os totais da Catedral", async () => {
+  mocks.rpc.mockResolvedValueOnce({ data: {
+    headquartersId: scope.headquartersId, total: 0, units: 0, page: 1, items: [], amount: "0", hasEstimates: false,
+  } });
   const result = await saveAsset({ ...input, filters: { search: "Bem", category: "MEDIA", page: 3 } });
-  expect(result).toMatchObject({ status: "success", id, page: { status: "success" } });
+  expect(result).toMatchObject({ status: "success", id, page: {
+    status: "success", data: { total: 0, items: [] },
+    summary: { total: 1, units: 1, amount: "1015.75", hasEstimates: false },
+  } });
+  expect(result).not.toHaveProperty("page.summary.items");
   expect(mocks.auth).toHaveBeenCalledExactlyOnceWith(PERMISSIONS.assetsView);
   expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({
     church_id: admin.church.id, congregation_id: scope.headquartersId, name: "Bem", unit_value: 1015.75, license_plate: null,
   }));
-  expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("get_church_asset_page", {
+  expect(mocks.rpc).toHaveBeenCalledTimes(2);
+  expect(mocks.rpc).toHaveBeenCalledWith("get_church_asset_page", {
+    p_church_id: admin.church.id, p_search: "", p_page: 1,
+  });
+  expect(mocks.rpc).toHaveBeenCalledWith("get_church_asset_page", {
     p_church_id: admin.church.id, p_category: "MEDIA", p_search: "Bem", p_page: 3,
   });
+});
+
+it("reaproveita os totais da página ao salvar sem filtros", async () => {
+  expect(await saveAsset(input)).toMatchObject({ status: "success", page: { data: { total: 1 } } });
+  expect(mocks.rpc).toHaveBeenCalledTimes(1);
 });
 
 it("impede gravação com vínculo alterado, somente leitura ou propriedades injetadas", async () => {

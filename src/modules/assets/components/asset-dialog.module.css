@@ -13,8 +13,21 @@
   display: grid;
   grid-template-rows: subgrid;
   grid-row: span 3;
+  padding-bottom: 12px;
   align-items: start;
 }
+.field :global(.finance-money-field) { display: block; position: relative; }
+.field :global(.finance-money-field) > span::before {
+  content: "R$";
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #667085;
+  font-size: calc(13px + var(--eclesia-font-size-adjustment, 0px));
+  pointer-events: none;
+}
+.form .field :global(.finance-money-field) input { padding-left: 40px; font-variant-numeric: tabular-nums; }
 .caption {
   display: flex;
   align-items: center;

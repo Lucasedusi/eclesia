@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   Armchair, AudioLines, Boxes, Camera, CarFront, ChevronLeft, ChevronRight, CircleDollarSign,
   Eye, House, LandPlot, Monitor, Package, Pencil, Plus, RotateCcw, Search, Wrench, type LucideIcon,
 } from "lucide-react";
 import { AdministrativeReady } from "@/components/navigation/administrative-ready";
-import { AdministrativeStatsSkeleton } from "@/components/ui/administrative-skeleton";
 import { Button } from "@/components/ui/button";
 import { openRowDetails } from "@/components/ui/open-row-details";
 import { Toast, ToastViewport } from "@/components/ui/toast";
@@ -19,7 +18,8 @@ import {
   ASSET_CATEGORIES, ASSET_PAGE_SIZE, ASSET_SEARCH_LIMIT, INITIAL_ASSET_FILTERS, type AssetCategory,
 } from "../constants/assets";
 import { formatAssetAmount, formatAssetNumber } from "../utils/asset-format";
-import type { AssetFilters, AssetListItem, AssetPage, AssetPageResult } from "../validations/asset-page.schemas";
+import type { AssetScope } from "../validations/asset.schemas";
+import type { AssetFilters, AssetListItem, AssetPage, AssetPageResult, AssetTotals } from "../validations/asset-page.schemas";
 import * as A from "./asset-list.styles";
 
 const icons: Record<AssetCategory, LucideIcon> = {
@@ -29,7 +29,7 @@ const icons: Record<AssetCategory, LucideIcon> = {
 
 const count = new Intl.NumberFormat("pt-BR");
 
-function AssetSummary({ data }: { data?: AssetPage }) {
+function AssetSummary({ data }: { data?: AssetTotals }) {
   return (
     <A.Summary aria-label="Resumo do patrimônio" aria-live="polite" aria-atomic="true">
       <S.Stat>
@@ -123,39 +123,51 @@ function AssetRows({ data, onPage, open, canManage }: {
   </>;
 }
 
-type Request = { filters: AssetFilters; debounce: boolean; savedPage?: AssetPageResult };
+type ListState = { result: AssetPageResult; summary?: AssetTotals & { scope: AssetScope } };
+
+function listState(result: AssetPageResult, filters: AssetFilters, previous?: ListState): ListState {
+  if (result.status !== "success") {
+    return { result, summary: result.status === "error" ? previous?.summary : undefined };
+  }
+  const { scope } = result;
+  const totals = result.summary ?? (!filters.search && !filters.category ? result.data : null);
+  if (totals) {
+    const { total, units, amount, hasEstimates } = totals;
+    return { result, summary: { scope, total, units, amount, hasEstimates } };
+  }
+  const summary = previous?.summary;
+  const sameScope = summary?.scope.accessId === scope.accessId && summary.scope.headquartersId === scope.headquartersId;
+  return { result, summary: sameScope ? summary : undefined };
+}
 
 export function AssetList({ initial }: { initial: AssetPageResult }) {
   const searchInput = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState<AssetTarget | null>(null);
   const [toast, setToast] = useState<{ title: string; description?: string } | null>(null);
-  const [request, setRequest] = useState<Request | null>(null);
-  const [completed, setCompleted] = useState<{ request: Request; result: AssetPageResult } | null>(null);
-  const filters = request?.filters ?? INITIAL_ASSET_FILTERS;
+  const sequence = useRef(0);
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<AssetFilters>(INITIAL_ASSET_FILTERS);
+  const [state, setState] = useState(() => listState(initial, INITIAL_ASSET_FILTERS));
+  const [pending, setPending] = useState(false);
   const filtered = Boolean(filters.search || filters.category);
-  const result = !request ? initial : request.savedPage ?? (completed?.request === request ? completed.result : null);
+  const result = pending ? null : state.result;
   const loaded = result?.status === "success" ? result : null;
-  const data = loaded?.data;
-  const lastPage = result ?? completed?.result ?? initial;
-  const showCreate = lastPage.status === "success" && lastPage.canManage;
+  const showCreate = state.result.status === "success" && state.result.canManage;
 
-  useEffect(() => {
-    if (!request || request.savedPage) return;
-    let current = true;
-    const timer = window.setTimeout(() => {
-      void listAssetsAction(request.filters).then(
-        result => { if (current) setCompleted({ request, result }); },
-        () => { if (current) setCompleted({ request, result: { status: "error" } }); },
-      );
-    }, request.debounce ? 250 : 0);
-    return () => {
-      current = false;
-      window.clearTimeout(timer);
-    };
-  }, [request]);
+  async function query(next: AssetFilters) {
+    const id = ++sequence.current;
+    setFilters(next);
+    setPending(true);
+    const response = await listAssetsAction(next, !state.summary).catch(() => ({ status: "error" as const }));
+    if (id !== sequence.current) return;
+    setState(previous => listState(response, next, previous));
+    setPending(false);
+  }
 
-  function query(next: AssetFilters, debounce = false) {
-    setRequest({ filters: next, debounce });
+  function submitSearch() {
+    const name = search.trim();
+    if (pending && name === filters.search && filters.page === 1) return;
+    void query({ ...filters, search: name, page: 1 });
   }
 
   function open(item: AssetListItem, mode: "edit" | "view") {
@@ -171,21 +183,26 @@ export function AssetList({ initial }: { initial: AssetPageResult }) {
 
   return <S.Module>
     <AdministrativeReady screen="assets" />
-    {result ? <AssetSummary data={data} /> : <AdministrativeStatsSkeleton screen="assets" />}
+    <AssetSummary data={state.summary} />
     <S.Panel>
       <S.PanelHeader>
         <div>
           <h2>Bens da Catedral</h2>
-          <p>{filtered ? "Os indicadores consideram todos os resultados dos filtros." : "Busque pelo nome do bem ou selecione uma categoria."}</p>
+          <p>Os indicadores mostram os totais da Catedral.</p>
         </div>
         {showCreate && <Button disabled={!loaded} onPointerEnter={prepareForm} onFocus={prepareForm}
           onClick={() => { setToast(null); setTarget({ mode: "create" }); }}><Plus size={16} /> Novo cadastro</Button>}
       </S.PanelHeader>
       <S.Toolbar $filterCount={1} $memberOrder={false}>
-        <S.Search>
-          <Search aria-hidden />
+        <S.Search as="div" role="search">
           <S.Control ref={searchInput} type="search" aria-label="Buscar por nome" placeholder="Buscar por nome" maxLength={ASSET_SEARCH_LIMIT}
-            value={filters.search} onChange={event => query({ ...filters, search: event.target.value, page: 1 }, true)} />
+            value={search} onChange={event => setSearch(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) submitSearch();
+            }} />
+          <A.SearchButton type="button" aria-label="Pesquisar por nome" title="Pesquisar por nome" onClick={submitSearch}>
+            <Search aria-hidden />
+          </A.SearchButton>
         </S.Search>
         <S.SelectControl aria-label="Filtrar por categoria" value={filters.category}
           onChange={event => query({ ...filters, category: event.target.value as AssetFilters["category"], page: 1 })}>
@@ -193,7 +210,10 @@ export function AssetList({ initial }: { initial: AssetPageResult }) {
           {Object.entries(ASSET_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </S.SelectControl>
         <S.ResetFiltersButton type="button" title="Limpar filtros" aria-label="Limpar filtros"
-          disabled={!filtered} onClick={() => query(INITIAL_ASSET_FILTERS)}>
+          disabled={!filtered && !search} onClick={() => {
+            setSearch("");
+            if (filtered) void query(INITIAL_ASSET_FILTERS);
+          }}>
           <RotateCcw aria-hidden />
         </S.ResetFiltersButton>
       </S.Toolbar>
@@ -228,8 +248,9 @@ export function AssetList({ initial }: { initial: AssetPageResult }) {
           title: target.mode === "create" ? "Bem cadastrado" : "Bem atualizado",
           description: outside ? "O bem salvo está fora dos filtros atuais." : undefined,
         });
-        setRequest({ filters: { ...filters, page: savedPage.status === "success" ? savedPage.data.page : loaded.data.page },
-          savedPage, debounce: false });
+        const next = { ...filters, page: savedPage.status === "success" ? savedPage.data.page : loaded.data.page };
+        setFilters(next);
+        setState(listState(savedPage, next));
       }} />}
     {toast && <ToastViewport><Toast {...toast} onClose={() => setToast(null)} /></ToastViewport>}
   </S.Module>;

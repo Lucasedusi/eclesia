@@ -13,6 +13,16 @@ export const Summary = styled(Stats)`
   }
 `;
 
+export const SearchButton = styled.button`
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 39px;
+  border-radius: 6px;
+  cursor: pointer;
+  &:focus-visible { outline: 2px solid ${({ theme }) => theme.colors.brand.primary}; }
+  && svg { color: ${({ theme }) => theme.colors.brand.primary}; }
+`;
+
 export const Identity = styled(PrimaryCell)`
   min-width: 0;
   overflow-wrap: anywhere;
@@ -22,11 +32,22 @@ export const Identity = styled(PrimaryCell)`
 
 export const AssetTable = styled(Table)`
   th, td { overflow-wrap: anywhere; }
-  th:nth-child(4), td:nth-child(4), th:nth-child(5), td:nth-child(5) { text-align: right; }
-  td:first-child { width: 26%; }
-  td:nth-child(3) { width: 21%; }
+  th:first-child { width: 25%; }
+  th:nth-child(2) { width: 16%; }
+  th:nth-child(3) { width: 19%; }
+  th:nth-child(4) { width: 9%; text-align: center; }
+  td:nth-child(4) { text-align: center; }
+  th:nth-child(5) { width: 16%; }
+  th:nth-child(5), td:nth-child(5) { text-align: right; }
   td:nth-child(5) strong { color: ${({ theme }) => theme.colors.text.body}; font-variant-numeric: tabular-nums; }
-  td:last-child { width: 1%; }
+  th:last-child, td:last-child { padding-left: clamp(30px, 3vw, 52px); }
+  td:last-child button { flex: none; }
+
+  @container (max-width: 850px) {
+    th:not(:first-child):not(:last-child), td:not(:first-child):not(:last-child) { padding-inline: 9px; }
+    th:nth-child(5), td:nth-child(5) { min-width: 124px; }
+    th:last-child, td:last-child { padding-left: 36px; }
+  }
 `;
 
 export const Estimate = styled.small`

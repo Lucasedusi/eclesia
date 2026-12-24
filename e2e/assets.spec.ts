@@ -44,7 +44,9 @@ test.beforeAll(async () => {
   expect(result.error).toBeNull();
 });
 
-test("o administrador pagina e combina filtros com totais de todas as páginas", async ({ page }) => {
+const globalTotals = ["21", "51", "R$ 1.230.380,50"];
+
+test("aplica o nome só por Enter ou pela lupa e preserva os indicadores da Catedral", async ({ page }) => {
   await page.goto("/estrutura-eclesiastica/regionais");
   let requests = 0;
   page.on("request", request => {
@@ -56,7 +58,7 @@ test("o administrador pagina e combina filtros com totais de todas as páginas",
   const search = page.getByRole("searchbox", { name: "Buscar por nome" });
   const category = page.getByLabel("Filtrar por categoria");
   await expect(rows).toHaveCount(20);
-  await expect(totals.locator("strong")).toHaveText(["21", "51", "R$ 1.230.380,50"]);
+  await expect(totals.locator("strong")).toHaveText(globalTotals);
   await expect(totals).toContainText("Inclui estimativas");
   await expect(rows.first()).toContainText("Amplificador");
   const chairs = rows.filter({ hasText: "Cadeiras" });
@@ -66,21 +68,47 @@ test("o administrador pagina e combina filtros com totais de todas as páginas",
   await page.getByRole("button", { name: "Próxima página" }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Tripé de câmera");
-  await expect(totals.locator("strong")).toHaveText(["21", "51", "R$ 1.230.380,50"]);
+  await expect(totals.locator("strong")).toHaveText(globalTotals);
 
   await search.pressSequentially("CAMERA");
+  await page.waitForTimeout(400); // Aguarda além do antigo intervalo de busca automática.
+  expect(requests).toBe(1);
+  await expect(rows).toHaveCount(1);
+  await search.press("Enter");
   await expect(rows).toHaveCount(2);
   expect(requests).toBe(2);
-  await expect(totals.locator("strong")).toHaveText(["2", "2", "R$ 4.900,50"]);
+  await expect(totals.locator("strong")).toHaveText(globalTotals);
+  await search.clear();
   await category.selectOption("TOOLS");
   await expect(page.getByText("Nenhum resultado encontrado")).toBeVisible();
-  await expect(totals.locator("strong")).toHaveText(["0", "0", "R$ 0,00"]);
-  await search.clear();
-  await expect(totals.locator("strong")).toHaveText(["1", "2", "R$ 500,00"]);
-  await expect(totals).not.toContainText("Inclui estimativas");
+  await expect(totals.locator("strong")).toHaveText(globalTotals);
+  await page.getByRole("button", { name: "Pesquisar por nome" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Furadeira");
+  await expect(page.getByText("1 registro · Página 1 de 1", { exact: true }).filter({ visible: true })).toBeVisible();
+  expect(requests).toBe(4);
+  await expect(totals.locator("strong")).toHaveText(globalTotals);
+  await expect(totals).toContainText("Inclui estimativas");
   await page.getByRole("button", { name: "Limpar filtros" }).click();
   await expect(page.getByText(/Página 1 de 2/)).toBeVisible();
   await expect(category).toHaveValue("");
+});
+
+test("separa a coluna de ações dos valores da tabela", async ({ page }) => {
+  await page.goto("/patrimonio");
+  const row = page.getByRole("row").filter({ hasText: "Casa pastoral" });
+  for (const width of [1440, 1024, 840]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(row).toBeVisible();
+    await expect(row.getByText("R$ 520.000,00")).toBeVisible();
+    await expect.poll(() => row.evaluate(element => {
+      const amount = element.querySelector("td:nth-child(5) strong")!;
+      const actions = element.querySelector("[data-row-actions] button")!;
+      return actions.getBoundingClientRect().left - amount.getBoundingClientRect().right;
+    })).toBeGreaterThanOrEqual(42);
+    await expect.poll(() => row.getByText("R$ 520.000,00").evaluate(element => element.getClientRects().length)).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
 });
 
 test("mantém o valor de sete dígitos em uma linha nos tablets", async ({ page }) => {
@@ -108,14 +136,18 @@ test("ignora a resposta anterior se o nome mudar enquanto a consulta estiver pen
   }, { times: 1 });
   try {
     await search.fill("Microfone");
+    await search.press("Enter");
     await pending.promise;
     await search.fill("Cadeiras");
+    await search.press("Enter");
+    await expect(page.getByLabel("Resumo do patrimônio").locator("strong")).toHaveText(globalTotals);
     await expect(search).toBeFocused();
     await expect(page.getByLabel("Atualizando patrimônio")).toBeVisible();
   } finally {
     gate.resolve();
   }
-  await expect(page.getByLabel("Resumo do patrimônio").locator("strong")).toHaveText(["1", "30", "R$ 3.600,00"]);
+  await expect(page.getByLabel("Resumo do patrimônio").locator("strong")).toHaveText(globalTotals);
+  await expect(page.getByRole("table")).toContainText("Cadeiras");
   await expect(page.getByRole("table")).not.toContainText("Microfone");
 });
 
@@ -123,11 +155,14 @@ test("permite repetir a busca após uma falha de rede sem perder o filtro", asyn
   await page.goto("/patrimonio");
   await expect(page.getByRole("table")).toBeVisible();
   await page.route("**/patrimonio", route => route.abort(), { times: 1 });
-  await page.getByRole("searchbox", { name: "Buscar por nome" }).fill("Furadeira");
+  const search = page.getByRole("searchbox", { name: "Buscar por nome" });
+  await search.fill("Furadeira");
+  await search.press("Enter");
   await expect(page.getByText("Não foi possível carregar o patrimônio.")).toBeVisible();
+  await expect(page.getByLabel("Resumo do patrimônio").locator("strong")).toHaveText(globalTotals);
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.getByRole("table")).toContainText("Furadeira");
-  await expect(page.getByLabel("Resumo do patrimônio").locator("strong")).toHaveText(["1", "2", "R$ 500,00"]);
+  await expect(page.getByLabel("Resumo do patrimônio").locator("strong")).toHaveText(globalTotals);
 });
 
 test("no celular, abre pelo perfil e mostra os bens em cartões", async ({ page }) => {
@@ -142,7 +177,7 @@ test("no celular, abre pelo perfil e mostra os bens em cartões", async ({ page 
   const card = page.getByRole("article").filter({ hasText: "Câmera de transmissão" });
   await expect(card).toContainText("R$ 4.800,50");
   await expect(card).toContainText("Estimado");
-  await expect(page.getByLabel("Resumo do patrimônio").locator("strong")).toHaveText(["2", "2", "R$ 4.900,50"]);
+  await expect(page.getByLabel("Resumo do patrimônio").locator("strong")).toHaveText(globalTotals);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
