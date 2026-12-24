@@ -19,11 +19,14 @@ export function useFinanceReceiptPrint(unit: string, scope: string) {
       const { phase } = controller.snapshot();
       if (document.hidden && (phase === "ready" || phase === "preparing")) controller.reset();
     }
+    function onPageHide() {
+      if (controller.snapshot().failure !== "access") controller.reset();
+    }
     document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pagehide", controller.reset);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", controller.reset);
+      window.removeEventListener("pagehide", onPageHide);
       controller.reset();
     };
   }, [controller, scope]);

@@ -5,6 +5,7 @@ import { requireFinanceContext } from "../services/finance-access.service";
 import { createFinanceDigitalReceiptLink } from "../services/finance-digital-receipt.service";
 import type { FinanceActionResult } from "../types/finance.types";
 import type { DigitalReceiptLink } from "../types/finance-digital-receipt.types";
+import { financeFailure } from "../utils/finance-errors";
 
 export async function createFinanceDigitalReceiptLinkAction(unit: string, receiptId: string): Promise<FinanceActionResult<DigitalReceiptLink>> {
   try {
@@ -12,6 +13,7 @@ export async function createFinanceDigitalReceiptLinkAction(unit: string, receip
     return { ok: true, data: await createFinanceDigitalReceiptLink(context, receiptId) };
   } catch (error) {
     unstable_rethrow(error);
+    if (error instanceof Error && error.message === "FORBIDDEN") return financeFailure(error);
     return {
       ok: false,
       code: "UNAVAILABLE",

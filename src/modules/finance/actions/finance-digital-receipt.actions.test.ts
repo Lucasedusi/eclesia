@@ -14,6 +14,13 @@ it("requires finance permission and passes the server resolved context", async (
   expect(m.create).toHaveBeenCalledWith(context, "receipt");
   expect(result.ok).toBe(true);
 });
+it("distinguishes a denied digital receipt from a transient error", async () => {
+  m.context.mockResolvedValue({});
+  m.create.mockRejectedValueOnce(new Error("FORBIDDEN"));
+  await expect(createFinanceDigitalReceiptLinkAction("unit", "receipt")).resolves.toMatchObject({
+    ok: false, code: "FORBIDDEN",
+  });
+});
 it("never invokes privileged generation after failed authorization", async () => {
   m.context.mockRejectedValue(new Error("PRIVATE_PROVIDER_DETAILS"));
   const result = await createFinanceDigitalReceiptLinkAction("other-unit", "receipt");

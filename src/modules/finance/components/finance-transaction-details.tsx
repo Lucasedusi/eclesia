@@ -34,6 +34,7 @@ export function FinanceTransactionDetails({
   loadError,
   blocked = false,
   onRetry,
+  onAccessDenied,
   catalogs,
   unit,
   month,
@@ -46,6 +47,7 @@ export function FinanceTransactionDetails({
   loadError?: string;
   blocked?: boolean;
   onRetry?: () => void;
+  onAccessDenied: () => void;
   catalogs: FinanceEntryCatalogs;
   unit: string;
   month: string;
@@ -83,6 +85,15 @@ export function FinanceTransactionDetails({
       scope.popup?.close();
     };
   }, [artifactScope]);
+  useLayoutEffect(() => {
+    if (printer.state.failure === "access") onAccessDenied();
+  }, [printer.state.failure, onAccessDenied]);
+  function handleFailure(failure: { code: string; message: string }) {
+    if (failure.code === "FORBIDDEN") {
+      printer.reset();
+      onAccessDenied();
+    } else setError(failure.message);
+  }
   const printing = printer.state.phase === "preparing" || printer.state.phase === "dispatching";
   function runAction(action?: () => void) {
     if (action) {
@@ -166,7 +177,7 @@ export function FinanceTransactionDetails({
                       const result = await createFinanceDigitalReceiptLinkAction(unit, r.id);
                       if (!request.active) return;
                       if (result.ok) setDigital({ link: result.data, number: r.number });
-                      else setError(result.message);
+                      else handleFailure(result);
                     } catch {
                       if (request.active) setError("Não foi possível preparar o comprovante digital. Tente novamente.");
                     } finally { if (request.active) setPreparingReceipt(null); }
@@ -199,7 +210,7 @@ export function FinanceTransactionDetails({
                       if (!request.active) return;
                       if (!result.ok) {
                         popup?.close();
-                        setError(result.message);
+                        handleFailure(result);
                         return;
                       }
                       if (popup) popup.location.href = result.data.url;

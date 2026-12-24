@@ -58,8 +58,8 @@ export function FinanceTransactionsTable({
 }) {
   const { navigate, isPending, filtering, invalidateListRead } = useFinanceNavigation();
   const path = usePathname();
-  const { panel, denied, openDetail, closeDetail, retry, blocked } = useFinanceTransactionDetail(
-    unit, listRead, result.items, initialDetail ?? null, invalidateListRead,
+  const { panel, denied, openDetail, closeDetail, retry, blocked, denyAccess } = useFinanceTransactionDetail(
+    unit, listRead, result.items, initialDetail ?? null, invalidateListRead, isPending,
   );
   const [advanced, setAdvanced] = useState(false);
   const [mobileFilters, setMobileFilters] = useState(false);
@@ -376,6 +376,7 @@ export function FinanceTransactionsTable({
           loadError={panel.error}
           blocked={blocked}
           onRetry={retry}
+          onAccessDenied={denyAccess}
           catalogs={catalogs}
           unit={unit}
           month={month}

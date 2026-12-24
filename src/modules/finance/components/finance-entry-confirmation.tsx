@@ -2,7 +2,7 @@
 
 import { FinanceReceiptPrintControls } from "./finance-receipt-print-controls";
 import type { FinanceReceiptPrinter } from "../hooks/use-finance-receipt-print";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { FileText, Printer, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { financeLocation } from "../utils/finance-navigation";
@@ -14,12 +14,13 @@ export type ConfirmedEntry = {
   printing: "none" | "requested" | "blocked";
 };
 
-function ShareReceipt({ unit, receiptId }: { unit: string; receiptId: string }) {
+function ShareReceipt({ unit, receiptId, onDenied }: { unit: string; receiptId: string; onDenied: () => void }) {
   const [link, setLink] = useState<DigitalReceiptLink | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const preparing = useRef(false);
+  useLayoutEffect(() => () => { preparing.current = false; }, []);
   async function toggleShare() {
     if (preparing.current) return;
     setMessage("");
@@ -31,10 +32,12 @@ function ShareReceipt({ unit, receiptId }: { unit: string; receiptId: string }) 
     setBusy(true);
     try {
       const response = await createFinanceDigitalReceiptLinkAction(unit, receiptId);
+      if (!preparing.current) return;
       if (response.ok) {
         setLink(response.data);
         setExpanded(true);
-      } else setMessage(response.message);
+      } else if (response.code === "FORBIDDEN") onDenied();
+      else setMessage(response.message);
     } catch {
       setMessage("Não foi possível preparar o link. Tente novamente.");
     } finally {
@@ -88,9 +91,21 @@ export function FinanceEntryConfirmation({ printer, saved, unit, month, canIssue
   onDismiss: () => void;
   mobile?: boolean;
 }) {
-  const receipt = saved.receiptId
+  const [deniedId, setDeniedId] = useState<string | null>(null);
+  const denied = saved.receiptId && (saved.receiptId === deniedId ||
+    (printer.state.receiptId === saved.receiptId && printer.state.failure === "access"));
+  const receipt = saved.receiptId && !denied
     ? financeLocation(`/financeiro/comprovantes/${saved.receiptId}`, unit, month)
     : null;
+  const warning = denied
+    ? <span role="alert">Atualize a página ou entre novamente para verificar seu acesso.</span>
+    : !receipt && <span>Comprovante indisponível. Consulte os detalhes do lançamento.</span>;
+  const share = canIssue && receipt && saved.receiptId && (
+    <ShareReceipt key={saved.receiptId} unit={unit} receiptId={saved.receiptId} onDenied={() => {
+      printer.reset();
+      setDeniedId(saved.receiptId);
+    }} />
+  );
   const label = mobile || saved.printing === "none" ? "Imprimir" : "Imprimir novamente";
   const printAction = canIssue && receipt && saved.receiptId && (
     printer.platform === "ios" ? (
@@ -111,11 +126,11 @@ export function FinanceEntryConfirmation({ printer, saved, unit, month, canIssue
         {saved.printing === "blocked" && canIssue && receipt && (
           <span>A janela de impressão não abriu. Toque em Imprimir para tentar novamente.</span>
         )}
-        {!receipt && <span>Comprovante indisponível. Consulte os detalhes do lançamento.</span>}
+        {warning}
         {canIssue && receipt && saved.receiptId && (
           <div className="finance-saved-actions entry-receipt-actions">
             {printAction}
-            <ShareReceipt unit={unit} receiptId={saved.receiptId} />
+            {share}
           </div>
         )}
       </div>
@@ -127,15 +142,15 @@ export function FinanceEntryConfirmation({ printer, saved, unit, month, canIssue
         <strong>Lançamento confirmado.</strong>
         <button type="button" aria-label="Fechar confirmação" onClick={onDismiss}><X size={18} aria-hidden="true" /></button>
       </div>
-      {saved.printing === "blocked" && <span> A janela de impressão não abriu.</span>}
-      {!receipt && <span> Comprovante indisponível. Consulte os detalhes do lançamento.</span>}
+      {saved.printing === "blocked" && !denied && <span> A janela de impressão não abriu.</span>}
+      {warning}
       {receipt && saved.receiptId && (
         <div className="finance-saved-actions">
           <a className="finance-secondary-link" href={receipt} target="_blank" rel="noopener noreferrer">
             <FileText size={16} aria-hidden="true" /> {saved.printing === "blocked" ? "Abrir comprovante" : "Ver comprovante"}
           </a>
           {printAction}
-          {canIssue && <ShareReceipt unit={unit} receiptId={saved.receiptId} />}
+          {share}
         </div>
       )}
     </div>

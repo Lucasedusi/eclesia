@@ -122,6 +122,8 @@ test("leaving the page or losing access discards the pending Android file", asyn
   await page.clock.fastForward(30_001);
   await action.click();
   await expect(page.getByText(/verificar seu acesso/)).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  await expect(page.locator("article.financial-receipt")).toHaveCount(0);
   await expect(choose).toHaveCount(0);
   await expect(action).toBeDisabled();
   expect(attempts.map(a => a.format)).toEqual(["pdf", "pdf", "pdf", "pdf"]);

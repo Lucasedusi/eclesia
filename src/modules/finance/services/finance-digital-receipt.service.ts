@@ -27,6 +27,7 @@ export async function createFinanceDigitalReceiptLink(context: FinanceContext, r
     p_token_hash: tokenHash(token),
   });
   if (error || typeof data !== "string") {
+    if (error?.message === "FORBIDDEN") throw new Error("FORBIDDEN");
     if (error?.message === "RECEIPT_LINK_LIMIT") throw new Error("RECEIPT_LINK_LIMIT");
     throw new Error("RECEIPT_UNAVAILABLE");
   }

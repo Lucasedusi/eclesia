@@ -139,7 +139,7 @@ export function FinanceReceipt({
           {error}
         </div>
       )}
-      <article
+      {printer.state.failure !== "access" && <article
         className="financial-receipt card stack"
         style={{
           width: `${width}mm`,
@@ -256,7 +256,7 @@ export function FinanceReceipt({
           )}
           <p style={{ margin: 0, fontSize: 8 }}>Eclesias</p>
         </footer>
-      </article>
+      </article>}
     </div>
   );
 }

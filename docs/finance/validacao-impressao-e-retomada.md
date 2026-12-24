@@ -14,12 +14,12 @@ A [especificação](../superpowers/specs/2026-12-24-finance-print-and-resume-des
 | A4 · Voltas curtas | Aprovado | Dez retornos sem mudança em menos de 25 s não dispararam leitura da rota nem ação de detalhe. O teste do seletor cancelado manteve uma única solicitação. |
 | A5 · Conferência seletiva | Aprovado | A leitura da lista antecede a decisão sobre o detalhe. No Supabase local, as referências das leituras compacta e completa coincidiram para um recibo individual e um atendimento agrupado. O detalhe vindo da URL dispensou a segunda consulta do cliente. |
 | A6 · Mudanças | Aprovado | Playwright verificou correção retroativa com saída do filtro e cancelamento em outra sessão enquanto um PDF aguardava toque. Vitest cobriu substituição de anexo com mesmo total, alteração de nome, revisão de atendimento, situação de recibo, autor e coleção incompleta. |
-| A7 · Concorrência e acesso | Aprovado | Sinal durante transição ou edição, reconexão, restauração, perda da sessão, fechamento antes da resposta e falha com nova tentativa. Histórico expandido, rolagem e foco permaneceram no detalhe inalterado. O telefone digitado no diálogo digital foi preservado. |
+| A7 · Concorrência e acesso | Aprovado | Sinal durante transição ou edição, reconexão, restauração, perda da sessão, fechamento e reabertura do mesmo lançamento durante uma resposta atrasada, falha com nova tentativa e negativa de acesso. Histórico expandido, rolagem e foco permaneceram no detalhe inalterado. O telefone digitado no diálogo digital foi preservado. |
 | A8 · Dispositivos e consumo | Medição local concluída, validação física pendente | O laboratório não dispõe da impressora configurada da equipe nem de aparelho com o RawBT. O teste do navegador simula entrega, cancelamento e erro. |
 
 ## Medição das retomadas
 
-Cada célula compara a referência com a candidata. As três primeiras colunas numéricas contam chamadas. Bytes correspondem à soma dos corpos de resposta da API de dados local, sem cabeçalhos. O tempo considera a última resposta de rota ou ação do ciclo, desde o evento de foco. O traço indica que a candidata não disparou leitura.
+Cada célula compara a referência com a primeira medição completa da implementação (`66f70b1`). As três primeiras colunas numéricas contam chamadas. Bytes correspondem à soma dos corpos de resposta da API de dados local, sem cabeçalhos. O tempo considera a última resposta de rota ou ação do ciclo, desde o evento de foco. O traço indica que a aplicação não disparou leitura.
 
 | Cenário | Rota | Ações do detalhe | API de dados | Bytes | Tempo de uma volta |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -37,13 +37,20 @@ Cada célula compara a referência com a candidata. As três primeiras colunas n
 
 Em um ensaio separado, o cancelamento de um lançamento fictício por outra sessão foi comunicado após 3 s. A tela mostrou o cancelamento. Houve uma requisição da rota e uma ação de leitura completa, sem verificação compacta redundante. Foram 12 respostas da API de dados, 36.502 bytes e 226 ms nessa rodada.
 
+**Repetição após a revisão.** As quantidades de chamadas de rota, ações e leituras da API se mantiveram nos sete cenários. Os dois testes de dez voltas curtas continuaram com zero bytes de retomada. A base já incluía dados fictícios das outras suítes. A volta longa da lista transferiu 16.753 bytes em 204 ms, o detalhe individual 31.399 bytes em 247 ms, o atendimento 32.152 bytes em 222 ms e o detalhe pela URL 19.834 bytes em 200 ms. O aviso aos 3 s transferiu 31.399 bytes em 234 ms.
+
+## Casos verificados na revisão
+
+- **Acesso revogado.** Com o PDF aguardando um toque, simular um anexo ou comprovante indisponível usando um identificador inexistente na ação autenticada. Simular também negativa de impressão. Nos três casos o painel fechou, o arquivo pendente foi descartado e o próximo foco atualizou a lista imediatamente. A confirmação após salvar permaneceu visível sem expor ações ou links. A consulta avulsa retirou o conteúdo do comprovante.
+- **Resposta antiga.** Reter a resposta da rota com o lançamento confirmado, fechar o detalhe, cancelar em outra sessão, reabrir o mesmo lançamento e liberar a resposta anterior. O detalhe continuou cancelado e sem opção de comprovante digital. Os testes unitários também verificaram divergências de revisão da linha e do atendimento.
+
 ## Execução e reprodução
 
 - Node 24.21.0 e dependências do `package-lock.json`. O ambiente local usou Next.js 16, Chromium do Playwright e Supabase descartável com as migrações vigentes e sessões fictícias. Não houve alteração de esquema, serviço externo, envio de mensagem ou publicação.
 - Os volumes locais `eclesia` e `eclesiaf3` já existiam. Para preservá-los, a execução usou `printresume`, uma cópia temporária dos auxiliares de teste, API local em 56321 e servidores na interface de loopback em 3217 e 3268. Para repetir em projetos vazios, seguir os [dois ambientes do plano](../superpowers/plans/2026-12-24-finance-print-and-resume.md). Não popular uma base de trabalho existente.
-- `npm run lint -- --max-warnings=0`, `npm run typecheck`, `npm test`, `npm run build`, `npm run analyze:routes -- financeiro financeiro/lancamentos financeiro/contas-a-pagar membros` e `git diff --check` passaram. A rota de Lançamentos mediu 14 partes, 288,3 kB após gzip. O Vitest passou em 1.809 testes de 250 arquivos.
+- `npm run lint -- --max-warnings=0`, `npm run typecheck`, `npm test`, `npm run build`, `npm run analyze:routes -- financeiro financeiro/lancamentos financeiro/contas-a-pagar membros` e `git diff --check` passaram. A rota de Lançamentos mediu 14 partes, 288,7 kB após gzip. O Vitest passou em 1.812 testes de 250 arquivos.
 - O teste de referência detectou a instrução e o botão antigos, o carregamento que substituía o detalhe, a releitura pela URL e as consultas em retornos curtos. Durante a preparação, foram corrigidos o alvo do alerta usado na automação, a medição durante a animação do modal, a disponibilidade da origem dos links digitais, a tipagem da relação de atendimento e um aviso do lint. Os testes finais usaram um trabalhador por seleção e nenhuma repetição automática.
-- O Playwright somou **156 execuções aprovadas**. Foram 90 da seleção térmica e de regressão, 41 do laboratório financeiro com recuperação, 23 de retomada e atualização da PWA, uma da ficha do membro e uma de carregamento inicial. Há 138 casos distintos, pois as seleções compartilham 18 cenários. Nenhum caso dessas seleções ficou ignorado. A primeira execução da suíte de retomada tinha 21 cenários. A contagem considera a execução final com os dois casos adicionais de cancelamento e perda de sessão.
+- O Playwright somou **162 execuções aprovadas**. Foram 92 da seleção térmica e de regressão, 41 do laboratório financeiro (incluindo oito de recuperação), 27 de retomada e atualização da PWA, uma da ficha do membro e uma de carregamento inicial. Há 144 casos distintos, pois as seleções compartilham 18 cenários. Nenhum caso dessas seleções ficou ignorado. A contagem considera a execução final após as correções da revisão.
 
 ## Homologação com os equipamentos
 

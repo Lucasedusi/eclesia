@@ -52,6 +52,11 @@ it.each(["CANCELLED", "SUPERSEDED"])("rejects %s before issuing a link", async (
   expect(m.auth.rpc).not.toHaveBeenCalled();
 });
 
+it("preserves a denial between reading the receipt and issuing its link", async () => {
+  m.auth.rpc.mockResolvedValue({ data: null, error: { message: "FORBIDDEN" } });
+  await expect(createFinanceDigitalReceiptLink(ctx, receiptId)).rejects.toThrow("FORBIDDEN");
+});
+
 it("does not bypass denied scope", async () => {
   m.receipt.mockRejectedValue(new Error("FORBIDDEN"));
   await expect(createFinanceDigitalReceiptLink(ctx, receiptId)).rejects.toThrow("FORBIDDEN");

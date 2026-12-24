@@ -3,13 +3,14 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { getFinanceTransactionAction, reviewFinanceTransactionAction } from "../actions/finance-query.actions";
 import type { FinanceTransactionDetail, FinanceTransactionRow } from "../types/finance-query.types";
-import { chooseDetailReview } from "../utils/finance-detail-review";
+import { chooseDetailReview, isCurrentDetail } from "../utils/finance-detail-review";
 import type { FinanceListRead } from "../utils/finance-resume-policy";
 
 type Panel = FinanceListRead & {
   summary: FinanceTransactionRow;
   detail: FinanceTransactionDetail | null;
   loading: boolean;
+  ignorePendingRoute?: boolean;
   error?: string;
 };
 
@@ -19,9 +20,16 @@ export function useFinanceTransactionDetail(
   rows: FinanceTransactionRow[],
   initial: FinanceTransactionDetail | null,
   invalidateListRead: () => void,
+  routePending: boolean,
 ) {
-  const [panel, setPanel] = useState<Panel | null>(() =>
-    initial ? { ...read, summary: initial, detail: initial, loading: false } : null);
+  const [panel, setPanel] = useState<Panel | null>(() => {
+    if (!initial) return null;
+    const row = rows.find(row => row.id === initial.id);
+    // The list and the URL detail are read in parallel, across a possible write.
+    if (row && !isCurrentDetail(initial, row))
+      return { ...read, summary: row, detail: null, loading: true };
+    return { ...read, summary: initial, detail: initial, loading: false };
+  });
   const [denied, setDenied] = useState("");
   const pending = useRef<Promise<void> | null>(null);
   if (panel && panel.scopeKey !== read.scopeKey) setPanel(null);
@@ -31,20 +39,30 @@ export function useFinanceTransactionDetail(
     pending.current = null;
   }
 
+  function denyAccess() {
+    invalidateListRead();
+    closeDetail();
+    setDenied("Atualize a página ou entre novamente para verificar seu acesso.");
+  }
+
   function openDetail(summary: FinanceTransactionRow) {
     setDenied("");
-    setPanel({ ...read, summary, detail: null, loading: true });
+    setPanel({ ...read, summary, detail: null, loading: true, ignorePendingRoute: routePending });
   }
 
   function retry() {
-    if (panel && !panel.loading) setPanel({ ...panel, ...read, loading: true });
+    if (panel && !panel.loading)
+      setPanel({ ...panel, ...read, loading: true, ignorePendingRoute: routePending });
   }
 
   // An explicit load belongs to the snapshot at click time. If a new list
   // arrives while opening, reconcile that snapshot after the load settles.
   const readId = panel?.loading ? panel.readId : read.readId;
+  const row = panel && !panel.loading ? rows.find(row => row.id === panel.summary.id) : undefined;
+  // A route started before opening/retrying cannot supply this opening's
+  // detail, even for the same ID and revision (e.g. a replaced attachment).
   const decision = panel?.loading ? "load" : !panel || panel.readId === readId ? "skip" :
-    chooseDetailReview(panel.detail, rows.find(row => row.id === panel.summary.id), initial);
+    chooseDetailReview(panel.detail, row, panel.ignorePendingRoute ? null : initial);
   const delivered = decision === "apply" ? initial : null;
 
   useLayoutEffect(() => {
@@ -82,18 +100,21 @@ export function useFinanceTransactionDetail(
           const data = result.data;
           next = "kind" in data ? (data.kind === "updated" ? data.detail : current.detail) : data;
         }
-        if (!next || next.id !== id) return fail();
-        setPanel({ scopeKey: current.scopeKey, readId, summary: next, detail: next, loading: false });
+        if (!next || !isCurrentDetail(next, current.summary) || (row && !isCurrentDetail(next, row))) return fail();
+        setPanel({
+          scopeKey: current.scopeKey, readId, summary: next, detail: next, loading: false,
+          ignorePendingRoute: current.loading && current.ignorePendingRoute,
+        });
       } catch {
         if (!disposed) fail();
       }
     }
     pending.current = reconcile();
     return () => { disposed = true; };
-  }, [panel, decision, delivered, unit, readId, invalidateListRead]);
+  }, [panel, decision, delivered, unit, readId, row, invalidateListRead]);
 
   return {
-    panel, denied, openDetail, closeDetail, retry,
+    panel, denied, openDetail, closeDetail, retry, denyAccess,
     blocked: Boolean(panel?.detail && (panel.error || decision === "load")),
   };
 }

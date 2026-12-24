@@ -321,6 +321,32 @@ test("shortcut saves once and a new draft dismisses the previous receipt", async
   expect(prints).toBe(0);
 });
 
+for (const denied of ["print", "link"]) {
+  test(`denied ${denied} keeps the confirmation but removes previously prepared files and links`, async ({ page }) => {
+    await watchPrint(page, "android", "expired");
+    const { panel } = await fill(page);
+    await button(panel, "Salvar e continuar").click();
+    await expect(button(panel, "Compartilhar")).toBeVisible();
+    if (denied === "print") {
+      await button(panel, "Compartilhar").click();
+      await expect(button(panel, "Copiar link")).toBeVisible();
+      await page.route("**" + printRoute, route => route.fulfill({ status: 403 }));
+      await button(panel, "Imprimir").click();
+    } else {
+      await button(panel, "Imprimir").click();
+      await expect(button(panel, "Escolher aplicativo")).toBeVisible();
+      await page.route("**/financeiro/lancamentos?**", route => route.request().headers()["next-action"]
+        ? route.continue({ postData: JSON.stringify([fixture().unitId, crypto.randomUUID()]) }) : route.continue());
+      await button(panel, "Compartilhar").click();
+    }
+    await expect(panel.getByRole("alert").filter({ hasText: /acesso/ })).toBeVisible();
+    await expect(panel.getByText("Lançamento confirmado.")).toBeVisible();
+    await expect(button(panel, "Copiar link")).toHaveCount(0);
+    await expect(button(panel, "Compartilhar")).toHaveCount(0);
+    await expect(button(panel, "Escolher aplicativo")).toHaveCount(0);
+  });
+}
+
 test("desktop income prints once and retains focus for the next person", async ({ page, context }) => {
   await watchPrint(page);
   const { panel } = await fill(page);

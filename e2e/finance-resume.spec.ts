@@ -44,7 +44,7 @@ async function writeAs(role: "admin" | "treasurer", name: string, transaction?: 
   expect(Boolean(result.error)).toBe(false);
   return result.data.transactionIds[0] as string;
 }
-async function submit(page: Page, name: string) {
+async function submit(page: Page, name: string, withDocument = false) {
   const f = fixture();
   await page.goto(list(f.unitId, name));
   await button(page, "Nova entrada").click();
@@ -55,6 +55,13 @@ async function submit(page: Page, name: string) {
   await dialog.getByLabel("Nome da pessoa", { exact: true }).fill(name);
   await dialog.getByRole("combobox", { name: "Categoria", exact: true }).selectOption(f.offeringId);
   await dialog.getByLabel("Valor (R$)", { exact: true }).fill("1,23");
+  if (withDocument) {
+    await dialog.locator("summary").click();
+    await dialog.locator("input[type=file]").setInputFiles({
+      name: "recibo.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"),
+    });
+    await expect(dialog.getByText("recibo.pdf", { exact: true })).toBeVisible();
+  }
   await dialog.getByRole("button", { name: "Salvar e fechar", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(1);
@@ -321,15 +328,40 @@ test("returning from Android sharing does not dispatch a new print or reset the 
   await expect(page.locator("html")).toHaveAttribute("data-shares", "1");
 });
 
-test("a cancellation in another session invalidates an Android file waiting for a tap", async ({ page }) => {
-  await watchPrint(page, "android", "expired");
-  const name = "Cancelamento " + randomUUID();
-  const id = await writeAs("treasurer", name);
+for (const action of ["recibo.pdf", "Comprovante digital", "Imprimir comprovante"]) {
+  test(`access denied by ${action} closes the detail and discards pending files`, async ({ page }) => {
+    await watchPrint(page, "android", "expired");
+    const name = "Negativa " + randomUUID();
+    const f = fixture();
+    if (action === "recibo.pdf") await submit(page, name, true);
+    else {
+      await writeAs("treasurer", name);
+      await page.goto(list(f.unitId, name));
+    }
+    await page.getByRole("button", { name: /^Detalhes / }).click();
+    if (action === "Imprimir comprovante") {
+      await page.route("**" + printRoute, route => route.fulfill({ status: 403 }));
+    } else {
+      await button(page, "Imprimir comprovante").click();
+      await expect(button(page, "Escolher aplicativo")).toBeVisible();
+      // Simulate a resource that is no longer accessible without switching tabs.
+      await page.evaluate(() => { window.open = () => null; });
+      await page.route("**/financeiro/lancamentos?**", route => route.request().headers()["next-action"]
+        ? route.continue({ postData: JSON.stringify([f.unitId, randomUUID()]) }) : route.continue());
+    }
+    await button(page, action).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("alert").filter({ hasText: /acesso/ })).toBeVisible();
+    await expect(button(page, "Escolher aplicativo")).toHaveCount(0);
+    await expect(page.locator("html")).not.toHaveAttribute("data-shares", "1");
+    const reads = watchReads(page);
+    await focus(page);
+    await expect.poll(() => reads.lists).toBe(1);
+  });
+}
+
+async function cancelTransaction(id: string) {
   const f = fixture();
-  await page.goto(list(f.unitId, name));
-  await page.getByRole("button", { name: /^Detalhes / }).click();
-  await button(page, "Imprimir comprovante").click();
-  await expect(button(page, "Escolher aplicativo")).toBeVisible();
   const { error } = await authenticated("admin").rpc("execute_finance_command", {
     p_church_id: f.churchId, p_payload: {
       kind: "CANCEL_TRANSACTION", operationKey: randomUUID(), congregationId: f.unitId,
@@ -337,6 +369,44 @@ test("a cancellation in another session invalidates an Android file waiting for 
     },
   });
   expect(Boolean(error)).toBe(false);
+}
+
+test("a delayed route cannot replace a reopened detail with its previous revision", async ({ page }) => {
+  const name = "Reabertura " + randomUUID();
+  const id = await writeAs("treasurer", name);
+  await page.goto(list(fixture().unitId, name) + "&detalhe=" + id);
+  await expect(button(page, "Comprovante digital")).toBeVisible();
+  const release = Promise.withResolvers<void>();
+  const captured = Promise.withResolvers<void>();
+  await page.route("**/financeiro/lancamentos?**", async route => {
+    const request = route.request();
+    if (request.method() !== "GET" || !request.headers().rsc) return route.continue();
+    const response = await route.fetch();
+    captured.resolve();
+    await release.promise;
+    await route.fulfill({ response });
+  });
+  try {
+    await invalidate(page);
+    await captured.promise;
+    await button(page, "Fechar modal").click();
+    await cancelTransaction(id);
+    await page.getByRole("button", { name: /^Detalhes / }).click();
+  } finally { release.resolve(); }
+  await expect(page.locator("main.finance-main:visible")).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByRole("button", { name: /Imprimir comprovante.*Cancelado/ })).toBeVisible();
+  await expect(button(page, "Comprovante digital")).toHaveCount(0);
+});
+
+test("a cancellation in another session invalidates an Android file waiting for a tap", async ({ page }) => {
+  await watchPrint(page, "android", "expired");
+  const name = "Cancelamento " + randomUUID();
+  const id = await writeAs("treasurer", name);
+  await page.goto(list(fixture().unitId, name));
+  await page.getByRole("button", { name: /^Detalhes / }).click();
+  await button(page, "Imprimir comprovante").click();
+  await expect(button(page, "Escolher aplicativo")).toBeVisible();
+  await cancelTransaction(id);
   await invalidate(page);
   await expect(page.getByRole("button", { name: /Imprimir comprovante.*Cancelado/ })).toBeVisible();
   await expect(button(page, "Escolher aplicativo")).toHaveCount(0);
