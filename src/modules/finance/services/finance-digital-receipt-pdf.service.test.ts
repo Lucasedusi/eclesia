@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { PDFDocument } from "pdf-lib";
+import { extractText } from "unpdf";
 import sharp from "sharp";
 vi.mock("server-only", () => ({}));
 import { createFinanceDigitalReceiptPdf } from "./finance-digital-receipt-pdf.service";
@@ -11,7 +12,10 @@ const receipt: DigitalReceipt = {
   items: [{ categoryName: "Contribuição", departmentName: "Tesouraria", classificationName: null, amountCents: 10000 }],
 };
 it("creates a compact PDF with no bearer token in metadata", async () => {
-  const pdf = await PDFDocument.load(await createFinanceDigitalReceiptPdf(receipt));
+  const bytes = await createFinanceDigitalReceiptPdf(receipt);
+  const pdf = await PDFDocument.load(bytes);
+  const { text } = await extractText(bytes, { mergePages: true });
+  expect(text).toContain("Emitido com EKLESIAS");
   expect(pdf.getPageCount()).toBe(1);
   expect(pdf.getPage(0).getWidth()).toBeCloseTo(420);
   expect(pdf.getTitle()).toBe("Comprovante digital");

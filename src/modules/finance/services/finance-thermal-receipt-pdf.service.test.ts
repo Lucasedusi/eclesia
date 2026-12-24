@@ -26,7 +26,7 @@ async function inspect(bytes: Uint8Array) {
 
 it("fits the roll, keeps accents, marks a historical receipt and tolerates invalid logos", async () => {
   const { text } = await inspect(await createFinanceThermalPdf(toThermalReceipt(input)));
-  for (const part of ["SUBSTITUÍDO", "15/10/2026 às 16:00", "Dízimo", "Missões", "Oferta", "250,00", "Eclesias"]) expect(text).toContain(part);
+  for (const part of ["SUBSTITUÍDO", "15/10/2026 às 16:00", "Dízimo", "Missões", "Oferta", "250,00", "EKLESIAS"]) expect(text).toContain(part);
 });
 
 it("measures large totals, long words, logo and every item before drawing", async () => {
@@ -39,7 +39,7 @@ it("measures large totals, long words, logo and every item before drawing", asyn
     totalCents: 49999999999950,
   })));
   expect(long.height).toBeGreaterThan(short.height);
-  for (const part of ["Item 1", "Item 50", "499.999.999.999,50", "CANCELADO", "Registro de saída", "Eclesias"]) expect(long.text).toContain(part);
+  for (const part of ["Item 1", "Item 50", "499.999.999.999,50", "CANCELADO", "Registro de saída", "EKLESIAS"]) expect(long.text).toContain(part);
 });
 
 it("refuses a PDF over the supported height instead of clipping", async () => {

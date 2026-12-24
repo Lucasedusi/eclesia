@@ -22,6 +22,7 @@ it("prints the complete original snapshot with local time and no private identif
   const html = renderFinanceThermalHtml(receipt).replaceAll("\u00a0", " ");
   expect(JSON.stringify(receipt)).not.toMatch(/internal-id|private-|secret-transaction|example.invalid/);
   expect(html).toContain("15/10/2026 às 16:00");
+  expect(html).toContain("<div>EKLESIAS</div></footer>");
   for (const text of ["Contribuição coletiva", "Dízimo", "Oferta", "Missões · Diácono", "R$ 200,00", "R$ 50,00", "R$ 250,00", "Rua Central", "&lt;script&gt;"]) expect(html).toContain(text);
   expect(html).not.toMatch(/<script|CANCELADO|SUBSTITUÍDO/);
 });

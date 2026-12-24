@@ -1,4 +1,5 @@
 import "server-only";
+import { APP_CONFIG } from "@/constants/app";
 import { formatCnpj } from "@/utils/input-masks";
 import type { ReceiptDTO } from "../types/finance-command.types";
 import { formatMoney } from "../utils/finance-money";
@@ -40,7 +41,7 @@ export function toThermalReceipt(receipt: ReceiptDTO) {
       ...(income ? ["Obrigado por sua contribuição.", "Deus ama quem dá com alegria"] : ["Registro de saída de recursos."]),
       receipt.congregationAddress,
       cnpj && `CNPJ: ${cnpj}`,
-      "Eclesias",
+      APP_CONFIG.name.toUpperCase(),
     ].filter((line): line is string => Boolean(line)),
   };
 }

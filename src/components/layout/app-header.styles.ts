@@ -330,7 +330,6 @@ export const DropdownIdentity = styled.div`
 
 export const DropdownItem = styled.a`
   @media (max-width: 1023px) { &[data-desktop-only] { display: none; } }
-  @media (min-width: 1024px) { &[data-mobile-only] { display: none; } }
   display: flex;
   min-height: 42px;
   align-items: center;

@@ -90,15 +90,15 @@ it.each([
   ["ADMIN", "CHURCH", false, false],
   ["ADMIN", "CONGREGATION", true, false],
   ["SECRETARY", "CHURCH", true, false],
-] as const)("protege Patrimônio nos menus (%s, %s, permissão = %s)", (role, scope, granted, visible) => {
+] as const)("oferece Patrimônio apenas na lateral do desktop autorizado (%s, %s, permissão = %s)", (role, scope, granted, visible) => {
   const authContext = {
     ...context, access: { ...context.access, role, scope },
     permissions: granted ? [PERMISSIONS.assetsView] : [],
   };
   const menu = renderToStaticMarkup(createElement(ThemeProvider, { theme }, createElement(AppHeader, { authContext })));
-  for (const html of [sidebar({ authContext }), menu]) {
-    expect(html.includes('href="/patrimonio"')).toBe(visible);
-  }
+  expect(sidebar({ authContext }).includes('href="/patrimonio"')).toBe(visible);
+  expect(menu).not.toContain('href="/patrimonio"');
+  expect(mobileNavigation.some(item => item.href === "/patrimonio")).toBe(false);
 });
 
 it("oferece apenas os destinos móveis permitidos", () => {

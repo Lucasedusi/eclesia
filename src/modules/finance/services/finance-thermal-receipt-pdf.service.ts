@@ -4,6 +4,7 @@ import path from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, type PDFPage, type PDFFont } from "pdf-lib";
 import sharp from "sharp";
+import { APP_CONFIG } from "@/constants/app";
 import { wrapReportText } from "../utils/finance-report-layout";
 import type { ThermalReceipt } from "./finance-thermal-receipt";
 
@@ -15,7 +16,7 @@ export async function createFinanceThermalPdf(data: ThermalReceipt): Promise<Uin
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   pdf.setTitle("Comprovante");
-  pdf.setCreator("Eklesias");
+  pdf.setCreator(APP_CONFIG.name);
   const files = await (fontFiles ??= Promise.all(["Rubik-400.ttf", "Rubik-600.ttf"].map(file =>
     readFile(path.join(process.cwd(), "public/fonts/credential", file)))));
   const [regular, bold] = await Promise.all(files.map(file => pdf.embedFont(file, { subset: true })));

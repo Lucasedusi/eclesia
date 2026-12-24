@@ -31,14 +31,6 @@ export function canAccessNavigationItem(context: Pick<AuthContext, "access" | "p
     && (!item.churchAdminOnly || (context.access.role === "ADMIN" && context.access.scope === "CHURCH"));
 }
 
-export const assetsNavigation = {
-  label: "Patrimônio",
-  href: "/patrimonio",
-  icon: Package,
-  requiredPermission: PERMISSIONS.assetsView,
-  churchAdminOnly: true,
-} satisfies NavigationItem;
-
 export const mainNavigation = [
   {
     label: "Dashboard",
@@ -78,7 +70,13 @@ export const mainNavigation = [
     requiredPermission: PERMISSIONS.documentsView,
     churchAdminOnly: true,
   },
-  assetsNavigation,
+  {
+    label: "Patrimônio",
+    href: "/patrimonio",
+    icon: Package,
+    requiredPermission: PERMISSIONS.assetsView,
+    churchAdminOnly: true,
+  },
 ];
 
 export const secondaryNavigation = [

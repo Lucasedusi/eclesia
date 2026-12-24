@@ -273,14 +273,20 @@ test("permite repetir a busca após uma falha de rede sem perder o filtro", asyn
   await expect(page.getByLabel("Resumo do patrimônio").locator("strong")).toHaveText(globalTotals);
 });
 
-test("no celular, abre pelo perfil e mostra os bens em cartões", async ({ page }) => {
+test("no celular, o menu do perfil não oferece Patrimônio", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/perfil");
   await page.getByLabel("Menu do perfil", { exact: true }).filter({ visible: true }).click();
-  await page.getByRole("link", { name: "Patrimônio", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Meu perfil", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Patrimônio", exact: true })).toHaveCount(0);
+});
+
+test("no celular, o administrador ainda pode consultar os cartões pelo endereço direto", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/patrimonio");
   await expect(page.getByRole("heading", { name: "Bens da Catedral" })).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
-  await page.getByLabel("Filtrar por categoria").click();
+  await page.getByLabel("Filtrar por categoria").filter({ visible: true }).click();
   await page.getByRole("listbox").getByRole("option", { name: "Mídia" }).click();
   const card = page.getByRole("article").filter({ hasText: "Câmera de transmissão" });
   await expect(card).toContainText("R$ 4.800,50");

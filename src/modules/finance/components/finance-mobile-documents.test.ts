@@ -59,10 +59,10 @@ describe("mobile finance documents", () => {
     expect(footer.indexOf("contribuição")).toBeLessThan(footer.indexOf("Deus ama"));
     expect(footer.indexOf("Deus ama")).toBeLessThan(footer.indexOf("<address"));
     expect(footer.indexOf("<address")).toBeLessThan(footer.indexOf("CNPJ:"));
-    expect(footer.indexOf("CNPJ:")).toBeLessThan(footer.indexOf("Eclesias"));
+    expect(footer.indexOf("CNPJ:")).toBeLessThan(footer.indexOf("EKLESIAS"));
     expect(header).toContain('alt="Logo da igreja"');
-    expect(header.toLowerCase()).not.toContain("eclesias");
-    expect(footer).toContain("Eclesias");
+    expect(header).not.toMatch(/e[ck]lesias/i);
+    expect(footer).toContain("EKLESIAS");
     expect(footer).toContain("Obrigado por sua contribuição.");
     expect(html).not.toContain("Nome:");
     expect(html).toMatch(/<div class="receipt-details"><strong[^>]*>Pessoa Teste<\/strong>/);

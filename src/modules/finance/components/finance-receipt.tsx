@@ -4,6 +4,7 @@ import { useFinanceReceiptPrint } from "../hooks/use-finance-receipt-print";
 import { FinanceSelect } from "./finance-select";
 import { useSyncExternalStore, useEffect, useRef, useState, useCallback } from "react";
 import Image from "next/image";
+import { APP_CONFIG } from "@/constants/app";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ReceiptDTO } from "../types/finance-command.types";
@@ -254,7 +255,7 @@ export function FinanceReceipt({
               {receipt.churchDocument && <p style={{ margin: 0 }}>CNPJ: {receipt.churchDocument}</p>}
             </div>
           )}
-          <p style={{ margin: 0, fontSize: 8 }}>Eclesias</p>
+          <p style={{ margin: 0, fontSize: 8 }}>{APP_CONFIG.name.toUpperCase()}</p>
         </footer>
       </article>}
     </div>

@@ -30,9 +30,9 @@ test("iOS thermal receipt preserves registration time and fits both paper widths
   await page.goto(preview.href);
   const receipt = page.locator(".financial-receipt");
   const header = receipt.locator("header");
-  await expect(header).not.toContainText(/eclesias/i);
+  await expect(header).not.toContainText(/e[ck]lesias/i);
   await expect(header.getByRole("heading")).not.toBeEmpty();
-  await expect(receipt.locator("footer")).toContainText("Eclesias");
+  await expect(receipt.locator("footer")).toContainText("EKLESIAS");
   await expect(receipt.locator("footer")).toContainText("Obrigado por sua contribuição.");
   await expect(receipt).toContainText("Maria Aparecida");
   await expect(receipt.locator("time").first()).toHaveText("15/10/2026");
