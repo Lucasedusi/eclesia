@@ -1,6 +1,7 @@
 "use client";
 import { useFinanceNavigation } from "./finance-shell";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useRef } from "react";
+import type { FinanceListRead } from "../utils/finance-resume-policy";
 import { useSearchParams } from "next/navigation";
 import { financeLocation } from "../utils/finance-navigation";
 import { Plus, ArrowUpRight, ArrowLeftRight, FileInput, Pencil, X } from "lucide-react";
@@ -21,6 +22,7 @@ import {
   type TransferRow,
 } from "./finance-transfer-dialog";
 export function FinanceTransactionsWorkspace({
+  listRead,
   unit,
   month,
   date,
@@ -33,6 +35,7 @@ export function FinanceTransactionsWorkspace({
   transfers,
   initialEntry,
 }: {
+  listRead: FinanceListRead;
   unit: string;
   month: string;
   date: string;
@@ -67,6 +70,10 @@ export function FinanceTransactionsWorkspace({
     [transfer, setTransfer] = useState<{ existing?: TransferRow } | null>(null),
     navigation = useFinanceNavigation(),
     search = useSearchParams();
+  const { confirmListRead } = navigation;
+  useLayoutEffect(() => {
+    confirmListRead(listRead);
+  }, [confirmListRead, listRead]);
   function transferActions(t: TransferRow) {
     if (!capabilities.transfer || t.status === "CANCELLED") return null;
     return (

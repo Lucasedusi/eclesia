@@ -1,4 +1,5 @@
 import { FinanceRouteLoading } from "@/modules/finance/components/finance-shell";
+import { createHash, randomUUID } from "node:crypto";
 import { Suspense } from "react";
 import Link from "next/link";
 import { financeLocation } from "@/modules/finance/utils/finance-navigation";
@@ -41,9 +42,17 @@ async function Content({
     <p>A consulta por intervalo precisa de uma atualização do financeiro neste ambiente. A consulta por mês continua disponível.</p>
     <Link href={financeLocation("/financeiro/lancamentos", context.congregationId, month)}>Consultar por mês</Link>
   </section>;
+  // Only a successful, request-bound list read can renew the client window.
+  // The scope is opaque and never used as authority for database access.
+  const { profile, access } = context.auth;
+  const scopeKey = createHash("sha256").update(JSON.stringify([
+    profile.id, context.churchId, access.id, access.role, access.scope, context.congregationId,
+    Object.entries(context.capabilities).sort(), filters, transfers.page, detail?.id,
+  ])).digest("hex");
   return (
     <FinanceTransactionsWorkspace
       key={detail?.id}
+      listRead={{ scopeKey, readId: randomUUID() }}
       initialDetail={detail}
       catalogs={catalogs}
       result={result}

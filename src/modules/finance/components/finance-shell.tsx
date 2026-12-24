@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useFinanceDesktop } from "../hooks/use-finance-desktop";
 import { releaseFinanceGuard, useFinanceResume } from "../hooks/use-finance-resume";
+import { shouldResume, type FinanceListRead } from "../utils/finance-resume-policy";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
@@ -73,6 +74,8 @@ type Navigation = {
   navigate: (url: string, feedback?: "results") => void;
   filtering: boolean;
   refresh: () => void;
+  confirmListRead: (read: FinanceListRead) => void;
+  invalidateListRead: () => void;
   isPending: boolean;
   register: (guard: Guard) => () => void;
 };
@@ -150,10 +153,18 @@ export function FinanceShell({
     scrollTarget.current = null;
     if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" });
   }, [activePath]);
-  const refresh = useCallback(
-    () => startTransition(() => router.refresh()),
-    [router],
-  );
+  const listRead = useRef<(FinanceListRead & { location: string; at: number | null }) | null>(null);
+  const confirmListRead = useCallback((read: FinanceListRead) => {
+    if (listRead.current?.readId !== read.readId)
+      listRead.current = { ...read, location: location.pathname + location.search, at: Date.now() };
+  }, []);
+  const invalidateListRead = useCallback(() => {
+    if (listRead.current) listRead.current.at = null;
+  }, []);
+  const refresh = useCallback(() => {
+    invalidateListRead();
+    startTransition(() => router.refresh());
+  }, [router, invalidateListRead]);
   const push = useCallback(
     (url: string) => {
       const destination = new URL(url, window.location.origin).pathname;
@@ -193,7 +204,17 @@ export function FinanceShell({
     [hasDirtyGuard],
   );
   useFinanceResume(refresh,
-    () => hasDirtyGuard() || isPending || saving || Boolean(pending), { workspace: true });
+    () => hasDirtyGuard() || isPending || saving || Boolean(pending), {
+      workspace: true,
+      allowResume(reason, eventMs) {
+        const read = listRead.current;
+        if (path !== "/financeiro/lancamentos" || !read || read.location !== location.pathname + location.search)
+          return true;
+        // A completed transition may already cover a focus event it deferred.
+        if (reason === "passive" && read.at !== null && eventMs < read.at && Date.now() >= read.at) return false;
+        return shouldResume(reason, read.at, eventMs);
+      },
+    });
   const navigate = useCallback(
     (url: string, feedback?: "results") => {
       const dirty = [...guards.current].filter(g => g.dirty);
@@ -265,7 +286,7 @@ export function FinanceShell({
   return (
     <FinanceThemeProvider>
       <NavigationContext.Provider
-        value={{ screen, memberUnits: context.isChurchAdmin ? context.units : undefined, capabilities: unit.capabilities, navigate, register, refresh, isPending, filtering, headquartersId: context.units.find(u => u.isHeadquarters)?.id }}
+        value={{ screen, memberUnits: context.isChurchAdmin ? context.units : undefined, capabilities: unit.capabilities, navigate, register, refresh, confirmListRead, invalidateListRead, isPending, filtering, headquartersId: context.units.find(u => u.isHeadquarters)?.id }}
       >
         <Workspace
           className="finance"

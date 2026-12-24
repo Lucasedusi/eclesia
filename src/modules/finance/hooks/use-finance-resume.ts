@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef } from "react";
 import { wasFinanceDialogReturn } from "./use-finance-dialog-back";
+import type { ResumeReason } from "../utils/finance-resume-policy";
 
 const signal = "eclesia:finance:invalidate";
 const wake = "eclesia:finance:unlocked";
@@ -48,17 +49,24 @@ export function useFinanceReview(callback: () => void) {
 export function useFinanceResume(
   refresh: () => void,
   blocked: () => boolean,
-  options: { active?: boolean; workspace?: boolean } = {},
+  options: {
+    active?: boolean;
+    workspace?: boolean;
+    allowResume?: (reason: ResumeReason, eventMs: number) => boolean;
+  } = {},
 ) {
   const { active = true, workspace = false } = options;
   const retryDeferred = useRef<(() => void) | null>(null);
   const resumed = useRef(false);
   const ready = useEffectEvent(() => !blocked());
   const reload = useEffectEvent(refresh);
+  const allow = useEffectEvent((reason: ResumeReason, eventMs: number) =>
+    options.allowResume?.(reason, eventMs) ?? true);
 
   useEffect(() => {
     if (!active) return;
-    let pending = false;
+    let pending: ResumeReason | null = null;
+    let eventMs = 0;
     let disposed = false;
     let timer: number | undefined;
     let observer: MutationObserver | undefined;
@@ -80,10 +88,12 @@ export function useFinanceResume(
         }
         return;
       }
-      pending = false;
+      const reason = pending;
+      pending = null;
       observer?.disconnect();
       observer = undefined;
       retryDeferred.current = null;
+      if (!allow(reason, eventMs)) return;
       reload();
       if (workspace) window.dispatchEvent(new Event(review));
     };
@@ -92,10 +102,14 @@ export function useFinanceResume(
       window.clearTimeout(timer);
       timer = window.setTimeout(flush, 120);
     }
-    function request() {
-      pending = true;
+    function request(reason: ResumeReason = "forced") {
+      // An invalidation belongs to the next safe read, even if focus comes later.
+      if (pending !== "forced") pending = reason;
+      eventMs = Date.now();
       retry();
     }
+    const passive = () => request("passive");
+    const online = () => request();
     function historyChange(event: PopStateEvent) {
       // Window listeners can run before the dialog consumes the same event.
       // Wait for dispatch to finish without cancelling a real pending refresh.
@@ -104,7 +118,7 @@ export function useFinanceResume(
       }, 0);
     }
     const show = (event: PageTransitionEvent) => { if (event.persisted) request(); };
-    const visibility = () => { if (!document.hidden) request(); };
+    const visibility = () => { if (!document.hidden) passive(); };
     const storage = (event: StorageEvent) => {
       if (event.key === signal && event.newValue === "refresh") request();
     };
@@ -113,8 +127,8 @@ export function useFinanceResume(
     resumed.current = true;
     target?.addEventListener("message", message);
     window.addEventListener("storage", storage);
-    window.addEventListener("online", request);
-    window.addEventListener("focus", request);
+    window.addEventListener("online", online);
+    window.addEventListener("focus", passive);
     window.addEventListener("popstate", historyChange);
     window.addEventListener("pageshow", show);
     window.addEventListener(wake, retry);
@@ -126,8 +140,8 @@ export function useFinanceResume(
       observer?.disconnect();
       target?.removeEventListener("message", message);
       window.removeEventListener("storage", storage);
-      window.removeEventListener("online", request);
-      window.removeEventListener("focus", request);
+      window.removeEventListener("online", online);
+      window.removeEventListener("focus", passive);
       window.removeEventListener("popstate", historyChange);
       window.removeEventListener("pageshow", show);
       window.removeEventListener(wake, retry);

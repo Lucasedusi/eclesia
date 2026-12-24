@@ -85,11 +85,75 @@ for (const editing of [false, true]) {
   });
 }
 
+const invalidate = (page: Page) => page.evaluate(() => {
+  window.dispatchEvent(new StorageEvent("storage", { key: "eclesia:finance:invalidate", newValue: "refresh" }));
+});
+
+function watchReads(page: Page) {
+  const counts = { lists: 0, actions: 0 };
+  page.on("request", request => {
+    const h = request.headers();
+    if (!request.url().includes("/financeiro/lancamentos") || h["next-router-prefetch"]) return;
+    if (h.rsc && request.method() === "GET") counts.lists++;
+    if (h["next-action"]) counts.actions++;
+  });
+  return counts;
+}
+
+test("short returns do not slide the window and time alone does not poll", async ({ page }) => {
+  await page.clock.install();
+  await page.goto(list(fixture().unitId, "Janela de atualização"));
+  await ready(page);
+  const reads = watchReads(page);
+  for (let i = 0; i < 10; i++) {
+    await page.clock.fastForward(1900);
+    await focus(page);
+    await page.clock.fastForward(200);
+  }
+  await page.clock.fastForward(12000);
+  expect(reads.lists).toBe(0);
+  await focus(page);
+  await focus(page);
+  await expect.poll(() => reads.lists).toBe(1);
+  await expect(page.locator("main.finance-main:visible")).toHaveAttribute("aria-busy", "false");
+  await page.clock.fastForward(3000);
+  await invalidate(page);
+  await focus(page);
+  await expect.poll(() => reads.lists).toBe(2);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await expect.poll(() => reads.lists).toBe(3);
+  expect(reads.actions).toBe(0);
+});
+
+test("a signal received during a refresh survives focus and triggers one follow-up", async ({ page }) => {
+  await page.goto(list(fixture().unitId, "Retorno em andamento"));
+  await ready(page);
+  const reads = watchReads(page);
+  const release = Promise.withResolvers<void>();
+  await page.route("**/financeiro/lancamentos?**", async route => {
+    if (route.request().headers().rsc) await release.promise;
+    await route.continue();
+  });
+  try {
+    await invalidate(page);
+    await expect.poll(() => reads.lists).toBe(1);
+    await invalidate(page);
+    await focus(page);
+    await page.waitForTimeout(250);
+    expect(reads.lists).toBe(1);
+  } finally { release.resolve(); }
+  await expect.poll(() => reads.lists).toBe(2);
+  await page.waitForTimeout(300);
+  expect(reads.lists).toBe(2);
+});
+
 test("resuming with an untouched desktop form silently refreshes once on close", async ({page}) => {
+  await page.clock.install();
   await page.goto(list(fixture().unitId, "Retomada sem edição"));
   await ready(page);
   await button(page, "Nova entrada").click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await page.clock.fastForward(30001);
   let reads = 0;
   page.on("request", request => {
     if (request.method() === "GET" && request.headers().rsc &&
@@ -108,17 +172,20 @@ test("resuming with an untouched desktop form silently refreshes once on close",
 });
 
 test("resume after a different user's entry and retroactive edit refreshes the detail and both periods", async ({ page }) => {
+  await page.clock.install();
   const name = "Retomada " + randomUUID();
   const f = fixture();
   await page.goto(list(f.unitId, name));
   await ready(page);
   const id = await writeAs("treasurer", name);
   const row = page.getByRole("row").filter({ hasText: name });
+  await page.clock.fastForward(30001);
   await focus(page);
   await expect(row).toHaveCount(1);
   await row.getByRole("button", { name: /^Detalhes / }).click();
   await expect(button(page, "Opções do lançamento")).toBeVisible();
   await writeAs("admin", name, id);
+  await page.clock.fastForward(30001);
   await focus(page);
   await expect(page.getByRole("dialog")).toContainText("2,22");
   await page.getByLabel("Fechar modal").click();
