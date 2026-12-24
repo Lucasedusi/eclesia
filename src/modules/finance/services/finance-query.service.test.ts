@@ -14,6 +14,7 @@ import {
   listFinanceTransactions,
 } from "./finance-query.service";
 const context = {
+  auth: { profile: { id: "reader" }, access: { id: "access", role: "TREASURER", scope: "CONGREGATION" } },
   churchId: "20000000-0000-4000-8000-000000000001",
   congregationId: "30000000-0000-4000-8000-000000000001",
   capabilities: { view: true },
@@ -78,14 +79,15 @@ const transaction = { revision: 3, id: transactionId, created_by: "creator", cre
 
 it("attributes each revision to its own actor and includes creation for older transactions without a first revision", async () => {
   const history = [
-    { revision: 3, created_by: null, new_values: { status: "CANCELLED", amount: 10 }, previous_values: { amount: 10 } },
-    { revision: 2, created_by: "editor", new_values: { status: "CONFIRMED", amount: 10 }, previous_values: { amount: 5 } },
+    { id: "third", revision: 3, created_by: null, new_values: { status: "CANCELLED", amount: 10 }, previous_values: { amount: 10 } },
+    { id: "second", revision: 2, created_by: "editor", new_values: { status: "CONFIRMED", amount: 10 }, previous_values: { amount: 5 } },
   ];
   const revisions = rows(history);
   mocks.from.mockImplementation(table => table === "financial_transactions" ? rows(transaction) : table === "financial_transaction_revisions" ? revisions : rows([]));
   const people = rows([{ id: "creator", full_name: "Criadora", display_name: null }, { id: "editor", full_name: null, display_name: "Editor" }]);
   mocks.adminFrom.mockReturnValue(people);
   const detail = await getFinanceTransaction(context, transactionId);
+  expect(detail.reviewKey).toMatch(/^[a-f0-9]{64}$/);
   expect(detail.history).toMatchObject([
     { revision: 3, action: "CANCELLED", actorName: null },
     { revision: 2, action: "UPDATED", actorName: "Editor", beforeAmountCents: 500, afterAmountCents: 1000 },
@@ -96,7 +98,7 @@ it("attributes each revision to its own actor and includes creation for older tr
   expect(revisions.eq).toHaveBeenCalledWith("congregation_id", context.congregationId);
   expect(revisions.eq).toHaveBeenCalledWith("transaction_id", transactionId);
 
-  history.push({ revision: 1, created_by: "creator", new_values: { status: "CONFIRMED", amount: 5 }, previous_values: { amount: 0 } });
+  history.push({ id: "first", revision: 1, created_by: "creator", new_values: { status: "CONFIRMED", amount: 5 }, previous_values: { amount: 0 } });
   expect((await getFinanceTransaction(context, transactionId)).history.map(event => event.revision)).toEqual([3, 2, 1]);
 });
 

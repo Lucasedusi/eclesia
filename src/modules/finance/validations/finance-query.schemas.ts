@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { monthSchema } from "./finance-catalog.schemas";
 import { isLocalDate } from "../utils/finance-period";
+export const financeReviewSchema = z.object({
+  unit: z.uuid(), id: z.uuid(), reviewKey: z.string().regex(/^[a-f0-9]{64}$/),
+});
 export const financeFiltersSchema = z
   .object({
     month: monthSchema,

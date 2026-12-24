@@ -2,7 +2,7 @@ import "server-only";
 import { readFinanceRows } from "./finance-rows";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { financeReview, transactionFields } from "./finance-transaction-review.service";
 import type { FinanceContext } from "../types/finance.types";
 import type {
   FinanceOverview,
@@ -94,9 +94,7 @@ export async function getFinanceTransaction(
   const c = await createClient();
   const { data: t, error } = await c
     .from("financial_transactions")
-    .select(
-      "id,created_by,created_at,transaction_date,reference_month,reference_year,transaction_type,amount,status,revision,person_name,beneficiary_name,category_name,department_name,classification_name,description,document_number,attendance_id,cashbox_id,payment_method_id,member_id,contributor_kind,contributor_congregation_id,category_id,department_id,tithe_classification_id,notes,payment_reference",
-    )
+    .select(transactionFields)
     .eq("church_id", context.churchId)
     .eq("congregation_id", context.congregationId)
     .eq("id", id)
@@ -129,7 +127,7 @@ export async function getFinanceTransaction(
       .order("id").range(from, to), row => row.id),
     readFinanceRows((from, to) => c
       .from("financial_transaction_revisions")
-      .select("revision,reason,created_by,created_at,previous_values,new_values", { count: "exact" })
+      .select("id,revision,reason,created_by,created_at,previous_values,new_values", { count: "exact" })
       .eq("church_id", context.churchId)
       .eq("congregation_id", context.congregationId)
       .eq("transaction_id", id)
@@ -162,23 +160,7 @@ export async function getFinanceTransaction(
       return null;
     return decimalToCents(String(value.amount));
   };
-  const actorIds = [t.created_by, ...revisions.map((revision) => revision.created_by)];
-  const ids = [...new Set(actorIds.filter((actor) => actor !== null))];
-  const names = new Map<string, string>();
-  for (let start = 0; start < ids.length; start += 50) {
-    // Finance readers may not browse profiles. Only resolve actors of this
-    // RLS-authorized transaction, including past memberships in its church.
-    const { data: authors, error: authorError } = await createAdminClient()
-      .from("profiles")
-      .select("id,full_name,display_name,user_church_access!user_church_access_profile_id_fkey!inner(church_id)")
-      .eq("user_church_access.church_id", context.churchId)
-      .in("id", ids.slice(start, start + 50));
-    if (authorError) throwFinanceDatabaseError(authorError);
-    for (const profile of authors ?? []) {
-      const name = profile.full_name?.trim() || profile.display_name?.trim();
-      if (name) names.set(profile.id, name);
-    }
-  }
+  const { names, reviewKey } = await financeReview(context, t, receipts, documents, revisions, attendance.data?.revision ?? null);
   const events: FinanceTransactionDetail["history"] = revisions.map((revision) => {
     const snapshot = revision.new_values;
     const cancelled = snapshot && typeof snapshot === "object" && "status" in snapshot && snapshot.status === "CANCELLED";
@@ -202,6 +184,7 @@ export async function getFinanceTransaction(
     });
   }
   return {
+    reviewKey,
     id: t.id,
     date: t.transaction_date,
     referenceMonth: t.reference_year !== null && t.reference_month !== null

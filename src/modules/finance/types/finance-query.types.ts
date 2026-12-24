@@ -42,6 +42,7 @@ export type FinanceTransactionPage = {
   pageCount: number;
 };
 export type FinanceTransactionDetail = FinanceTransactionRow & {
+  reviewKey?: string;
   referenceMonth: string;
   memberId: string | null;
   contributorKind: string | null;
@@ -63,3 +64,6 @@ export type FinanceTransactionDetail = FinanceTransactionRow & {
     afterAmountCents: number | null;
   }[];
 };
+export type FinanceTransactionReview =
+  | { kind: "unchanged" }
+  | { kind: "updated"; detail: FinanceTransactionDetail };
