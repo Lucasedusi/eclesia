@@ -57,6 +57,7 @@ export function FinanceTransactionDetails({
   const [digital, setDigital] = useState<{ link: DigitalReceiptLink; number: string } | null>(null);
   const versions = t?.receipts.map(r => r.id + r.status).join();
   const printer = useFinanceReceiptPrint(unit, canIssueReceipts && !digital ? month + versions : "disabled");
+  const printing = printer.state.phase === "preparing" || printer.state.phase === "dispatching";
   function runAction(action?: () => void) {
     if (action) {
       onClose();
@@ -102,7 +103,7 @@ export function FinanceTransactionDetails({
               t.receipts.map((r) => (
                 <ReceiptActions key={r.id}>
                   {canIssueReceipts && printer.platform !== "ios" ? (
-                    <FinanceReceiptPrintControls printer={printer} receiptId={r.id}
+                    <FinanceReceiptPrintControls printer={printer} receiptId={r.id} disabled={preparingReceipt !== null}
                       status={r.status === "SUPERSEDED" ? "Substituído" : r.status === "CANCELLED" ? "Cancelado" : undefined} />
                   ) : <Link
                     className="finance-secondary-link"
@@ -114,7 +115,7 @@ export function FinanceTransactionDetails({
                       month,
                     )}
                   >
-                    <Printer size={17} />
+                    <Printer size={17} aria-hidden="true" />
                     {canIssueReceipts ? "Imprimir comprovante" : "Consultar comprovante"}
                     {(r.status === "SUPERSEDED" || r.status === "CANCELLED") && (
                       <span className="muted">
@@ -123,7 +124,7 @@ export function FinanceTransactionDetails({
                       </span>
                     )}
                   </Link>}
-                  {canIssueReceipts && t.status === "CONFIRMED" && SHAREABLE_RECEIPT_STATUSES.includes(r.status) && <Button className="finance-secondary-link" variant="outline" size="sm" loading={preparingReceipt === r.id} disabled={preparingReceipt !== null} onClick={async () => {
+                  {canIssueReceipts && t.status === "CONFIRMED" && SHAREABLE_RECEIPT_STATUSES.includes(r.status) && <Button className="finance-secondary-link" variant="outline" size="sm" aria-busy={preparingReceipt === r.id} loading={preparingReceipt === r.id} disabled={printing || preparingReceipt !== null} onClick={async () => {
                     printer.reset();
                     setPreparingReceipt(r.id);
                     setError("");
@@ -134,7 +135,7 @@ export function FinanceTransactionDetails({
                     } catch {
                       setError("Não foi possível preparar o comprovante digital. Tente novamente.");
                     } finally { setPreparingReceipt(null); }
-                  }}><FileText size={16} aria-hidden="true" />Comprovante digital</Button>}
+                  }}>{preparingReceipt !== r.id && <FileText size={16} aria-hidden="true" />}Comprovante digital</Button>}
                 </ReceiptActions>
               ))
             )}

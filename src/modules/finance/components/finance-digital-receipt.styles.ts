@@ -30,6 +30,29 @@ export const ReceiptActions = styled.div`
   & > .finance-secondary-link { min-height: 44px; line-height: 1.25; letter-spacing: normal; }
   & > .finance-secondary-link svg { width: 17px; height: 17px; stroke-width: 2; flex-shrink: 0; }
   & + & { padding-top: 12px; border-top: 1px solid ${({ theme }) => theme.colors.border.soft}; }
+  @media (max-width: 760px) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 10px;
+    &:not(:has(> .finance-secondary-link ~ .finance-secondary-link)) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    :is(.finance, #finance-modal-root) & > .finance-secondary-link {
+      flex-direction: column;
+      width: 100%;
+      min-width: 0;
+      min-height: 92px;
+      padding: 14px 6px;
+      border-radius: 12px;
+      text-align: center;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.3;
+      gap: 8px;
+    }
+    & > .finance-secondary-link svg { width: 22px; height: 22px; }
+  }
 `;
 
 export const DigitalReceiptFooter = styled.div`
