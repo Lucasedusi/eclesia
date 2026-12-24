@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createServerClient } from "@supabase/ssr";
 import { readFileSync } from "node:fs";
+import { extractText } from "unpdf";
+import ExcelJS from "exceljs";
 import { dirname, join } from "node:path";
 
 const fixture = process.env.E2E_FINANCE_FIXTURE;
@@ -56,7 +58,7 @@ test("aplica o nome só por Enter ou pela lupa e preserva os indicadores da Cate
   const rows = page.getByRole("table", { name: "Bens da Catedral" }).locator("tbody tr");
   const totals = page.getByLabel("Resumo do patrimônio");
   const search = page.getByRole("searchbox", { name: "Buscar por nome" });
-  const category = page.getByLabel("Filtrar por categoria");
+  const category = page.getByLabel("Filtrar por categoria").filter({ visible: true });
   await expect(rows).toHaveCount(20);
   await expect(totals.locator("strong")).toHaveText(globalTotals);
   await expect(totals).toContainText("Inclui estimativas");
@@ -78,7 +80,7 @@ test("aplica o nome só por Enter ou pela lupa e preserva os indicadores da Cate
   await expect(rows).toHaveCount(2);
   expect(requests).toBe(2);
   await expect(totals.locator("strong")).toHaveText(globalTotals);
-  await search.clear();
+  await search.fill("Furadeira");
   await category.selectOption("TOOLS");
   await expect(page.getByText("Nenhum resultado encontrado")).toBeVisible();
   await expect(totals.locator("strong")).toHaveText(globalTotals);
@@ -90,8 +92,91 @@ test("aplica o nome só por Enter ou pela lupa e preserva os indicadores da Cate
   await expect(totals.locator("strong")).toHaveText(globalTotals);
   await expect(totals).toContainText("Inclui estimativas");
   await page.getByRole("button", { name: "Limpar filtros" }).click();
-  await expect(page.getByText(/Página 1 de 2/)).toBeVisible();
+  await expect(page.getByText(/Página 1 de 2/).filter({ visible: true })).toBeVisible();
   await expect(category).toHaveValue("");
+});
+
+test("apagar a busca restaura a primeira página e o X preserva a categoria", async ({ page }) => {
+  await page.goto("/patrimonio");
+  const search = page.getByRole("searchbox", { name: "Buscar por nome" });
+  const rows = page.getByRole("table").locator("tbody tr");
+  const clear = page.getByRole("button", { name: "Limpar pesquisa" });
+  const category = page.getByLabel("Filtrar por categoria").filter({ visible: true });
+  await expect(rows).toHaveCount(20);
+  let requests = 0;
+  page.on("request", req => { if (req.method() === "POST" && new URL(req.url()).pathname === "/patrimonio") requests++; });
+  await page.setViewportSize({ width: 1024, height: 850 });
+  await search.fill("rascunho");
+  await expect.poll(() => clear.evaluate(element => {
+    const field = element.closest('[role="search"]')!.getBoundingClientRect();
+    return Math.abs(field.right - element.getBoundingClientRect().right);
+  })).toBeLessThan(2);
+  await clear.click();
+  await expect(search).toBeFocused();
+  expect(requests).toBe(0);
+  await search.fill("tripé");
+  await search.press("Enter");
+  await expect(rows).toHaveCount(1);
+  await search.selectText();
+  await search.press("Backspace");
+  await expect(rows).toHaveCount(20);
+  await expect(page.getByText(/Página 1 de 2/).filter({ visible: true })).toBeVisible();
+  await category.selectOption("MEDIA");
+  await expect(rows).toHaveCount(2);
+  await search.fill("tripé");
+  await search.press("Enter");
+  await expect(rows).toHaveCount(1);
+  await clear.click();
+  await expect(rows).toHaveCount(2);
+  await expect(search).toBeFocused();
+  await expect(category).toHaveValue("MEDIA");
+  await expect(page.getByLabel("Resumo do patrimônio").locator("strong")).toHaveText(globalTotals);
+  expect(requests).toBe(5);
+});
+
+test("gera PDF e Excel da categoria inteira e preserva a pesquisa da tela", async ({ page }) => {
+  await page.goto("/patrimonio");
+  const filter = page.getByLabel("Filtrar por categoria").filter({ visible: true });
+  const search = page.getByRole("searchbox");
+  await filter.selectOption("MEDIA");
+  await search.fill("transmissão");
+  await search.press("Enter");
+  await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(1);
+  await page.getByRole("button", { name: "Relatório", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const category = dialog.getByLabel("Categoria do relatório");
+  await expect(category).toHaveValue("MEDIA");
+  const download = async (label: string) => {
+    const [file, response] = await Promise.all([
+      page.waitForEvent("download"), page.waitForResponse(res => res.url().endsWith("/api/assets/report")),
+      dialog.getByRole("button", { name: label }).click(),
+    ]);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    return file;
+  };
+  const pdf = await download("Baixar PDF");
+  expect(pdf.suggestedFilename()).toBe("patrimonio-midia.pdf");
+  const { text } = await extractText(new Uint8Array(readFileSync(await pdf.path())), { mergePages: true });
+  for (const value of ["Câmera de transmissão", "Tripé de câmera", "4.900,50", "Inclui estimativas"]) expect(text).toContain(value);
+  expect(text).not.toContain("Casa pastoral");
+  await category.selectOption("VEHICLE");
+  await dialog.getByRole("button", { name: "Baixar PDF" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Nenhum bem cadastrado nesta categoria.");
+  await category.selectOption("REAL_ESTATE");
+  await dialog.getByLabel("Formato").selectOption("xlsx");
+  const excel = await download("Baixar Excel");
+  expect(excel.suggestedFilename()).toBe("patrimonio-imoveis.xlsx");
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.readFile(await excel.path());
+  const sheet = book.worksheets[0];
+  expect(sheet.rowCount).toBe(7);
+  expect(sheet.getCell("B7").value).toBe("Casa pastoral");
+  expect(sheet.getCell("E7").value).toBe(520000);
+  await dialog.getByRole("button", { name: "Fechar modal" }).click();
+  await expect(filter).toHaveValue("MEDIA");
+  await expect(search).toHaveValue("transmissão");
+  await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(1);
 });
 
 test("separa a coluna de ações dos valores da tabela", async ({ page }) => {
@@ -151,6 +236,29 @@ test("ignora a resposta anterior se o nome mudar enquanto a consulta estiver pen
   await expect(page.getByRole("table")).not.toContainText("Microfone");
 });
 
+test("limpar uma busca em andamento impede que a resposta antiga substitua a lista", async ({ page }) => {
+  await page.goto("/patrimonio");
+  const search = page.getByRole("searchbox");
+  const gate = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  await page.route("**/patrimonio", async route => {
+    started.resolve();
+    await gate.promise;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await search.fill("Cadeiras");
+    await search.press("Enter");
+    await started.promise;
+    await search.clear();
+    await expect(search).toHaveValue("");
+  } finally {
+    gate.resolve();
+  }
+  await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(20);
+  await expect(page.getByText(/Página 1 de 2/).filter({ visible: true })).toBeVisible();
+});
+
 test("permite repetir a busca após uma falha de rede sem perder o filtro", async ({ page }) => {
   await page.goto("/patrimonio");
   await expect(page.getByRole("table")).toBeVisible();
@@ -177,6 +285,11 @@ test("no celular, abre pelo perfil e mostra os bens em cartões", async ({ page 
   const card = page.getByRole("article").filter({ hasText: "Câmera de transmissão" });
   await expect(card).toContainText("R$ 4.800,50");
   await expect(card).toContainText("Estimado");
+  await page.getByRole("button", { name: "Relatório", exact: true }).click();
+  const modal = page.getByRole("dialog");
+  await expect(modal.getByRole("button", { name: "Baixar PDF" })).toBeEnabled();
+  expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await modal.getByRole("button", { name: "Fechar modal" }).click();
   await expect(page.getByLabel("Resumo do patrimônio").locator("strong")).toHaveText(globalTotals);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

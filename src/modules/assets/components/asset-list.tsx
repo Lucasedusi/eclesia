@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import {
   Armchair, AudioLines, Boxes, Camera, CarFront, ChevronLeft, ChevronRight, CircleDollarSign,
-  Eye, House, LandPlot, Monitor, Package, Pencil, Plus, RotateCcw, Search, Wrench, type LucideIcon,
+  Eye, FileChartColumn, House, LandPlot, Monitor, Package, Pencil, Plus, RotateCcw, Search, Wrench, X, type LucideIcon,
 } from "lucide-react";
 import { AdministrativeReady } from "@/components/navigation/administrative-ready";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { Toast, ToastViewport } from "@/components/ui/toast";
 import { ResultsSkeleton } from "@/components/ui/results-skeleton";
 import * as S from "@/modules/organization/components/organization.styles";
 import { getAssetAction, listAssetsAction } from "../actions/asset-page.actions";
-import { AssetDialog, prepareDetails, prepareForm, type AssetTarget } from "./asset-dialog";
+import { AssetDialog, AssetReportDialog, prepareDetails, prepareForm, prepareReport, type AssetTarget } from "./asset-dialog";
 import { normalizeSearchText } from "@/utils/normalize-search-text";
 import {
   ASSET_CATEGORIES, ASSET_PAGE_SIZE, ASSET_SEARCH_LIMIT, INITIAL_ASSET_FILTERS, type AssetCategory,
@@ -143,6 +143,7 @@ function listState(result: AssetPageResult, filters: AssetFilters, previous?: Li
 export function AssetList({ initial }: { initial: AssetPageResult }) {
   const searchInput = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState<AssetTarget | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const [toast, setToast] = useState<{ title: string; description?: string } | null>(null);
   const sequence = useRef(0);
   const [search, setSearch] = useState("");
@@ -152,6 +153,7 @@ export function AssetList({ initial }: { initial: AssetPageResult }) {
   const filtered = Boolean(filters.search || filters.category);
   const result = pending ? null : state.result;
   const loaded = result?.status === "success" ? result : null;
+  const showReport = state.result.status === "success" && state.result.canExport;
   const showCreate = state.result.status === "success" && state.result.canManage;
 
   async function query(next: AssetFilters) {
@@ -164,9 +166,14 @@ export function AssetList({ initial }: { initial: AssetPageResult }) {
     setPending(false);
   }
 
+  function clearSearch() {
+    setSearch("");
+    if (filters.search) void query({ ...filters, search: "", page: 1 });
+  }
+
   function submitSearch() {
     const name = search.trim();
-    if (pending && name === filters.search && filters.page === 1) return;
+    if (!name || (pending && name === filters.search && filters.page === 1)) return;
     void query({ ...filters, search: name, page: 1 });
   }
 
@@ -190,20 +197,38 @@ export function AssetList({ initial }: { initial: AssetPageResult }) {
           <h2>Bens da Catedral</h2>
           <p>Os indicadores mostram os totais da Catedral.</p>
         </div>
-        {showCreate && <Button disabled={!loaded} onPointerEnter={prepareForm} onFocus={prepareForm}
-          onClick={() => { setToast(null); setTarget({ mode: "create" }); }}><Plus size={16} /> Novo cadastro</Button>}
+        {(showReport || showCreate) && <A.HeaderActions>
+          {showReport && <S.ReportButton variant="outline" title="Relatório" disabled={!loaded}
+            onPointerEnter={prepareReport} onFocus={prepareReport}
+            onClick={() => { setToast(null); setReportOpen(true); }}>
+            <FileChartColumn size={17} aria-hidden />Relatório
+          </S.ReportButton>}
+          {showCreate && <Button disabled={!loaded} onPointerEnter={prepareForm} onFocus={prepareForm}
+            onClick={() => { setToast(null); setTarget({ mode: "create" }); }}><Plus size={16} /> Novo cadastro</Button>}
+        </A.HeaderActions>}
       </S.PanelHeader>
       <S.Toolbar $filterCount={1} $memberOrder={false}>
-        <S.Search as="div" role="search">
+        <A.SearchField as="div" role="search">
           <S.Control ref={searchInput} type="search" aria-label="Buscar por nome" placeholder="Buscar por nome" maxLength={ASSET_SEARCH_LIMIT}
-            value={search} onChange={event => setSearch(event.target.value)}
+            enterKeyHint="search" value={search} onChange={event => {
+              const value = event.target.value;
+              if (!value.trim() && filters.search) clearSearch();
+              else setSearch(value);
+            }}
             onKeyDown={event => {
-              if (event.key === "Enter" && !event.nativeEvent.isComposing) submitSearch();
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Enter") submitSearch();
+              if (event.key === "Escape") { event.preventDefault(); clearSearch(); }
             }} />
-          <A.SearchButton type="button" aria-label="Pesquisar por nome" title="Pesquisar por nome" onClick={submitSearch}>
+          <A.SearchButton type="button" aria-label="Pesquisar por nome" title="Pesquisar por nome" disabled={!search.trim()}
+            onClick={() => { submitSearch(); searchInput.current?.focus(); }}>
             <Search aria-hidden />
           </A.SearchButton>
-        </S.Search>
+          {(search || filters.search) && <A.SearchButton $clear type="button" aria-label="Limpar pesquisa" title="Limpar pesquisa"
+            onClick={() => { clearSearch(); searchInput.current?.focus(); }}>
+            <X aria-hidden />
+          </A.SearchButton>}
+        </A.SearchField>
         <S.SelectControl aria-label="Filtrar por categoria" value={filters.category}
           onChange={event => query({ ...filters, category: event.target.value as AssetFilters["category"], page: 1 })}>
           <option value="">Todas as categorias</option>
@@ -232,6 +257,8 @@ export function AssetList({ initial }: { initial: AssetPageResult }) {
         </S.Empty>
       ) : <AssetRows data={loaded.data} canManage={loaded.canManage} open={open} onPage={page => query({ ...filters, page })} />}
     </S.Panel>
+    {loaded?.canExport && reportOpen && <AssetReportDialog scope={loaded.scope} initialCategory={filters.category}
+      onClose={() => setReportOpen(false)} />}
     {loaded && target && <AssetDialog target={target} scope={loaded.scope} canExport={loaded.canExport} canManage={loaded.canManage}
       filters={{ ...filters, page: loaded.data.page }} onClose={() => setTarget(null)}
       onEdit={() => { if (target.mode === "view") setTarget({ ...target, mode: "edit" }); }}

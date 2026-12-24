@@ -31,7 +31,7 @@ test("reserva as três permissões de Patrimônio ao administrador mesmo no esco
   await expect(field.locator('option[value^="assets."]')).toHaveCount(3);
   await expect(field.locator('option[value="assets.view"]')).toHaveText("Patrimônio · Consultar bens");
   await expect(field.locator('option[value="assets.manage"]')).toHaveText("Patrimônio · Cadastrar e editar bens");
-  await expect(field.locator('option[value="assets.reports.export"]')).toHaveText("Patrimônio · Emitir ficha em PDF");
+  await expect(field.locator('option[value="assets.reports.export"]')).toHaveText("Patrimônio · Emitir fichas e relatórios");
   const treasurer = page.getByRole("article")
     .filter({ has: page.locator("strong", { hasText: /^Tesoureiro$/ }) })
     .filter({ has: page.locator("strong", { hasText: /^Toda a igreja$/ }) });

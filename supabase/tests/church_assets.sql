@@ -187,6 +187,40 @@ begin
      num_nonnulls(entity_label,old_values,new_values,metadata)>0));
 end $$;
 
+-- Category exports include all pages, omit private fields and audit only the displayed version.
+set local role authenticated;
+do $$
+declare
+  c constant uuid := '20000000-0000-4000-8000-000000000001';
+  h constant uuid := '30000000-0000-4000-8000-000000000002';
+  report jsonb;
+begin
+  assert public.get_church_asset_category_report('20000000-0000-4000-8000-000000000002',h,'OTHER') is null;
+  assert public.get_church_asset_category_report(c,c,'OTHER') is null;
+  report := public.get_church_asset_category_report(c,h,'OTHER');
+  assert jsonb_array_length(report->'items')=21 and (report->>'units')::int=21
+    and (report->>'amount')::numeric=0.21 and not (report->>'hasEstimates')::boolean;
+  assert (select count(distinct item->>'assetNumber')=21 from jsonb_array_elements(report->'items') item);
+  assert not (report->'items'->0 ?| array['id','renavam','water_account','serial_number','notes','license_plate']);
+  assert not public.record_church_asset_category_export(c,h,'OTHER','csv',report->>'version');
+  assert not public.record_church_asset_category_export(c,h,'MEDIA','pdf',report->>'version');
+  assert not public.record_church_asset_category_export(c,c,'OTHER','pdf',report->>'version');
+  assert public.record_church_asset_category_export(c,h,'OTHER','xlsx',report->>'version');
+  update public.church_assets set revision=revision+1,unit_value=0.02
+    where church_id=c and category='OTHER' and asset_number=(report#>>'{items,0,assetNumber}')::bigint;
+  assert found;
+  assert not public.record_church_asset_category_export(c,h,'OTHER','pdf',report->>'version');
+  report := public.get_church_asset_category_report(c,h,'OTHER');
+  assert (report->>'amount')::numeric=0.22;
+  assert public.record_church_asset_category_export(c,h,'OTHER','pdf',report->>'version');
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*)=2 and bool_and(metadata=jsonb_build_object('category','OTHER','format',metadata->>'format','asset_count',21))
+    from public.audit_logs where module='assets' and action='EXPORT_ASSET_CATEGORY_REPORT'
+    and church_id='20000000-0000-4000-8000-000000000001' and actor_profile_id=auth.uid());
+end $$;
+
 -- A different church has an independent numbering sequence and vehicle uniqueness.
 insert into public.user_church_access(profile_id,church_id,role,access_scope,status)
 values ('10000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000002','ADMIN','CHURCH','ACTIVE');
@@ -259,6 +293,7 @@ begin
   assert public.get_church_asset_page(c) is null;
   assert not exists(select from public.church_assets);
   assert not public.record_church_asset_export(c,asset,2);
+  assert public.get_church_asset_category_report(c,'30000000-0000-4000-8000-000000000002','OTHER') is null;
   update public.church_assets set revision=3 where id=asset and church_id=c;
   assert not found;
   begin
@@ -281,6 +316,8 @@ declare
 begin
   select * into strict a from public.church_assets where asset_number=1;
   assert not public.record_church_asset_export(a.church_id,a.id,a.revision);
+  assert public.get_church_asset_category_report(a.church_id,a.congregation_id,'OTHER') is null;
+  assert not public.record_church_asset_category_export(a.church_id,a.congregation_id,'OTHER','pdf','denied');
   update public.church_assets set revision=3 where id=a.id and church_id=a.church_id;
   assert not found;
 end $$;

@@ -32,6 +32,14 @@ export const assetPageSchema = z.object({
   items: z.array(assetListItem).max(ASSET_PAGE_SIZE),
 });
 
+export const assetReportOptionsSchema = z.strictObject({ category, format: z.enum(["pdf", "xlsx"]) });
+export const assetReportSchema = assetPageSchema.pick({ units: true, amount: true, hasEstimates: true }).extend({
+  version: z.string().min(1).nullable(),
+  items: z.array(assetListItem.omit({ id: true, category: true })).max(10_000),
+});
+
+export type AssetReportOptions = z.infer<typeof assetReportOptionsSchema>;
+export type AssetReportData = z.infer<typeof assetReportSchema>;
 export type AssetFilters = z.infer<typeof assetFiltersSchema>;
 export type AssetPage = Omit<z.infer<typeof assetPageSchema>, "headquartersId">;
 export type AssetTotals = Pick<AssetPage, "total" | "units" | "amount" | "hasEstimates">;

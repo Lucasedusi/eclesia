@@ -1,15 +1,12 @@
 import { exportAssetPdf } from "@/modules/assets/services/asset-export.service";
-import { assetPdfSchema, assetScopeSchema } from "@/modules/assets/validations/asset.schemas";
-import { failure, privateHeaders, readAssetRequest } from "../request";
+import { assetPdfSchema } from "@/modules/assets/validations/asset.schemas";
+import { failure, privateHeaders, readAssetRequest, readAssetScope } from "../request";
 
 export async function POST(request: Request) {
   const parsed = await readAssetRequest(request, 1024);
   if (parsed instanceof Response) return parsed;
   const target = assetPdfSchema.safeParse(parsed.input);
-  const scope = assetScopeSchema.safeParse({
-    accessId: request.headers.get("X-Asset-Access"),
-    headquartersId: request.headers.get("X-Asset-Headquarters"),
-  });
+  const scope = readAssetScope(request);
   if (!target.success || !scope.success) return failure("Solicitação inválida.", 400);
   try {
     const result = await exportAssetPdf(scope.data, target.data);

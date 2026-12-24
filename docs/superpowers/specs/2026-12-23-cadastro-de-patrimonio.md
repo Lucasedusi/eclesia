@@ -6,7 +6,7 @@ Referência local da análise em `staging`, revisão `65b0d01`. Implementação 
 
 ## 1. O que o administrador poderá fazer
 
-Abrir **Patrimônio** no menu administrativo, ao lado de Documentos, cadastrar os bens da Catedral, procurar por nome e categoria, consultar e editar uma ficha e baixar seu PDF. O local físico pode ser outra rua, um depósito ou uma sala. A unidade proprietária continua sendo a Catedral da igreja ativa.
+Abrir **Patrimônio** no menu administrativo, ao lado de Documentos, cadastrar os bens da Catedral, procurar por nome e categoria, consultar e editar uma ficha, baixar seu PDF e emitir a relação de bens por categoria. O local físico pode ser outra rua, um depósito ou uma sala. A unidade proprietária continua sendo a Catedral da igreja ativa.
 
 Recomendo uma página própria em `/patrimonio`. Assim, abrir Regionais ou Congregações continua sem consultar bens. A página de Patrimônio também dispensa o carregamento de regionais, congregações, membros e catálogos financeiros.
 
@@ -18,16 +18,17 @@ Recomendo uma página própria em `/patrimonio`. Assim, abrir Regionais ou Congr
 | Valor | Exigir valor unitário em reais maior que zero. Usar o preço de aquisição quando conhecido e permitir marcar **Valor estimado** para bens antigos ou doados. | O resumo sinaliza estimativas. Se faltar qualquer referência, o administrador precisará levantar o valor antes de salvar. |
 | Itens iguais | Permitir quantidade maior que um apenas em Móveis e Ferramentas idênticos, no mesmo local, sem identificação individual e com o mesmo preço. | 30 cadeiras de R$ 120,00 geram uma ficha de R$ 3.600,00. Duas câmeras com números de série diferentes geram duas fichas. |
 
-O valor é uma referência para o inventário. Esta versão não cria lançamentos, não calcula depreciação e não altera o Financeiro. Ações de baixa, arquivamento, exclusão, transferência, anexos, etiquetas e relatórios gerais ficam fora da primeira entrega. Como ainda não haverá baixa, o resumo representa **o que está cadastrado**. Vale priorizar a baixa com motivo e histórico na etapa seguinte, para registrar vendas e descartes sem apagar fichas.
+O valor é uma referência para o inventário. Esta versão não cria lançamentos, não calcula depreciação e não altera o Financeiro. Ações de baixa, arquivamento, exclusão, transferência, anexos, etiquetas e relatórios contábeis ficam fora da primeira entrega. Como ainda não haverá baixa, o resumo representa **o que está cadastrado**. Vale priorizar a baixa com motivo e histórico na etapa seguinte, para registrar vendas e descartes sem apagar fichas.
 
 ## 2. Tela e fluxo
 
 1. **Listar.** Cabeçalho “Patrimônio”, indicação fixa “Administração · Catedral” e botão “Novo cadastro”. Manter o resumo de cadastros, unidades e valor de referência de toda a Catedral durante buscas, filtros e paginação. Mostrar a contagem filtrada no rodapé da lista. Sinalizar quando a soma inclui estimativas.
-2. **Filtrar.** Campo “Buscar por nome”, seletor “Todas as categorias” e botão “Limpar filtros”. Aplicar o nome somente com Enter ou clique na lupa. Combinar a categoria com o último nome confirmado. Buscar trechos literais sem diferenciar acentos ou maiúsculas. Alterar filtro volta à página 1. Ordenar pelo nome em português e desempatar pelo identificador.
+2. **Filtrar.** Campo “Buscar por nome”, seletor “Todas as categorias” e botão “Limpar filtros”. Aplicar o nome com Enter ou clique na lupa. Apagar o último caractere, pressionar Esc ou clicar em “Limpar pesquisa” remove a busca aplicada, preserva a categoria e volta à página 1. Limpar apenas um rascunho dispensa nova consulta. Combinar a categoria com o último nome confirmado. Buscar trechos literais sem diferenciar acentos ou maiúsculas. Alterar filtro volta à página 1. Ordenar pelo nome em português e desempatar pelo identificador.
 3. **Navegar.** Exibir 20 registros por página, com nome e código abaixo, categoria, local ou endereço, quantidade, valor total e ações Ver e Editar. Uma unidade ocupa uma linha, assim como um grupo de itens iguais. Usar cartões no celular. Clicar na linha abre a ficha. Os botões têm rótulos acessíveis e funcionam por teclado.
 4. **Cadastrar.** Abrir um único modal. Escolher a categoria, informar nome e valor, preencher apenas o bloco aplicável e salvar. Mostrar observações e campos extras de forma recolhível. Exibir o total calculado junto ao valor quando houver várias unidades. Gerar o código automaticamente. Distinguir lista vazia, busca sem resultado e erro com nova tentativa.
 5. **Ver e editar.** Reutilizar a apresentação de Regionais e Congregações, com resumo, seções e rodapé “Imprimir / PDF” e “Editar bem”. Ao salvar, preservar os filtros da lista e atualizar os totais da Catedral. Ajustar a página se necessário. Avisar se a edição retirar o bem do filtro. Ao fechar, devolver o foco e preservar a posição.
-6. **Imprimir.** Gerar uma ficha individual da versão salva, mantendo a janela aberta durante o download. Se outra pessoa alterou o bem, solicitar atualização da ficha antes de emitir. Em caso de falha, permitir nova tentativa. Não há tela intermediária para escolher um relatório.
+6. **Imprimir.** Gerar uma ficha individual da versão salva, mantendo a janela aberta durante o download. Se outra pessoa alterou o bem, solicitar atualização da ficha antes de emitir. Em caso de falha, permitir nova tentativa. O botão da ficha emite diretamente o PDF individual.
+7. **Relatório de bens.** Abrir “Relatório” ao lado de “Novo cadastro”. Escolher uma das nove categorias e baixar PDF ou Excel. A categoria da lista vem pré-selecionada. O relatório inclui todos os bens ativos da categoria em ordem alfabética, independentemente do nome pesquisado e da página. Alterar a categoria no modal preserva os filtros da lista.
 
 ### Alinhamento do modal
 
@@ -95,7 +96,7 @@ Uma nova tabela de domínio, **`public.church_assets`**, concentra os dados tipa
 | --- | --- |
 | Menu, listagem e detalhes | `assets.view` |
 | Criar e editar | `assets.view` e `assets.manage` |
-| Emitir a ficha | `assets.view` e `assets.reports.export` |
+| Emitir a ficha ou um relatório por categoria | `assets.view` e `assets.reports.export` |
 
 - Vincular as três permissões somente a `ADMIN` com escopo `CHURCH`. Exigir vínculo selecionado e ativo. Ajustar o catálogo, os limites por papel e escopo no banco e as opções de personalização na aplicação. Impedir a concessão para outros papéis, mesmo por permissão individual. Um segundo vínculo administrativo inativo ou não selecionado não habilita acesso.
 - Adotar o padrão de Documentos no menu com `churchAdminOnly`. Conferir `requireAccessContext()`, `PERMISSIONS`, papel, escopo e vínculo em cada entrada. Se o usuário mudar de igreja ou vínculo com formulário aberto, rejeitar a operação antiga e solicitar recarga. Nunca aceitar a propriedade do bem a partir do formulário.
@@ -227,3 +228,11 @@ A primeira abertura levou 241,2 ms e retornou 284.916 bytes de HTML descomprimid
 - [Listagem da Organização](../../../src/modules/organization/components/organization-management.tsx), [fichas individuais](../../../src/modules/organization/components/organization-details-modal.tsx) e [paginação de Cargos](../../../src/modules/organization/services/position-page.service.ts).
 - [Identificação da Catedral](../../../src/modules/finance/services/finance-payable.service.ts), [contas de congregação](../../../supabase/migrations/20261126010649_congregation_utility_accounts.sql) e [auditoria de relatórios](../../../supabase/migrations/20261222023753_harden_audit_and_api_privileges.sql).
 - [Desempenho administrativo](../../supabase/desempenho-administrativo-2026-12-10.md), [leituras e paginação](../../supabase/desempenho-administrativo-fase-2-2026-12-11.md) e [medição de navegação e PDF](../../supabase/desempenho-administrativo-fase-2-2-2026-12-11.md).
+
+## Relatório por categoria
+
+A rota `POST /api/assets/report` aceita uma categoria e um formato. Exige administrador ativo da igreja com `assets.view` e `assets.reports.export`. Usa o vínculo autenticado e confirma a Sede ativa. Os arquivos mostram a igreja, a categoria, a data de emissão, os totais de cadastros, unidades e valores, além de nome, código, local, quantidade, valor total e indicação de estimativa de cada bem.
+
+A consulta `get_church_asset_category_report` lê a categoria inteira de uma vez com RLS. O servidor carrega o gerador do formato solicitado sob demanda. Uma categoria vazia ou acima do limite administrativo de 10.000 cadastros gera um aviso. Nenhuma lista parcial é entregue.
+
+Após renderizar, `record_church_asset_category_export` confere a permissão, a Sede e as revisões de todos os itens. Uma alteração durante a geração exige nova emissão. A auditoria registra um evento `EXPORT_ASSET_CATEGORY_REPORT` com categoria, formato e contagem. O download exige auditoria bem-sucedida e usa `private, no-store`.
