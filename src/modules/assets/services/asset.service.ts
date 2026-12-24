@@ -127,6 +127,6 @@ export async function saveAsset(input: unknown): Promise<AssetSaveResult> {
     return failure;
   }
   // A list refresh failure must never prompt a duplicate insert.
-  const page = await loadAssetPage(context, filters).catch(() => ({ status: "error" as const }));
+  const page = await loadAssetPage(context, filters, true).catch(() => ({ status: "error" as const }));
   return { status: "success", id: savedId, page };
 }

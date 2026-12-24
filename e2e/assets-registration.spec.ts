@@ -29,7 +29,9 @@ async function save(page: Page) {
 }
 
 async function search(page: Page, name: string) {
-  await page.getByRole("searchbox", { name: "Buscar por nome" }).fill(name);
+  const searchbox = page.getByRole("searchbox", { name: "Buscar por nome" });
+  await searchbox.fill(name);
+  await searchbox.press("Enter");
   await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(1);
   await expect(page.getByRole("table")).toContainText(name);
 }
@@ -50,13 +52,23 @@ test("as nove categorias mantêm os pares de campos e validam antes de salvar", 
     expect(fields.length % 2, category).toBe(0);
     expect(fields.length).toBeGreaterThanOrEqual(6);
     for (let i = 0; i < fields.length; i += 2) {
+      if (i >= 2) expect(fields[i][1] - fields[i - 2][1] - fields[i - 2][3], category).toBeGreaterThanOrEqual(40);
       expect(fields[i][0]).toBeLessThan(fields[i + 1][0]);
       expect(fields[i].slice(1), category).toEqual(fields[i + 1].slice(1));
     }
   }
   await choose(page, "VEHICLE");
   await control(page, "Nome do bem").fill("Automóvel");
-  await control(page, "Valor do bem").fill("0,001");
+  const price = control(page, "Valor do bem");
+  await price.pressSequentially("1");
+  await expect(price).toHaveValue("0,01");
+  await price.pressSequentially("23456");
+  await expect(price).toHaveValue("1.234,56");
+  await price.press("Backspace");
+  await expect(price).toHaveValue("123,45");
+  await price.pressSequentially("678901234");
+  await expect(price).toHaveValue("123.456.789.012,34");
+  await price.fill("0");
   await button(page, "Salvar bem").click();
   await expect(control(page, "Valor do bem")).toHaveAttribute("aria-invalid", "true");
   await control(page, "Valor do bem").fill("10.000,00");
@@ -72,6 +84,8 @@ test("salva um grupo, consulta a linha e edita sem refazer a leitura, mantendo o
   await control(page, "Valor estimado").check();
   await expect(dialog(page)).toContainText("R$ 3.600,00");
   await save(page);
+  const totals = page.getByLabel("Resumo do patrimônio").locator("strong");
+  const [records, units] = await totals.allTextContents();
   await search(page, name);
   await page.getByLabel("Filtrar por categoria").selectOption("FURNITURE");
   const row = page.getByRole("table").locator("tbody tr");
@@ -83,6 +97,7 @@ test("salva um grupo, consulta a linha e edita sem refazer a leitura, mantendo o
   await expect(page.getByText("Bem cadastrado", { exact: true })).toHaveCount(0);
   await button(page, "Editar bem").click();
   await expect(control(page, "Quantidade")).toHaveValue("30");
+  await expect(control(page, "Valor unitário")).toHaveValue("120,00");
   expect(calls).toBe(1);
   await choose(page, "MEDIA");
   await expect(dialog(page).getByRole("alert")).toContainText("Quantidade");
@@ -94,6 +109,8 @@ test("salva um grupo, consulta a linha e edita sem refazer a leitura, mantendo o
   await save(page);
   await expect(page.getByText("O bem salvo está fora dos filtros atuais.")).toBeVisible();
   await expect(page.getByText("Nenhum resultado encontrado")).toBeVisible();
+  await expect(totals.first()).toHaveText(records);
+  await expect(totals.nth(1)).toHaveText((Number(units.replaceAll(".", "")) - 29).toLocaleString("pt-BR"));
   await expect(page.getByRole("searchbox", { name: "Buscar por nome" })).toBeFocused();
   await expect(page.getByRole("searchbox", { name: "Buscar por nome" })).toHaveValue(name);
   await page.getByLabel("Filtrar por categoria").selectOption("MEDIA");
@@ -102,7 +119,7 @@ test("salva um grupo, consulta a linha e edita sem refazer a leitura, mantendo o
 
 test("preserva medidas e contas com zeros, protege contra edição concorrente e permite recarregar", async ({ page, context }) => {
   const name = "Casa " + randomUUID().slice(0, 8);
-  await create(page, name, "REAL_ESTATE", "420000");
+  await create(page, name, "REAL_ESTATE", "420.000,00");
   await control(page, "Endereço ou localização").fill("Rua das Flores, 120");
   await control(page, "Área construída (m²)").fill("120,45");
   await control(page, "Nº da conta de água").fill("000123");
@@ -148,7 +165,9 @@ test("no celular cadastra veículo, normaliza dados e bloqueia duplicidade", asy
   await control(page, "Placa").fill(plate.toLowerCase());
   await control(page, "RENAVAM").fill(serial);
   await save(page);
-  await page.getByRole("searchbox", { name: "Buscar por nome" }).fill(name);
+  const searchbox = page.getByRole("searchbox", { name: "Buscar por nome" });
+  await searchbox.fill(name);
+  await searchbox.press("Enter");
   await button(page, "Ver detalhes de " + name).click();
   await expect(dialog(page)).toContainText("00" + serial);
   await expect(dialog(page)).toContainText(plate);
@@ -217,7 +236,7 @@ test("mantém a ficha após falha e emite somente a versão atual após recarreg
 
 test("preserva o terreno irregular após falha ao gravar e emite as medidas declaradas", async ({ page }) => {
   const name = "Terreno " + randomUUID().slice(0, 8);
-  await create(page, name, "LAND", "251000");
+  await create(page, name, "LAND", "251.000,00");
   await control(page, "Endereço ou localização").fill("Estrada das Flores");
   await control(page, "Área total (m²)").fill("325,65");
   await button(page, "Informações complementares").click();

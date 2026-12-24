@@ -22,16 +22,16 @@ O valor é uma referência para o inventário. Esta versão não cria lançament
 
 ## 2. Tela e fluxo
 
-1. **Listar.** Cabeçalho “Patrimônio”, indicação fixa “Administração · Catedral” e botão “Novo cadastro”. Resumo dos registros encontrados, unidades e valor de referência de todas as páginas filtradas. Sinalizar quando a soma inclui estimativas.
-2. **Filtrar.** Campo “Buscar por nome”, seletor “Todas as categorias” e botão “Limpar filtros”. Combinar os filtros. Buscar trechos literais sem diferenciar acentos ou maiúsculas. Alterar filtro volta à página 1. Ordenar pelo nome em português e desempatar pelo identificador.
+1. **Listar.** Cabeçalho “Patrimônio”, indicação fixa “Administração · Catedral” e botão “Novo cadastro”. Manter o resumo de cadastros, unidades e valor de referência de toda a Catedral durante buscas, filtros e paginação. Mostrar a contagem filtrada no rodapé da lista. Sinalizar quando a soma inclui estimativas.
+2. **Filtrar.** Campo “Buscar por nome”, seletor “Todas as categorias” e botão “Limpar filtros”. Aplicar o nome somente com Enter ou clique na lupa. Combinar a categoria com o último nome confirmado. Buscar trechos literais sem diferenciar acentos ou maiúsculas. Alterar filtro volta à página 1. Ordenar pelo nome em português e desempatar pelo identificador.
 3. **Navegar.** Exibir 20 registros por página, com nome e código abaixo, categoria, local ou endereço, quantidade, valor total e ações Ver e Editar. Uma unidade ocupa uma linha, assim como um grupo de itens iguais. Usar cartões no celular. Clicar na linha abre a ficha. Os botões têm rótulos acessíveis e funcionam por teclado.
 4. **Cadastrar.** Abrir um único modal. Escolher a categoria, informar nome e valor, preencher apenas o bloco aplicável e salvar. Mostrar observações e campos extras de forma recolhível. Exibir o total calculado junto ao valor quando houver várias unidades. Gerar o código automaticamente. Distinguir lista vazia, busca sem resultado e erro com nova tentativa.
-5. **Ver e editar.** Reutilizar a apresentação de Regionais e Congregações, com resumo, seções e rodapé “Imprimir / PDF” e “Editar bem”. Ao salvar, atualizar lista e resumo com os filtros atuais. Ajustar a página se necessário. Avisar se a edição retirar o bem do filtro. Ao fechar, devolver o foco e preservar a posição.
+5. **Ver e editar.** Reutilizar a apresentação de Regionais e Congregações, com resumo, seções e rodapé “Imprimir / PDF” e “Editar bem”. Ao salvar, preservar os filtros da lista e atualizar os totais da Catedral. Ajustar a página se necessário. Avisar se a edição retirar o bem do filtro. Ao fechar, devolver o foco e preservar a posição.
 6. **Imprimir.** Gerar uma ficha individual da versão salva, mantendo a janela aberta durante o download. Se outra pessoa alterou o bem, solicitar atualização da ficha antes de emitir. Em caso de falha, permitir nova tentativa. Não há tela intermediária para escolher um relatório.
 
 ### Alinhamento do modal
 
-Seguir os controles, espaçamentos, cabeçalho e rodapé de Regionais e Congregações. Em telas largas, usar duas colunas de mesma largura, com dois campos por linha em todas as categorias. No celular, um campo por linha. Manter rótulos e controles alinhados, inclusive em caso de erro. Combinar o indicador de estimativa com o valor e redistribuir os campos complementares conforme a categoria. Não criar campos artificiais para preencher lacunas.
+Seguir os controles, espaçamentos, cabeçalho e rodapé de Regionais e Congregações. Em telas largas, usar duas colunas de mesma largura, com dois campos por linha em todas as categorias. No celular, um campo por linha. Manter rótulos e controles alinhados, inclusive em caso de erro. Deixar espaço vertical entre as linhas. Mostrar o prefixo R$ e formatar o valor em reais e centavos a cada dígito. Combinar o indicador de estimativa com o valor e redistribuir os campos complementares conforme a categoria. Não criar campos artificiais para preencher lacunas.
 
 ### Campos visíveis por categoria
 
@@ -111,7 +111,7 @@ Referência para a revisão técnica de [privilégios da API](https://supabase.c
 | Ponto de controle | Critério proposto |
 | --- | --- |
 | Primeira página | Uma chamada de dados após a autorização para resolver a Sede, resumir e paginar em uma visão consistente dos dados. Entregar até 20 linhas, contagem de registros, soma das quantidades, soma dos valores e indicação de estimativas. Nenhuma consulta por linha. |
-| Busca | Aguardar 250 ms após digitação, ignorar respostas ultrapassadas e filtrar no banco, inclusive quando o resultado estiver depois dos primeiros mil bens. Nenhuma consulta para montar as categorias fixas. |
+| Busca | Consultar uma vez por busca confirmada, ignorar respostas ultrapassadas e filtrar no banco, inclusive quando o resultado estiver depois dos primeiros mil bens. Nenhuma consulta para montar as categorias fixas. |
 | Ficha e edição | Uma leitura individual sob demanda. Não mandar contas, RENAVAM, matrícula, observações ou demais detalhes na carga da lista. Carregar o código dos modais quando necessário. |
 | Renderização | Preservar Cache Components e pré-carregamento parcial. Deixar sessão e consultas atrás de Suspense com esqueleto correspondente. Integrar a rota ao indicador de navegação administrativa. Carregar o gerador de PDF apenas no servidor ao emitir. |
 | Atualização | Começar sem cache compartilhado de dados patrimoniais. Revalidar a rota e recarregar a consulta ativa uma vez após a gravação. Se as medições justificarem cache da primeira página, distinguir igreja, Sede, sessão, vínculo e permissões, autorizar antes da leitura e invalidar só a etiqueta da igreja afetada. |
@@ -169,7 +169,7 @@ O teste de carga com `pgbench` utilizou 40 sessões com identidades administrati
 
 ### Etapa 3 · Consulta dos bens da Catedral
 
-A [página de Patrimônio](../../../src/app/(authenticated)/patrimonio/page.tsx) usa o menu lateral após Documentos e o menu do perfil no celular. Os quatro atalhos inferiores permanecem disponíveis. O [serviço de consulta](../../../src/modules/assets/services/asset-page.service.ts) valida o vínculo de administrador da igreja e a permissão de leitura na abertura e a cada alteração de filtro ou página. O navegador recebe os dados da página e os totais filtrados. Cadastro, edição, ficha e PDF ficam nas etapas 4 e 5.
+A [página de Patrimônio](../../../src/app/(authenticated)/patrimonio/page.tsx) usa o menu lateral após Documentos e o menu do perfil no celular. Os quatro atalhos inferiores permanecem disponíveis. O [serviço de consulta](../../../src/modules/assets/services/asset-page.service.ts) valida o vínculo de administrador da igreja e a permissão de leitura na abertura e a cada alteração de filtro ou página. O navegador preserva os indicadores da primeira carga sem filtro. A paginação usa a contagem dos resultados da busca. Cadastro, edição, ficha e PDF ficam nas etapas 4 e 5.
 
 O [teste de navegador](../../../e2e/assets.spec.ts) usa as sessões locais de `scripts/finance-local.mjs` em uma igreja fictícia descartável, com `E2E_ASSETS_LOCAL=true` e os endereços do aplicativo e do Supabase em `127.0.0.1`. Ele inclui 21 cadastros na igreja vazia e verifica as 51 unidades e o total de R$ 1.230.380,50 nas duas páginas. Também cobre os filtros combinados, a pesquisa sem acentos, uma resposta atrasada, a recuperação após falha de rede, a leitura de valores no tablet, o menu no celular e a recusa do acesso da secretaria.
 
@@ -183,7 +183,7 @@ A listagem abre o [formulário](../../../src/modules/assets/components/asset-for
 
 O navegador carrega o código da ficha e do formulário separadamente. A ficha faz uma leitura individual com o cliente autenticado. O botão **Editar bem** reaproveita a ficha e a versão já consultadas. O [serviço de gravação](../../../src/modules/assets/services/asset.service.ts) confere o vínculo ativo, as permissões e os campos recebidos. A igreja vem da sessão. A política do banco e o gatilho verificam a Sede. A atualização exige a revisão original e oferece **Recarregar ficha** em caso de conflito.
 
-Após a gravação, a [rota de salvamento](../../../src/app/api/assets/route.ts) devolve a página e os indicadores correspondentes aos filtros atuais e revalida `/patrimonio` para a próxima visita. Uma falha na consulta posterior à gravação permite repetir apenas a consulta. A emissão de PDF permanece na etapa 5.
+Após a gravação, a [rota de salvamento](../../../src/app/api/assets/route.ts) revalida `/patrimonio` e devolve a página atualizada. Sem filtros, essa página já contém os totais da Catedral. Com filtros ativos, o servidor lê a página filtrada e os totais gerais em paralelo e envia ao navegador apenas uma lista. Uma falha na consulta posterior à gravação permite repetir apenas a consulta. A emissão de PDF permanece na etapa 5.
 
 Os [testes de gravação](../../../e2e/assets-registration.spec.ts) exigem `E2E_ASSETS_WRITE_LOCAL=true`, endereços locais de aplicativo e Supabase em `127.0.0.1` e uma sessão administrativa de teste. Executar em uma igreja descartável distinta daquela usada para os totais fixos da etapa 3. Os cenários verificam as dimensões dos campos, valores agrupados, mudanças de categoria, contas com zeros à esquerda, conflito entre duas abas e duplicidade de veículo no celular. Em verificação local adicional, retirar a permissão de gravação com a edição aberta bloqueou a alteração e manteve a ficha disponível para consulta.
 

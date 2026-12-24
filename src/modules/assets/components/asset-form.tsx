@@ -4,27 +4,28 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { ChevronDown, Save } from "lucide-react";
 import { DateField } from "@/components/form/pickers/date-field";
 import { Button } from "@/components/ui/button";
+import { FinanceMoneyInput } from "@/modules/finance/components/finance-money-input";
 import { OrganizationDialogContents } from "@/modules/organization/components/organization-dialog-frame";
 import * as S from "@/modules/organization/components/organization.styles";
 import { todayLocal } from "@/utils/civil-date";
 import { ASSET_CATEGORIES } from "../constants/assets";
 import type { AssetRecord, AssetSaveResult } from "../services/asset.service";
 import {
-  assetLayout, assetTotal, changeCategory, decimal, emptyAsset, fieldLabel,
+  assetLayout, assetTotal, changeCategory, emptyAsset, fieldLabel,
   isProperty, labels, type AssetDraft, type AssetField,
 } from "../utils/asset-fields";
-import { formatAssetAmount, formatAssetPrice } from "../utils/asset-format";
+import { formatAssetAmount } from "../utils/asset-format";
 import { assetSchema } from "../validations/asset.schemas";
 import type { AssetDialogProps } from "./asset-dialog";
 import styles from "./asset-dialog.module.css";
 
 const limits: Partial<Record<AssetField, number>> = {
-  name: 160, location: 300, quantity: 10, unit_value: 20, land_area_m2: 20, built_area_m2: 20,
+  name: 160, location: 300, quantity: 10, land_area_m2: 20, built_area_m2: 20,
   dimensions: 160, registry_number: 80, block_number: 40, lot_number: 40, water_account: 64,
   energy_unit: 64, license_plate: 8, renavam: 11, vehicle_year: 4, brand: 100, model: 100, serial_number: 120,
 };
 const placeholders: Partial<Record<AssetField, string>> = {
-  name: "Como o bem é identificado?", unit_value: "0,00", dimensions: "12 m de frente, 30 m de fundo",
+  name: "Como o bem é identificado?", dimensions: "12 m de frente, 30 m de fundo",
   license_plate: "ABC1234 ou ABC1D23", renavam: "9 ou 11 dígitos", vehicle_year: "AAAA",
   built_area_m2: "0,00", land_area_m2: "0,00", location: "Sala, setor ou endereço",
 };
@@ -55,7 +56,9 @@ export function AssetForm({ record, scope, filters, onClose, onRetry, onSaved }:
     setErrors({});
     setChange(null);
     if (failure?.status === "error") setFailure(null);
-    requestAnimationFrame(() => form.current?.querySelector("select")?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) form.current?.querySelector("select")?.focus({ preventScroll: true });
+    });
   }
 
   function showErrors(fields: Errors) {
@@ -114,11 +117,11 @@ export function AssetForm({ record, scope, filters, onClose, onRetry, onSaved }:
     };
     const money = key === "unit_value";
     const numeric = key === "quantity" || key === "vehicle_year" || key === "renavam";
-    const decimalInput = money || key === "land_area_m2" || key === "built_area_m2";
+    const decimalInput = key === "land_area_m2" || key === "built_area_m2";
     return <div className={styles.field} key={key}>
       <div className={styles.caption}>
         {key === "is_estimated" ? <span>Tipo de valor</span>
-          : <label htmlFor={id}>{label}{money && " (R$)"}{required && " *"}</label>}
+          : <label htmlFor={id}>{label}{required && " *"}</label>}
         {money && !main.includes("is_estimated") && estimated}
       </div>
       {key === "category" ? (
@@ -138,13 +141,11 @@ export function AssetForm({ record, scope, filters, onClose, onRetry, onSaved }:
             max={todayLocal()} onChange={value => update(key, value)} />
         : key === "notes" ? <S.Textarea {...common} className={styles.notes} rows={1} maxLength={1000} value={values.notes}
             placeholder="Informações adicionais" onChange={event => update(key, event.target.value)} />
+        : money ? <S.Control as={FinanceMoneyInput} {...common} value={values.unit_value} maxLength={18}
+            placeholder="0,00" onChange={event => update(key, event.currentTarget.value)} />
         : <S.Control {...common} value={values[key]} maxLength={limits[key]} placeholder={placeholders[key]}
             inputMode={numeric ? "numeric" : decimalInput ? "decimal" : "text"}
-            onChange={event => update(key, key === "license_plate" ? event.target.value.toUpperCase() : event.target.value)}
-            onBlur={money ? event => {
-              const value = decimal(event.target.value);
-              if (value) update(key, formatAssetPrice(value));
-            } : undefined} />}
+            onChange={event => update(key, key === "license_plate" ? event.target.value.toUpperCase() : event.target.value)} />}
       {errors[key] && <S.FieldError id={id + "-error"}>{errors[key]}</S.FieldError>}
     </div>;
   }

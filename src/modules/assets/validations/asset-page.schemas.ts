@@ -34,7 +34,8 @@ export const assetPageSchema = z.object({
 
 export type AssetFilters = z.infer<typeof assetFiltersSchema>;
 export type AssetPage = Omit<z.infer<typeof assetPageSchema>, "headquartersId">;
+export type AssetTotals = Pick<AssetPage, "total" | "units" | "amount" | "hasEstimates">;
 export type AssetListItem = z.infer<typeof assetListItem>;
 export type AssetPageResult =
-  | { status: "success"; data: AssetPage; canManage: boolean; canExport: boolean; scope: AssetScope }
+  | { status: "success"; data: AssetPage; summary?: AssetTotals; canManage: boolean; canExport: boolean; scope: AssetScope }
   | { status: "configuration" | "error" };
