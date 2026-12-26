@@ -158,7 +158,8 @@ export function createReceiptPrinter(unit: string) {
   }
   function waitForTap(receiptId: string, file: File, until: number) {
     const remaining = until - Date.now();
-    if (remaining <= 0) return reset();
+    // The native picker can hide the page before it rejects the share.
+    if (remaining <= 0 || globalThis.document?.hidden) return reset();
     pending = { file, until, timer: setTimeout(reset, remaining) };
     update({ phase: "ready", receiptId });
   }

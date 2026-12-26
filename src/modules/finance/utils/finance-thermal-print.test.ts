@@ -154,6 +154,29 @@ describe.each(["Android", "iPhone"])("%s thermal sharing", userAgent => {
     expect(control.snapshot().phase).not.toBe("ready");
   });
 
+  it.each(["hidden", "replaced"])("discards a late share refusal when %s", async reason => {
+    const refusal = Promise.withResolvers<void>();
+    const sent = Promise.withResolvers<void>();
+    share.mockImplementationOnce(() => {
+      sent.resolve();
+      return refusal.promise;
+    });
+    const control = printer();
+    const first = control.request("A");
+    await sent.promise;
+    if (reason === "hidden") vi.stubGlobal("document", { hidden: true });
+    else {
+      control.reset();
+      await control.request("B");
+    }
+    refusal.reject(new DOMException("Gesture expired", "NotAllowedError"));
+    await first;
+    expect(control.snapshot()).toEqual(reason === "hidden" ? { phase: "idle" } : { phase: "idle", receiptId: "B" });
+    await control.continueShare();
+    expect(share).toHaveBeenCalledTimes(reason === "hidden" ? 1 : 2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("ignores stale responses after reset", async () => {
     const gate = Promise.withResolvers<Response>();
     post.mockReturnValueOnce(gate.promise);

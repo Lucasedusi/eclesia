@@ -307,56 +307,86 @@ test("a failed review keeps the open detail and allows immediate retry", async (
   await expect(dialog.getByRole("alert")).toHaveCount(0);
 });
 
-test("returning from Android sharing does not dispatch a new print or reset the detail", async ({ page }) => {
-  await watchPrint(page, "android", "cancel");
-  const name = "Volta do aplicativo " + randomUUID();
-  await writeAs("treasurer", name);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(list(fixture().unitId, name));
-  await page.getByRole("list", { name: "Lançamentos em cartões" }).getByRole("button").filter({ hasText: name }).click();
-  const print = button(page, "Imprimir comprovante");
-  let prints = 0;
-  page.on("request", req => { if (req.url().endsWith(printRoute)) prints++; });
-  await print.click();
-  await expect(page.locator("html")).toHaveAttribute("data-shares", "1");
-  const reads = watchReads(page);
-  await focus(page);
-  await page.waitForTimeout(300);
-  await expect(print).toBeEnabled();
-  expect(reads).toEqual({ lists: 0, actions: 0 });
-  expect(prints).toBe(1);
-  await expect(page.locator("html")).toHaveAttribute("data-shares", "1");
-});
-
-for (const action of ["recibo.pdf", "Comprovante digital", "Imprimir comprovante"]) {
-  test(`access denied by ${action} closes the detail and discards pending files`, async ({ page }) => {
-    await watchPrint(page, "android", "expired");
-    const name = "Negativa " + randomUUID();
-    const f = fixture();
-    if (action === "recibo.pdf") await submit(page, name, true);
-    else {
-      await writeAs("treasurer", name);
-      await page.goto(list(f.unitId, name));
-    }
-    await page.getByRole("button", { name: /^Detalhes / }).click();
-    if (action === "Imprimir comprovante") {
-      await page.route("**" + printRoute, route => route.fulfill({ status: 403 }));
-    } else {
-      await button(page, "Imprimir comprovante").click();
-      await expect(button(page, "Escolher aplicativo")).toBeVisible();
-      // Simulate a resource that is no longer accessible without switching tabs.
-      await page.evaluate(() => { window.open = () => null; });
-      await page.route("**/financeiro/lancamentos?**", route => route.request().headers()["next-action"]
-        ? route.continue({ postData: JSON.stringify([f.unitId, randomUUID()]) }) : route.continue());
-    }
-    await button(page, action).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("alert").filter({ hasText: /acesso/ })).toBeVisible();
-    await expect(button(page, "Escolher aplicativo")).toHaveCount(0);
-    await expect(page.locator("html")).not.toHaveAttribute("data-shares", "1");
+for (const platform of ["android", "iphone"] as const) {
+  test(`returning from ${platform} sharing does not dispatch a new print or reset the detail`, async ({ page }) => {
+    await watchPrint(page, platform, "cancel");
+    await page.clock.install();
+    const name = "Volta do aplicativo " + randomUUID();
+    await writeAs("treasurer", name);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(list(fixture().unitId, name));
+    await page.getByRole("list", { name: "Lançamentos em cartões" }).getByRole("button").filter({ hasText: name }).click();
+    const print = button(page, "Imprimir comprovante");
+    let prints = 0;
+    page.on("request", req => { if (req.url().endsWith(printRoute)) prints++; });
+    await print.click();
+    await expect(page.locator("html")).toHaveAttribute("data-shares", "1");
     const reads = watchReads(page);
     await focus(page);
+    await page.waitForTimeout(300);
+    await expect(print).toBeEnabled();
+    expect(reads).toEqual({ lists: 0, actions: 0 });
+    expect(prints).toBe(1);
+    await page.clock.fastForward(30_001);
+    await focus(page);
     await expect.poll(() => reads.lists).toBe(1);
+    await expect(page.locator("main.finance-main:visible")).toHaveAttribute("aria-busy", "false");
+    await expect(print).toBeEnabled();
+    expect(prints).toBe(1);
+    await expect(page.locator("html")).toHaveAttribute("data-shares", "1");
+  });
+
+  for (const action of ["recibo.pdf", "Comprovante digital", "Imprimir comprovante"]) {
+    test(`${platform} access denied by ${action} closes the detail and discards pending files`, async ({ page }) => {
+      await watchPrint(page, platform, "expired");
+      const name = "Negativa " + randomUUID();
+      const f = fixture();
+      if (action === "recibo.pdf") await submit(page, name, true);
+      else {
+        await writeAs("treasurer", name);
+        await page.goto(list(f.unitId, name));
+      }
+      await page.getByRole("button", { name: /^Detalhes / }).click();
+      if (action === "Imprimir comprovante") {
+        await page.route("**" + printRoute, route => route.fulfill({ status: 403 }));
+      } else {
+        await button(page, "Imprimir comprovante").click();
+        await expect(button(page, "Escolher aplicativo")).toBeVisible();
+        // Simulate a resource that is no longer accessible without switching tabs.
+        await page.evaluate(() => { window.open = () => null; });
+        await page.route("**/financeiro/lancamentos?**", route => route.request().headers()["next-action"]
+          ? route.continue({ postData: JSON.stringify([f.unitId, randomUUID()]) }) : route.continue());
+      }
+      await button(page, action).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByRole("alert").filter({ hasText: /acesso/ })).toBeVisible();
+      await expect(button(page, "Escolher aplicativo")).toHaveCount(0);
+      await expect(page.locator("html")).not.toHaveAttribute("data-shares", "1");
+      const reads = watchReads(page);
+      await focus(page);
+      await expect.poll(() => reads.lists).toBe(1);
+    });
+  }
+
+  test(`a cancellation in another session invalidates a pending ${platform} file`, async ({ page }) => {
+    await watchPrint(page, platform, "expired");
+    const name = "Cancelamento " + randomUUID();
+    const id = await writeAs("treasurer", name);
+    await page.goto(list(fixture().unitId, name));
+    await page.getByRole("button", { name: /^Detalhes / }).click();
+    await button(page, "Imprimir comprovante").click();
+    await expect(button(page, "Escolher aplicativo")).toBeVisible();
+    await cancelTransaction(id);
+    await invalidate(page);
+    const cancelled = page.getByRole("button", { name: /Imprimir comprovante.*Cancelado/ });
+    await expect(cancelled).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await cancelled.evaluate(el =>
+      Math.abs(el.getBoundingClientRect().width - el.parentElement!.getBoundingClientRect().width),
+    )).toBeLessThanOrEqual(1);
+    await expect(button(page, "Escolher aplicativo")).toHaveCount(0);
+    await expect(button(page, "Comprovante digital")).toHaveCount(0);
+    await expect(page.locator("html")).not.toHaveAttribute("data-shares", "1");
   });
 }
 
@@ -396,22 +426,6 @@ test("a delayed route cannot replace a reopened detail with its previous revisio
   await expect(page.locator("main.finance-main:visible")).toHaveAttribute("aria-busy", "false");
   await expect(page.getByRole("button", { name: /Imprimir comprovante.*Cancelado/ })).toBeVisible();
   await expect(button(page, "Comprovante digital")).toHaveCount(0);
-});
-
-test("a cancellation in another session invalidates an Android file waiting for a tap", async ({ page }) => {
-  await watchPrint(page, "android", "expired");
-  const name = "Cancelamento " + randomUUID();
-  const id = await writeAs("treasurer", name);
-  await page.goto(list(fixture().unitId, name));
-  await page.getByRole("button", { name: /^Detalhes / }).click();
-  await button(page, "Imprimir comprovante").click();
-  await expect(button(page, "Escolher aplicativo")).toBeVisible();
-  await cancelTransaction(id);
-  await invalidate(page);
-  await expect(page.getByRole("button", { name: /Imprimir comprovante.*Cancelado/ })).toBeVisible();
-  await expect(button(page, "Escolher aplicativo")).toHaveCount(0);
-  await expect(button(page, "Comprovante digital")).toHaveCount(0);
-  await expect(page.locator("html")).not.toHaveAttribute("data-shares", "1");
 });
 
 test("losing the session takes the open receipt out of the document", async ({ page, context }) => {
