@@ -67,67 +67,101 @@ test("desktop keeps one busy control during a slow print and restores focus", as
   await expect(action).toBeFocused();
 });
 
-for (const mode of ["expired", "cancel", "unavailable", "active"] as const) {
-  test(`Android ${mode} stays on the PDF channel`, async ({ page, context }) => {
-    await watchPrint(page, "android", mode);
-    await page.setViewportSize({ width: mode === "expired" ? 1366 : 320, height: 800 });
-    const { action, id, attempts, html } = await openReceipt(page);
+for (const platform of ["android", "iphone"] as const) {
+  for (const mode of ["expired", "cancel", "unavailable", "active"] as const) {
+    test(`${platform} ${mode} stays on the PDF channel`, async ({ page, context }) => {
+      await watchPrint(page, platform, mode);
+      await page.setViewportSize({ width: mode === "expired" ? 1366 : 320, height: 800 });
+      const { action, id, attempts, html } = await openReceipt(page);
+      await action.click();
+      if (mode === "expired") {
+        const choose = page.getByRole("button", { name: "Escolher aplicativo" });
+        await expect(choose).toBeVisible();
+        await expect(page.getByText(/Thermer|RawBT/)).toHaveCount(0);
+        await expect(html).not.toHaveAttribute("data-shares", "1");
+        await choose.click();
+      }
+      if (mode === "unavailable") await expect(page.locator(".thermal-print-status").getByRole("alert")).toContainText("outro dispositivo");
+      else {
+        await expect(html).toHaveAttribute("data-shared", "files|1|comprovante.pdf|application/pdf|%PDF-");
+        await expect(html).toHaveAttribute("data-shares", "1");
+      }
+      expect(attempts).toEqual([expect.objectContaining({ receiptId: id, format: "pdf" })]);
+      await expect(html).not.toHaveAttribute("data-prints", "1");
+      await expect(page.getByRole("button", { name: "Imprimir pelo navegador" })).toHaveCount(0);
+      await expect(page.getByText(/Thermer|RawBT/)).toHaveCount(0);
+      await expect(html).not.toHaveAttribute("data-top-printed", "yes");
+      expect(context.pages()).toHaveLength(1);
+    });
+  }
+
+  test(`${platform} handles a long PDF with no alternate print`, async ({ page }) => {
+    await watchPrint(page, platform);
+    const { action, attempts } = await openReceipt(page);
+    await page.route("**" + printRoute, route => route.fulfill({ status: 422, json: { code: "THERMAL_PDF_TOO_LONG" } }));
     await action.click();
-    if (mode === "expired") {
-      const choose = page.getByRole("button", { name: "Escolher aplicativo" });
-      await expect(choose).toBeVisible();
-      await expect(page.getByText(/RawBT/)).toHaveCount(0);
-      await expect(html).not.toHaveAttribute("data-shares", "1");
-      await choose.click();
-    }
-    if (mode === "unavailable") await expect(page.locator(".thermal-print-status").getByRole("alert")).toContainText("outro dispositivo");
-    else {
-      await expect(html).toHaveAttribute("data-shared", "files|1|comprovante.pdf|application/pdf|%PDF-");
-      await expect(html).toHaveAttribute("data-shares", "1");
-    }
-    expect(attempts).toEqual([expect.objectContaining({ receiptId: id, format: "pdf" })]);
-    await expect(html).not.toHaveAttribute("data-prints", "1");
-    await expect(page.getByRole("button", { name: "Imprimir pelo navegador" })).toHaveCount(0);
-    await expect(page.getByText(/RawBT/)).toHaveCount(0);
-    expect(context.pages()).toHaveLength(1);
+    await expect(page.locator(".thermal-print-status").getByRole("alert")).toContainText("desktop");
+    await expect(page.getByText(/Thermer|RawBT|Imprimir pelo navegador/)).toHaveCount(0);
+    expect(attempts.map(a => a.format)).toEqual(["pdf"]);
+  });
+
+  test(`leaving the page or losing access discards the pending ${platform} file`, async ({ page }) => {
+    await watchPrint(page, platform, "expired");
+    await page.clock.install();
+    const { action, attempts, html } = await openReceipt(page);
+    const choose = page.getByRole("button", { name: "Escolher aplicativo" });
+    await action.click();
+    await expect(choose).toBeVisible();
+    await page.clock.fastForward(30_001);
+    await expect(choose).toHaveCount(0);
+    await action.click();
+    await expect(choose).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+    await expect(choose).toHaveCount(0);
+    await action.click();
+    await expect(choose).toBeVisible();
+    await page.route("**" + printRoute, route => route.fulfill({ status: 403 }));
+    await page.clock.fastForward(30_001);
+    await action.click();
+    await expect(page.getByText(/verificar seu acesso/)).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+    await expect(page.locator("article.financial-receipt")).toHaveCount(0);
+    await expect(choose).toHaveCount(0);
+    await expect(action).toBeDisabled();
+    expect(attempts.map(a => a.format)).toEqual(["pdf", "pdf", "pdf", "pdf"]);
+    await expect(html).not.toHaveAttribute("data-shares", "1");
   });
 }
 
-test("a long Android PDF has an actionable error with no alternate print", async ({ page }) => {
-  await watchPrint(page, "android");
-  const { action, attempts } = await openReceipt(page);
-  await page.route("**" + printRoute, route => route.fulfill({ status: 422, json: { code: "THERMAL_PDF_TOO_LONG" } }));
-  await action.click();
-  await expect(page.locator(".thermal-print-status").getByRole("alert")).toContainText("desktop");
-  await expect(page.getByText(/RawBT|Imprimir pelo navegador/)).toHaveCount(0);
-  expect(attempts.map(a => a.format)).toEqual(["pdf"]);
-});
+for (const [status, message] of [
+  [401, "Atualize a página ou entre novamente para verificar seu acesso."],
+  [409, "A situação do comprovante mudou. Atualize a página antes de imprimir."],
+  [422, "Confira os dados do comprovante antes de imprimir."],
+  [200, "Não foi possível abrir a impressão."],
+] as const) {
+  test(`iphone rejects an unusable response (${status})`, async ({ page }) => {
+    await watchPrint(page, "iphone");
+    const { action, html, attempts } = await openReceipt(page);
+    await page.route("**" + printRoute, route => route.fulfill(status === 200
+      ? { status, contentType: "application/pdf", body: "invalid" }
+      : { status, json: { code: "LEGACY_DATA_REQUIRES_REVIEW" } }));
+    await action.click();
+    await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
+    expect(attempts.map(request => request.format)).toEqual(["pdf"]);
+    await expect(html).not.toHaveAttribute("data-shares", /.+/);
+    if (status === 401) await expect(page.locator("article.financial-receipt")).toHaveCount(0);
+    if (status !== 200) await expect(action).toBeDisabled();
+  });
+}
 
-test("leaving the page or losing access discards the pending Android file", async ({ page }) => {
-  await watchPrint(page, "android", "expired");
-  await page.clock.install();
-  const { action, attempts, html } = await openReceipt(page);
-  const choose = page.getByRole("button", { name: "Escolher aplicativo" });
+test("iphone without file sharing never prepares a document", async ({ page }) => {
+  await watchPrint(page, "iphone");
+  const { action, html, attempts } = await openReceipt(page);
+  await page.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined }));
   await action.click();
-  await expect(choose).toBeVisible();
-  await page.clock.fastForward(30_001);
-  await expect(choose).toHaveCount(0);
-  await action.click();
-  await expect(choose).toBeVisible();
-  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
-  await expect(choose).toHaveCount(0);
-  await action.click();
-  await expect(choose).toBeVisible();
-  await page.route("**" + printRoute, route => route.fulfill({ status: 403 }));
-  await page.clock.fastForward(30_001);
-  await action.click();
-  await expect(page.getByText(/verificar seu acesso/)).toBeVisible();
-  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
-  await expect(page.locator("article.financial-receipt")).toHaveCount(0);
-  await expect(choose).toHaveCount(0);
-  await expect(action).toBeDisabled();
-  expect(attempts.map(a => a.format)).toEqual(["pdf", "pdf", "pdf", "pdf"]);
-  await expect(html).not.toHaveAttribute("data-shares", "1");
+  await expect(page.getByRole("alert").filter({ hasText: "Este dispositivo não permite compartilhar o PDF. Tente imprimir em outro dispositivo." })).toBeVisible();
+  expect(attempts).toEqual([]);
+  await expect(html).not.toHaveAttribute("data-prints", /.+/);
 });
 
 test("a viewer may consult a receipt but cannot prepare a print. A different unit is also denied", async ({ page, browser }) => {
@@ -135,6 +169,7 @@ test("a viewer may consult a receipt but cannot prepare a print. A different uni
   const id = await seedLegacyGroup("Consulta fictícia", "2026-10-14");
   const view = await browser.newPage({ storageState: "tmp/finance-observer-session.json" });
   const url = `/financeiro/comprovantes/${id}?unidade=${f.unitId}&mes=2026-10&imprimir=1`;
+  await watchPrint(view, "iphone");
   await view.goto(url);
   await expect(view.getByRole("article")).toContainText("Consulta fictícia");
   await expect(view.getByRole("button", { name: /Imprimir/ })).toHaveCount(0);

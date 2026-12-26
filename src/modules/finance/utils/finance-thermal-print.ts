@@ -1,7 +1,9 @@
-export type ReceiptPlatform = "android" | "ios" | "desktop";
+export type ReceiptPlatform = "android" | "iphone" | "ios-legacy" | "desktop";
 
 export function receiptPlatform(nav: Navigator): ReceiptPlatform {
-  if (/iPad|iPhone|iPod/.test(nav.userAgent) || (nav.platform === "MacIntel" && nav.maxTouchPoints > 1)) return "ios";
+  // iPod user agents may also contain "CPU iPhone OS".
+  if (/iPad|iPod/.test(nav.userAgent) || (nav.platform === "MacIntel" && nav.maxTouchPoints > 1)) return "ios-legacy";
+  if (/iPhone/.test(nav.userAgent)) return "iphone";
   const hints = (nav as Navigator & { userAgentData?: { platform?: string } }).userAgentData;
   return hints?.platform === "Android" || /Android/i.test(nav.userAgent) ? "android" : "desktop";
 }
@@ -190,10 +192,11 @@ export function createReceiptPrinter(unit: string) {
     const { signal } = active;
     update({ phase: "preparing", receiptId });
     try {
-      const android = receiptPlatform(navigator) === "android";
-      if (android && (!globalThis.isSecureContext || !navigator.share || !navigator.canShare))
+      const platform = receiptPlatform(navigator);
+      const sharePdf = platform === "android" || platform === "iphone";
+      if (sharePdf && (!globalThis.isSecureContext || !navigator.share || !navigator.canShare))
         throw new PrintFailure("unsupported");
-      const result = await requestThermalPrint(unit, receiptId, android ? "pdf" : "html", signal);
+      const result = await requestThermalPrint(unit, receiptId, sharePdf ? "pdf" : "html", signal);
       if (signal.aborted) return;
       if (typeof result === "string") {
         await printReceiptFrame(result, signal, () => update({ phase: "dispatching", receiptId }));

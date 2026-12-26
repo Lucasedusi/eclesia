@@ -36,10 +36,10 @@ test("blocked mobile popup leaves full width PDF open and download actions", asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
-test("iOS thermal receipt keeps width and print controls within the phone", async ({ page }) => {
+test("iPad thermal receipt keeps width and print controls in a narrow window", async ({ page }) => {
   const f = fixture();
   await page.setViewportSize({ width: 390, height: 780 });
-  await watchPrint(page, "ios");
+  await watchPrint(page, "ipad");
   await page.goto(`/financeiro/lancamentos?novo=entrada&unidade=${f.unitId}&mes=2026-10`);
   await page.getByRole("combobox", { name: "Identificação" }).selectOption("UNREGISTERED");
   await page.getByRole("textbox", { name: "Nome da pessoa" }).fill("Comprovante mobile teste");

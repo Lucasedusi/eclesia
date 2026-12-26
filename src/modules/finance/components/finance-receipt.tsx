@@ -28,7 +28,7 @@ export function FinanceReceipt({
   canPrint: boolean;
 }) {
   const printer = useFinanceReceiptPrint(unit, canPrint ? receipt.id + receipt.status : "disabled");
-  const legacy = printer.platform === "ios";
+  const legacy = printer.platform === "ios-legacy";
   const preferredWidth = useSyncExternalStore(subscribe, legacy ? readPaper : () => null, () => null);
   const [selectedWidth, setWidth] = useState<number | null>(null);
   const width = legacy ? selectedWidth ?? preferredWidth ?? 58 : 58;

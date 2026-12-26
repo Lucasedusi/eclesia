@@ -260,7 +260,7 @@ export function FinanceEntryForm({
     if ((bankImport && !ambiguous && !form.current?.reportValidity()) || !begin(action)) return false;
     let popup: Window | null = null;
     const submittedForm = form.current;
-    const legacyPrint = action === "PRINT" && receiptPlatform(navigator) === "ios";
+    const legacyPrint = action === "PRINT" && receiptPlatform(navigator) === "ios-legacy";
     let receiptToPrint: string | null = null;
     clearConfirmation();
     setError("");

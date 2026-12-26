@@ -2,19 +2,23 @@ import type { Page } from "@playwright/test";
 
 export async function watchPrint(
   page: Page,
-  platform: "desktop" | "android" | "ios" = "desktop",
+  platform: "desktop" | "android" | "iphone" | "ipad" | "native" = "desktop",
   mode: "active" | "expired" | "cancel" | "unavailable" | "failPrint" = "active",
 ) {
   await page.addInitScript(({ platform, mode }) => {
     if (window !== window.top) return;
     localStorage.setItem("eclesias:finance:paper-mm", "80");
-    const device = platform === "ios" ? "iPhone" : platform === "android" ? "Android" : "Linux";
+    if (platform !== "native") {
+      const device = { desktop: "Linux", android: "Android", iphone: "iPhone", ipad: "iPad" }[platform];
+      Object.defineProperties(navigator, {
+        userAgentData: { value: { platform: device }, configurable: true },
+        userAgent: { value: device, configurable: true },
+      });
+    }
     Object.defineProperties(navigator, {
-      userAgentData: { value: { platform: device }, configurable: true },
-      userAgent: { value: device, configurable: true },
       userActivation: { value: { isActive: mode !== "expired" }, configurable: true },
-      canShare: { value: () => mode !== "unavailable" },
-      share: { value: async (data: ShareData) => {
+      canShare: { configurable: true, value: () => mode !== "unavailable" },
+      share: { configurable: true, value: async (data: ShareData) => {
         const files = data.files ?? [];
         const doc = document.documentElement.dataset;
         doc.shares = String(Number(doc.shares ?? 0) + 1);

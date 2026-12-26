@@ -178,58 +178,60 @@ for (const expense of [false, true]) {
     await expect(dialog.getByText("Pessoa fictícia")).toHaveCount(0);
   });
 
-  test(`mobile ${expense ? "expense" : "income"} prints only after confirmation and reuses the receipt`, async ({ page, context }) => {
-    await watchPrint(page, "android");
-    const ids: string[] = [];
-    page.on("request", r => { if (r.url().endsWith(printRoute)) ids.push(r.postDataJSON().receiptId); });
-    const { dialog, button, f } = await open(page, expense);
-    if (!expense) await dialog.getByRole("combobox", { name: /Identificação/ }).selectOption("COLLECTIVE");
-    await button("Continuar").tap();
-    await dialog.getByLabel("Caixa ou conta", { exact: true }).selectOption(f.boxes[f.unitId].cash);
-    await button("Continuar").tap();
-    await dialog.getByLabel("Valor (R$)").fill("321");
-    await dialog.getByLabel("Categoria", { exact: true }).selectOption(expense ? f.expenseId : f.offeringId);
-    await button("Conferir").tap();
-    await expect(button("Salvar")).toBeVisible();
-    await expect(button("Salvar e continuar")).toHaveCount(0);
-    let writes = 0;
-    const release = Promise.withResolvers<void>();
-    await page.route(page.url(), async route => {
-      if (route.request().headers()["next-action"]) {
-        writes++;
-        await release.promise;
-      }
-      await route.continue();
-    });
-    try {
-      await button("Salvar e imprimir").tap();
-      await expect.poll(() => writes).toBe(1);
-      expect(ids).toEqual([]);
+  for (const platform of ["android", "iphone"] as const) {
+    test(`${platform} ${expense ? "expense" : "income"} prints only after confirmation and reuses the receipt`, async ({ page, context }) => {
+      await watchPrint(page, platform);
+      const ids: string[] = [];
+      page.on("request", r => { if (r.url().endsWith(printRoute)) ids.push(r.postDataJSON().receiptId); });
+      const { dialog, button, f } = await open(page, expense);
+      if (!expense) await dialog.getByRole("combobox", { name: /Identificação/ }).selectOption("COLLECTIVE");
+      await button("Continuar").tap();
+      await dialog.getByLabel("Caixa ou conta", { exact: true }).selectOption(f.boxes[f.unitId].cash);
+      await button("Continuar").tap();
+      await dialog.getByLabel("Valor (R$)").fill("321");
+      await dialog.getByLabel("Categoria", { exact: true }).selectOption(expense ? f.expenseId : f.offeringId);
+      await button("Conferir").tap();
+      await expect(button("Salvar")).toBeVisible();
+      await expect(button("Salvar e continuar")).toHaveCount(0);
+      let writes = 0;
+      const release = Promise.withResolvers<void>();
+      await page.route(page.url(), async route => {
+        if (route.request().headers()["next-action"]) {
+          writes++;
+          await release.promise;
+        }
+        await route.continue();
+      });
+      try {
+        await button("Salvar e imprimir").tap();
+        await expect.poll(() => writes).toBe(1);
+        expect(ids).toEqual([]);
+        expect(context.pages()).toHaveLength(1);
+        await expect(dialog.getByText("Lançamento confirmado.")).toHaveCount(0);
+      } finally { release.resolve(); }
+      const html = page.locator("html");
+      await expect(html).toHaveAttribute("data-shared", "files|1|comprovante.pdf|application/pdf|%PDF-");
+      await expect(dialog.getByText("Etapa 1 de 4")).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Imprimir pelo navegador" })).toHaveCount(0);
+      await expect(dialog.getByText(/RawBT|Thermer/)).toHaveCount(0);
+      const primary = await button("Imprimir").boundingBox();
+      const share = await button("Compartilhar").boundingBox();
+      expect(primary!.width).toBeCloseTo(share!.width, 0);
+      expect(primary!.height).toBeGreaterThanOrEqual(44);
+      await button("Imprimir").tap();
+      await expect(html).toHaveAttribute("data-shares", "2");
+      await expect(html).not.toHaveAttribute("data-prints", "1");
+      expect(ids).toEqual([ids[0], ids[0]]);
       expect(context.pages()).toHaveLength(1);
+      expect(writes).toBe(1);
+      await button("Fechar confirmação").tap();
       await expect(dialog.getByText("Lançamento confirmado.")).toHaveCount(0);
-    } finally { release.resolve(); }
-    const html = page.locator("html");
-    await expect(html).toHaveAttribute("data-shared", "files|1|comprovante.pdf|application/pdf|%PDF-");
-    await expect(dialog.getByText("Etapa 1 de 4")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Imprimir pelo navegador" })).toHaveCount(0);
-    await expect(dialog.getByText(/RawBT/)).toHaveCount(0);
-    const primary = await button("Imprimir").boundingBox();
-    const share = await button("Compartilhar").boundingBox();
-    expect(primary!.width).toBeCloseTo(share!.width, 0);
-    expect(primary!.height).toBeGreaterThanOrEqual(44);
-    await button("Imprimir").tap();
-    await expect(html).toHaveAttribute("data-shares", "2");
-    await expect(html).not.toHaveAttribute("data-prints", "1");
-    expect(ids).toEqual([ids[0], ids[0]]);
-    expect(context.pages()).toHaveLength(1);
-    expect(writes).toBe(1);
-    await button("Fechar confirmação").tap();
-    await expect(dialog.getByText("Lançamento confirmado.")).toHaveCount(0);
-    await expect(dialog.locator("[data-entry-heading]")).toBeFocused();
-    await expect(dialog.getByText("Etapa 1 de 4")).toBeVisible();
-    await button("Fechar modal").tap();
-    await expect(page.getByText("Lançamento confirmado.")).toHaveCount(0);
-  });
+      await expect(dialog.locator("[data-entry-heading]")).toBeFocused();
+      await expect(dialog.getByText("Etapa 1 de 4")).toBeVisible();
+      await button("Fechar modal").tap();
+      await expect(page.getByText("Lançamento confirmado.")).toHaveCount(0);
+    });
+  }
 }
 
 test("continuing with the default expense identity discards the last pending receipt", async ({ page }) => {
@@ -249,4 +251,34 @@ test("continuing with the default expense identity discards the last pending rec
   await expect(dialog.getByText("Etapa 1 de 4")).toBeVisible();
   await expect(button("Escolher aplicativo")).toHaveCount(0);
   await expect(dialog.getByText("Lançamento confirmado.")).toHaveCount(0);
+});
+
+test("iphone Save waits for Print and a failed preparation retries the same receipt", async ({ page, context }) => {
+  await watchPrint(page, "iphone");
+  const { button, f, dialog } = await open(page, true);
+  await button("Continuar").tap();
+  await dialog.getByLabel("Caixa ou conta", { exact: true }).selectOption(f.boxes[f.unitId].cash);
+  await button("Continuar").tap();
+  await dialog.getByLabel("Valor (R$)").fill("321");
+  await dialog.getByLabel("Categoria", { exact: true }).selectOption(f.expenseId);
+  await button("Conferir").tap();
+  const ids: string[] = [];
+  let writes = 0;
+  page.on("request", req => {
+    if (req.headers()["next-action"]) writes++;
+    if (req.url().endsWith(printRoute)) ids.push(req.postDataJSON().receiptId);
+  });
+  await page.route("**" + printRoute, route => route.fulfill({ status: 500 }), { times: 1 });
+  await button("Salvar").tap();
+  const confirmed = dialog.getByText("Lançamento confirmado.", { exact: true });
+  await expect(confirmed).toBeVisible();
+  expect(ids).toEqual([]);
+  await button("Imprimir").tap();
+  await expect(dialog.getByText("Não foi possível abrir a impressão. O lançamento continua confirmado.")).toBeVisible();
+  await button("Tentar novamente").tap();
+  await expect(page.locator("html")).toHaveAttribute("data-shares", "1");
+  await expect(confirmed).toBeVisible();
+  expect(ids).toEqual([expect.any(String), ids[0]]);
+  expect(writes).toBe(1);
+  expect(context.pages()).toHaveLength(1);
 });

@@ -108,7 +108,7 @@ export function FinanceEntryConfirmation({ printer, saved, unit, month, canIssue
   );
   const label = mobile || saved.printing === "none" ? "Imprimir" : "Imprimir novamente";
   const printAction = canIssue && receipt && saved.receiptId && (
-    printer.platform === "ios" ? (
+    printer.platform === "ios-legacy" ? (
       <a className={mobile ? undefined : "finance-secondary-link"} href={receipt + "&imprimir=1"} target="_blank" rel="noopener noreferrer">
         <Printer size={16} aria-hidden="true" /> {label}
       </a>

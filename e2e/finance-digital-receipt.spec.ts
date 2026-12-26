@@ -37,40 +37,50 @@ async function details(page: Page, name: string, mobile = false) {
   await expect(page.getByRole("dialog", { name: "Detalhes do lançamento" })).toBeVisible();
 }
 
-test("receipt cards keep both labels and icons readable on narrow screens", async ({ page }) => {
-  const name = await createEntry(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await details(page, name, true);
-  const print = page.getByRole("button", { name: "Imprimir comprovante", exact: true });
-  const digital = page.getByRole("button", { name: "Comprovante digital", exact: true });
-  for (const width of [320, 360, 390, 430, 760, 761]) {
-    await page.setViewportSize({ width, height: 844 });
-    await expect(print).toHaveCSS("flex-direction", width <= 760 ? "column" : "row");
-    if (width > 760) continue;
-    await expect(digital).toHaveCSS("flex-direction", "column");
-    const a = (await print.boundingBox())!, b = (await digital.boundingBox())!;
-    expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1);
-    expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(1);
-    expect(a.height).toBeGreaterThanOrEqual(44);
-    expect(a.x + a.width).toBeLessThan(b.x);
-    for (const control of [print, digital]) {
-      expect(await control.evaluate(el => {
-        const icon = el.querySelector("svg")!.getBoundingClientRect();
-        const text = document.createRange();
-        text.selectNodeContents(el.lastChild!);
-        return icon.bottom < text.getBoundingClientRect().top && el.scrollWidth <= el.clientWidth;
-      })).toBe(true);
+for (const platform of ["desktop", "iphone"] as const) {
+  test(`${platform} receipt cards keep both labels and icons readable on narrow screens`, async ({ page }) => {
+    await watchPrint(page, platform);
+    const name = await createEntry(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await details(page, name, true);
+    const print = page.getByRole("button", { name: "Imprimir comprovante", exact: true });
+    const digital = page.getByRole("button", { name: "Comprovante digital", exact: true });
+    for (const width of [320, 360, 390, 430, 760, 761]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(print).toHaveCSS("flex-direction", width <= 760 ? "column" : "row");
+      if (width > 760) continue;
+      await expect(digital).toHaveCSS("flex-direction", "column");
+      const a = (await print.boundingBox())!, b = (await digital.boundingBox())!;
+      expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(1);
+      expect(a.height).toBeGreaterThanOrEqual(44);
+      expect(a.x + a.width).toBeLessThan(b.x);
+      for (const control of [print, digital]) {
+        expect(await control.evaluate(el => {
+          const icon = el.querySelector("svg")!.getBoundingClientRect();
+          const text = document.createRange();
+          text.selectNodeContents(el.lastChild!);
+          return icon.bottom < text.getBoundingClientRect().top && el.scrollWidth <= el.clientWidth;
+        })).toBe(true);
+      }
     }
-  }
-  await page.setViewportSize({ width: 320, height: 800 });
-  await page.addStyleTag({ content: ".finance-transaction-details .finance-secondary-link { font-size: 19px !important }" });
-  await print.focus();
-  await page.keyboard.press("Tab");
-  await expect(digital).toBeFocused();
-  for (const control of [print, digital])
-    expect(await control.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
-});
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.addStyleTag({ content: ".finance-transaction-details .finance-secondary-link { font-size: 19px !important }" });
+    await print.focus();
+    await page.keyboard.press("Tab");
+    await expect(digital).toBeFocused();
+    for (const control of [print, digital])
+      expect(await control.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    if (platform === "iphone") {
+      await print.click();
+      await expect(page.locator("html")).toHaveAttribute("data-shared", "files|1|comprovante.pdf|application/pdf|%PDF-");
+      await digital.click();
+      await expect(page.getByLabel("Telefone do destinatário")).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("data-shares", "1");
+    }
+  });
+}
 
 for (const mobile of [false, true]) {
   test(`manual WhatsApp link and anonymous receipt work on ${mobile ? "mobile" : "desktop"}`, async ({ page, context, browser }) => {

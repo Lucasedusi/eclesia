@@ -26,13 +26,13 @@ test("old attendance bookmarks open the selected ledger; new entries accept one 
   ).toHaveCount(0);
 });
 
-test("iOS historical grouped receipts still print every contribution", async ({
+test("iPad historical grouped receipts still print every contribution", async ({
   page,
 }) => {
   test.skip(!process.env.E2E_FINANCE_FIXTURE, "Local fixture required");
   const f = JSON.parse(readFileSync(process.env.E2E_FINANCE_FIXTURE!, "utf8"));
   const receipt = await seedLegacyGroup("Comprovante histórico", "2026-10-04");
-  await watchPrint(page, "ios");
+  await watchPrint(page, "ipad");
   await page.goto(
     `/financeiro/comprovantes/${receipt}?unidade=${f.unitId}&mes=2026-10`,
   );

@@ -143,7 +143,7 @@ export function FinanceTransactionDetails({
             ) : (
               t.receipts.map((r) => (
                 <ReceiptActions key={r.id}>
-                  {canIssueReceipts && printer.platform !== "ios" ? (
+                  {canIssueReceipts && printer.platform !== "ios-legacy" ? (
                     <FinanceReceiptPrintControls printer={printer} receiptId={r.id} disabled={blocked || preparingReceipt !== null}
                       status={r.status === "SUPERSEDED" ? "Substituído" : r.status === "CANCELLED" ? "Cancelado" : undefined} />
                   ) : <Link
