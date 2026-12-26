@@ -11,6 +11,14 @@ function printer() {
 }
 const pdf = () => new Response("%PDF-1.7", { headers: { "Content-Type": "application/pdf" } });
 
+function withoutAbortHelpers(missing: string) {
+  const native = AbortSignal;
+  vi.stubGlobal("AbortSignal", {
+    any: missing === "timeout" ? native.any.bind(native) : undefined,
+    timeout: missing === "any" ? native.timeout.bind(native) : undefined,
+  });
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   nav.userActivation.isActive = true;
@@ -24,6 +32,46 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.resetAllMocks();
+});
+
+it.each(["any", "timeout", "both"])("prepares a PDF without AbortSignal helper %s", async missing => {
+  withoutAbortHelpers(missing);
+  const file = await requestThermalPrint("unit", "A", "pdf", new AbortController().signal);
+  expect(file).toBeInstanceOf(File);
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("does not fetch a receipt that was already cancelled", async () => {
+  withoutAbortHelpers("both");
+  const controller = new AbortController();
+  controller.abort();
+  await expect(requestThermalPrint("unit", "A", "pdf", controller.signal)).rejects.toMatchObject({ name: "AbortError" });
+  expect(post).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each(["reset", "timeout"])("aborts while reading the body and clears the timeout on %s", async reason => {
+  withoutAbortHelpers("any");
+  const reading = Promise.withResolvers<void>();
+  post.mockImplementationOnce((_url, { signal }) => {
+    const response = pdf();
+    response.arrayBuffer = () => new Promise<ArrayBuffer>((_, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      reading.resolve();
+    });
+    return response;
+  });
+  const control = printer();
+  const request = control.request("A");
+  await Promise.race([reading.promise, request]);
+  expect(control.snapshot().phase).toBe("preparing");
+  if (reason === "reset") control.reset();
+  else vi.advanceTimersByTime(30_000);
+  await request;
+  expect(control.snapshot()).toMatchObject(reason === "reset" ? { phase: "idle" } : { phase: "failed", failure: "retry" });
+  expect(share).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it("distinguishes Android by platform even on a tablet, desktop with sharing and iPadOS", () => {

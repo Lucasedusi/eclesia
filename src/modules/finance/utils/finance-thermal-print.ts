@@ -17,9 +17,33 @@ export async function requestThermalPrint(
   format: "html" | "pdf",
   signal: AbortSignal,
 ): Promise<string | File> {
+  if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
+  if (typeof AbortSignal.any === "function" && typeof AbortSignal.timeout === "function") {
+    return fetchThermalPrint(unit, receiptId, format, AbortSignal.any([signal, AbortSignal.timeout(30_000)]));
+  }
+
+  // Older WebKit needs cancellation and the deadline to cover the response body too.
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, 30_000);
+  try {
+    return await fetchThermalPrint(unit, receiptId, format, controller.signal);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", abort);
+  }
+}
+
+async function fetchThermalPrint(
+  unit: string,
+  receiptId: string,
+  format: "html" | "pdf",
+  signal: AbortSignal,
+): Promise<string | File> {
   const response = await fetch("/api/finance/receipts/print", {
     method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+    signal,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ congregationId: unit, receiptId, format }),
   });
