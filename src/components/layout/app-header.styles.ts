@@ -72,6 +72,24 @@ export const HeaderActions = styled.div`
   }
 `;
 
+export const MemberSearchButton = styled.button`
+  display: none;
+
+  @media (max-width: 1023px) {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    height: 44px;
+    margin-left: auto;
+    border-radius: var(--radius-control);
+    background: rgb(255 255 255 / 12%);
+    color: white;
+    cursor: pointer;
+    &:active { background: rgb(255 255 255 / 22%); }
+    &:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+  }
+`;
+
 export const UserArea = styled.div`
   margin-left: 4px;
   padding-left: 12px;

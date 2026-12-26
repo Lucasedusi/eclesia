@@ -202,3 +202,13 @@ export type MemberLifecycleInput = {
 export type MemberActionResponse<T = undefined> =
   | { success: true; message: string; data?: T }
   | { success: false; message: string };
+
+export type QuickSearchMember = Pick<MemberListItem, "id" | "fullName" | "memberCode" | "congregationName" | "memberStatus"> & {
+  photoUrl: string | null;
+  whatsappUrl: string | null;
+};
+
+export type MemberQuickSearchResult = {
+  items: QuickSearchMember[];
+  capabilities: MemberCapabilities;
+};

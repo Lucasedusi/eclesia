@@ -5,17 +5,37 @@ import {
   ChevronDown,
   LoaderCircle,
   LogOut,
+  Search,
   Settings,
   UserRound,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { logoutAction, switchAccessAction, switchChurchAction } from "@/modules/auth/actions/auth.actions";
 import { formatPersonName, getInitials } from "@/utils/person-name";
 import { LinkPendingIndicator } from "@/components/navigation/navigation-feedback";
 import { ROLE_LABELS, type AuthContext } from "@/modules/auth/types/auth.types";
 import * as S from "./app-header.styles";
+
+const QuickSearch = dynamic(() => import("@/modules/members/components/member-quick-search"));
+
+function MobileMemberSearch({ accessId }: { accessId: string }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  function close() {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
+  return <>
+    <S.MemberSearchButton ref={trigger} type="button" aria-haspopup="dialog" aria-label="Pesquisar membros"
+      aria-expanded={open} onClick={() => setOpen(true)}>
+      <Search size={23} strokeWidth={1.9} aria-hidden="true" />
+    </S.MemberSearchButton>
+    {open && <QuickSearch accessId={accessId} onClose={close} />}
+  </>;
+}
 
 type HeaderMenuProps = {
   profile: Pick<AuthContext["profile"], "fullName" | "displayName" | "avatarUrl" | "email">;
@@ -24,6 +44,7 @@ type HeaderMenuProps = {
   currentAccessId: string;
   accessOptions: { id: string; name: string }[];
   churches: { id: string; name: string }[];
+  showMemberSearch: boolean;
   showSettings: boolean;
 };
 
@@ -60,7 +81,7 @@ function LogoutButton() {
   );
 }
 
-export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOptions, churches, showSettings }: HeaderMenuProps) {
+export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOptions, churches, showMemberSearch, showSettings }: HeaderMenuProps) {
   const initials = getInitials(profile.fullName);
 
   const firstName = formatPersonName((profile.fullName.trim() || profile.displayName).split(/\s+/)[0]);
@@ -160,6 +181,7 @@ export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOpt
               </form>
             </S.UserDropdown>
           </S.UserMenu>
+          {showMemberSearch && <MobileMemberSearch key={currentAccessId} accessId={currentAccessId} />}
         </S.HeaderActions>
       </S.HeaderInner>
     </S.HeaderRoot>

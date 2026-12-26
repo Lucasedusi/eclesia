@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { quickSearchTerm } from "../utils/member-quick-search";
 
 const optionalId = z.union([z.uuid(), z.literal("")]);
 
@@ -20,4 +21,8 @@ export const memberListRequestSchema = z.object({
   accessId: z.uuid(),
   scopeKey: z.hash("sha256"),
   recount: z.boolean(),
+});
+
+export const quickSearchSchema = z.strictObject({
+  search: z.string().max(80).transform(quickSearchTerm).pipe(z.string().min(3)),
 });

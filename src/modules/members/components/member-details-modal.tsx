@@ -33,6 +33,7 @@ import {
   getMemberDocumentsAction,
   getMemberEventsAction,
   getMemberHistoryAction,
+  getMemberRoleOptionsAction,
   manageMemberRoleAction,
 } from "../actions/member.actions";
 import {
@@ -196,13 +197,13 @@ type Props = {
   setBusy: (value: boolean) => void;
   memberId: string;
   capabilities: MemberCapabilities;
-  filters: Promise<MemberFilters | null>;
+  filters?: Promise<Pick<MemberFilters, "roles"> | null>;
   onClose: () => void;
   onChanged: () => void;
 };
 
 function RoleEditorFields({ filters, roleId, onSelect, children }: {
-  filters: Props["filters"];
+  filters: NonNullable<Props["filters"]>;
   roleId: string;
   onSelect: (roleId: string) => void;
   children: ReactNode;
@@ -256,6 +257,8 @@ export function MemberDetailsContent({
   const [replacementFile, setReplacementFile] = useState<File | null>(null);
   const [showHistoryForm, setShowHistoryForm] = useState(false);
   const [showRoleEditor, setShowRoleEditor] = useState(false);
+  const [requestedRoles, setRequestedRoles] = useState<Props["filters"]>();
+  const roleOptions = filters ?? requestedRoles;
   const [roleId, setRoleId] = useState("");
   const [roleStartDate, setRoleStartDate] = useState("");
   const [roleNotes, setRoleNotes] = useState("");
@@ -628,6 +631,7 @@ export function MemberDetailsContent({
   }
 
   function openRoleEditor() {
+    if (!roleOptions) setRequestedRoles(getMemberRoleOptionsAction().catch(() => null));
     setRoleId(currentRole?.roleId ?? "");
     setRoleStartDate(
       currentRole?.startDate ?? new Date().toISOString().slice(0, 10),
@@ -1196,7 +1200,7 @@ export function MemberDetailsContent({
           </D.DocumentsSection>
         </D.Content>
       )}
-      {showRoleEditor && details && (
+      {showRoleEditor && details && roleOptions && (
         <Modal
           open
           title="Editar Cargo"
@@ -1224,7 +1228,7 @@ export function MemberDetailsContent({
               </>
             ) : (
               <Suspense fallback={<p role="status">Carregando cargos…</p>}>
-                <RoleEditorFields filters={filters} roleId={roleId} onSelect={changeSelectedRole}>
+                <RoleEditorFields filters={roleOptions} roleId={roleId} onSelect={changeSelectedRole}>
                   {roleId && (
                     <S.FormField>
                       <span>Data de início</span>

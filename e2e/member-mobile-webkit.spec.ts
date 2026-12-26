@@ -153,3 +153,17 @@ test("filtros ocupam a tela desde o primeiro quadro e só o corpo rola", async (
   await expect(dialog).toBeHidden();
   expect(await page.evaluate(() => scrollY)).toBe(first.top);
 });
+
+test("pesquisa rápida por toque abre a ficha e permite consultar os cargos sob demanda", async ({ page }) => {
+  test.skip(!process.env.E2E_MEMBER_REPORT_FIXTURE || !process.env.E2E_STORAGE_STATE, "Requer os membros fictícios locais.");
+  await page.goto("/");
+  await page.getByRole("banner").getByRole("button", { name: "Pesquisar membros" }).tap();
+  const search = page.getByRole("dialog", { name: "Pesquisar membros" });
+  await search.getByRole("textbox").fill("Ana");
+  await search.getByRole("button", { name: "Ver ficha de Ana de Teste" }).tap();
+  const details = page.getByRole("dialog", { name: "Ficha do membro", exact: true });
+  await details.locator("details summary").tap();
+  await details.getByRole("button", { name: "Editar Cargo" }).tap();
+  const editor = page.getByRole("dialog", { name: "Editar Cargo", exact: true });
+  await expect(editor.getByRole("combobox").locator("option").nth(1)).toBeAttached();
+});

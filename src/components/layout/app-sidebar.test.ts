@@ -75,6 +75,7 @@ it.each([true, false])("mantém o menu do perfil sem o sino com ou sem acesso ao
   const authContext = { ...context, permissions: allowed ? [PERMISSIONS.membersViewBasic] : [] };
   const html = renderToStaticMarkup(createElement(ThemeProvider, { theme }, createElement(AppHeader, { authContext })));
   expect(html).toContain('aria-label="Menu do perfil"');
+  expect(html.includes('aria-label="Pesquisar membros"')).toBe(allowed);
   expect(html).not.toContain('aria-label="Notificações');
   expect(html).not.toMatch(/aria-label="(?:Alternar tema|Mensagens)"/);
 });

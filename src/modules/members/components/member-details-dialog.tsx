@@ -30,7 +30,9 @@ const serverViewport = () => false;
 
 export function MemberDetailsModal({ member, filters, capabilities, onClose, onChanged, onEdit }: {
   onEdit: (memberId: string) => void;
-  member: MemberListItem; filters: Promise<MemberFilters | null>; capabilities: MemberCapabilities; onClose: () => void; onChanged: () => void;
+  member: Pick<MemberListItem, "id" | "fullName" | "memberCode" | "congregationName" | "memberStatus" | "regionName">;
+  filters?: Promise<MemberFilters | null>;
+  capabilities: MemberCapabilities; onClose: () => void; onChanged: () => void;
 }) {
   const mobile = useSyncExternalStore(subscribeViewport, isMobile, serverViewport);
   const memberId = member.id;

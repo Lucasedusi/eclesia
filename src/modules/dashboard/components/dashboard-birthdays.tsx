@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDashboardBirthdays } from "../services/dashboard.service";
 import type { AuthContext } from "@/modules/auth/types/auth.types";
 import { BIRTHDAY_PAGE_SIZE } from "@/modules/members/constants/member-birthdays";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { whatsappUrl } from "@/modules/members/utils/member-formatters";
 import { birthdayMonths } from "@/modules/members/utils/birthday-filters";
 import { birthdayCalendar, birthdayFiltersSchema } from "@/modules/members/validations/member-birthdays";
@@ -25,10 +26,7 @@ function pageHref(period: DashboardPeriod, page: number) {
 function BirthdayWhatsApp({ name, href, label }: { name: string; href: string; label: string }) {
   return <a className="church-dashboard-whatsapp" href={href} target="_blank" rel="noopener noreferrer"
     aria-label={`Abrir WhatsApp de ${name}`}>
-    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-      <path fillRule="evenodd" d="M12 2a10 10 0 0 0-8.68 14.98L2 22l5.15-1.35A10 10 0 1 0 12 2Zm0 1.8a8.2 8.2 0 1 1-4.26 15.2l-.32-.19-2.92.77.76-2.85-.2-.34A8.2 8.2 0 0 1 12 3.8Z" />
-      <path d="M8.35 7.1c-.4 0-1.28.5-1.28 1.96 0 2.3 3.49 6.77 7.53 7.56 1.06.21 2.57-.56 2.75-1.62.04-.24.12-.8-.12-.92l-2.25-1.07c-.23-.1-.39-.06-.54.16l-.91 1.1c-.13.16-.28.18-.5.08a7.28 7.28 0 0 1-3.49-3.06c-.13-.23-.06-.35.1-.52l.67-.85c.14-.2.16-.35.07-.58l-.91-2.12c-.1-.2-.22-.29-.43-.29Z" />
-    </svg>
+    <WhatsAppIcon />
     <span>{label}</span>
   </a>;
 }

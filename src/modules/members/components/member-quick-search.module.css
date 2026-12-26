@@ -1,0 +1,74 @@
+.dialog.dialog {
+  align-self: flex-start;
+  margin-top: calc(env(safe-area-inset-top, 0px) + min(5dvh, 42px));
+  max-height: calc(95dvh - 44px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  padding: 16px;
+}
+.dialog [data-modal-header] { align-items: center; }
+.dialog [data-modal-header] button { width: 44px; height: 44px; margin: -6px -8px -6px 0; }
+.dialog [data-modal-body] { display: flex; flex-direction: column; margin-top: 14px; }
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding-left: 12px;
+  color: var(--text-muted);
+  background: var(--surface-soft);
+  border: 1px solid #d9deea;
+  border-radius: var(--radius-control);
+}
+.search:focus-within {
+  border-color: var(--eclesia-primary);
+  box-shadow: 0 0 0 3px rgb(65 91 165 / 10%);
+}
+.search input { min-width: 0; flex: 1; height: 44px; background: transparent; outline: none; border: 0; color: var(--text-title); font-size: 16px; }
+.search button, .contact {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.status { margin: 12px 0 0; font-size: 13px; color: var(--text-muted); }
+.results { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; }
+.results li { display: flex; align-items: center; border: 1px solid #e1e7ef; border-radius: 12px; }
+.open {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  padding: 12px 8px 12px 10px;
+  text-align: left;
+  cursor: pointer;
+  border-radius: inherit;
+  color: var(--text-muted);
+}
+.open:active { background: var(--surface-soft); }
+.open:focus-visible, .contact:focus-visible { outline: 2px solid var(--eclesia-primary); outline-offset: -2px; }
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #edf1fb;
+  color: var(--eclesia-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.identity { display: grid; gap: 3px; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.identity strong { color: var(--text-title); font-size: 14px; font-weight: 600; }
+.contact { margin-right: 8px; color: color-mix(in srgb, var(--success) 68%, black); background: var(--success-soft); }
+
+@media (max-width: 360px) {
+  .open { grid-template-columns: 34px minmax(0, 1fr); gap: 7px; padding-inline: 8px; }
+  .open > svg { display: none; }
+  .avatar { width: 34px; height: 34px; font-size: 13px; }
+  .identity strong { font-size: 13px; }
+}

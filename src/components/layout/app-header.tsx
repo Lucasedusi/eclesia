@@ -1,5 +1,6 @@
 import { hasPermission, PERMISSIONS } from "@/modules/auth/constants/permissions";
 import { ROLE_LABELS, type AuthContext } from "@/modules/auth/types/auth.types";
+import { canQuickSearchMembers } from "@/modules/members/utils/member-quick-search";
 import { HeaderMenu } from "./header-menu";
 
 export function AppHeader({ authContext }: { authContext: AuthContext }) {
@@ -14,6 +15,7 @@ export function AppHeader({ authContext }: { authContext: AuthContext }) {
       name: `${item.congregationName ?? (item.scope === "CHURCH" ? "Toda a igreja" : "Congregação")} · ${ROLE_LABELS[item.role]}`,
     }))}
     churches={availableChurches.map(({ id, name }) => ({ id, name }))}
+    showMemberSearch={canQuickSearchMembers(authContext)}
     showSettings={hasPermission(permissions, PERMISSIONS.settingsView)}
   />;
 }

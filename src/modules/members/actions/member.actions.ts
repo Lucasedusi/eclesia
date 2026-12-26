@@ -1,5 +1,6 @@
 "use server";
 
+import { memberCatalogQueries, memberCatalogScope } from "../services/member-form-options.service";
 import { getAuthorizedMemberList } from "../services/authorized-member-list.service";
 import { memberListActionSchema, memberListRequestSchema } from "../validations/member-list.schemas";
 import { normalizeMemberSearch } from "../utils/member-list-search";
@@ -37,6 +38,15 @@ function friendlyError(message: string) {
 export async function listMembersAction(params: MemberListParams, request: { accessId: string; scopeKey: string; recount: boolean }) {
   const filters = memberListActionSchema.parse(params);
   return getAuthorizedMemberList({ ...filters, search: normalizeMemberSearch(filters.search) }, memberListRequestSchema.parse(request));
+}
+
+export async function getMemberRoleOptionsAction() {
+  const context = await requireAccessContext(PERMISSIONS.memberRolesManage);
+  if (!hasPermission(context.permissions, PERMISSIONS.membersViewBasic)) return null;
+  const { roles } = await memberCatalogQueries(memberCatalogScope(context));
+  const { data, error } = await roles;
+  if (error) return null;
+  return { roles: data.map(role => ({ value: role.id, label: role.name })) };
 }
 
 export async function getMemberDetailsAction(memberId: string) {
