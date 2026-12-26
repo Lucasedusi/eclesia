@@ -71,10 +71,11 @@ it.each([true, false])("respeita a permissão de configurações no menu do perf
   expect(links).toEqual(allowed ? ["/perfil", "/configuracoes"] : ["/perfil"]);
 });
 
-it.each([true, false])("oferece o sino apenas para quem pode consultar aniversariantes (%s)", (allowed) => {
+it.each([true, false])("mantém o menu do perfil sem o sino com ou sem acesso aos aniversariantes (%s)", (allowed) => {
   const authContext = { ...context, permissions: allowed ? [PERMISSIONS.membersViewBasic] : [] };
   const html = renderToStaticMarkup(createElement(ThemeProvider, { theme }, createElement(AppHeader, { authContext })));
-  expect(html.includes('aria-label="Notificações"')).toBe(allowed);
+  expect(html).toContain('aria-label="Menu do perfil"');
+  expect(html).not.toContain('aria-label="Notificações');
   expect(html).not.toMatch(/aria-label="(?:Alternar tema|Mensagens)"/);
 });
 

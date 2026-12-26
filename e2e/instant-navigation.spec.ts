@@ -69,31 +69,6 @@ test.describe("navegação autenticada instantânea", () => {
     });
   }
 
-  test("sino de aniversariantes respeita a contagem do dia", async ({ page, request }) => {
-    const response = await request.get("/api/members/birthdays/today");
-    expect(response.ok()).toBe(true);
-    const { count } = await response.json();
-    await page.goto("/");
-    const bell = page.getByRole("banner").getByLabel(/^Notificações/);
-    await bell.click();
-    const panel = page.locator("header details[open]").filter({ visible: true });
-    await expect(panel.getByRole("heading", { name: "Aniversariantes" })).toBeVisible();
-    const clear = panel.getByRole("button", { name: "Limpar notificações de hoje" });
-    if (count > 0) {
-      await expect(panel.getByRole("listitem")).toHaveCount(Math.min(count, 20));
-      await clear.click();
-      await expect(panel.getByRole("status")).toHaveText("Notificações de hoje limpas.");
-      await page.reload();
-      await bell.click();
-      await expect(panel.getByRole("status")).toHaveText("Notificações de hoje limpas.");
-    } else {
-      await expect(panel.getByRole("status")).toHaveText("Nenhum aniversariante hoje.");
-      await expect(clear).toBeDisabled();
-    }
-    await panel.getByRole("link", { name: "Ver Lista de Aniversariantes" }).click();
-    await expect(page).toHaveURL(/\/membros\/aniversariantes$/);
-  });
-
   test("Dashboard → Membros", async ({ page }) => {
     await page.goto("/");
     await expectInstantLinkNavigation({

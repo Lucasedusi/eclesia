@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef } from "react";
-import { BirthdayNotification } from "./birthday-notification";
 import { useFormStatus } from "react-dom";
 import { logoutAction, switchAccessAction, switchChurchAction } from "@/modules/auth/actions/auth.actions";
 import { formatPersonName, getInitials } from "@/utils/person-name";
@@ -25,7 +24,6 @@ type HeaderMenuProps = {
   currentAccessId: string;
   accessOptions: { id: string; name: string }[];
   churches: { id: string; name: string }[];
-  birthdayScopeKey?: string;
   showSettings: boolean;
 };
 
@@ -62,7 +60,7 @@ function LogoutButton() {
   );
 }
 
-export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOptions, churches, birthdayScopeKey, showSettings }: HeaderMenuProps) {
+export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOptions, churches, showSettings }: HeaderMenuProps) {
   const initials = getInitials(profile.fullName);
 
   const firstName = formatPersonName((profile.fullName.trim() || profile.displayName).split(/\s+/)[0]);
@@ -102,9 +100,7 @@ export function HeaderMenu({ profile, role, churchId, currentAccessId, accessOpt
         </S.HeaderLeft>
 
         <S.HeaderActions ref={actions}>
-          {birthdayScopeKey && <BirthdayNotification key={birthdayScopeKey} accessId={currentAccessId} />}
-
-          <S.UserMenu data-profile-menu name="header-menu" ref={(details) => () => details?.removeAttribute("open")}>
+          <S.UserMenu data-profile-menu ref={(details) => () => details?.removeAttribute("open")}>
             <summary aria-label="Menu do perfil">
               <S.UserArea>
                 <S.UserMeta>

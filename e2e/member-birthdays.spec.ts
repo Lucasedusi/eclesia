@@ -129,23 +129,18 @@ for (const path of ["/membros", url]) {
 }
 
 for (const width of [1024, 1440]) {
-  test(`o sino volta ao dia sem reter a pesquisa em ${width}px`, async ({ page }) => {
+  test(`limpar filtros volta ao dia sem reter a pesquisa em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(url + "?period=all");
     const main = page.getByRole("main");
     const input = main.getByRole("textbox", { name: "Pesquisar aniversariantes" });
     await input.fill("00001");
     await expect(main.getByText(/1 aniversariante$/)).toBeVisible();
-    const header = page.getByRole("banner");
-    await header.getByLabel(/^Notificações/).click();
-    await header.getByRole("link", { name: "Ver Lista de Aniversariantes" }).click();
+    await main.getByRole("button", { name: "Limpar filtros de aniversariantes" }).click();
     await expect(page).toHaveURL(/\/membros\/aniversariantes$/);
     await expect(input).toHaveValue("");
     await expect(main.getByText(/2 aniversariantes$/)).toBeVisible();
     await expect(main.getByRole("button", { name: "Exportar PDF" })).toBeEnabled();
-    await page.goBack();
-    await expect(input).toHaveValue("00001");
-    await expect(main.getByText(/1 aniversariante$/)).toBeVisible();
   });
 }
 
@@ -178,16 +173,14 @@ test("a busca mantém espaço para digitar e para limpar os filtros em 320px", a
   await expect(main.getByRole("article")).toHaveCount(1);
 });
 
-test("o sino cancela a pesquisa ainda não enviada mesmo na página de hoje", async ({ page }) => {
+test("limpar filtros cancela a pesquisa ainda não enviada na página de hoje", async ({ page }) => {
   await page.clock.install();
   await page.goto(url);
   const input = page.getByRole("textbox", { name: "Pesquisar aniversariantes" });
   await expect(input).toBeVisible();
-  const header = page.getByRole("banner");
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
   await input.fill("00001");
-  await header.getByLabel(/^Notificações/).click();
-  await header.getByRole("link", { name: "Ver Lista de Aniversariantes" }).click();
+  await page.getByRole("button", { name: "Limpar filtros de aniversariantes" }).click();
   await page.clock.runFor(700);
   await page.clock.resume();
   await expect(input).toHaveValue("");

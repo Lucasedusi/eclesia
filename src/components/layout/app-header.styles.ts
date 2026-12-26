@@ -67,58 +67,9 @@ export const HeaderActions = styled.div`
 
   @media (max-width: 1023px) {
     width: 100%;
-    justify-content: space-between;
-    [data-profile-menu] { order: -1; min-width: 0; }
+    [data-profile-menu] { min-width: 0; }
     [data-profile-menu] > div { left: 0; right: auto; max-width: calc(100vw - 32px); }
   }
-`;
-
-export const BellTrigger = styled.summary`
-  position: relative;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: ${({ theme }) => theme.radius.sm};
-  color: #637381;
-  background: transparent;
-  cursor: pointer;
-  transition:
-    color ${({ theme }) => theme.transitions.fast},
-    background ${({ theme }) => theme.transitions.fast};
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.brand.primary};
-    background: #f2f4f7;
-  }
-
-  @media (max-width: 1023px) {
-    width: 44px;
-    height: 44px;
-    color: white;
-    background: rgb(255 255 255 / 12%);
-    &:hover, details[open] > & {
-      color: white;
-      background: rgb(255 255 255 / 22%);
-    }
-  }
-  @media (min-width: 1024px) {
-    background: var(--surface-soft);
-    &:hover, details[open] > & { color: var(--eclesia-primary); background: var(--eclesia-primary-soft); }
-  }
-`;
-
-export const NotificationDot = styled.span`
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: ${({ theme }) => theme.radius.full};
-  background: #dc3545;
-  box-shadow: 0 0 0 2px #ffffff;
 `;
 
 export const UserArea = styled.div`
@@ -221,99 +172,6 @@ export const UserDropdown = styled.div`
   background: #fff;
   padding: 9px;
   box-shadow: 0 20px 55px rgba(16, 24, 40, 0.16);
-`;
-
-export const NotificationPanel = styled(UserDropdown)`
-  width: min(392px, calc(100vw - 32px));
-  padding: 0;
-  color: ${({ theme }) => theme.colors.text.body};
-
-  @media (max-width: 1023px) {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    max-height: calc(100dvh - 92px - var(--mobile-nav-height, 64px) - env(safe-area-inset-top, 0px));
-  }
-  @media (min-width: 641px) and (max-width: 820px) { width: min(392px, 55vw); }
-
-  .notice-heading, li, .notice-placeholder { display: flex; align-items: center; gap: 12px; }
-  .notice-heading {
-    justify-content: space-between;
-    border-bottom: 1px solid var(--border-soft);
-    padding: 10px 14px 10px 18px;
-  }
-  h2 { margin: 0; color: var(--text-title); font-size: 16px; font-weight: 600; }
-  .notice-heading button, .notice-whatsapp {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    cursor: pointer;
-  }
-  .notice-heading button { color: ${({ theme }) => theme.colors.text.muted}; }
-  .notice-heading button:hover:enabled { background: var(--eclesia-primary-soft); }
-  .notice-heading button:disabled { opacity: .4; cursor: default; }
-  .notice-body { max-height: min(340px, 50dvh); overflow-y: auto; overscroll-behavior: contain; }
-  ul { margin: 0; padding: 0; list-style: none; }
-  li, .notice-placeholder { padding: 12px 14px 12px 18px; }
-  li + li, .notice-placeholder + .notice-placeholder { border-top: 1px solid var(--border-soft); }
-  .notice-placeholder > span { width: 38px; height: 38px; border-radius: 50%; }
-  .notice-placeholder .notice-person span { width: 70%; height: 13px; }
-  .notice-placeholder .notice-person span + span { width: 45%; height: 11px; margin-top: 7px; }
-  .notice-placeholder:nth-child(2) .notice-person span:first-child { width: 55%; }
-  .notice-cake {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: var(--eclesia-primary-soft);
-    color: var(--eclesia-primary);
-  }
-  .notice-person { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  strong, small { display: block; }
-  strong { font-size: 14px; font-weight: 600; line-height: 1.35; }
-  small, p { color: ${({ theme }) => theme.colors.text.muted}; font-size: 12px; }
-  small { margin-top: 3px; }
-  p { margin: 0; padding: 18px; }
-  .notice-retry {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    margin: -8px 18px 12px;
-    padding: 0 12px;
-    border: 0;
-    border-radius: 6px;
-    background: var(--eclesia-primary-soft);
-    color: var(--eclesia-primary);
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .notice-retry:hover { text-decoration: underline; }
-  .notice-whatsapp { color: #18754e; }
-  .notice-whatsapp svg { grid-area: 1 / 1; }
-  .notice-whatsapp:hover { background: ${({ theme }) => theme.colors.state.successSoft}; }
-  .notice-footer {
-    display: block;
-    padding: 14px;
-    border-top: 1px solid var(--border-soft);
-    color: var(--eclesia-primary);
-    font-size: 13px;
-    font-weight: 600;
-    text-align: center;
-    @media (max-width: 1023px) { display: none; }
-  }
-  @media (max-width: 1023px) and (max-height: 400px) {
-    top: calc(100% + 5px);
-    .notice-heading { padding-block: 4px; }
-  }
-  .notice-footer:hover { background: var(--eclesia-primary-soft); }
 `;
 
 export const DropdownIdentity = styled.div`

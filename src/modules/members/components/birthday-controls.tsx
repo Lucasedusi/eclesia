@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, FileDown, Loader2, RotateCcw } from "lucide-react";
 import type { BirthdayCongregation } from "../services/member-birthdays.service";
 import { useMemberReport } from "../hooks/use-member-report";
-import { birthdayHref, birthdayListResetEvent, birthdayMonths, birthdaySearch } from "../utils/birthday-filters";
+import { birthdayHref, birthdayMonths, birthdaySearch } from "../utils/birthday-filters";
 import type { BirthdayFilters } from "../validations/member-birthdays";
 import { MemberSearchField } from "./member-list-fields";
 import * as B from "./birthdays.styles";
@@ -85,11 +85,9 @@ export function BirthdayControls({ filters, month, label, total, page, pages, co
       setDraft(null);
     }
     window.addEventListener("popstate", discardDraft);
-    window.addEventListener(birthdayListResetEvent, discardDraft);
     return () => {
       discardDraft();
       window.removeEventListener("popstate", discardDraft);
-      window.removeEventListener(birthdayListResetEvent, discardDraft);
     };
   }, []);
 

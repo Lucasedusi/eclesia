@@ -12,11 +12,8 @@ test("administrador vê membros e crianças, alterna o ranking e expande todas a
   const main = page.getByRole("main");
   const header = page.getByRole("banner");
   await expect(header.getByRole("link", { name: "Abrir configurações" })).toBeHidden();
-  const bell = header.getByLabel(/^Notificações/);
-  await expect(bell).toHaveCSS("background-color", "rgb(242, 244, 247)");
-  await bell.click();
-  await expect(header.getByRole("heading", { name: "Aniversariantes" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(header.getByLabel(/^Notificações/)).toHaveCount(0);
+  await expect(header.getByLabel("Menu do perfil")).toBeVisible();
   await expect(main.getByRole("article", { name: "Total de membros" })).toContainText("29");
   await expect(main.getByRole("article", { name: "Regionais" })).toContainText("2");
   await expect(main.getByRole("article", { name: "Congregações" })).toContainText("13");
@@ -131,8 +128,7 @@ for (const width of [320, 390, 820]) {
     const role = profile.locator("small:visible");
     await expect(role).toHaveCSS("font-size", "11px");
     expect((await firstName.boundingBox())!.y).toBeLessThan((await role.boundingBox())!.y);
-    await expect(header.getByLabel(/^Notificações/)).toHaveCSS("color", "rgb(255, 255, 255)");
-    await expect(header.getByLabel(/^Notificações/)).toBeVisible();
+    await expect(header.getByLabel(/^Notificações/)).toHaveCount(0);
     await expect(main.getByRole("heading", { level: 1 })).toHaveCount(0);
     const birthdayPanel = main.getByRole("region", { name: "Aniversariantes", exact: true });
     const period = birthdayPanel.getByRole("combobox", { name: "Período dos aniversariantes" });
@@ -147,6 +143,13 @@ for (const width of [320, 390, 820]) {
     const birthdays = main.getByRole("list", { name: "Aniversariantes do período" });
     await expect(birthdays.getByRole("listitem")).toHaveCount(2);
     await expect(birthdays.locator("time").first()).toBeVisible();
+    const contact = birthdays.getByRole("link", { name: "Abrir WhatsApp de Ana de Teste" });
+    await expect(contact.getByText("WhatsApp", { exact: true })).toBeVisible();
+    await expect(contact).toHaveAttribute("href", "https://wa.me/5511999998888");
+    const contactBox = await contact.boundingBox();
+    expect(contactBox?.height).toBeGreaterThanOrEqual(44);
+    expect(contactBox?.width).toBeGreaterThanOrEqual(44);
+    expect(await birthdays.evaluate(list => list.scrollWidth <= list.clientWidth)).toBe(true);
     await expect(main.getByRole("article")).toHaveCount(3);
     const total = main.getByRole("article", { name: "Total de membros" });
     await expect(total.getByRole("term")).toHaveText(["Masculino", "Feminino"]);
@@ -236,7 +239,8 @@ test("atalho de WhatsApp na lista móvel abre a conversa do aniversariante", asy
   await page.goto("/");
   const list = page.getByRole("list", { name: "Aniversariantes do período" });
   const contact = list.getByRole("link", { name: "Abrir WhatsApp de Ana de Teste" });
-  await expect(contact.locator("span")).toBeHidden();
+  await expect(contact).toHaveText("WhatsApp");
+  await expect(contact).toHaveAttribute("rel", "noopener noreferrer");
   await expect(list.getByRole("listitem").filter({ hasText: /membro de teste 02/i }).getByRole("link")).toHaveCount(0);
   const [conversation] = await Promise.all([context.waitForEvent("page"), contact.click()]);
   await expect(conversation).toHaveURL("https://wa.me/5511999998888");
@@ -295,6 +299,10 @@ for (const role of ["congregation", "localTreasurer", "localViewer"]) {
       await expect(main.getByText("22 membros sem cargo ativo")).toBeVisible();
       await expect(main.getByRole("columnheader")).toHaveText(role === "congregation" ? ["", "Nome", "WhatsApp"] : ["", "Nome"]);
       await expect(main.getByRole("row")).toHaveCount(3);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const list = main.getByRole("list", { name: "Aniversariantes do período" });
+      await expect(list.getByRole("listitem")).toHaveCount(2);
+      await expect(list.getByRole("link", { name: /Abrir WhatsApp/ })).toHaveCount(role === "congregation" ? 1 : 0);
       await expect(main.getByRole("group", { name: "Exibir ranking por" })).toHaveCount(0);
     } finally { await page.close(); }
   });
