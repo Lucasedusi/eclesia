@@ -20,7 +20,7 @@ const receipt = {
 const signal = new AbortController().signal;
 afterEach(() => vi.resetAllMocks());
 
-it.each(["html", "pdf"] as const)("audits the requested %s version once before returning", async format => {
+it.each(["html", "pdf", "escpos"] as const)("audits the requested %s version once before returning", async format => {
   mock.read.mockResolvedValue(receipt);
   const result = await prepareFinanceReceiptPrint(context, "receipt", format, signal);
   expect(result.format).toBe(format);
@@ -28,7 +28,23 @@ it.each(["html", "pdf"] as const)("audits the requested %s version once before r
   expect(mock.audit).toHaveBeenCalledExactlyOnceWith(context, "receipt", "ISSUED");
   expect(mock.read).toHaveBeenCalledBefore(mock.audit);
   if (result.format === "html") expect(result.html).toContain("Oferta");
+  else if (result.format === "escpos") expect([...result.bytes.slice(0, 2)]).toEqual([27, 64]);
   else expect(new TextDecoder().decode(result.bytes.slice(0, 5))).toBe("%PDF-");
+});
+it("withholds the binary on conflict, audit failure or cancellation", async () => {
+  mock.read.mockResolvedValue(receipt);
+  await expect(prepareFinanceReceiptPrint(context, "receipt", "escpos", AbortSignal.abort())).rejects.toThrow();
+  expect(mock.audit).not.toHaveBeenCalled();
+  for (const reason of ["RECEIPT_STATUS_CHANGED", "FORBIDDEN", "UNAVAILABLE"]) {
+    mock.audit.mockRejectedValueOnce(new Error(reason));
+    await expect(prepareFinanceReceiptPrint(context, "receipt", "escpos", signal)).rejects.toThrow(reason);
+  }
+});
+it("does not count unrepresentable text in either iPhone format", async () => {
+  mock.read.mockResolvedValue({ ...receipt, personName: "Pessoa 🚀" });
+  await expect(prepareFinanceReceiptPrint(context, "receipt", "escpos", signal)).rejects.toThrow("THERMAL_ESCPOS_UNSUPPORTED_TEXT");
+  await expect(prepareFinanceReceiptPrint(context, "receipt", "pdf", signal, true)).rejects.toThrow("THERMAL_PDF_UNSUPPORTED_TEXT");
+  expect(mock.audit).not.toHaveBeenCalled();
 });
 it("blocks viewers and missing permissions before reading", async () => {
   for (const patch of [{ auth: { ...context.auth, access: { role: "VIEWER" } } }, { capabilities: { view: false } }, { auth: { ...context.auth, permissions: [] } }]) {

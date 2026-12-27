@@ -42,6 +42,17 @@ it("measures large totals, long words, logo and every item before drawing", asyn
   for (const part of ["Item 1", "Item 50", "499.999.999.999,50", "CANCELADO", "Registro de saída", "EKLESIAS"]) expect(long.text).toContain(part);
 });
 
+it("only checks glyph coverage on request, including both regular and bold lines", async () => {
+  const data = toThermalReceipt({ ...input, personName: "José da Conceição" });
+  const pdf = await inspect(await createFinanceThermalPdf(data, true));
+  expect(pdf.text).toContain("Conceição");
+  for (const field of ["person", "payment"] as const) {
+    const missing = { ...data, [field]: "Nome 🚀" };
+    await expect(createFinanceThermalPdf(missing, true)).rejects.toThrow("THERMAL_PDF_UNSUPPORTED_TEXT");
+    await expect(createFinanceThermalPdf(missing)).resolves.toBeInstanceOf(Uint8Array);
+  }
+});
+
 it("refuses a PDF over the supported height instead of clipping", async () => {
   const data = toThermalReceipt({ ...input, items: Array(900).fill(item), totalCents: 18000000 });
   await expect(createFinanceThermalPdf(data)).rejects.toThrow("THERMAL_PDF_TOO_LONG");

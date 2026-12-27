@@ -10,8 +10,9 @@ import { receiptPolicy } from "@/modules/finance/services/finance-thermal-receip
 const schema = z.strictObject({
   congregationId: z.uuid(),
   receiptId: z.uuid(),
-  format: z.enum(["html", "pdf"]),
-});
+  format: z.enum(["html", "pdf", "escpos"]),
+  checkGlyphs: z.literal(true).optional(),
+}).refine(({ format, checkGlyphs }) => format === "pdf" || checkGlyphs === undefined);
 const headers = {
   "Cache-Control": "private, no-store",
   "Referrer-Policy": "no-referrer",
@@ -44,14 +45,22 @@ export async function POST(request: Request) {
     }
     const parsed = schema.safeParse(input);
     if (!parsed.success) return failure(400, "INVALID_INPUT", "Solicitação inválida.");
-    const { congregationId, receiptId, format } = parsed.data;
+    const { congregationId, receiptId, format, checkGlyphs } = parsed.data;
     const context = await financeContextForAccess(access.context, {
       congregationId, permission: FINANCE_PERMISSIONS.view,
     });
-    const result = await prepareFinanceReceiptPrint(context, receiptId, format, request.signal);
+    const result = await prepareFinanceReceiptPrint(context, receiptId, format, request.signal, checkGlyphs);
     if (result.format === "html")
       return new Response(result.html, {
         headers: { ...headers, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": receiptPolicy + "; frame-ancestors 'self'" },
+      });
+    if (result.format === "escpos")
+      return new Response(documentStream(result.bytes, request.signal), {
+        headers: {
+          ...headers, "Content-Type": "application/octet-stream",
+          "Content-Disposition": 'attachment; filename="comprovante.escpos"',
+          "X-Receipt-Bytes": String(result.bytes.byteLength),
+        },
       });
     return new Response(documentStream(result.bytes, request.signal), {
       headers: {
@@ -69,6 +78,10 @@ export async function POST(request: Request) {
         return failure(422, error.message, "Este comprovante precisa de conferência pelo administrador.");
       if (error.message === "THERMAL_PDF_TOO_LONG")
         return failure(422, error.message, "Comprovante longo demais para PDF. Use a impressão pelo navegador.");
+      if (error.message === "THERMAL_ESCPOS_UNSUPPORTED_TEXT")
+        return failure(422, error.message, "Alguns caracteres precisam do PDF para serem impressos.");
+      if (error.message === "THERMAL_PDF_UNSUPPORTED_TEXT")
+        return failure(422, error.message, "Não é possível reproduzir todos os caracteres. Confira o comprovante no desktop antes de imprimir.");
     }
     return failure(500, "UNAVAILABLE", "Não foi possível preparar o comprovante.");
   }

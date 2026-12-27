@@ -12,7 +12,7 @@ const mm = 72 / 25.4;
 const paper = 58 * mm, width = 48 * mm, margin = 5 * mm;
 let fontFiles: Promise<Buffer[]> | undefined;
 
-export async function createFinanceThermalPdf(data: ThermalReceipt): Promise<Uint8Array> {
+export async function createFinanceThermalPdf(data: ThermalReceipt, checkGlyphs?: true): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   pdf.setTitle("Comprovante");
@@ -21,11 +21,19 @@ export async function createFinanceThermalPdf(data: ThermalReceipt): Promise<Uin
     readFile(path.join(process.cwd(), "public/fonts/credential", file)))));
   const [regular, bold] = await Promise.all(files.map(file => pdf.embedFont(file, { subset: true })));
   const draw: Array<(page: PDFPage) => void> = [];
+  const coverage = checkGlyphs ? new Map([regular, bold].map(font =>
+    [font, new Set(font.getCharacterSet())] as const)) : undefined;
   let y = 3 * mm;
 
   function text(value: string, size: number, font: PDFFont = regular, align: "left" | "center" | "right" = "left") {
     const measure = (s: string) => font.widthOfTextAtSize(s, size);
     for (const line of wrapReportText(value, width, measure)) {
+      if (coverage) {
+        const supported = coverage.get(font)!;
+        for (const char of line) {
+          if (!supported.has(char.codePointAt(0)!)) throw new Error("THERMAL_PDF_UNSUPPORTED_TEXT");
+        }
+      }
       const top = y;
       const free = width - measure(line);
       const x = margin + (align === "center" ? free / 2 : align === "right" ? free : 0);

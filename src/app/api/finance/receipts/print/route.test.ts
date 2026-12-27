@@ -28,7 +28,7 @@ beforeEach(() => {
 it("resolves ownership on the server and sends private HTML or PDF", async () => {
   const response = await send();
   expect(m.context).toHaveBeenCalledWith(auth, { congregationId: data.congregationId, permission: PERMISSIONS.financeView });
-  expect(m.prepare).toHaveBeenCalledWith(context, data.receiptId, "html", expect.any(AbortSignal));
+  expect(m.prepare).toHaveBeenCalledWith(context, data.receiptId, "html", expect.any(AbortSignal), undefined);
   expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
   expect(response.headers.get("content-type")).toContain("text/html");
   expect(await response.text()).toContain("<article>");
@@ -44,6 +44,34 @@ it("resolves ownership on the server and sends private HTML or PDF", async () =>
     expect(reply.headers.get("referrer-policy")).toBe("no-referrer");
   }
 });
+it("returns the exact ESC/POS bytes with a private static filename", async () => {
+  const bytes = Uint8Array.of(27, 64, 0, 255, 10);
+  m.prepare.mockResolvedValue({ format: "escpos", bytes });
+  const result = await send({ ...data, format: "escpos" });
+  expect(result.status).toBe(200);
+  expect(result.headers.get("x-receipt-bytes")).toBe("5");
+  expect(result.headers.get("content-type")).toBe("application/octet-stream");
+  expect(result.headers.get("content-disposition")).toBe('attachment; filename="comprovante.escpos"');
+  expect(result.headers.get("cache-control")).toBe("private, no-store");
+  expect(result.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(result.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(new Uint8Array(await result.arrayBuffer())).toEqual(bytes);
+});
+it("allows the strict glyph check only on a PDF and rejects commands or ownership input", async () => {
+  for (const invalid of [{ format: "escpos", checkGlyphs: true }, { format: "pdf", checkGlyphs: false },
+    { format: "escpos", commands: "secret" }, { format: "escpos", churchId: data.congregationId }])
+    expect((await send({ ...data, ...invalid })).status).toBe(400);
+  expect(m.prepare).not.toHaveBeenCalled();
+  await send({ ...data, format: "pdf", checkGlyphs: true });
+  expect(m.prepare).toHaveBeenCalledWith(context, data.receiptId, "pdf", expect.any(AbortSignal), true);
+});
+it.each(["THERMAL_ESCPOS_UNSUPPORTED_TEXT", "THERMAL_PDF_UNSUPPORTED_TEXT"])("returns %s without receipt data", async code => {
+  m.prepare.mockRejectedValueOnce(new Error(code));
+  const result = await send({ ...data, format: code.includes("PDF") ? "pdf" : "escpos" });
+  expect(result.status).toBe(422);
+  expect(await result.json()).toMatchObject({ code });
+});
+
 it("rejects malformed, oversized and cross-origin input before preparation", async () => {
   for (const input of ["{", { ...data, receiptId: "bad" }, { ...data, churchId: data.receiptId }, { ...data, format: "url" }])
     expect((await send(input)).status).toBe(400);
