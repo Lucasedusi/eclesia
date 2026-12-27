@@ -20,12 +20,16 @@ A implementação solicita `comprovante.escpos` no iPhone. O servidor gera os co
 
 ## Evidência técnica local
 
-Código funcional `126aaad` e suítes na revisão `89c77d1` sobre a base aprovada `55619ed`. Node 24.21.0 e dependências do lockfile. Bancos Supabase descartáveis e sessões fictícias, sem vínculo com serviço remoto. Para manter os volumes locais existentes intactos, as cópias temporárias dos auxiliares apontaram para `escpos58a` (API 58421) e `escpos58b` (API 58521). Os aplicativos permaneceram nas portas 3217 e 3268. Esses nomes e portas de laboratório não integram o código do produto.
+Código e suítes na revisão `fe887d9` sobre a base aprovada `55619ed`. Node 24.21.0 e dependências do lockfile. Bancos Supabase descartáveis e sessões fictícias, sem vínculo com serviço remoto. Para manter os volumes locais existentes intactos, as cópias temporárias dos auxiliares apontaram para `escpos58a` (API 58421) e `escpos58b` (API 58521). Os aplicativos permaneceram nas portas 3217 e 3268. Esses nomes e portas de laboratório não integram o código do produto.
+
+Ao preparar o ESC/POS ou o PDF alternativo do iPhone, o servidor faz uma leitura adicional de `receipt_status` no Supabase após registrar o pedido. Se o comprovante mudou durante o registro, o pedido continua contado e o servidor devolve conflito (409) sem entregar a cópia desatualizada. **Escolher aplicativo** reutiliza o arquivo já preparado e dispensa nova leitura. Os fluxos de desktop e Android conservam as consultas anteriores.
+
+Os testes também cobrem o cancelamento enquanto o seletor mantém a página oculta. Nesse caso, a interface pode oferecer **Usar PDF** sem conservar o arquivo ESC/POS para reenvio. O teste de compartilhamento digital após a impressão verifica o envio do link sem anexos e sem novo pedido térmico.
 
 | Verificação | Resultado final |
 | --- | --- |
 | `npm run lint -- --max-warnings=0`, `npm run typecheck` e `git diff --check` | Aprovados |
-| `npm test` | 1.881 testes aprovados em 252 arquivos |
+| `npm test` | 1.889 testes aprovados em 252 arquivos |
 | `npm run build` pelo auxiliar local nas duas cópias | Aprovado |
 | Playwright em 3217 com a seleção da tarefa 4 | 92 de 92 aprovados |
 | Playwright em 3268 com `phase4-e2e` | 32 de 32 aprovados |
