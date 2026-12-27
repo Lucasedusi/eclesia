@@ -25,11 +25,16 @@ it.each(["html", "pdf", "escpos"] as const)("audits the requested %s version onc
   const result = await prepareFinanceReceiptPrint(context, "receipt", format, signal);
   expect(result.format).toBe(format);
   expect(mock.read).toHaveBeenCalledWith(context, "receipt");
-  expect(mock.audit).toHaveBeenCalledExactlyOnceWith(context, "receipt", "ISSUED");
+  expect(mock.audit).toHaveBeenCalledExactlyOnceWith(context, "receipt", "ISSUED", format === "escpos");
   expect(mock.read).toHaveBeenCalledBefore(mock.audit);
   if (result.format === "html") expect(result.html).toContain("Oferta");
   else if (result.format === "escpos") expect([...result.bytes.slice(0, 2)]).toEqual([27, 64]);
   else expect(new TextDecoder().decode(result.bytes.slice(0, 5))).toBe("%PDF-");
+});
+it("requests a post-audit status check for the iPhone PDF too", async () => {
+  mock.read.mockResolvedValue(receipt);
+  await prepareFinanceReceiptPrint(context, "receipt", "pdf", signal, true);
+  expect(mock.audit).toHaveBeenCalledExactlyOnceWith(context, "receipt", "ISSUED", true);
 });
 it("withholds the binary on conflict, audit failure or cancellation", async () => {
   mock.read.mockResolvedValue(receipt);

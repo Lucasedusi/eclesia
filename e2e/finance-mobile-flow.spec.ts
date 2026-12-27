@@ -226,6 +226,12 @@ for (const expense of [false, true]) {
       expect(ids).toEqual([ids[0], ids[0]]);
       expect(context.pages()).toHaveLength(1);
       expect(writes).toBe(1);
+      if (platform === "iphone" && !expense) {
+        await button("Compartilhar").tap();
+        await button("Enviar").tap();
+        await expect(html).toHaveAttribute("data-shared", "title,url|0");
+        expect(ids).toHaveLength(2);
+      }
       await button("Fechar confirmação").tap();
       await expect(dialog.getByText("Lançamento confirmado.")).toHaveCount(0);
       await expect(dialog.locator("[data-entry-heading]")).toBeFocused();

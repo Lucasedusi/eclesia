@@ -24,6 +24,10 @@ export async function watchPrint(
         const doc = document.documentElement.dataset;
         doc.shares = String(Number(doc.shares ?? 0) + 1);
         const file = files[0];
+        if (!file) {
+          doc.shared = [Object.keys(data).sort().join(","), 0].join("|");
+          return;
+        }
         const bytes = new Uint8Array(await file.slice(0, 5).arrayBuffer());
         const marker = bytes[0] === 27 && bytes[1] === 64 ? "1b40"
           : new TextDecoder().decode(bytes) === "%PDF-" ? "%PDF-" : "invalid";

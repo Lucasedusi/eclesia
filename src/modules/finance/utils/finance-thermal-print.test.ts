@@ -257,6 +257,29 @@ describe("iPhone ESC/POS compatibility", () => {
     post.mockImplementation(() => escpos());
   });
 
+  it.each(["AbortError", "TypeError", "DataError", "NotAllowedError"])(
+    "keeps only the PDF option if the picker reports %s before the page is visible", async name => {
+      const control = printer();
+      const rejected = new DOMException("picker", name);
+      if (name === "NotAllowedError") share.mockRejectedValueOnce(rejected);
+      share.mockImplementationOnce(() => {
+        vi.stubGlobal("document", { hidden: true });
+        return Promise.reject(rejected);
+      });
+      await control.request("A");
+      if (name === "NotAllowedError") await control.continueShare();
+      vi.stubGlobal("document", { hidden: false });
+      expect(control.snapshot()).toMatchObject({
+        receiptId: "A", offerPdf: true, phase: name === "AbortError" ? "idle" : "failed",
+      });
+      await control.continueShare();
+      expect(share).toHaveBeenCalledTimes(name === "NotAllowedError" ? 2 : 1);
+      expect(vi.getTimerCount()).toBe(0);
+      control.reset();
+      await control.requestPdf("A");
+      expect(post).toHaveBeenCalledTimes(1);
+    });
+
   it.each([
     () => escpos(new Uint8Array()), () => escpos(binary, null), () => escpos(binary, "15"),
     () => escpos(binary.slice(1)), () => escpos(binary.slice(0, -1)), pdf,

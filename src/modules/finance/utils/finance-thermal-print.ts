@@ -186,10 +186,10 @@ export function createReceiptPrinter(unit: string) {
     } catch (error) {
       if (signal.aborted) return;
       const raw = file.name === escposFilename;
-      if (raw && globalThis.document?.hidden) return reset();
       if (error instanceof DOMException && error.name === "NotAllowedError" && until !== undefined)
         return waitForTap(receiptId, file, until);
-      // Cancellation can also mean the operator could not find a compatible destination.
+      // The picker may reject while iOS still hides the page. Keep only the
+      // option for a fresh PDF request, never a pending copy on a hidden page.
       if (error instanceof DOMException && error.name === "AbortError")
         return update(raw ? { phase: "idle", receiptId, offerPdf: true } : { phase: "idle", receiptId });
       if (raw && (error instanceof TypeError || (error instanceof DOMException &&

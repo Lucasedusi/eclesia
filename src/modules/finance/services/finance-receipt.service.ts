@@ -77,6 +77,7 @@ export async function recordPrintRequest(
   context: FinanceContext,
   receiptId: string,
   expectedStatus?: ReceiptDTO["status"],
+  verifyAfterAudit = false,
 ): Promise<void> {
   const { client, data } = await findFinanceReceipt(context, receiptId);
   if (expectedStatus !== undefined && data.receipt_status !== expectedStatus)
@@ -86,4 +87,18 @@ export async function recordPrintRequest(
     p_receipt_id: receiptId,
   });
   if (error) throwFinanceDatabaseError(error);
+  if (verifyAfterAudit && expectedStatus !== undefined) {
+    // The RPC can wait on a concurrent correction. It counts the request but
+    // returns no status, so withhold a copy superseded while waiting.
+    const latest = await client.from("financial_receipts")
+      .select("receipt_status")
+      .eq("church_id", context.churchId)
+      .eq("congregation_id", context.congregationId)
+      .eq("id", receiptId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (latest.error) throwFinanceDatabaseError(latest.error);
+    if (!latest.data) throw new Error("FORBIDDEN");
+    if (latest.data.receipt_status !== expectedStatus) throw new Error("RECEIPT_STATUS_CHANGED");
+  }
 }

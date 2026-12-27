@@ -101,3 +101,16 @@ it.each(["CANCELLED", "SUPERSEDED"])("withholds an outdated print before countin
   await recordPrintRequest(ctx, receiptId, receipt_status);
   expect(m.rpc).toHaveBeenCalledOnce();
 });
+
+it.each(["CANCELLED", "SUPERSEDED", null])("withholds a copy if the status becomes %s during audit", async status => {
+  m.rpc.mockImplementationOnce(async () => {
+    rows.financial_receipts = status ? { receipt_status: status } : null;
+    return { error: null };
+  });
+  await expect(recordPrintRequest(ctx, receiptId, "ISSUED", true))
+    .rejects.toThrow(status ? "RECEIPT_STATUS_CHANGED" : "FORBIDDEN");
+  expect(m.rpc).toHaveBeenCalledTimes(1);
+  expect(queries.financial_receipts).toHaveBeenCalledWith("church_id", ctx.churchId);
+  expect(queries.financial_receipts).toHaveBeenCalledWith("congregation_id", ctx.congregationId);
+  expect(queries.financial_receipts).toHaveBeenCalledWith("id", receiptId);
+});

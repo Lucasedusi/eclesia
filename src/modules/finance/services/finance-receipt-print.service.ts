@@ -31,6 +31,7 @@ export async function prepareFinanceReceiptPrint(
 
   // This records a request, not a successful print at the device.
   signal.throwIfAborted();
-  await recordPrintRequest(context, receiptId, snapshot.status);
+  const verifyAfterAudit = format === "escpos" || checkGlyphs === true;
+  await recordPrintRequest(context, receiptId, snapshot.status, verifyAfterAudit);
   return document;
 }
