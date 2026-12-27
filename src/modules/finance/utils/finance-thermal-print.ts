@@ -8,7 +8,11 @@ export function receiptPlatform(nav: Navigator): ReceiptPlatform {
   return hints?.platform === "Android" || /Android/i.test(nav.userAgent) ? "android" : "desktop";
 }
 
-type Failure = "changed" | "access" | "review" | "long" | "unsupported" | "retry";
+type PrintFormat = "html" | "pdf" | "escpos";
+type Failure = "changed" | "access" | "review" | "long" | "unsupported" | "retry"
+  | "escposText" | "escposShare" | "pdfText";
+const escposFilename = "comprovante.escpos";
+const escposEnd = [0x1b, 0x74, 0, 10, 10, 10];
 class PrintFailure extends Error {
   constructor(readonly reason: Failure) { super(reason); }
 }
@@ -16,12 +20,13 @@ class PrintFailure extends Error {
 export async function requestThermalPrint(
   unit: string,
   receiptId: string,
-  format: "html" | "pdf",
+  format: PrintFormat,
   signal: AbortSignal,
+  checkGlyphs?: true,
 ): Promise<string | File> {
   if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
   if (typeof AbortSignal.any === "function" && typeof AbortSignal.timeout === "function") {
-    return fetchThermalPrint(unit, receiptId, format, AbortSignal.any([signal, AbortSignal.timeout(30_000)]));
+    return fetchThermalPrint(unit, receiptId, format, AbortSignal.any([signal, AbortSignal.timeout(30_000)]), checkGlyphs);
   }
 
   // Older WebKit needs cancellation and the deadline to cover the response body too.
@@ -30,7 +35,7 @@ export async function requestThermalPrint(
   signal.addEventListener("abort", abort, { once: true });
   const timer = setTimeout(abort, 30_000);
   try {
-    return await fetchThermalPrint(unit, receiptId, format, controller.signal);
+    return await fetchThermalPrint(unit, receiptId, format, controller.signal, checkGlyphs);
   } finally {
     clearTimeout(timer);
     signal.removeEventListener("abort", abort);
@@ -40,19 +45,22 @@ export async function requestThermalPrint(
 async function fetchThermalPrint(
   unit: string,
   receiptId: string,
-  format: "html" | "pdf",
+  format: PrintFormat,
   signal: AbortSignal,
+  checkGlyphs?: true,
 ): Promise<string | File> {
   const response = await fetch("/api/finance/receipts/print", {
     method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
     signal,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ congregationId: unit, receiptId, format }),
+    body: JSON.stringify({ congregationId: unit, receiptId, format, checkGlyphs }),
   });
   if (response.status === 401 || response.status === 403 || response.redirected) throw new PrintFailure("access");
   if (response.status === 409) throw new PrintFailure("changed");
   if (response.status === 422) {
     const data = await response.json();
+    if (format === "escpos" && data?.code === "THERMAL_ESCPOS_UNSUPPORTED_TEXT") throw new PrintFailure("escposText");
+    if (checkGlyphs && data?.code === "THERMAL_PDF_UNSUPPORTED_TEXT") throw new PrintFailure("pdfText");
     throw new PrintFailure(data?.code === "THERMAL_PDF_TOO_LONG" ? "long" : "review");
   }
   if (!response.ok) throw new PrintFailure("retry");
@@ -65,6 +73,13 @@ async function fetchThermalPrint(
     const bytes = await response.arrayBuffer();
     if (new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-")
       return new File([bytes], "comprovante.pdf", { type: mime });
+  }
+  if (format === "escpos" && mime === "application/octet-stream") {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const end = bytes.length - escposEnd.length;
+    if (end > 2 && response.headers.get("x-receipt-bytes") === String(bytes.byteLength)
+      && bytes[0] === 0x1b && bytes[1] === 0x40 && escposEnd.every((value, i) => bytes[end + i] === value))
+      return new File([bytes], escposFilename, { type: mime });
   }
   throw new PrintFailure("retry");
 }
@@ -131,6 +146,7 @@ type PrintState = {
   phase: "idle" | "preparing" | "ready" | "dispatching" | "failed";
   receiptId?: string;
   failure?: Failure;
+  offerPdf?: boolean;
 };
 const idle: PrintState = { phase: "idle" };
 const shareLifetime = 30_000;
@@ -169,12 +185,17 @@ export function createReceiptPrinter(unit: string) {
       await navigator.share({ files: [file] });
     } catch (error) {
       if (signal.aborted) return;
+      const raw = file.name === escposFilename;
+      if (raw && globalThis.document?.hidden) return reset();
       if (error instanceof DOMException && error.name === "NotAllowedError" && until !== undefined)
         return waitForTap(receiptId, file, until);
-      if (!(error instanceof DOMException && error.name === "AbortError")) {
-        update({ phase: "failed", receiptId, failure: "retry" });
-        return;
-      }
+      // Cancellation can also mean the operator could not find a compatible destination.
+      if (error instanceof DOMException && error.name === "AbortError")
+        return update(raw ? { phase: "idle", receiptId, offerPdf: true } : { phase: "idle", receiptId });
+      if (raw && (error instanceof TypeError || (error instanceof DOMException &&
+        ["NotAllowedError", "DataError", "TypeError"].includes(error.name))))
+        return update({ phase: "failed", receiptId, failure: "escposShare", offerPdf: true });
+      return update({ phase: "failed", receiptId, failure: "retry" });
     }
     if (!signal.aborted) update({ phase: "idle", receiptId });
   }
@@ -186,18 +207,20 @@ export function createReceiptPrinter(unit: string) {
     discard();
     await send(receiptId, file, active.signal);
   }
-  async function request(receiptId: string) {
+  async function prepare(receiptId: string, fallback = false) {
     if (state.phase === "preparing" || state.phase === "dispatching") return;
+    if (fallback && (!state.offerPdf || state.receiptId !== receiptId || receiptPlatform(navigator) !== "iphone")) return;
     reset();
     active = new AbortController();
     const { signal } = active;
     update({ phase: "preparing", receiptId });
     try {
       const platform = receiptPlatform(navigator);
-      const sharePdf = platform === "android" || platform === "iphone";
-      if (sharePdf && (!globalThis.isSecureContext || !navigator.share || !navigator.canShare))
+      const format = platform === "iphone" && !fallback ? "escpos"
+        : platform === "android" || fallback ? "pdf" : "html";
+      if (format !== "html" && (!globalThis.isSecureContext || !navigator.share || !navigator.canShare))
         throw new PrintFailure("unsupported");
-      const result = await requestThermalPrint(unit, receiptId, sharePdf ? "pdf" : "html", signal);
+      const result = await requestThermalPrint(unit, receiptId, format, signal, fallback ? true : undefined);
       if (signal.aborted) return;
       if (typeof result === "string") {
         await printReceiptFrame(result, signal, () => update({ phase: "dispatching", receiptId }));
@@ -205,11 +228,15 @@ export function createReceiptPrinter(unit: string) {
         return;
       }
       const until = Date.now() + shareLifetime;
-      if (!navigator.canShare({ files: [result] })) throw new PrintFailure("unsupported");
+      if (!navigator.canShare({ files: [result] }))
+        throw new PrintFailure(format === "escpos" ? "escposShare" : "unsupported");
       if (navigator.userActivation?.isActive === false) return waitForTap(receiptId, result, until);
       await send(receiptId, result, signal, until);
     } catch (error) {
-      if (!signal.aborted) update({ phase: "failed", receiptId, failure: error instanceof PrintFailure ? error.reason : "retry" });
+      if (signal.aborted) return;
+      const failure = error instanceof PrintFailure ? error.reason : "retry";
+      const offerPdf = failure === "escposShare" || failure === "escposText";
+      update({ phase: "failed", receiptId, failure, offerPdf });
     }
   }
   return {
@@ -218,6 +245,8 @@ export function createReceiptPrinter(unit: string) {
       return () => { listeners.delete(listener); };
     },
     snapshot: () => state,
-    request, continueShare, reset,
+    request: (receiptId: string) => prepare(receiptId),
+    requestPdf: (receiptId: string) => prepare(receiptId, true),
+    continueShare, reset,
   };
 }

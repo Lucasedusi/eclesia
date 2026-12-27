@@ -10,6 +10,12 @@ function printer() {
   return createReceiptPrinter("unit");
 }
 const pdf = () => new Response("%PDF-1.7", { headers: { "Content-Type": "application/pdf" } });
+const binary = Uint8Array.of(27, 64, 27, 116, 3, 68, 161, 10, 27, 116, 0, 10, 10, 10);
+function escpos(bytes = binary, length: string | null = String(bytes.length)) {
+  const headers = new Headers({ "Content-Type": "application/octet-stream" });
+  if (length !== null) headers.set("X-Receipt-Bytes", length);
+  return new Response(bytes, { headers });
+}
 
 function withoutAbortHelpers(missing: string) {
   const native = AbortSignal;
@@ -92,21 +98,27 @@ it.each([["text/html", "<html>login</html>"], ["application/pdf", ""], ["applica
 });
 
 describe.each(["Android", "iPhone"])("%s thermal sharing", userAgent => {
-  beforeEach(() => { nav.userAgent = userAgent; });
+  const iphone = userAgent === "iPhone";
+  const format = iphone ? "escpos" : "pdf";
+  beforeEach(() => {
+    nav.userAgent = userAgent;
+    if (iphone) post.mockImplementation(() => escpos());
+  });
 
-  it("only delivers a private PDF with the exact confirmed ID and no link or additional fields", async () => {
+  it("delivers only the private file for the confirmed ID, without a link or additional fields", async () => {
     const control = printer();
     await Promise.all([control.request("receipt"), control.request("receipt")]);
     expect(post).toHaveBeenCalledTimes(1);
     const [path, options] = post.mock.calls[0];
     expect(path).toBe("/api/finance/receipts/print");
     expect(options).toMatchObject({ method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error" });
-    expect(JSON.parse(options.body)).toEqual({ congregationId: "unit", receiptId: "receipt", format: "pdf" });
+    expect(JSON.parse(options.body)).toEqual({ congregationId: "unit", receiptId: "receipt", format });
     expect(share).toHaveBeenCalledExactlyOnceWith({ files: [expect.any(File)] });
     const file = share.mock.calls[0][0].files[0];
-    expect(file.name).toBe("comprovante.pdf");
-    expect(file.type).toBe("application/pdf");
-    expect(await file.text()).toBe("%PDF-1.7");
+    expect(file.name).toBe(iphone ? "comprovante.escpos" : "comprovante.pdf");
+    expect(file.type).toBe(iphone ? "application/octet-stream" : "application/pdf");
+    if (iphone) expect(new Uint8Array(await file.arrayBuffer())).toEqual(binary);
+    else expect(await file.text()).toBe("%PDF-1.7");
     expect(canShare).toHaveBeenCalledWith({ files: [file] });
   });
 
@@ -137,6 +149,7 @@ describe.each(["Android", "iPhone"])("%s thermal sharing", userAgent => {
     const first = control.continueShare();
     expect(share).toHaveBeenCalledTimes(1);
     await Promise.all([first, control.continueShare()]);
+    expect(share.mock.calls[0][0].files[0]).toBe(canShare.mock.calls[0][0].files[0]);
     expect(post).toHaveBeenCalledTimes(1);
     expect(share).toHaveBeenCalledTimes(1);
     expect(control.snapshot().phase).toBe("idle");
@@ -184,7 +197,7 @@ describe.each(["Android", "iPhone"])("%s thermal sharing", userAgent => {
     const before = control.request("A");
     control.reset();
     await control.request("B");
-    gate.resolve(pdf());
+    gate.resolve(iphone ? escpos() : pdf());
     await before;
     expect(share).toHaveBeenCalledTimes(1);
     expect(control.snapshot().receiptId).toBe("B");
@@ -207,8 +220,9 @@ describe.each(["Android", "iPhone"])("%s thermal sharing", userAgent => {
     const control = printer();
     canShare.mockReturnValue(false);
     await control.request("A");
-    expect(control.snapshot()).toMatchObject({phase: "failed", failure: "unsupported"});
-    expect(JSON.parse(post.mock.calls[0][1].body).format).toBe("pdf");
+    expect(control.snapshot()).toMatchObject({phase: "failed", failure: iphone ? "escposShare" : "unsupported"});
+    expect(JSON.parse(post.mock.calls[0][1].body).format).toBe(format);
+    expect(Boolean(control.snapshot().offerPdf)).toBe(iphone);
     vi.stubGlobal("isSecureContext", false);
     await control.request("B");
     expect(post).toHaveBeenCalledTimes(1);
@@ -234,5 +248,95 @@ describe.each(["Android", "iPhone"])("%s thermal sharing", userAgent => {
     expect(control.snapshot().failure).toBe("changed");
     expect(share).not.toHaveBeenCalled();
     expect(print).not.toHaveBeenCalled();
+  });
+});
+
+describe("iPhone ESC/POS compatibility", () => {
+  beforeEach(() => {
+    nav.userAgent = "iPhone";
+    post.mockImplementation(() => escpos());
+  });
+
+  it.each([
+    () => escpos(new Uint8Array()), () => escpos(binary, null), () => escpos(binary, "15"),
+    () => escpos(binary.slice(1)), () => escpos(binary.slice(0, -1)), pdf,
+    () => new Response("<html>login</html>"),
+  ])("never dispatches invalid or truncated binary %#", async response => {
+    post.mockResolvedValueOnce(response());
+    const control = printer();
+    await control.request("A");
+    expect(control.snapshot().failure).toBe("retry");
+    await control.requestPdf("A");
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(share).not.toHaveBeenCalled();
+  });
+
+  it.each(["canShare", "AbortError", "DataError", "TypeError", "NotAllowedError", "text"])(
+    "only offers PDF for the same ID after %s and never automatically", async reason => {
+      if (reason === "canShare") canShare.mockReturnValueOnce(false);
+      else if (reason === "text") post.mockResolvedValueOnce(Response.json({ code: "THERMAL_ESCPOS_UNSUPPORTED_TEXT" }, { status: 422 }));
+      else if (reason === "TypeError") share.mockRejectedValueOnce(new TypeError("file type"));
+      else share.mockRejectedValue(new DOMException("share", reason));
+      const control = printer();
+      await control.request("A");
+      if (reason === "NotAllowedError") {
+        expect(control.snapshot().phase).toBe("ready");
+        await control.continueShare();
+      }
+      expect(control.snapshot().offerPdf).toBe(true);
+      if (reason === "AbortError") expect(control.snapshot().failure).toBeUndefined();
+      if (reason === "text") expect(control.snapshot().failure).toBe("escposText");
+      await control.requestPdf("B");
+      expect(post).toHaveBeenCalledTimes(1);
+      share.mockReset().mockRejectedValueOnce(new DOMException("cancel", "AbortError"));
+      post.mockResolvedValueOnce(pdf());
+      await Promise.all([control.requestPdf("A"), control.requestPdf("A")]);
+      expect(JSON.parse(post.mock.calls[1][1].body)).toEqual({
+        receiptId: "A", congregationId: "unit", format: "pdf", checkGlyphs: true,
+      });
+      expect(share).toHaveBeenCalledExactlyOnceWith({ files: [expect.any(File)] });
+      expect(share.mock.calls[0][0].files[0].name).toBe("comprovante.pdf");
+      expect(control.snapshot().offerPdf).toBeFalsy();
+      await control.requestPdf("A");
+      expect(post).toHaveBeenCalledTimes(2);
+    });
+
+  it.each([401, 403, 409, 422, 500])("does not bypass HTTP %s with another format", async status => {
+    post.mockResolvedValueOnce(Response.json({}, { status }));
+    const control = printer();
+    await control.request("A");
+    await control.requestPdf("A");
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(share).not.toHaveBeenCalled();
+  });
+
+  it("checks PDF coverage and removes an offer on reset", async () => {
+    const control = printer();
+    canShare.mockReturnValue(false);
+    await control.request("A");
+    control.reset();
+    await control.requestPdf("A");
+    expect(post).toHaveBeenCalledTimes(1);
+    await control.request("B");
+    post.mockResolvedValueOnce(Response.json({ code: "THERMAL_PDF_UNSUPPORTED_TEXT" }, { status: 422 }));
+    await control.requestPdf("B");
+    expect(control.snapshot().failure).toBe("pdfText");
+    expect(control.snapshot().offerPdf).toBeFalsy();
+    expect(share).not.toHaveBeenCalled();
+  });
+
+  it("shares the fallback PDF on the second tap without another fetch on older WebKit", async () => {
+    withoutAbortHelpers("both");
+    canShare.mockReturnValueOnce(false);
+    const control = printer();
+    await control.request("A");
+    nav.userActivation.isActive = false;
+    post.mockResolvedValueOnce(pdf());
+    await control.requestPdf("A");
+    expect(control.snapshot().phase).toBe("ready");
+    await control.continueShare();
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(share.mock.calls[0][0].files[0].name).toBe("comprovante.pdf");
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
