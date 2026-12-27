@@ -74,7 +74,7 @@ for (const platform of ["desktop", "iphone"] as const) {
       expect(await control.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
     if (platform === "iphone") {
       await print.click();
-      await expect(page.locator("html")).toHaveAttribute("data-shared", "files|1|comprovante.pdf|application/pdf|%PDF-");
+      await expect(page.locator("html")).toHaveAttribute("data-shared", "files|1|comprovante.escpos|application/octet-stream|1b40");
       await digital.click();
       await expect(page.getByLabel("Telefone do destinatário")).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-shares", "1");

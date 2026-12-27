@@ -248,6 +248,8 @@ for (const platform of ["android", "iphone"] as const) {
     await button("Verificar lançamento").tap();
     await button("Escolher aplicativo").tap();
     await expect(page.locator("html")).toHaveAttribute("data-shares", "1");
+    await expect(page.locator("html")).toHaveAttribute("data-shared", platform === "iphone"
+      ? "files|1|comprovante.escpos|application/octet-stream|1b40" : "files|1|comprovante.pdf|application/pdf|%PDF-");
     await expect(dialog.getByText("Lançamento confirmado.")).toBeVisible();
     expect(attempts.length === 2 && attempts.every(value => value === key)).toBe(true);
     expect(printIds).toHaveLength(1);

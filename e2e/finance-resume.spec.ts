@@ -321,6 +321,8 @@ for (const platform of ["android", "iphone"] as const) {
     page.on("request", req => { if (req.url().endsWith(printRoute)) prints++; });
     await print.click();
     await expect(page.locator("html")).toHaveAttribute("data-shares", "1");
+    await expect(page.locator("html")).toHaveAttribute("data-shared", platform === "iphone"
+      ? "files|1|comprovante.escpos|application/octet-stream|1b40" : "files|1|comprovante.pdf|application/pdf|%PDF-");
     const reads = watchReads(page);
     await focus(page);
     await page.waitForTimeout(300);

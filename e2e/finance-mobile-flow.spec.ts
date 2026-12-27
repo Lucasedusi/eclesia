@@ -210,7 +210,9 @@ for (const expense of [false, true]) {
         await expect(dialog.getByText("Lançamento confirmado.")).toHaveCount(0);
       } finally { release.resolve(); }
       const html = page.locator("html");
-      await expect(html).toHaveAttribute("data-shared", "files|1|comprovante.pdf|application/pdf|%PDF-");
+      await expect(html).toHaveAttribute("data-shared", platform === "iphone"
+        ? "files|1|comprovante.escpos|application/octet-stream|1b40"
+        : "files|1|comprovante.pdf|application/pdf|%PDF-");
       await expect(dialog.getByText("Etapa 1 de 4")).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Imprimir pelo navegador" })).toHaveCount(0);
       await expect(dialog.getByText(/RawBT|Thermer/)).toHaveCount(0);

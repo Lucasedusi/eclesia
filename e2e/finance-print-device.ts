@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 export async function watchPrint(
   page: Page,
   platform: "desktop" | "android" | "iphone" | "ipad" | "native" = "desktop",
-  mode: "active" | "expired" | "cancel" | "unavailable" | "failPrint" = "active",
+  mode: "active" | "expired" | "cancel" | "unavailable" | "failPrint" | "refuseEscpos" | "rejectEscpos" = "active",
 ) {
   await page.addInitScript(({ platform, mode }) => {
     if (window !== window.top) return;
@@ -17,12 +17,18 @@ export async function watchPrint(
     }
     Object.defineProperties(navigator, {
       userActivation: { value: { isActive: mode !== "expired" }, configurable: true },
-      canShare: { configurable: true, value: () => mode !== "unavailable" },
+      canShare: { configurable: true, value: ({ files }: ShareData) => mode !== "unavailable"
+        && !(mode === "refuseEscpos" && files?.[0]?.name.endsWith(".escpos")) },
       share: { configurable: true, value: async (data: ShareData) => {
         const files = data.files ?? [];
         const doc = document.documentElement.dataset;
         doc.shares = String(Number(doc.shares ?? 0) + 1);
-        doc.shared = [Object.keys(data).join(","), files.length, files[0]?.name, files[0]?.type, await files[0]?.slice(0,5).text()].join("|");
+        const file = files[0];
+        const bytes = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+        const marker = bytes[0] === 27 && bytes[1] === 64 ? "1b40"
+          : new TextDecoder().decode(bytes) === "%PDF-" ? "%PDF-" : "invalid";
+        doc.shared = [Object.keys(data).join(","), files.length, file.name, file.type, marker].join("|");
+        if (mode === "rejectEscpos" && file.name.endsWith(".escpos")) throw new TypeError("Unsupported file");
         if (mode === "cancel") throw new DOMException("Cancel", "AbortError");
       } },
     });

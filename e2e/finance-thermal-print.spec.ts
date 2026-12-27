@@ -68,8 +68,9 @@ test("desktop keeps one busy control during a slow print and restores focus", as
 });
 
 for (const platform of ["android", "iphone"] as const) {
+  const format = platform === "iphone" ? "escpos" : "pdf";
   for (const mode of ["expired", "cancel", "unavailable", "active"] as const) {
-    test(`${platform} ${mode} stays on the PDF channel`, async ({ page, context }) => {
+    test(`${platform} ${mode} stays on the ${format} channel`, async ({ page, context }) => {
       await watchPrint(page, platform, mode);
       await page.setViewportSize({ width: mode === "expired" ? 1366 : 320, height: 800 });
       const { action, id, attempts, html } = await openReceipt(page);
@@ -81,12 +82,17 @@ for (const platform of ["android", "iphone"] as const) {
         await expect(html).not.toHaveAttribute("data-shares", "1");
         await choose.click();
       }
-      if (mode === "unavailable") await expect(page.locator(".thermal-print-status").getByRole("alert")).toContainText("outro dispositivo");
+      if (mode === "unavailable") await expect(page.locator(".thermal-print-status").getByRole("alert"))
+        .toContainText(platform === "iphone" ? "arquivo da impressora" : "outro dispositivo");
       else {
-        await expect(html).toHaveAttribute("data-shared", "files|1|comprovante.pdf|application/pdf|%PDF-");
+        await expect(html).toHaveAttribute("data-shared", platform === "iphone"
+          ? "files|1|comprovante.escpos|application/octet-stream|1b40" : "files|1|comprovante.pdf|application/pdf|%PDF-");
         await expect(html).toHaveAttribute("data-shares", "1");
       }
-      expect(attempts).toEqual([expect.objectContaining({ receiptId: id, format: "pdf" })]);
+      if (mode === "cancel") await expect(page.locator(".thermal-print-status").getByRole("alert")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Usar PDF" })).toHaveCount(
+        platform === "iphone" && (mode === "cancel" || mode === "unavailable") ? 1 : 0);
+      expect(attempts).toEqual([expect.objectContaining({ receiptId: id, format })]);
       await expect(html).not.toHaveAttribute("data-prints", "1");
       await expect(page.getByRole("button", { name: "Imprimir pelo navegador" })).toHaveCount(0);
       await expect(page.getByText(/Thermer|RawBT/)).toHaveCount(0);
@@ -96,13 +102,18 @@ for (const platform of ["android", "iphone"] as const) {
   }
 
   test(`${platform} handles a long PDF with no alternate print`, async ({ page }) => {
-    await watchPrint(page, platform);
+    await watchPrint(page, platform, platform === "iphone" ? "refuseEscpos" : "active");
     const { action, attempts } = await openReceipt(page);
+    const pdf = page.getByRole("button", { name: "Usar PDF" });
+    if (platform === "iphone") {
+      await action.click();
+      await expect(pdf).toBeVisible();
+    }
     await page.route("**" + printRoute, route => route.fulfill({ status: 422, json: { code: "THERMAL_PDF_TOO_LONG" } }));
-    await action.click();
+    await (platform === "iphone" ? pdf : action).click();
     await expect(page.locator(".thermal-print-status").getByRole("alert")).toContainText("desktop");
     await expect(page.getByText(/Thermer|RawBT|Imprimir pelo navegador/)).toHaveCount(0);
-    expect(attempts.map(a => a.format)).toEqual(["pdf"]);
+    expect(attempts.map(a => a.format)).toEqual(platform === "iphone" ? ["escpos", "pdf"] : ["pdf"]);
   });
 
   test(`leaving the page or losing access discards the pending ${platform} file`, async ({ page }) => {
@@ -128,7 +139,7 @@ for (const platform of ["android", "iphone"] as const) {
     await expect(page.locator("article.financial-receipt")).toHaveCount(0);
     await expect(choose).toHaveCount(0);
     await expect(action).toBeDisabled();
-    expect(attempts.map(a => a.format)).toEqual(["pdf", "pdf", "pdf", "pdf"]);
+    expect(attempts.map(a => a.format)).toEqual([format, format, format, format]);
     await expect(html).not.toHaveAttribute("data-shares", "1");
   });
 }
@@ -147,7 +158,8 @@ for (const [status, message] of [
       : { status, json: { code: "LEGACY_DATA_REQUIRES_REVIEW" } }));
     await action.click();
     await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
-    expect(attempts.map(request => request.format)).toEqual(["pdf"]);
+    expect(attempts.map(request => request.format)).toEqual(["escpos"]);
+    await expect(page.getByRole("button", { name: "Usar PDF" })).toHaveCount(0);
     await expect(html).not.toHaveAttribute("data-shares", /.+/);
     if (status === 401) await expect(page.locator("article.financial-receipt")).toHaveCount(0);
     if (status !== 200) await expect(action).toBeDisabled();
@@ -159,7 +171,7 @@ test("iphone without file sharing never prepares a document", async ({ page }) =
   const { action, html, attempts } = await openReceipt(page);
   await page.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined }));
   await action.click();
-  await expect(page.getByRole("alert").filter({ hasText: "Este dispositivo não permite compartilhar o PDF. Tente imprimir em outro dispositivo." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Este dispositivo não permite compartilhar arquivos. Tente imprimir em outro dispositivo." })).toBeVisible();
   expect(attempts).toEqual([]);
   await expect(html).not.toHaveAttribute("data-prints", /.+/);
 });
@@ -175,15 +187,17 @@ test("a viewer may consult a receipt but cannot prepare a print. A different uni
   await expect(view.getByRole("button", { name: /Imprimir/ })).toHaveCount(0);
   await page.goto(url);
   for (const [target, congregationId] of [[view, f.unitId], [page, f.headquartersId]] as const) {
-    const result = await target.evaluate(async ({ congregationId, id, printRoute }) => {
-      const res = await fetch(printRoute, {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ congregationId, receiptId: id, format: "pdf" }),
-      });
-      return [res.status, res.headers.get("Cache-Control")];
-    }, { congregationId, id, printRoute });
-    expect(result[0]).toBe(403);
-    expect(String(result[1]).split(/, */)).toEqual(expect.arrayContaining(["private", "no-store"]));
+    for (const format of ["pdf", "escpos"]) {
+      const result = await target.evaluate(async ({ congregationId, id, printRoute, format }) => {
+        const res = await fetch(printRoute, {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ congregationId, receiptId: id, format }),
+        });
+        return [res.status, res.headers.get("Cache-Control")];
+      }, { congregationId, id, printRoute, format });
+      expect(result[0]).toBe(403);
+      expect(String(result[1]).split(/, */)).toEqual(expect.arrayContaining(["private", "no-store"]));
+    }
   }
   await view.close();
 });
